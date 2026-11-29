@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=137;
+const V3VER=139;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1032,8 +1032,8 @@ function seriesPage(o){const x=o.item,sid=o.sid,s=sid&&sOf(sid);return {t:(x||s|
    <div class="seg" role="tablist">${[['d','Description'],['r',sid?'Tests & resources':'Resources'],['v','Reviews']].map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}" data-a="xt" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
    <div class="stack" style="gap:14px;animation:rise .35s var(--out)">${TQ.xt==='d'?descBlock(x,s):TQ.xt==='r'?resBlock(x,sid):rvBlock(x)}</div>
    ${x&&!sid?`<div class="buybar"><span>${priceH(x)}</span>${actH(x)}</div>`:''}`}}
-A.xp=el=>{const x=(STORE||[]).find(i=>i.id===el.dataset.id);if(!x)return;loadExtras();loadMeta();const sid=owned(x)||preview(x);TQ.xt='d';TQ.sf='all';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(sid?ownedPage(sid):seriesPage({item:x,sid:null}))};
-A.openSD=el=>{const sid=el.dataset.id;if(!sOf(sid))return;loadExtras();loadMeta();if(STORE===null)loadStore();TQ.xt=el.dataset.t||'r';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(ownedPage(sid))};
+A.xp=el=>{const x=(STORE||[]).find(i=>i.id===el.dataset.id);if(!x)return;loadExtras();loadMeta();loadExt();const sid=owned(x)||preview(x);TQ.xt='d';TQ.sf='all';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(sid?ownedPage(sid):seriesPage({item:x,sid:null}))};
+A.openSD=el=>{const sid=el.dataset.id;if(!sOf(sid))return;loadExtras();loadMeta();loadExt();if(STORE===null)loadStore();TQ.xt=el.dataset.t||'r';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(ownedPage(sid))};
 A.xt=el=>{const o=UT.findIndex(t=>t[0]===TQ.xt),n=UT.findIndex(t=>t[0]===el.dataset.v);if(o!==n)arm(n<o?'l':'r');TQ.xt=el.dataset.v;redraw();requestAnimationFrame(()=>{try{const b=$('.utabs .on');if(b)b.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}})};
 A.sf=el=>{TQ.sf=el.dataset.v;redraw()};
 A.oldSeries=el=>openSeriesAny(el.dataset.id,'r');   // the series' folders, tests, notes and PDFs in the new design
@@ -1045,6 +1045,11 @@ A.toStore=()=>{closeLayer();unwind(()=>{if(S.tab==='test'){scrollTo({top:0,behav
 let META=null,metaBusy=null;
 function loadMeta(){if(META||metaBusy)return metaBusy;metaBusy=rpc('cbt_series_meta',{},true).then(r=>{META=r&&r.ok?r:{series:{},syl:{},promo:'',promo_link:''}}).catch(()=>{META={series:{},syl:{},promo:'',promo_link:''}})
   .finally(()=>{metaBusy=null;if(scrOpen()&&top()&&(top().key==='my'||top().key==='sp'))redraw();if(S.tab==='test'&&!scrOpen()){const t=$('.tt2');t&&(t.outerHTML=tabs2())}});return metaBusy}
+/* v104: video, other details, FAQs and study material of a series (Admin → Series page); without the SQL they are simply left out */
+let EXT=null,extBusy=null;
+function loadExt(){if(EXT||extBusy)return extBusy;extBusy=rpc('cbt_series_extra',{},true).then(r=>{EXT=r&&r.ok?r:{series:{}}}).catch(()=>{EXT={series:{}}})
+  .finally(()=>{extBusy=null;if(scrOpen()&&top()&&top().key==='sp')redraw()});return extBusy}
+const EX=sid=>((EXT||{}).series||{})[sid]||{};
 const MT=sid=>((META||{}).series||{})[sid]||{};
 const expired=s=>{const e=MT(s.id).e;return !!(e&&e<nowMs())};
 const dLong=t=>fD(t,{day:'numeric',month:'short',year:'numeric'});
@@ -1068,26 +1073,40 @@ function myView(){const c=myCount(),L=mine().filter(s=>TQ.mf==='exp'?expired(s):
   return `<div class="seg" role="tablist">${[['paid','Paid',c.paid],['free','Free',c.free],['exp','Expired',c.exp]].map(t=>`<button role="tab" aria-selected="${t[0]===TQ.mf}" class="${t[0]===TQ.mf?'on':''}" data-a="mf" data-v="${t[0]}">${t[1]}<small>${t[2]}</small></button>`).join('')}</div>
   <div class="list">${L.length?L.map(myCard).join(''):`<div class="card empty"><span class="ti">${ic('layers',22)}</span><b>${TQ.mf==='exp'?'No expired test series':TQ.mf==='paid'?'No paid test series yet':'No free test series yet'}</b><p>${TQ.mf==='exp'?'Series whose time has ended show up here.':'Get one from the store and it shows up here.'}</p>${TQ.mf==='exp'?'':'<button class="btn sm" data-a="toStore">Open the store</button>'}</div>`}</div>`}
 function myPage(){return {t:'My Test Series',s:`${mine().length} enrolled`,key:'my',html:myView}}
-A.mySeries=()=>{TQ.tile='my';$$('.tt2 button').forEach(b=>b.classList.toggle('on',b.dataset.a==='mySeries'));const c=myCount();TQ.mf=c.paid||!c.free?'paid':'free';closeLayer();if(STORE===null)loadStore();loadExtras();loadMeta();if(top()&&top().key==='my')return;push(myPage())};
+A.mySeries=()=>{TQ.tile='my';$$('.tt2 button').forEach(b=>b.classList.toggle('on',b.dataset.a==='mySeries'));const c=myCount();TQ.mf=c.paid||!c.free?'paid':'free';closeLayer();if(STORE===null)loadStore();loadExtras();loadMeta();loadExt();if(top()&&top().key==='my')return;push(myPage())};
 
 /* ---------- the series page of a series the student has ---------- */
-const UT=[['d','Description'],['r','Resources'],['t','Tests'],['a','Announcements'],['v','Reviews']];
+const UT=[['d','Description'],['r','Resources'],['t','Tests'],['p','Pro & Ultra'],['v','Reviews']];
 function utabs(){return `<div class="utabs" role="tablist">${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}" data-a="xt" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`}
 /* Description: photo, validity, plans (current + upgrades), what the series includes, about */
 const featIc=f=>/schedul|planner|calendar/i.test(f)?'cal':/pdf|note|material|sheet|syllabus/i.test(f)?'file':/rank|leaderboard|all.?india|topper/i.test(f)?'trophy':/solution|analysis|report|progress|insight/i.test(f)?'chart':/doubt/i.test(f)?'doubt':/video/i.test(f)?'play':/test|mock|paper|exam|pyq/i.test(f)?'tests':'';
 const featRow=f=>{const i=featIc(f);return `<div class="row"><span class="ti g">${i?ic(i,17):ic('star',17).replace('class="i"','class="i fill"')}</span><span><b style="font-weight:500">${esc3(f)}</b></span></div>`};
-function spDesc(sid){const s=sOf(sid),it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]),d=String((it&&XD&&XD[it.id]||{}).description||s.description||'').trim();
+/* YouTube links get their own picture; any other https link is a plain video card */
+const ytId=u=>{const m=/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/.exec(String(u||''));return m?m[1]:''};
+const numL=i=>String(i+1).padStart(2,'0');
+/* Compare plan: what the student has and what each upgrade adds, side by side */
+A.spCmp=el=>{const sid=el.dataset.id,s=sOf(sid);if(!s)return;const it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]);
+  const cols=[{t:'Your plan',L:F}].concat(ups.map(u=>({t:u.label,L:u.it.features||[]}))),key=x=>String(x).trim().toLowerCase(),rows=[],seen=new Set();
+  cols.forEach(c=>c.L.forEach(x=>{if(!seen.has(key(x))){seen.add(key(x));rows.push(x)}}));
+  openSheet(`<h2 id="sheetT">Compare plans</h2><div class="card pl-tab" style="--n:${cols.length};margin-top:10px"><div class="pl-row pl-hd"><span class="pl-l">What you get</span>${cols.map(c=>`<span class="pl-c">${esc3(c.t)}</span>`).join('')}</div>
+   ${rows.length?rows.map(r=>`<div class="pl-row"><span class="pl-l">${esc3(r)}</span>${cols.map(c=>plCell(c.L.some(x=>key(x)===key(r))?'yes':'no')).join('')}</div>`).join(''):'<p class="hint" style="padding:14px">Plan details are coming soon.</p>'}</div>`)};
+function spDesc(sid){const s=sOf(sid),it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]),d=String((it&&XD&&XD[it.id]||{}).description||s.description||'').trim(),X=EX(sid);
    if(TQ.plan==null||TQ.plan>ups.length)TQ.plan=ups.length?1:0;const sel=TQ.plan?ups[TQ.plan-1]:null,inc=sel?(sel.it.features||[]):F;
-   pdf3Ask();const k=seriesStats(s),G=resGroups(sid).slice(0,5),med=it&&LANGS.has(it.id)?'Hindi + English':'English';
+   pdf3Ask();const k=seriesStats(s),G=resGroups(sid).slice(0,5),med=it&&LANGS.has(it.id)?'Hindi + English':'English',H=t=>`<div class="sh" style="margin:0"><h2>${t}</h2></div>`;
+   const vid=X.v&&/^https:\/\//.test(X.v)?X.v:'',yt=ytId(vid),det=Array.isArray(X.d)?X.d:[],mat=(Array.isArray(X.m)?X.m:[]).filter(x=>okImg(x.img)),faq=Array.isArray(X.q)?X.q:[];
    return `<div class="xcv x3d">${coverOf(it||{title:s.title},'Your test series')}</div>
    <div class="sgl"><div><span>${ic('tests',17)}</span><b>${k.n}</b><small>${k.n===1?'Test':'Tests'}</small></div><div><span>${ic('check',17)}</span><b>${k.done}</b><small>Attempted</small></div><div><span>${ic('book',17)}</span><b>${med==='English'?'English':'Hi + En'}</b><small>Medium</small></div></div>
    ${validity(sid)?`<div class="card p">${validity(sid)}</div>`:''}
-   ${ups.length&&!expired(s)?`<div class="stack" style="gap:12px"><div class="sh" style="margin:0"><h2>Choose a plan</h2></div>
+   ${ups.length&&!expired(s)?`<div class="stack" style="gap:12px"><div class="sh sh-cmp" style="margin:0"><h2>Choose a plan</h2><button class="btn sm" data-a="spCmp" data-id="${esc3(sid)}">Compare plans</button></div>
     <div class="plans">${[{label:s.title,cur:1}].concat(ups).map((p,i)=>`<button class="plan t${i%3}${TQ.plan===i?' on':''}" data-a="plan" data-i="${i}" aria-pressed="${TQ.plan===i}">${i?'':'<em class="ptag">Current</em>'}<b>${esc3(i?p.label:'Your plan')}</b><small>${i?`₹${fmtN(p.it.price)}`:'Active now'}</small><i>${ic('check',14)}</i></button>`).join('')}</div>
     ${inc.length?`<div class="card pinc"><p class="pinc-h">${esc3(sel?sel.label:s.title)} includes</p><div class="pinc-g">${inc.map(f=>`<span>${ic('star',15).replace('class="i"','class="i fill"')}${esc3(f)}</span>`).join('')}</div></div>`:''}</div>`:''}
-   ${F.length&&!(ups.length&&!sel)?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>This series includes</h2></div><div class="card rows">${F.map(featRow).join('')}</div></div>`:''}
-   ${G.length?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Schedule, syllabus &amp; PDFs</h2></div><div class="card rows">${G.map(g=>`<button class="row" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}"><span class="ti g">${ic(g.lk?'lock':rsIc(g),19)}</span><span><b style="font-weight:500">${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small></span>${ic('right',18)}</button>`).join('')}</div></div>`:''}
+   ${F.length&&!(ups.length&&!sel)?`<div class="stack" style="gap:10px">${H('This series includes')}<div class="card rows">${F.map(featRow).join('')}</div></div>`:''}
+   ${vid?`<div class="stack" style="gap:10px">${H('Orientation video')}<a class="vidc" href="${esc3(vid)}" target="_blank" rel="noopener noreferrer" aria-label="Watch the orientation video">${yt?`<img src="https://img.youtube.com/vi/${yt}/hqdefault.jpg" alt="" loading="lazy">`:''}<span class="vidc-p">${ic('play',26)}</span></a></div>`:''}
+   ${G.length?`<div class="stack" style="gap:10px">${H('Schedule, syllabus &amp; PDFs')}<div class="card rows">${G.map(g=>`<button class="row" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}"><span class="ti g">${ic(g.lk?'lock':rsIc(g),19)}</span><span><b style="font-weight:500">${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small></span>${ic('right',18)}</button>`).join('')}</div></div>`:''}
+   ${det.length?`<details class="card dtl" open><summary><b>Other details</b>${ic('down',18)}</summary><ol>${det.map((t,i)=>`<li><i>${numL(i)}</i><span>${esc3(t)}</span></li>`).join('')}</ol></details>`:''}
+   ${mat.length?`<div class="stack" style="gap:10px">${H('Recommended study material')}<div class="matg">${mat.map(x=>{const im=`<img src="${esc3(x.img)}" alt="${esc3(x.t||'Study material')}" loading="lazy">`;return /^https:\/\//.test(x.link||'')?`<a class="mat" href="${esc3(x.link)}" target="_blank" rel="noopener noreferrer">${im}</a>`:`<div class="mat">${im}</div>`}).join('')}</div></div>`:''}
    ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
+   ${faq.length?`<div class="stack" style="gap:10px">${H('FAQs')}${faq.map(f=>`<details class="faq"><summary><b>${esc3(f.q)}</b>${ic('down',18)}</summary><p>${esc3(f.a)}</p></details>`).join('')}</div>`:''}
    ${sel?`<div class="buybar"><span class="price"><b>₹${fmtN(sel.it.price)}</b>${offPct(sel.it)?`<s>₹${fmtN(sel.it.mrp)}</s><span class="badge off">${offPct(sel.it)}% off</span>`:''}</span><a class="btn gold" href="${buyHref(sel.it)}">Upgrade now</a></div>`:''}`}
 A.plan=el=>{TQ.plan=+el.dataset.i;redraw()};
 /* Resources: the series' files (schedule, syllabus, notes) grouped, each group opens its own list */
@@ -1159,17 +1178,43 @@ function spRev(sid){const it=itemOfSeries(sid),ok=sOk(sOf(sid));   // v89: a cle
    :`<section class="card rvw lk"><div class="rvw-t"><span class="rvw-i">${ic('lock',20)}</span><div><b>Reviews are for students of this series</b><small>You can read every review. Buy the series to write yours.</small></div></div></section>`}${rvBlock(it)}`}
 A.rvWrite=el=>{const s=sOf(el.dataset.id);if(s)rvAsk(s.id,s.title,true)};
 
-function ownedPage(sid){const s0=sOf(sid);return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',
+function ownedPage(sid){const s0=sOf(sid);return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',right:()=>spRight(sid),after:()=>{try{xpLoad();purLoad()}catch(e){}},
   html:()=>{const s=sOf(sid);if(!s)return `<div class="card empty"><b>This series is not available</b></div>`;
    const it=!sOk(s)&&itemOfSeries(sid);   // v77: not bought → limited view + buy bar
-   return utabs()+`<div class="stack sp-pane" style="gap:16px">${!sOk(s)?`<div class="card p lockn"><span class="ti">${ic('lock',18)}</span><span><b>You are exploring this series</b><small>The first test and the schedule are free. Buy the series to open every test, PDF and announcement.</small></span></div>`:''}${TQ.xt==='d'?spDesc(sid):TQ.xt==='r'?spRes(sid):TQ.xt==='t'?spTests(sid):TQ.xt==='a'?spAnn(sid):spRev(sid)}${it?`<div class="buybar"><span>${priceH(it)}</span>${actH(it)}</div>`:''}</div>`}}}
+   return utabs()+`<div class="stack sp-pane" style="gap:16px">${!sOk(s)?`<div class="card p lockn"><span class="ti">${ic('lock',18)}</span><span><b>You are exploring this series</b><small>The first test and the schedule are free. Buy the series to open every test, PDF and announcement.</small></span></div>`:''}${TQ.xt==='d'?spDesc(sid):TQ.xt==='r'?spRes(sid):TQ.xt==='t'?spTests(sid):TQ.xt==='p'?spPro(sid):spRev(sid)}${it?`<div class="buybar"><span>${priceH(it)}</span>${actH(it)}</div>`:''}</div>`}}}
+/* ---- top bar of a series page: SP points (the XP crystal and the number), the announcements bell, the three dots ---- */
+function spRight(sid){const xp=xpMe().xp||0;
+  return `<button class="spxp" data-a="hbGo" data-k="xp" aria-label="SP points: ${fmtN(xp)}">${ic('xp',22)}<b>${fmtN(xp)}</b></button><button class="ib" data-a="annOpen" data-id="${esc3(sid)}" aria-label="Announcements">${ic('bell',20)}</button><button class="ib" data-a="spMore" data-id="${esc3(sid)}" aria-label="More options" aria-haspopup="dialog">${ic('dots',20)}</button>`}
+A.annOpen=el=>{const s=sOf(el.dataset.id);if(!s)return;hap(6);push({t:'Announcements',s:s.title,key:'ann',html:()=>spAnn(s.id)})};
+/* the paid order (or free access) of this series in My purchases, for its receipt */
+function spOrderIx(sid){const it=itemOfSeries(sid),s=sOf(sid),ti=x=>String(x||'').trim().toLowerCase(),want=[it&&it.title,s&&s.title].filter(Boolean).map(ti);
+  return purAll().findIndex(o=>want.includes(ti(o.title)))}
+A.spMore=el=>{const sid=el.dataset.id,s=sOf(sid);if(!s)return;const ix=sOk(s)&&!s.is_free?spOrderIx(sid):-1,paid=sOk(s)&&!s.is_free;
+  const row=(i,t,d,a,x)=>`<button class="row" data-a="${a}" data-id="${esc3(sid)}"${x||''}><span class="ti g">${ic(i,19)}</span><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${ic('right',18)}</button>`;
+  openSheet(`<h2 id="sheetT">More</h2><div class="card rows" style="margin-top:8px">${row('share','Share test series','Send the link on WhatsApp or anywhere','spShare')}${row('xp','SP points',`You have ${fmtN(xpMe().xp||0)}`,'spXp')}${paid?(ix>=0?row('receipt','Receipt','Your payment receipt for this series','spReceipt',` data-i="${ix}"`):row('receipt','Receipt','Open My purchases','purchases')):''}</div>`)};
+A.spShare=el=>{closeLayer();A.shareSeries(el)};
+A.spXp=()=>{closeLayer();openLevel()};
+A.spReceipt=el=>{closeLayer();A.purOpen(el)};
+
+/* ---- Pro & Ultra: what the Pro and Ultra plans give (the compare list the admin keeps in Plans) ---- */
+function spPro(sid){const d=PL3.d;
+  if(!d){if(PL3.off)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Pro and Ultra are coming soon</b><p>The extra features of the Pro and Ultra plans will appear here.</p></div>`;
+    planLoad().then(()=>{if(top()&&top().key==='sp'&&TQ.xt==='p')redraw()});return '<div class="card sk" style="height:110px"></div><div class="card sk" style="height:260px"></div>'}
+  const cur=myPlan(),blocks=['pro','ultra'].map(k=>{const p=plOf(k);if(!p)return '';
+    const pv={pro:'basic',ultra:'pro'}[k],vv=(x,q)=>String(x[q]||'').trim().toLowerCase();   // only what this plan ADDS to the one below it
+    const L=(d.rows||[]).filter(x=>{const v=vv(x,k);return v&&v!=='no'&&v!==vv(x,pv)}),have=PLR[cur]>=PLR[k],off=plOff(p);
+    return `<section class="pu k-${k}"><div class="pu-h"><span class="pu-ic">${ic('crown',22)}</span><div><b>${esc3(p.title)}</b><small>Everything in ${esc3(plName(pv))}, plus</small></div><em class="${have?'ok':''}">${have?'Your plan':'Locked'}</em></div>
+     <div class="card rows">${L.length?L.map(x=>{const v=String(x[k]||'').trim(),vl=v.toLowerCase(),ic0=featIc(x.label)||'spark';
+       return `<button class="row${have?'':' lkd'}" ${x.info?`data-a="plInfo" data-t="${esc3(x.label)}" data-x="${esc3(x.info)}"`:have?'':`data-a="lbrUp" data-k="${k}"`}><span class="ti g">${ic(ic0,19)}</span><span><b style="font-weight:500">${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(v)}</small>`:vl==='demo'?'<small>Demo</small>':''}</span>${have?ic('check',18):ic('lock',17)}</button>`}).join(''):'<p class="hint" style="padding:14px">Features are coming soon.</p>'}</div>
+     ${have?'':`<button class="btn gold blk" data-a="lbrUp" data-k="${k}">${ic('crown',16)}Upgrade to ${esc3(p.title)}${p.price!=null?' · '+rupee(p.price):''}${off?` · ${off}% off`:''}</button>`}</section>`}).join('');
+  return blocks||`<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Pro and Ultra are coming soon</b><p>The extra features will appear here.</p></div>`}
 /* v77: Announcements, only for students who have the series (the server refuses everyone else) */
 const ANN3={};
 function lockBox(t,d){return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>${t}</b><p>${d}</p></div>`}
 function spAnn(sid){const s=sOf(sid);
   if(!sOk(s))return lockBox('Announcements are for enrolled students','Buy this series to get its announcements: schedule changes, tips and important notices.');
   const a=ANN3[sid];
-  if(a===undefined){ANN3[sid]=null;rpc('cbt_series_posts',{p_series:sid}).then(r=>{ANN3[sid]=r&&r.ok?(r.items||[]):(r&&r.error==='locked'?'locked':'err');if(top()&&top().key==='sp')redraw()}).catch(()=>{ANN3[sid]='err';if(top()&&top().key==='sp')redraw()})}
+  if(a===undefined){ANN3[sid]=null;rpc('cbt_series_posts',{p_series:sid}).then(r=>{ANN3[sid]=r&&r.ok?(r.items||[]):(r&&r.error==='locked'?'locked':'err');if(top()&&top().key==='sp')redraw()}).catch(()=>{ANN3[sid]='err';if(top()&&['sp','ann'].includes(top().key))redraw()})}
   if(!a)return '<div class="card sk" style="height:90px"></div><div class="card sk" style="height:90px"></div>';
   if(a==='locked')return lockBox('Announcements are for enrolled students','Buy this series to get its announcements.');
   if(a==='err'){delete ANN3[sid];return `<div class="card empty"><span class="ti">${ic('info',22)}</span><b>Could not load</b><p>Check your internet and open this tab again.</p></div>`}
@@ -3394,7 +3439,7 @@ A.rfShare=async()=>{if(!RF3||!RF3.code)return;const t=rfText(RF3.code);if(naviga
 A.rfWa=()=>{if(!RF3||!RF3.code)return;const w=window.open('https://wa.me/?text='+encodeURIComponent(rfText(RF3.code)),'_blank','noopener,noreferrer');if(w)w.opener=null};
 V3H.push([/^#\/refer$/,()=>openRefer()]);
 /* every other classic address opens its page in the new design (links in notices, notifications, shared links) */
-function openSeriesAny(sid,tab){const s=sOf(sid);if(!s){go('test');return}loadExtras();loadMeta();if(STORE===null)loadStore();TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();
+function openSeriesAny(sid,tab){const s=sOf(sid);if(!s){go('test');return}loadExtras();loadMeta();loadExt();if(STORE===null)loadStore();TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();
   TQ.xt=sOk(s)?(tab||'t'):'d';push(ownedPage(sid))}
 V3H.push([/^#\/s\/([^/?#]+)$/,m=>openSeriesAny(decodeURIComponent(m[1]),'t')],
   [/^#\/f\/([^/?#]+)$/,m=>{const f=((C().folders)||[]).find(x=>x.id===decodeURIComponent(m[1]));if(f)openSeriesAny(f.series_id,'t');else go('test')}],
