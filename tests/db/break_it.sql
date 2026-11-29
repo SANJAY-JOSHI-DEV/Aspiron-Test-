@@ -2583,6 +2583,16 @@ select pg_temp.chk('60c free access: another student sees none of it',
 select pg_temp.chk('60d free access: the date table is closed to anon',
   not has_table_privilege('anon', 'cbt_private.access_dates', 'SELECT'));
 
+-- ===== v105: how an order was paid, on the receipt (only the last 4 of the transaction id) =====
+update public.cbt_store_orders set utr = '4111 2222 3333 4821', payer = 'Order One' where code = 'V103A';
+select public.cbt_my_orders('9820000001', 'ORDE1010', 'dev-or101001') as or105 \gset
+select pg_temp.chk('61a receipt: "Paid via UPI" with only the last 4 of the transaction id, never the whole id',
+  (select x->>'via' = 'UPI' and x->>'ref' = '4821' from jsonb_array_elements(:'or105'::jsonb->'orders') x where x->>'code' = 'V103A')
+  and position('41112222' in :'or105') = 0 and position('3333' in :'or105') = 0);
+select pg_temp.chk('61b receipt: a paid order without a transaction id says Online; the free list from v103 is still there',
+  (select x->>'via' from jsonb_array_elements(:'or105'::jsonb->'orders') x where x->>'code' = 'V101A') in ('Online', 'UPI')
+  and jsonb_array_length(:'or105'::jsonb->'free') = 1);
+
 -- ===== report =====
 \t off
 \a

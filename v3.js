@@ -1907,48 +1907,101 @@ function purView(){return {t:'My purchases',s:'Your orders and receipts',key:'pu
   after:()=>purLoad()}}
 A.purchases=()=>{closeLayer();push(purView())};
 A.purRetry=()=>{PUR.err='';PUR.d=null;redraw();purLoad(true)};
-A.purOpen=el=>{PUR.sel=+el.dataset.i;RCP.st='print';RCP.busy=0;RCP.cur=0;push(rcpView())};
+A.purOpen=el=>{PUR.sel=+el.dataset.i;RCP.st='print';RCP.busy=0;push(rcpView())};
 const curO=()=>purAll()[PUR.sel];
-/* the receipt: a small machine prints the paper out in one smooth go (the writing is on the paper), a finger shows
-   "swipe down", and the paper tears away into the Download button. State: RCP.st 'print' -> 'gone' (View again prints it again). */
-const RCP={st:'print',busy:0,t:[],cur:0};
-const rcClr=()=>{RCP.t.forEach(clearTimeout);RCP.t=[]};const rcT=(f,ms)=>RCP.t.push(setTimeout(f,ms));
+/* v140: the receipt printer. A small POS printer sits UNDER the receipt; the slip rises out of its slot line by line,
+   header first, like a real one, and the phone ticks for every printed line. Then pull it sideways: it bends at the
+   cutter, tears off, follows your finger anywhere, and you drop it on Download. Nothing redraws the page: the paper
+   window closes in place once the slip is saved. RCP.st: print -> ready -> torn -> saved ("Print again" starts over). */
+const RCP={st:'print',t:[],raf:0,anim:null,busy:0};
+const rcClr=()=>{RCP.t.forEach(clearTimeout);RCP.t=[];cancelAnimationFrame(RCP.raf);RCP.raf=0;if(RCP.anim){try{RCP.anim.cancel()}catch(e){}RCP.anim=null}};
+const rcT=(f,ms)=>RCP.t.push(setTimeout(f,ms));
+const buzz=p=>{try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}};
 const P_HAND='<path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>';
-const rcMach=()=>`<div class="rcp-m" aria-hidden="true"><i class="rcp-led"></i><span class="rcp-sl"></span><i class="rcp-led r"></i></div>`;
+const purDT=t=>{if(!t)return 'Earlier';try{return new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return purD(t)}};
+const rcVia=o=>o.given?'Given by the Aspiron team':o.via?(o.via==='UPI'&&o.ref?'UPI ··'+o.ref:o.via):'';
+/* a barcode made from the receipt number (looks like the real thing; it is not meant to be scanned) */
+function rcBars(code){let x=0,r='';const s='*'+String(code||'')+'*';for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);for(let k=0;k<4;k++){const w=1+((c>>k)&1)+((c>>(k+3))&1);r+=`<rect x="${x}" width="${w}" height="30"/>`;x+=w+1+((c>>(k+1))&1)}}
+  return `<svg viewBox="0 0 ${x} 30" preserveAspectRatio="none" aria-hidden="true">${r}</svg>`}
+function rcSlip(o){const CF=window.CBT_CONFIG||{},site=esc3(CF.SITE_NAME||'Aspiron Education'),web=esc3(String(CF.SHORT_URL||'').replace(/^https?:\/\//,'').replace(/\/$/,'')),fr=isFr(o),
+    nm=(PUR.d&&PUR.d.name)||(AUTH&&AUTH.name)||'',em=stuProf().email||'',L=(k,v)=>v?`<div class="sl-r"><span>${k}</span><b>${v}</b></div>`:'';
+  return `<div class="sl-hd"><img src="icon-192.png" alt=""><b>${site}</b>${web?`<small>${web}</small>`:''}<em>${fr?'ACCESS RECEIPT':'PAYMENT RECEIPT'}</em></div>
+   <i class="sl-dash"></i><div class="sl-ok"><span>${ic('check',12)}</span>${fr?'FREE ACCESS ADDED':'PAYMENT SUCCESSFUL'}</div><b class="sl-amt">${purP(o)}</b>
+   <i class="sl-dash"></i>${L('Receipt no.',esc3(o.code))}${L('Date &amp; time',purDT(o.at))}${L('Billed to',esc3(nm))}${L('Mobile',AUTH?'+91 '+esc3(maskMob(AUTH.mobile)):'')}${L('E-mail',esc3(em))}${L(fr?'Access':'Paid via',esc3(rcVia(o)))}
+   <i class="sl-dash"></i><div class="sl-it"><span>ITEM</span><span>QTY</span><span>AMOUNT</span></div>
+   <div class="sl-it b"><span>${esc3(o.title||'Test series')}</span><span>1</span><span>${o.list>0?rupee(o.list):'Free'}</span></div>
+   <i class="sl-dash"></i>${o.off>0||o.wallet>0?L('Subtotal',o.list>0?rupee(o.list):'Free'):''}${o.off>0?L('Coupon'+(o.coupon?' '+esc3(o.coupon):''),'− '+rupee(o.off)):''}${o.wallet>0?L('Wallet used','− '+rupee(o.wallet)):''}
+   <div class="sl-tot"><span>${fr?'TOTAL':'TOTAL PAID'}</span><b>${purP(o)}</b></div><p class="sl-w">${fr?'Given free of charge':'Rupees '+rcWords(o.amount)+' only'}</p>
+   <i class="sl-dash"></i><div class="sl-bc">${rcBars(o.code)}<small>${esc3(o.code)}</small></div>
+   <p class="sl-ft">Thank you for learning with us!<br>Computer generated receipt · no signature needed</p>`}
+const rcMach=()=>`<div class="pm" aria-hidden="true"><span class="pm-slot"><i class="pm-teeth"></i><i class="pm-stub"></i></span>
+  <span class="pm-face"><span class="pm-glass"><i class="pm-roll"></i></span><span class="pm-lcd"><b class="pm-txt">PRINTING</b><i class="pm-dots">...</i></span><span class="pm-led"></span></span></div>`;
+function rcSect(o){const saved=RCP.st==='saved';
+  return `<section class="rcp" data-st="${saved?'saved':'print'}"><div class="rcp-stage">${saved?'':`<div class="rcp-win"><div class="rcp-paper">${rcSlip(o)}<i class="rcp-zz"></i><span class="rcp-fg" aria-hidden="true"><svg viewBox="0 0 24 24">${P_HAND}</svg></span></div></div>`}${rcMach()}</div>
+   <p class="rcp-tip" aria-live="polite"></p>
+   ${saved?`<div class="rcp-done"><span class="rcp-nk">${ic('check',22)}</span><b>Receipt saved in Download</b><small>Tap “Download receipt” to keep it on your phone.</small><button class="lnk" data-a="rcAgain">Print it again</button></div>`:''}</section>`}
 function rcpView(){return {t:'Order details',s:'',key:'rcp',html:()=>{const o=curO();if(!o)return '<div class="card empty"><b>Order not found</b></div>';
-  const nm=(PUR.d&&PUR.d.name)||(AUTH&&AUTH.name)||'';
-  const rows=[['Receipt no.',esc3(o.code)],['Date',purD(o.at)],['Billed to',esc3(nm)],['Mobile',esc3(AUTH?maskMob(AUTH.mobile):'')],['Item',esc3(o.title||'Test series')],['Price',o.list>0?rupee(o.list):'Free']];
-  if(o.off>0)rows.push(['Coupon'+(o.coupon?' '+esc3(o.coupon):''),'− '+rupee(o.off)]);if(o.wallet>0)rows.push(['Wallet used','− '+rupee(o.wallet)]);
-  const site=esc3(((window.CBT_CONFIG||{}).SITE_NAME)||'Aspiron Education'),web=esc3(String(((window.CBT_CONFIG||{}).SHORT_URL)||'').replace(/^https?:\/\//,'').replace(/\/$/,''));
-  const gone=RCP.st==='gone';
-  return `<section class="rcp${gone?' gone rdy':''}">${rcMach()}
-   ${gone?`<div class="rcp-note"><span class="rcp-nk">${ic('check',22)}</span><b>Your receipt is in Download</b><small>Tap “Download receipt” to keep it on your phone.</small><button class="lnk" data-a="rcAgain">View receipt again</button></div>`
-   :`<div class="rcp-win"><div class="rcp-paper"><div class="rcp-br"><img src="icon-192.png" alt=""><span><b>${site}</b><small>${isFr(o)?'Access receipt':'Payment receipt'}</small></span></div><span class="rcp-ck">${ic('check',22)}</span><b class="rcp-h">${isFr(o)?'Free access added':'Payment successful'}</b><em class="rcp-amt">${purP(o)}</em>
-    <div class="rcp-rows">${rows.map(r=>`<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}<div class="tot"><span>${isFr(o)?'Total':'Total paid'}</span><b>${purP(o)}</b></div></div>
-    <p class="rcp-f">Thank you for learning with ${site}.<br>${web?web+' · ':''}Computer generated receipt, no signature needed.</p><i class="rcp-tear"></i>
-    <span class="rcp-fg" aria-hidden="true"><svg viewBox="0 0 24 24">${P_HAND}</svg></span></div></div>
-    <button class="rcp-tip" data-a="rcFly">${ic('sdown',15)}<span>Swipe down to save</span></button>`}</section>
-   <div class="rcp-b"><button class="btn lg${gone?' got':''}" data-a="rcDl">${ic('dl',17)}Download receipt</button><button class="btn lg ghost" data-a="rcSh">${ic('share',17)}Share receipt</button></div>
+  return `${rcSect(o)}
+   <div class="rcp-b"><button class="btn lg${RCP.st==='saved'?' got':''}" data-a="rcDl">${ic('dl',17)}Download receipt</button><button class="btn lg ghost" data-a="rcSh">${ic('share',17)}Share receipt</button></div>
    <div class="card p rcp-help"><div><b>Need help?</b><small>Get in touch with us for support.</small></div><button class="btn sm" data-a="setHelp">Chat with us</button></div>`},
-  after:()=>rcpInit(),leave:()=>{rcClr();RCP.busy=0}}}
-function rcpInit(){rcClr();const R=$('.rcp'),P=R&&R.querySelector('.rcp-paper');if(!P||RCP.st==='gone')return;
-  if(RM){R.classList.add('rdy')}else{try{navigator.vibrate&&navigator.vibrate([10,40,10,40,10,40,10,40,10,40,10,40,10,40,16])}catch(e){}rcT(()=>{R.classList.add('rdy')},2900)}
-  let y0=null,dy=0;
-  P.addEventListener('pointerdown',e=>{if(!R.classList.contains('rdy')||RCP.busy)return;y0=e.clientY;dy=0;R.classList.add('drag','used');try{P.setPointerCapture(e.pointerId)}catch(x){}});
-  P.addEventListener('pointermove',e=>{if(y0===null)return;dy=Math.max(0,e.clientY-y0);RCP.cur=dy*.9;P.style.transform=`translateY(${RCP.cur}px) rotate(${Math.min(dy,160)*.02}deg)`});
-  const end=()=>{if(y0===null)return;y0=null;R.classList.remove('drag');if(dy>60)rcFly();else{P.style.transition='transform .45s cubic-bezier(.2,1.3,.4,1)';P.style.transform='';RCP.cur=0;rcT(()=>{P.style.transition=''},470)}};
-  P.addEventListener('pointerup',end);P.addEventListener('pointercancel',end)}
-function rcFly(){const R=$('.rcp'),P=R&&R.querySelector('.rcp-paper'),B=$('[data-a=rcDl]');if(!P||!B||RCP.busy||RCP.st==='gone')return;RCP.busy=1;rcClr();
-  R.classList.add('fly','used','rdy');R.classList.remove('drag');
-  const a=P.getBoundingClientRect(),b=B.getBoundingClientRect(),cur=RCP.cur||0,dx=(b.left+b.width/2)-(a.left+a.width/2),dy=(b.top+b.height/2)-(a.top+a.height/2);
-  try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}
-  if(RM){RCP.st='gone';RCP.busy=0;RCP.cur=0;redraw();return}
-  /* a little tug first (the paper tears off the machine), then it flies into the button and shrinks away */
-  P.style.transition='transform .16s ease-out';P.style.transform=`translateY(${cur+10}px) rotate(-3deg)`;
-  rcT(()=>{P.style.transition='transform .8s cubic-bezier(.6,0,.25,1),opacity .8s cubic-bezier(.6,0,1,1)';P.style.transform=`translate(${dx}px,${cur+dy}px) scale(.08) rotate(-12deg)`;P.style.opacity='0'},170);
-  rcT(()=>{RCP.st='gone';RCP.busy=0;RCP.cur=0;redraw();try{navigator.vibrate&&navigator.vibrate([14,30,14])}catch(e){}},1020)}
-A.rcFly=()=>{const R=$('.rcp');if(R&&!R.classList.contains('rdy'))return;rcFly()};
-A.rcAgain=()=>{RCP.st='print';RCP.busy=0;RCP.cur=0;redraw()};
+  after:()=>rcpInit(),leave:()=>{rcClr();RCP.busy=0;buzz(0)}}}
+const rcR=()=>$('.rcp'),rcP=()=>{const R=rcR();return R&&R.querySelector('.rcp-paper')},rcB=()=>$('[data-a=rcDl]');
+function rcSet(st,tip){const R=rcR();if(!R)return;RCP.st=st;R.dataset.st=st;const l=R.querySelector('.pm-txt');if(l)l.textContent={print:'PRINTING',ready:'TEAR HERE',torn:'DROP IT',saved:'SAVED ✓'}[st]||'';
+  const tp=R.querySelector('.rcp-tip');if(tp)tp.textContent=tip||''}
+/* printing: the slip rises from the slot at one steady speed; one phone tick for each line as it comes out */
+function rcpInit(){rcClr();const R=rcR(),P=rcP();if(!R)return;if(RCP.st==='saved'){rcSet('saved');return}
+  rcSet('print');if(!P)return;
+  const H=P.offsetHeight||460,T=Math.max(2200,Math.min(3600,H*6)),D=RM?0:380;
+  const ready=()=>{RCP.anim=null;P.style.transform='';rcSet('ready','Pull the receipt sideways to tear it off');buzz([30,60,20]);rcDrag(R,P);rcFit()};
+  if(RM||!P.animate){ready();return}
+  P.style.transform='translateY(101%)';
+  rcT(()=>{const lines=[...P.querySelectorAll('.sl-hd,.sl-ok,.sl-amt,.sl-r,.sl-it,.sl-tot,.sl-w,.sl-bc,.sl-ft')].map(el=>Math.round(el.offsetTop/H*T)).sort((a,b)=>a-b);
+    const pat=[0];let at=0;lines.forEach(t=>{if(pat.length>1&&t-at<70)return;pat.push(Math.max(0,t-at),18);at=t+18});if(pat.length>1)buzz(pat);
+    P.style.transform='';RCP.anim=P.animate([{transform:'translateY(101%)'},{transform:'translateY(0)'}],{duration:T,easing:'linear',fill:'backwards'});
+    RCP.anim.onfinish=ready},D)}
+/* keep the Download button on screen once the slip is out, so the slip can be dropped on it */
+function rcFit(){const B=rcB(),S=$('#scrB');if(!B||!S)return;const b=B.getBoundingClientRect(),lim=innerHeight-14;if(b.bottom>lim)S.scrollBy({top:b.bottom-lim,behavior:RM?'auto':'smooth'})}
+/* pull: while attached the slip bends at the cutter; past ~75 px it tears and then follows the finger freely.
+   The pivot (transform-origin) moves to the finger without any jump: the offset is corrected so nothing moves on screen. */
+function rcDrag(R,P){const S=$('#scrB');let g=null,x=0,y=0,r=0,k=1,ox=P.offsetWidth/2,oy=P.offsetHeight;
+  const put=()=>{P.style.transformOrigin=`${ox.toFixed(1)}px ${oy.toFixed(1)}px`;P.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(2)}deg) scale(${k.toFixed(3)})`};
+  const pivot=(nx,ny)=>{const dx=ox-nx,dy=oy-ny,a=r*Math.PI/180,c=Math.cos(a),s=Math.sin(a);x+=dx-k*(c*dx-s*dy);y+=dy-k*(s*dx+c*dy);ox=nx;oy=ny;put()};
+  const local=(cx,cy)=>{const a=P.getBoundingClientRect();return [(cx-a.left)*P.offsetWidth/a.width,(cy-a.top)*P.offsetHeight/a.height]};
+  const hit=(cx,cy)=>{const B=rcB();if(!B)return false;const b=B.getBoundingClientRect();return cx>b.left-26&&cx<b.right+26&&cy>b.top-30&&cy<b.bottom+26};
+  const loop=()=>{if(!g)return;const h=hit(g.cx,g.cy);if(!h){if(g.cy>innerHeight-36)S.scrollTop+=6;else if(g.cy<84)S.scrollTop-=6}
+    const tx=g.x0+(g.cx-g.gx),ty=g.y0+(g.cy-g.gy)+(S.scrollTop-g.s0),px=x;x+=(tx-x)*.38;y+=(ty-y)*.38;
+    r+=((Math.max(-16,Math.min(16,(x-px)*1.5)))-r)*.16;k+=((h?.34:.62)-k)*.2;put();const B=rcB();if(B&&h!==B.classList.contains('hot')){B.classList.toggle('hot',h);if(h)buzz(14)}
+    RCP.raf=requestAnimationFrame(loop)};
+  const grab=e=>{const l=local(e.clientX,e.clientY);pivot(l[0],l[1]);g.x0=x;g.y0=y;g.gx=e.clientX;g.gy=e.clientY;g.s0=S.scrollTop;P.classList.add('lift');RCP.raf=requestAnimationFrame(loop)};
+  P.addEventListener('pointerdown',e=>{if(RCP.busy||(RCP.st!=='ready'&&RCP.st!=='torn'))return;R.classList.add('touched');P.style.transition='';
+    g={id:e.pointerId,gx:e.clientX,gy:e.clientY,cx:e.clientX,cy:e.clientY,x0:x,y0:y,s0:S.scrollTop};try{P.setPointerCapture(e.pointerId)}catch(z){}
+    if(RCP.st==='torn'){buzz(10);grab(e)}});
+  P.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;g.cx=e.clientX;g.cy=e.clientY;if(RCP.st!=='ready')return;
+    const dx=e.clientX-g.gx,dy=e.clientY-g.gy;r=Math.max(-11,Math.min(11,dx*.085));y=Math.max(-10,Math.min(4,dy*.12));x=0;put();
+    if(Math.hypot(dx,dy)>76){rcTorn();grab(e)}});
+  const end=e=>{if(!g||(e&&e.pointerId!==g.id))return;const cx=g.cx,cy=g.cy;g=null;cancelAnimationFrame(RCP.raf);P.classList.remove('lift');const B=rcB();if(B)B.classList.remove('hot');
+    if(RCP.st==='ready'){P.style.transition='transform .45s cubic-bezier(.2,1.4,.4,1)';x=y=r=0;put();rcT(()=>{P.style.transition=''},460);return}
+    if(RCP.st==='torn'){if(hit(cx,cy)){rcSave();return}
+      pivot(P.offsetWidth/2,P.offsetHeight/2);void P.offsetWidth;P.style.transition='transform .55s cubic-bezier(.2,1.25,.35,1)';x=0;y=-14;r=-2.5;k=1;put();/* rests just above the cutter */buzz(8);rcT(()=>{P.style.transition=''},560);const B2=rcB();if(B2)B2.classList.add('beckon')}};
+  P.addEventListener('pointerup',end);P.addEventListener('pointercancel',end);
+  RCP.drag={tilt:d=>{r=d;put()},centre:()=>pivot(P.offsetWidth/2,P.offsetHeight/2),get:()=>({x,y,r,k})}}
+function rcTorn(){const P=rcP();if(!P)return;P.classList.add('torn');rcSet('torn','Now drop it on Download ↓');buzz([45,25,30])}
+/* into Download: the slip is sucked into the button, the button bounces, the paper window closes in place */
+function rcSave(){const R=rcR(),P=rcP(),B=rcB();if(!R||!P||!B||RCP.busy||RCP.st==='saved')return;RCP.busy=1;cancelAnimationFrame(RCP.raf);
+  if(RCP.anim){try{RCP.anim.finish()}catch(e){}}
+  const go=()=>{if(RCP.drag)RCP.drag.centre();const d=RCP.drag?RCP.drag.get():{x:0,y:0,r:0},a=P.getBoundingClientRect(),b=B.getBoundingClientRect(),dx=b.left+b.width/2-(a.left+a.width/2),dy=b.top+b.height/2-(a.top+a.height/2);
+    R.classList.add('fly');B.classList.remove('beckon','hot');
+    if(RM){rcDone();return}
+    void P.offsetWidth;P.style.transition='transform .52s cubic-bezier(.55,0,.85,.25),opacity .4s ease-in .14s';P.style.transform=`translate(${d.x+dx}px,${d.y+dy}px) rotate(${d.r+22}deg) scale(.06)`;P.style.opacity='0';
+    rcT(rcDone,520)};
+  if(RCP.st==='torn')go();else{/* not torn yet (Download tapped): a quick tear first */
+    P.style.transition='transform .14s ease-out';if(RCP.drag)RCP.drag.tilt(-5);rcT(()=>{rcTorn();P.style.transition='';go()},150)}}
+function rcDone(){const R=rcR(),B=rcB();buzz([20,70,35]);RCP.busy=0;if(!R)return;rcSet('saved');
+  if(B){B.classList.remove('got','beckon','hot');void B.offsetWidth;B.classList.add('got')}
+  const W=R.querySelector('.rcp-win');if(W){const h=W.offsetHeight;W.style.height=h+'px';void W.offsetHeight;W.classList.add('shut');W.style.height='0px';rcT(()=>{W.remove()},520)}
+  if(!R.querySelector('.rcp-done'))R.insertAdjacentHTML('beforeend',`<div class="rcp-done"><span class="rcp-nk">${ic('check',22)}</span><b>Receipt saved in Download</b><small>Tap “Download receipt” to keep it on your phone.</small><button class="lnk" data-a="rcAgain">Print it again</button></div>`)}
+A.rcFly=()=>rcSave();
+A.rcAgain=()=>{const o=curO(),R=rcR();if(!o||!R)return;rcClr();RCP.busy=0;RCP.st='print';R.outerHTML=rcSect(o);rcpInit()};
 /* the receipt as a picture, drawn on the phone: a proper invoice with the brand logo (config.js → INVOICE can add an address, GSTIN and email) */
 const rcWords=n=>{n=Math.floor(+n||0);if(!n)return 'Zero';const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
   const t=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:''),h=x=>x>99?a[Math.floor(x/100)]+' Hundred'+(x%100?' '+t(x%100):''):t(x);let r='';
@@ -1959,7 +2012,7 @@ async function rcDraw(o){const CF=window.CBT_CONFIG||{},IV=CF.INVOICE||{},site=C
   const W=800,M=44,F='-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',INK='#17181b',MUT='#6b6d73',LN='#d9d9d6',GOLD='#b08945';
   const tots=[['Subtotal',o.list>0?rupee(o.list):'Free']];if(o.off>0)tots.push(['Coupon'+(o.coupon?' ('+o.coupon+')':''),'- '+rupee(o.off)]);if(o.wallet>0)tots.push(['Wallet used','- '+rupee(o.wallet)]);
   const fl=[];if(IV.address)fl.push(String(IV.address));const gm=[];if(IV.gstin)gm.push('GSTIN: '+IV.gstin);if(IV.email)gm.push(IV.email);if(gm.length)fl.push(gm.join('   |   '));
-  const H=150+30+170+40+150+tots.length*44+130+240+fl.length*30+60,K=2,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const g=c.getContext('2d');g.scale(K,K);
+  const bh=Math.max(150,46+(4+(rcVia(o)?1:0))*34-16),H=150+30+bh+20+40+150+tots.length*44+130+240+fl.length*30+60,K=2,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const g=c.getContext('2d');g.scale(K,K);
   const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
   const T=(t,x,y,font,col,al)=>{g.font=font;g.fillStyle=col;g.textAlign=al||'left';g.fillText(t,x,y)};
   const fit=(t,max,font)=>{g.font=font;t=String(t);while(g.measureText(t).width>max&&t.length>3)t=t.slice(0,-2);return t};
@@ -1970,8 +2023,9 @@ async function rcDraw(o){const CF=window.CBT_CONFIG||{},IV=CF.INVOICE||{},site=C
   const tx=logo?M+98:M;T(site,tx,70,'700 32px '+F,'#fff');T(web||'',tx,102,'500 20px '+F,'rgba(255,255,255,.65)');
   T(isFr(o)?'ACCESS RECEIPT':'PAYMENT RECEIPT',W-M,66,'700 22px '+F,'#e6cf9a','right');T('No. '+o.code,W-M,100,'500 20px '+F,'rgba(255,255,255,.8)','right');
   /* billed to / receipt details */
-  let y=178;const bw=(W-2*M-20)/2,bh=150;
-  [[M,'BILLED TO',[[nm,'700 26px '+F,INK],[mob,'500 22px '+F,MUT],[em,'500 22px '+F,MUT]]],[M+bw+20,'RECEIPT DETAILS',[['Receipt no.   '+o.code,'600 22px '+F,INK],['Date   '+purD(o.at),'500 22px '+F,MUT],[isFr(o)?'Status   Free access':(isFr(o)?'Status   Free access':'Status   Paid'),'700 22px '+F,'#1f9d55']]]].forEach(bx=>{
+  let y=178;const bw=(W-2*M-20)/2,det=[['Receipt no.   '+o.code,'600 22px '+F,INK],['Date   '+purDT(o.at),'500 22px '+F,MUT]];
+  if(rcVia(o))det.push([(isFr(o)?'Access   ':'Paid via   ')+rcVia(o),'500 22px '+F,MUT]);det.push([isFr(o)?'Status   Free access':'Status   Paid','700 22px '+F,'#1f9d55']);
+  [[M,'BILLED TO',[[nm,'700 26px '+F,INK],[mob,'500 22px '+F,MUT],[em,'500 22px '+F,MUT]]],[M+bw+20,'RECEIPT DETAILS',det]].forEach(bx=>{
     g.strokeStyle=LN;g.lineWidth=1.5;rr(bx[0],y,bw,bh,12);g.stroke();T(bx[1],bx[0]+20,y+32,'700 16px '+F,GOLD);let yy=y+68;bx[2].forEach(l=>{if(l[0]){T(fit(l[0],bw-40,l[1]),bx[0]+20,yy,l[1],l[2]);yy+=34}})});
   y+=bh+36;
   /* the table */
@@ -1995,7 +2049,7 @@ async function rcDraw(o){const CF=window.CBT_CONFIG||{},IV=CF.INVOICE||{},site=C
   T([web,sup].filter(Boolean).join('   |   '),W/2,fy+32,'500 17px '+F,MUT,'center');
   return new Promise(res=>c.toBlob(b=>res(b),'image/png'))}
 const rcName=o=>'receipt-'+String(o.code||'order').replace(/[^\w-]/g,'')+'.png';
-A.rcDl=async el=>{const o=curO();if(!o||el.disabled)return;el.disabled=true;if(RCP.st!=='gone'&&$('.rcp.rdy'))rcFly();try{const b=await rcDraw(o);if(!b)throw 0;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=rcName(o);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast3('Receipt downloaded')}catch(e){toast3('Could not make the receipt. Please try again.')}el.disabled=false};
+A.rcDl=async el=>{const o=curO();if(!o||el.disabled)return;el.disabled=true;if(RCP.st!=='saved'&&RCP.st!=='print')rcSave();try{const b=await rcDraw(o);if(!b)throw 0;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=rcName(o);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast3('Receipt downloaded')}catch(e){toast3('Could not make the receipt. Please try again.')}el.disabled=false};
 A.rcSh=async el=>{const o=curO();if(!o||el.disabled)return;el.disabled=true;try{const b=await rcDraw(o);if(!b)throw 0;const f=new File([b],rcName(o),{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Payment receipt'})}else A.rcDl({disabled:false})}catch(e){if(!e||e.name!=='AbortError')toast3('Could not share the receipt')}el.disabled=false};
 
