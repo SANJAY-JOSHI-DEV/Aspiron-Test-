@@ -252,19 +252,19 @@ section.hero{min-height:420px;display:grid;align-items:end}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 /* home: the hero runs edge to edge and up to the top, with the name, plan, search and filter on it */
 .hx{position:relative;color:var(--heroTx);overflow:hidden;border-radius:0 0 28px 28px;background:radial-gradient(120% 80% at 100% 0%,var(--glow) 0%,transparent 55%),linear-gradient(160deg,var(--hero1) 0%,var(--hero2) 100%);box-shadow:0 18px 40px -24px rgba(0,0,0,.55)}
-.hx-in{max-width:1080px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-areas:"top" "cv" "tx" "sr";gap:12px}
-.hx-top{grid-area:top;display:flex;align-items:center;gap:10px;min-height:44px}
+.hx-in{max-width:1080px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 18px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:42% 1fr;grid-template-areas:"top top" "cv tx" "sr sr";column-gap:12px;row-gap:12px;align-items:center}
+.hx-top{grid-area:top;display:flex;align-items:center;gap:10px;min-height:42px}
 .hx-bk{width:34px;height:34px;flex:0 0 34px;border-radius:11px;display:grid;place-items:center;color:var(--heroTx);background:rgba(255,255,255,.1)}
-.hx .brand b{font-size:18px}.hx .brand b em{color:var(--acc1)}.hx .brand small{color:var(--heroMut)}
+.hx .brand b{font-size:17px;font-weight:600;letter-spacing:-.02em}.hx .brand b em{color:var(--acc1)}
 .hx .plc{background:rgba(255,255,255,.1);color:var(--heroTx)}.hx .plc.u{background:rgba(255,255,255,.1);color:var(--acc1)}
-.hx-cv{grid-area:cv;position:relative;height:230px;margin:0 -16px}.hx-cv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
-.hx-tx{grid-area:tx}.hx-tx h2{font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1.15}.hx-tx p{margin-top:4px;color:var(--heroMut);font-size:13.5px}
+.hx-cv{grid-area:cv;position:relative;height:150px}.hx-cv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.hx-tx{grid-area:tx}.hx-tx h2{font-size:22px;font-weight:600;letter-spacing:-.025em;line-height:1.2}.hx-tx p{margin-top:6px;color:var(--heroMut);font-size:13px;line-height:1.45}
 .hx-sr{grid-area:sr;display:flex;gap:8px}
-.hsb{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:15px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:var(--heroMut)}
-.hsb input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:var(--heroTx);font:inherit;font-size:15px}.hsb input::placeholder{color:var(--heroMut)}
-.hfl{position:relative;width:48px;height:48px;flex:0 0 48px;border-radius:15px;display:grid;place-items:center;color:var(--hero2);background:var(--heroTx);transition:transform .3s var(--spring)}.hfl:active{transform:scale(.93)}
-.hfl.on::after{content:'';position:absolute;right:8px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--acc2);box-shadow:0 0 0 2px var(--heroTx)}
-@media(min-width:820px){.hx-in{grid-template-columns:1fr 1fr;grid-template-areas:"top top" "tx cv" "sr cv";column-gap:32px;padding-bottom:28px}.hx-cv{height:300px;margin:0}.hx-tx{align-self:end}.hx-tx h2{font-size:38px}.hx-sr{align-self:start}}
+.hsb{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-radius:14px;background:#fff;color:#6b6d73;box-shadow:0 6px 18px -10px rgba(0,0,0,.5)}
+.hsb input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:#17181b;font:inherit;font-size:15px}.hsb input::placeholder{color:#7a7c82}
+.hfl{position:relative;width:46px;height:46px;flex:0 0 46px;border-radius:14px;display:grid;place-items:center;color:var(--heroTx);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);transition:transform .3s var(--spring)}.hfl:active{transform:scale(.93)}
+.hfl.on::after{content:'';position:absolute;right:9px;top:9px;width:7px;height:7px;border-radius:50%;background:var(--acc1)}
+@media(min-width:820px){.hx-in{grid-template-columns:300px 1fr;grid-template-areas:"top top" "cv tx" "cv sr";column-gap:32px;row-gap:14px;padding-bottom:22px}.hx-cv{height:190px}.hx-tx{align-self:end}.hx-tx h2{font-size:30px}.hx-sr{align-self:start;max-width:560px}}
 .wrap.hw{padding-top:20px}
 .fsum{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);text-align:left}.fsum>span:nth-child(2){flex:1;min-width:0}.fsum small{display:block;font-size:12px;color:var(--mut)}.fsum b{display:block;font-size:15px;font-weight:600}
 .lnk{font-size:13.5px;font-weight:600;color:var(--acc)}
@@ -351,21 +351,18 @@ function vHome(pg){const rec=recent.filter(i=>TP[i]).slice(0,8),on=ftOk(),cn=cls
   const subCard=x=>{let ch=0,ids=new Set();cn.forEach(c=>chapters(c,x).forEach(y=>{ch++;y[1].forEach(i=>ids.add(i))}));if(!ch)return '';
     return `<button class="sbc card" data-a="sub" data-s="${x}"><span class="ti g">${sic(x,21)}</span><span><b>${SUBJ[x][0]}</b><small>${ch} chapters · ${ids.size} models</small></span>${ic('right',18)}</button>`};
   pg.innerHTML=`<section class="hx"><div class="hx-in">
-   <div class="hx-top"><button class="hx-bk" data-a="close" aria-label="Back to the app">${ic('back',19)}</button><div class="brand"><div><b>Aspiron <em>3D Lab</em></b><small>Class 9–12 · NEET · JEE · CBSE</small></div></div>${planChip()}</div>
+   <div class="hx-top"><button class="hx-bk" data-a="close" aria-label="Back to the app">${ic('back',19)}</button><div class="brand"><b>Aspiron <em>3D Lab</em></b></div>${planChip()}</div>
    <div class="hx-cv"><canvas id="hcv" aria-hidden="true"></canvas></div>
-   <div class="hx-tx"><h2>See every chapter in <span class="grad">3D</span></h2><p>${ALLIDS.length} models to turn and zoom: molecules, cells, fields and waves.</p></div>
+   <div class="hx-tx"><h2>Every chapter in <span class="grad">3D</span></h2><p>Turn, zoom and explore ${ALLIDS.length} models.</p></div>
    <div class="hx-sr"><label class="hsb">${ic('search',19)}<input id="q" type="search" autocomplete="off" placeholder="Search DNA, solenoid, sp³…" value="${esc(Q)}" aria-label="Search all 3D models"></label><button class="hfl${on?' on':''}" data-a="flt" aria-label="Filter by exam and class">${ic('filter',20)}</button></div>
   </div></section>
   <div class="wrap hw"><div id="sres"></div>
-  ${on?`<button class="fsum card" data-a="flt"><span class="ti g">${ic('target',19)}</span><span><small>Showing models for</small><b>${esc(ftTxt())}</b></span><span class="lnk">Change</span></button>`
-     :`<button class="fsum card" data-a="flt"><span class="ti g">${ic('target',19)}</span><span><small>Set your exam and class</small><b>See the subjects for you</b></span><span class="lnk">Set</span></button>`}
+  ${on?'':`<button class="fsum card" data-a="flt"><span class="ti g">${ic('target',19)}</span><span><small>Set your exam and class</small><b>See the subjects for you</b></span><span class="lnk">Set</span></button>`}
   ${ultra()?'':`<div class="ub glass"><span class="ci">${ic('crown',20)}</span><div><b>You are in preview</b><small>The first model of every chapter is free. Ultra opens all ${ALLIDS.length} models.</small></div><button class="btn g" data-a="up">Get Ultra</button></div>`}
-  ${on?`<div class="sh"><h3>Subjects</h3><span>${esc(FT.c)}</span></div><div class="sbg">${subs.map(subCard).join('')}</div>`:''}
-  <div class="sh"><h3>${on?'All classes':'Choose your class'}</h3><span>${ALLIDS.length} models</span></div>
-  <div class="cls">${CLASSES.map(c=>{const k=countC(c);return `<button class="ct glass${cn.includes(c)?' me':''}" data-a="cls" data-c="${c}"><span class="n"><small>Class${cn.includes(c)?' · yours':''}</small>${c}</span><span class="m"><b>${k.ch} chapters · ${k.m} models</b><span>${Object.keys(CAT[c]).map(s=>`<i title="${SUBJ[s][0]}">${sic(s,13)}</i>`).join('')}</span></span></button>`}).join('')}</div>
+  ${on?`<div class="sh"><h3>Subjects</h3><span>${esc(ftTxt())}</span></div><div class="sbg">${subs.map(subCard).join('')}</div>`:''}
   ${rec.length?`<div class="sh"><h3>Continue exploring</h3><span>Recently opened</span></div><div class="hs">${rec.map(id=>`<button class="rc glass" data-a="tp" data-id="${id}"><canvas data-th="${id}"></canvas><div><b>${esc(TP[id][0])}</b><small>${esc(TP[id][1])}</small></div></button>`).join('')}</div>`:''}
   </div>`;
-  const wide=innerWidth>=820;hero=new Stage($('#hcv'),{spin:.28});hero.set('dna');hero.cam.zoom=wide?.95:1.05;hero.kick();
+  hero=new Stage($('#hcv'),{spin:.28});hero.set('dna');hero.cam.zoom=1.08;hero.kick();
   thumbs(pg);const q=$('#q');q.addEventListener('input',()=>{Q=q.value;drawSearch()});drawSearch()}
 /* one subject of the student's class: every chapter folder (a dropper sees Class 11 and Class 12) */
 function vSub(pg,st){const cn=clsNums(FT.c).length?clsNums(FT.c):[11,12],subs=subjFor(FT.e).filter(x=>cn.some(c=>chapters(c,x).length));if(!subs.includes(st.s))st.s=subs[0]||st.s;
