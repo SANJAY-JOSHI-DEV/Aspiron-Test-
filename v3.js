@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=142;
+const V3VER=143;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -347,7 +347,7 @@ function back(){if(!STK.length)return;history.back()}
 /* close every page first, wait for the browser history to settle, then run cb (so a hash change is never undone) */
 let afterUnwind=null;
 function unwind(cb){if(popIgnore){settled(()=>unwind(cb));return}if(!STK.length){cb();return}const n=STK.length;while(STK.length)pop();afterUnwind=cb;try{history.go(-n)}catch(e){const f=afterUnwind;afterUnwind=null;f()}}
-addEventListener('popstate',()=>{if(popIgnore){if(!--popIgnore)flushSettle();return}if(STY){stClose(false,true);return}if(layer){closeLayer(true);return}if(afterUnwind){const f=afterUnwind;afterUnwind=null;setTimeout(f,0);return}if(STK.length)pop()});
+addEventListener('popstate',()=>{if(document.getElementById('aspiron-3d-lab'))return;if(popIgnore){if(!--popIgnore)flushSettle();return}if(STY){stClose(false,true);return}if(layer){closeLayer(true);return}if(afterUnwind){const f=afterUnwind;afterUnwind=null;setTimeout(f,0);return}if(STK.length)pop()});
 function redraw(){const b=$('#scrB'),y=b.scrollTop;drawScr('');b.scrollTop=y}
 
 /* ---------- actions: one delegated handler ---------- */
@@ -1199,7 +1199,7 @@ A.spReceipt=el=>{closeLayer();A.purOpen(el)};
 /* ---- Ultra Learning: what the Pro and Ultra plans add (the compare list the admin keeps in Admin → Plans). Pick Pro or Ultra,
    every feature is its own card and opens the feature; a feature the student's plan does not have shows the plan sheet,
    a trial (demo) feature opens for a try. ---- */
-const ULO=[[/question bank|question practice/i,()=>openQB()],[/pyq/i,()=>openPyq()],[/generator/i,()=>openGen()],[/mistake/i,()=>openMistakes()],[/tracker/i,()=>openTracker()],[/notes/i,()=>openNotes()],[/doubt/i,()=>openDoubts()],[/3d|periodic/i,()=>push(ptView())],[/test series/i,()=>A.mySeries()]];
+const ULO=[[/question bank|question practice/i,()=>openQB()],[/pyq/i,()=>openPyq()],[/generator/i,()=>openGen()],[/mistake/i,()=>openMistakes()],[/tracker/i,()=>openTracker()],[/notes/i,()=>openNotes()],[/doubt/i,()=>openDoubts()],[/3d/i,()=>openLab()],[/periodic/i,()=>push(ptView())],[/test series/i,()=>A.mySeries()]];
 const ulFn=l=>(ULO.find(x=>x[0].test(l))||[])[1]||null;
 const plV=(x,k)=>String((x||{})[k]||'').trim().toLowerCase();
 A.ulPick=el=>{TQ.ul=el.dataset.v;const b=$('#scrB'),y=b.scrollTop;redraw();b.scrollTop=y};
@@ -1257,15 +1257,15 @@ function focusView(){return {t:'Focus timer',s:'Study without breaks, then rest'
 const TOOLS={
  study:[['focus','timer','Focus timer','Timed study sessions'],['planner','cal','Study tracker','Your weekly plan and tasks'],['cd','target','Exam countdown','Days to your exam']],
  exam:[['marks','calc','Marks calculator','+4 / −1 scoring'],['rank','medal','NEET rank estimator','Marks to an expected rank'],['pct','percent','JEE percentile to rank','Estimate your JEE Main rank']],
- sci:[['ptable','atom','Periodic table','Full chapter, trends, 3D'],['sci','sigma','Scientific calculator','sin, log, powers'],['conv','ruler','Unit converter','SI and common units'],['const','list','Physical constants','Values for numericals']]};
-function toolTile(t){const v={planner:`<b>${weekItems(TI()).length}</b>tests today`,cd:`<b>${cdDays()}</b>${typeof cdDays()==='number'?'days left':'your exam date'}`,marks:`<b>${MK.c*4-MK.w}</b>last score`,rank:'Sample curve',pct:'Simple formula',ptable:'118 elements',sci:'Degrees or radians',conv:'6 categories',const:'16 constants'}[t[0]]||'';
+ sci:[['lab3d','layers','3D Lab','Models for every chapter'],['ptable','atom','Periodic table','Full chapter, trends, 3D'],['sci','sigma','Scientific calculator','sin, log, powers'],['conv','ruler','Unit converter','SI and common units'],['const','list','Physical constants','Values for numericals']]};
+function toolTile(t){const v={planner:`<b>${weekItems(TI()).length}</b>tests today`,cd:`<b>${cdDays()}</b>${typeof cdDays()==='number'?'days left':'your exam date'}`,marks:`<b>${MK.c*4-MK.w}</b>last score`,rank:'Sample curve',pct:'Simple formula',ptable:'118 elements',lab3d:'88 models',sci:'Degrees or radians',conv:'6 categories',const:'16 constants'}[t[0]]||'';
   return `<button class="card tl" data-a="tool" data-k="${t[0]}"><span class="ti g">${ic(t[1],21)}</span><span><b>${t[2]}</b><small>${t[3]}</small></span><span class="v">${v}</span></button>`}
 VIEW.tools=()=>`<div class="pt"><div><h1>Tools</h1><p>Helpers for study, exams and numericals</p></div></div>
   <button class="hero ftile tap" data-a="tool" data-k="focus"><span class="mini"><svg viewBox="0 0 62 62"><circle class="tr" cx="31" cy="31" r="28"/><circle class="pg" id="ftMini" cx="31" cy="31" r="28" stroke-dasharray="${FM.toFixed(1)}"/></svg><span data-ft="t"></span></span>
    <span><b>Focus timer</b><small class="mut">Today: <span data-ft="done"></span> done, <span data-ft="min"></span> min focused</small></span><span class="btn sm onhero">${ic('play',14)}Open</span></button>
   ${[['study','Study'],['exam','Exam'],['sci','Science']].map(([k,h])=>`<section class="sec"><div class="sh"><h2>${h}</h2><span class="aside">${TOOLS[k].length} tools</span></div><div class="tg">${TOOLS[k].filter(t=>t[0]!=='focus').map(toolTile).join('')}</div></section>`).join('')}`;
 AFTER.tools=ftPaint;
-A.tool=el=>{const k=el.dataset.k;({focus:()=>push(focusView()),planner:A.oldTracker,cd:A.cdEdit,marks:()=>push(marksView()),rank:()=>push(rankView()),pct:()=>push(pctView()),ptable:()=>push(ptView()),sci:()=>push(sciView()),conv:()=>push(convView()),const:()=>push(constView())}[k])()};
+A.tool=el=>{const k=el.dataset.k;({focus:()=>push(focusView()),planner:A.oldTracker,cd:A.cdEdit,marks:()=>push(marksView()),rank:()=>push(rankView()),pct:()=>push(pctView()),ptable:()=>push(ptView()),lab3d:()=>openLab(),sci:()=>push(sciView()),conv:()=>push(convView()),const:()=>push(constView())}[k])()};
 
 /* marks calculator */
 const MKP={NEET:{n:180,r:4,w:1},'JEE Main':{n:75,r:4,w:1},Custom:{n:100,r:4,w:1}};
@@ -1309,6 +1309,14 @@ function ptView(){if(window.__ptView)return window.__ptView(PTAPI);
     ()=>{const i=STK.indexOf(v);if(i<0)return;v.s='';v.html=()=>`<div class="card empty"><span class="ti">${ic('wifiOff',26)}</span><b>Could not load the periodic table</b><p>Check your internet connection and try again.</p><button class="btn" data-a="ptRetry">Try again</button></div>`;if(i===STK.length-1)redraw()});
   return v}
 A.ptRetry=()=>{if(!STK.length)return;STK[STK.length-1]=ptView();redraw()};
+
+/* 3D Lab: a separate full-screen app in its own files (lab3d-models.js, lab3d.js), fetched the first time it is opened.
+   It keeps its own pages and Back button. Everyone can open it; the plan decides what is unlocked inside (Ultra = all). */
+const L3V=1;let l3Load=null;
+function l3Files(){return l3Load||(l3Load=['lab3d-models.js','lab3d.js'].reduce((p,f)=>p.then(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=f+'?v='+L3V;s.onload=ok;s.onerror=()=>{s.parentNode&&s.parentNode.removeChild(s);no()};document.head.appendChild(s)})),Promise.resolve()).then(()=>{if(!window.__lab3d)throw 0}).catch(e=>{l3Load=null;throw e}))}
+function openLab(){closeLayer();settled(()=>{if(!window.__lab3d)toast3('Opening 3D Lab…');
+  Promise.resolve().then(()=>planMine()).catch(()=>{}).then(()=>l3Files()).then(()=>window.__lab3d.open({plan:myPlan(),upgrade:()=>A.lbrUp({dataset:{k:'ultra'}})}),()=>toast3('Could not open 3D Lab. Check your internet connection and try again.'))})}
+A.lab3d=()=>{hap(6);openLab()};
 
 /* scientific calculator */
 const CAL={ex:'',res:'0',deg:true};
@@ -1364,7 +1372,7 @@ const LMOD=[
  {k:'dbt',h:'#/doubts',ic:'doubt',t:'My doubts',d:'Your doubts on test questions and the answers.',grp:'revise'},
  {k:'notes',h:'#/notes',ic:'file',t:'Notes & PDFs',d:'Notes and PDFs added to your test series.',grp:'material',n:pdfCount},
  {k:'trk',h:'#/trk',ic:'cal',t:'Study tracker',d:'Your weekly plan, tasks and study hours.',grp:'material'}];
-const LULTRA=[['target','Question practice','Topic-wise sets by level'],['cards','Flash cards','Quick revision with flip cards'],['atom','3D models','Molecules, cells and the periodic table in 3D']];
+const LULTRA=[['target','Question practice','Topic-wise sets by level'],['cards','Flash cards','Quick revision with flip cards'],['atom','3D models','Molecules, cells, fields and waves in 3D','lab3d']];
 const LSOON=[['book','Books and NCERT reader','Read NCERT and reference books inside the app'],['pen','Handwritten notes and DPPs','Chapter-wise notes and daily practice problems'],['dl','Download manager','Save permitted material for offline reading']];
 /* v91: the student's plan and what is left of each feature. The server decides (supabase_v91_plan_access.sql);
    while the owner keeps the locks off, everything stays open and the Library only shows the plan of each feature. */
@@ -1394,12 +1402,12 @@ function libHome(){const P=LMOD.filter(m=>m.grp==='practice'),R=LMOD.filter(m=>m
     return `<article class="${i?'card':'hero'} pm"><div class="pm-h"><span class="ti${i?' g':''}" ${i?'':'style="background:rgba(255,255,255,.1);color:var(--heroTx)"'}>${ic(m.ic,22)}</span><div><b>${m.t}${lbrTag(f)}</b><small>${m.d}</small></div></div>${f?lbrMeter(a):`<div class="inc">${m.tags.map(t=>`<span>${t}</span>`).join('')}</div>`}
     ${lk?`<button class="btn gold blk" data-a="lbrUp" data-k="${esc3(f.need||f.min||'pro')}">${ic('crown',16)}Upgrade to ${esc3(plName(f.need||f.min||'pro'))}</button>`:`<button class="btn ${i?'ghost':'onhero'} blk" data-a="lmod" data-h="${m.h}">${m.cta}</button>`}</article>`}).join('')}</div></section>
   <section class="sec"><div class="sh"><h2>Revise and track</h2></div><div class="card rows">${R.map(m=>{const n=m.n?m.n():null;return `<button class="row" data-a="lmod" data-h="${m.h}"><span class="ti g">${ic(m.ic,20)}</span><span><b>${m.t}</b><small>${m.d}</small></span>${n?`<span class="badge n">${n}</span>`:ic('right',18)}</button>`}).join('')}</div></section>
-  <section class="sec"><div class="sh"><h2>With Ultra</h2><span class="aside">Coming soon</span></div><div class="lgrid">${LULTRA.map(s=>`<div class="card lt lbr-u"><span class="ti">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Soon</span></span></div>`).join('')}</div></section>
+  <section class="sec"><div class="sh"><h2>With Ultra</h2><span class="aside">3D Lab is open</span></div><div class="lgrid">${LULTRA.map(s=>s[3]?`<button class="card lt lbr-u tap" data-a="${s[3]}"><span class="ti g">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Open</span></span></button>`:`<div class="card lt lbr-u"><span class="ti">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Soon</span></span></div>`).join('')}</div></section>
   <section class="sec"><div class="sh"><h2>Coming soon</h2><span class="aside">Being built</span></div><div class="card rows">${LSOON.map(s=>`<div class="row"><span class="ti">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="badge pro">Soon</span></div>`).join('')}</div></section>`}
 function libResults(){const w=LQ.q.toLowerCase().trim(),SO=LULTRA.concat(LSOON);const M=LMOD.filter(m=>(m.t+' '+m.d).toLowerCase().includes(w)),S2=SO.filter(s=>(s[1]+' '+s[2]).toLowerCase().includes(w));
   return `<section class="sec"><div class="sh"><h2>${M.length+S2.length} ${M.length+S2.length===1?'result':'results'}</h2><button class="lnk" data-a="lqClear">Clear</button></div>
   ${M.length?`<div class="card rows">${M.map(m=>`<button class="row" data-a="lmod" data-h="${m.h}"><span class="ti g">${ic(m.ic,20)}</span><span><b>${m.t}${lbrTag(plFeat(m.f))}</b><small>${m.d}</small></span>${ic('right',18)}</button>`).join('')}</div>`:''}
-  ${S2.length?`<div class="card rows">${S2.map(s=>`<div class="row"><span class="ti">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>Coming soon</small></span><span></span></div>`).join('')}</div>`:''}
+  ${S2.length?`<div class="card rows">${S2.map(s=>s[3]?`<button class="row" data-a="${s[3]}"><span class="ti g">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>${s[2]}</small></span>${ic('right',18)}</button>`:`<div class="row"><span class="ti">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>Coming soon</small></span><span></span></div>`).join('')}</div>`:''}
   ${M.length+S2.length?'':`<div class="card empty"><span class="ti">${ic('search',22)}</span><b>Nothing found</b><p>Try “questions”, “PYQ”, “notes” or “mistakes”.</p></div>`}</section>`}
 VIEW.lib=()=>`<div class="pt"><div><h1>Library</h1><p>Practice, revision and study material</p></div></div>
   <div class="search"><label class="sbox">${ic('search',19)}<input id="lq" type="search" autocomplete="off" placeholder="Search practice, notes or questions" value="${esc3(LQ.q)}" aria-label="Search the library"><button class="clr" data-a="lqClear" aria-label="Clear search"${LQ.q?'':' hidden'}>${ic('x',17)}</button></label></div>
