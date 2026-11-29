@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=145;
+const V3VER=146;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1313,13 +1313,18 @@ A.ptRetry=()=>{if(!STK.length)return;STK[STK.length-1]=ptView();redraw()};
 
 /* 3D Lab: a separate full-screen app in its own files (lab3d-models.js, lab3d.js), fetched the first time it is opened.
    It keeps its own pages and Back button. Everyone can open it; the plan decides what is unlocked inside (Ultra = all). */
-const L3V=2;let l3Load=null;
+const L3V=3;let l3Load=null;
 function l3Files(){return l3Load||(l3Load=['lab3d-models.js','lab3d.js'].reduce((p,f)=>p.then(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=f+'?v='+L3V;s.onload=ok;s.onerror=()=>{s.parentNode&&s.parentNode.removeChild(s);no()};document.head.appendChild(s)})),Promise.resolve()).then(()=>{if(!window.__lab3d)throw 0}).catch(e=>{l3Load=null;throw e}))}
 function openLab(){closeLayer();settled(()=>{if(!window.__lab3d)toast3('Opening 3D Lab…');
-  Promise.resolve().then(()=>planMine()).catch(()=>{}).then(()=>l3Files()).then(()=>window.__lab3d.open({plan:myPlan(),theme:l3Theme(),upgrade:()=>A.lbrUp({dataset:{k:'ultra'}})}),()=>toast3('Could not open 3D Lab. Check your internet connection and try again.'))})}
+  Promise.resolve().then(()=>planMine()).catch(()=>{}).then(()=>l3Files()).then(()=>window.__lab3d.open({plan:myPlan(),theme:l3Theme(),cat:myCat(),goals:GOALS.map(g=>({k:g.k,t:g.t,cls:g.cls.slice()})),saveCat:l3SaveCat,onClose:l3Closed,upgrade:()=>A.lbrUp({dataset:{k:'ultra'}})}),()=>toast3('Could not open 3D Lab. Check your internet connection and try again.'))})}
 A.lab3d=()=>{hap(6);openLab()};
 /* the Lab follows the app's theme: the same colour tokens and font as the app itself */
 const L3VARS=Object.values(TK).concat(['--heroTx','--heroMut','--heroLine','--r','--f','--ease','--out','--spring']);
+/* the Lab's filter is the student's goal: a change there is saved like the goal picker does, and the app redraws once the Lab closes */
+let l3Dirty=false;
+function l3SaveCat(e,c){const g=goalOf(e);if(!g||!g.cls.includes(c))return false;try{pfSave(Object.assign({},stuProf(),{cls:c,exam:g.k}));if(typeof pfHdr==='function')pfHdr()}catch(x){return false}
+  if(typeof PFD!=='undefined'&&PFD){PFD.cls=c;PFD.exam=g.k}TQ.all=false;l3Dirty=true;return true}
+function l3Closed(){if(!l3Dirty)return;l3Dirty=false;try{if(STK.length)STALE3=true;else{if(S.tab==='test')drawT();softRender()}}catch(x){}}
 function l3Theme(){try{const cs=getComputedStyle($('#app3')),o={};L3VARS.forEach(k=>{const v=cs.getPropertyValue(k).trim();if(v)o[k]=v});return {vars:o,mode:host.dataset.mode||'light'}}catch(e){return null}}
 
 /* scientific calculator */
