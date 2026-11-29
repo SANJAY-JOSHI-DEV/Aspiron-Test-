@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=133;
+const V3VER=134;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1053,7 +1053,7 @@ const upgradesOf=sid=>(MT(sid).u||[]).map(u=>{const it=(STORE||[]).find(x=>x.id=
 function myCount(){const L=mine(),live=L.filter(s=>!expired(s));return {paid:live.filter(s=>!s.is_free).length,free:live.filter(s=>s.is_free).length,exp:L.length-live.length,all:L.length,live:L.some(s=>seriesStats(s).live)}}
 function myCard(s){const k=seriesStats(s),it=itemOfSeries(s.id),up=upgradesOf(s.id).length,ex=expired(s);
   return `<article class="card bc${ex?' dim':''}"><div class="bc-h"><h3>${esc3(s.title)}</h3>${it?`<button class="bc-sh" data-a="shareSeries" data-id="${esc3(s.id)}" aria-label="Share ${esc3(s.title)}">${ic('share',18)}</button>`:''}</div>
-   <button class="bc-cv" data-a="openSD" data-id="${esc3(s.id)}" aria-label="Open ${esc3(s.title)}">${coverOf(it||{title:s.title},s.is_free?'Free series':'Premium series')}${k.live?'<span class="bc-bd live"><i></i>Live</span>':`<span class="bc-bd">${s.is_free?'Free':'Premium'}</span>`}</button>
+   <button class="bc-cv" data-a="openSD" data-id="${esc3(s.id)}" aria-label="Open ${esc3(s.title)}">${coverOf(it||{title:s.title},s.is_free?'Free series':'Premium series')}<span class="bc-bd">${it&&LANGS.has(it.id)?'Hindi + English':'English'}</span></button>
    ${validity(s.id)||`<p class="vd">${ic('tests',16)}<span><b>${k.done}</b> of <b>${k.n}</b> tests attempted</span></p>`}
    <div class="bc-ft"><button class="btn ghost" data-a="openSD" data-id="${esc3(s.id)}" data-t="d">${up&&!ex?ic('crown',16)+'Upgrade':'Details'}</button><button class="btn" data-a="openSD" data-id="${esc3(s.id)}">Open Test Series</button></div></article>`}
 /* Share button on a My Test Series card: the system share sheet (WhatsApp, Telegram...), or copy the message. Opens the series in the store. */
