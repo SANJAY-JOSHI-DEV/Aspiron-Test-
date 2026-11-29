@@ -79,10 +79,11 @@ const PIX = 'https://example.com/a.png';
     ok(await click(p, '.bc [data-a=openSD]'), 'series 1 Open Test Series is on the card'); await wait(1500);
     // top bar
     const bar = await S(p, 'const r=root.querySelector("#scrR");return r?r.innerHTML:""');
-    ok(/spxp/.test(bar) && /data-a="annOpen"/.test(bar) && /data-a="spMore"/.test(bar), 'topbar 1 SP points, the bell and the three dots are in the top bar');
-    ok(await S(p, 'const b=root.querySelector("#scrR .spxp");return !!b&&b.querySelector("svg")&&/^\\d/.test(b.innerText.trim())'), 'topbar 2 SP points show the crystal and a number only');
+    ok(!/spxp/.test(bar) && /data-a="annOpen"/.test(bar) && /data-a="spMore"/.test(bar), 'topbar 1 only the bell and the three dots are in the top bar (no points chip)');
+    ok(await S(p, 'const b=root.querySelector("#scrR [data-a=spMore]");const s=getComputedStyle(b);return s.backgroundColor==="rgba(0, 0, 0, 0)"&&parseFloat(s.borderTopWidth)===0'), 'topbar 2 the bell and the three dots have no box behind them');
     const tabs = await S(p, 'return [...root.querySelectorAll(".utabs button")].map(b=>b.innerText.trim())');
-    ok(JSON.stringify(tabs) === JSON.stringify(['Description', 'Resources', 'Tests', 'Pro & Ultra', 'Reviews']), 'tabs 1 Description, Resources, Tests, Pro & Ultra, Reviews (no Announcements tab): ' + tabs.join(', '));
+    ok(JSON.stringify(tabs) === JSON.stringify(['Description', 'Resources', 'Tests', 'Ultra Learning', 'Reviews']), 'tabs 1 Description, Resources, Tests, Ultra Learning, Reviews (no Announcements tab): ' + tabs.join(', '));
+    ok(await S(p, 'const b=root.querySelector(".utabs .ult");return !!b&&!!b.querySelector("svg")&&!!b.querySelector(".ul-t")'), 'tabs 2 Ultra Learning has the crown icon and the shining text');
     // Description
     await click(p, '.utabs [data-v=d]'); await wait(900);
     await shot(p, 'description-top');
@@ -100,19 +101,25 @@ const PIX = 'https://example.com/a.png';
     // three dots
     await click(p, '#scrR [data-a=spMore]'); await wait(700);
     const mt = await sheet();
-    ok(/Share test series/.test(mt) && /SP points/.test(mt) && /Receipt/.test(mt), 'menu 1 the three dots hold Share, SP points and Receipt (paid series)'); await shot(p, 'menu');
+    ok(/Share test series/.test(mt) && /\d+\s*AP/.test(mt) && /Aura Points/.test(mt) && /Receipt/.test(mt), 'menu 1 the three dots hold Share, AP (Aura Points) and Receipt (paid series)'); await shot(p, 'menu');
     await click(p, '#sheet [data-a=spReceipt]'); await wait(1500);
     const rc = await scr(); ok(/NEET Series/.test(rc) && /SPG1|499/.test(rc), 'menu 2 Receipt opens this series\' receipt directly'); await shot(p, 'receipt');
     await p.goBack(); await wait(800);
     // bell → announcements page
     await click(p, '#scrR [data-a=annOpen]'); await wait(1200);
     ok(await S(p, 'return root.querySelector("#scrT").innerText==="Announcements"'), 'bell 1 the bell opens the Announcements page'); await shot(p, 'announcements'); await p.goBack(); await wait(800);
-    // Pro & Ultra
+    // Ultra Learning
     await click(p, '.utabs [data-v=p]'); await wait(1500);
-    const pu = await scr();
-    ok(/Pro/.test(pu) && /Ultra/.test(pu) && /Upgrade to Pro/.test(pu) && /Upgrade to Ultra/.test(pu), 'pro 1 Pro and Ultra with their features and Upgrade buttons'); await shot(p, 'pro-ultra');
-    ok(await click(p, '.pu.k-pro [data-a=lbrUp]'), 'pro 2 Upgrade opens the plans page'); await wait(1200);
-    ok(/Upgrade/.test(await S(p, 'return root.querySelector("#scrT").innerText')), 'pro 3 the Upgrade page is open');
+    let pu = await scr();
+    ok(await S(p, 'return root.querySelectorAll(".ulseg button").length===2&&root.querySelector(".ulseg .on").innerText.trim()==="Pro"'), 'ultra 1 a Pro | Ultra switch, Pro is open for a Basic student');
+    ok(await S(p, 'return root.querySelectorAll(".ulc").length>=3'), 'ultra 2 every feature is its own card');
+    ok(/Question bank/.test(pu) && !/PYQ analyzer/.test(pu) && !/Doubt support/.test(pu), 'ultra 3 Pro shows only what Pro adds (no Ultra or Basic features)'); await shot(p, 'ultra-pro');
+    await click(p, '.ulseg [data-v=ultra]'); await wait(700); pu = await scr();
+    ok(/PYQ analyzer/.test(pu) && !/Question bank/.test(pu), 'ultra 4 tapping Ultra shows the Ultra features below'); await shot(p, 'ultra-ultra');
+    await click(p, '.ulc'); await wait(800);
+    ok(/comes with/.test(await sheet()), 'ultra 5 a feature that is not in the plan opens the plan sheet'); await click(p, '#sheet [data-a=close]'); await wait(400);
+    ok(await click(p, '[data-a=lbrUp].btn.ghost'), 'ultra 6 Compare all plans opens the full list'); await wait(1200);
+    ok(/Upgrade/.test(await S(p, 'return root.querySelector("#scrT").innerText')), 'ultra 7 the Upgrade (compare) page is open');
     ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   } finally { await br.close(); server.close(); await db.end(); }
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
