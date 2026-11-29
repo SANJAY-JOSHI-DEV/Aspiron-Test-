@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=141;
+const V3VER=142;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1939,13 +1939,14 @@ const rcMach=()=>`<div class="pm" aria-hidden="true"><span class="pm-slot"><i cl
 function rcSect(o){const saved=RCP.st==='saved';
   return `<section class="rcp" data-st="${saved?'saved':'print'}"><div class="rcp-stage">${saved?'':`<div class="rcp-win"><div class="rcp-paper">${rcSlip(o)}<i class="rcp-zz"></i><span class="rcp-fg" aria-hidden="true"><svg viewBox="0 0 24 24">${P_HAND}</svg></span></div></div>`}${rcMach()}</div>
    <p class="rcp-tip" aria-live="polite"></p>
-   ${saved?`<div class="rcp-done"><span class="rcp-nk">${ic('check',22)}</span><b>Receipt saved in Download</b><small>Tap “Download receipt” to keep it on your phone.</small><button class="lnk" data-a="rcAgain">Print it again</button></div>`:''}</section>`}
+   ${saved?rcDoneHtml():`<button class="rcp-dz" data-a="rcDl"><span class="rcp-dz-i">${ic('dl',22)}</span><span class="rcp-dz-t"><b>Download receipt</b><small class="a">or drop the receipt here</small><small class="b">Drop it here</small></span></button>`}</section>`}
+const rcDoneHtml=()=>`<div class="rcp-done"><span class="rcp-nk">${ic('check',22)}</span><b>Receipt downloaded</b><small>It is saved on your phone, in Downloads / Files.</small>
+   <div class="rcp-b"><button class="btn lg" data-a="rcDl">${ic('dl',17)}Download</button><button class="btn lg ghost" data-a="rcSh">${ic('share',17)}Share</button></div><button class="lnk" data-a="rcAgain">Print it again</button></div>`;
 function rcpView(){return {t:'Order details',s:'',key:'rcp',html:()=>{const o=curO();if(!o)return '<div class="card empty"><b>Order not found</b></div>';
   return `${rcSect(o)}
-   <div class="rcp-b"><button class="btn lg${RCP.st==='saved'?' got':''}" data-a="rcDl">${ic('dl',17)}Download receipt</button><button class="btn lg ghost" data-a="rcSh">${ic('share',17)}Share receipt</button></div>
    <div class="card p rcp-help"><div><b>Need help?</b><small>Get in touch with us for support.</small></div><button class="btn sm" data-a="setHelp">Chat with us</button></div>`},
   after:()=>rcpInit(),leave:()=>{rcClr();RCP.busy=0;buzz(0)}}}
-const rcR=()=>$('.rcp'),rcP=()=>{const R=rcR();return R&&R.querySelector('.rcp-paper')},rcB=()=>$('[data-a=rcDl]');
+const rcR=()=>$('.rcp'),rcP=()=>{const R=rcR();return R&&R.querySelector('.rcp-paper')},rcB=()=>$('.rcp-dz');
 function rcSet(st,tip){const R=rcR();if(!R)return;RCP.st=st;R.dataset.st=st;const l=R.querySelector('.pm-txt');if(l)l.textContent={print:'PRINTING',ready:'TEAR HERE',torn:'DROP IT',saved:'SAVED ✓'}[st]||'';
   const tp=R.querySelector('.rcp-tip');if(tp)tp.textContent=tip||''}
 /* printing: the slip rises from the slot at one steady speed; one phone tick for each line as it comes out */
@@ -1972,20 +1973,20 @@ function rcDrag(R,P){const S=$('#scrB');let g=null,x=0,y=0,r=0,k=1,ox=P.offsetWi
     const tx=g.x0+(g.cx-g.gx),ty=g.y0+(g.cy-g.gy)+(S.scrollTop-g.s0),px=x;x+=(tx-x)*.38;y+=(ty-y)*.38;
     r+=((Math.max(-16,Math.min(16,(x-px)*1.5)))-r)*.16;k+=((h?.34:.62)-k)*.2;put();const B=rcB();if(B&&h!==B.classList.contains('hot')){B.classList.toggle('hot',h);if(h)buzz(14)}
     RCP.raf=requestAnimationFrame(loop)};
-  const grab=e=>{const l=local(e.clientX,e.clientY);pivot(l[0],l[1]);g.x0=x;g.y0=y;g.gx=e.clientX;g.gy=e.clientY;g.s0=S.scrollTop;P.classList.add('lift');RCP.raf=requestAnimationFrame(loop)};
+  const grab=e=>{const l=local(e.clientX,e.clientY);pivot(l[0],l[1]);g.x0=x;g.y0=y;g.gx=e.clientX;g.gy=e.clientY;g.s0=S.scrollTop;P.classList.add('lift');R.classList.add('hold');RCP.raf=requestAnimationFrame(loop)};
   P.addEventListener('pointerdown',e=>{if(RCP.busy||(RCP.st!=='ready'&&RCP.st!=='torn'))return;R.classList.add('touched');P.style.transition='';
     g={id:e.pointerId,gx:e.clientX,gy:e.clientY,cx:e.clientX,cy:e.clientY,x0:x,y0:y,s0:S.scrollTop};try{P.setPointerCapture(e.pointerId)}catch(z){}
     if(RCP.st==='torn'){buzz(10);grab(e)}});
   P.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;g.cx=e.clientX;g.cy=e.clientY;if(RCP.st!=='ready')return;
     const dx=e.clientX-g.gx,dy=e.clientY-g.gy;r=Math.max(-11,Math.min(11,dx*.085));y=Math.max(-10,Math.min(4,dy*.12));x=0;put();
     if(Math.hypot(dx,dy)>76){rcTorn();grab(e)}});
-  const end=e=>{if(!g||(e&&e.pointerId!==g.id))return;const cx=g.cx,cy=g.cy;g=null;cancelAnimationFrame(RCP.raf);P.classList.remove('lift');const B=rcB();if(B)B.classList.remove('hot');
+  const end=e=>{if(!g||(e&&e.pointerId!==g.id))return;const cx=g.cx,cy=g.cy;g=null;cancelAnimationFrame(RCP.raf);P.classList.remove('lift');R.classList.remove('hold');const B=rcB();if(B)B.classList.remove('hot');
     if(RCP.st==='ready'){P.style.transition='transform .45s cubic-bezier(.2,1.4,.4,1)';x=y=r=0;put();rcT(()=>{P.style.transition=''},460);return}
     if(RCP.st==='torn'){if(hit(cx,cy)){rcSave();return}
       pivot(P.offsetWidth/2,P.offsetHeight/2);void P.offsetWidth;P.style.transition='transform .55s cubic-bezier(.2,1.25,.35,1)';x=0;y=-14;r=-2.5;k=1;put();/* rests just above the cutter */buzz(8);rcT(()=>{P.style.transition=''},560);const B2=rcB();if(B2)B2.classList.add('beckon')}};
   P.addEventListener('pointerup',end);P.addEventListener('pointercancel',end);
   RCP.drag={tilt:d=>{r=d;put()},centre:()=>pivot(P.offsetWidth/2,P.offsetHeight/2),get:()=>({x,y,r,k})}}
-function rcTorn(){const P=rcP();if(!P)return;P.classList.add('torn');rcSet('torn','Now drop it on Download ↓');buzz([45,25,30])}
+function rcTorn(){const P=rcP();if(!P)return;P.classList.add('torn');rcSet('torn','Hold it and drop it on Download ↓');buzz([45,25,30])}
 /* into Download: the slip is sucked into the button, the button bounces, the paper window closes in place */
 function rcSave(){const R=rcR(),P=rcP(),B=rcB();if(!R||!P||!B||RCP.busy||RCP.st==='saved')return;RCP.busy=1;cancelAnimationFrame(RCP.raf);
   if(RCP.anim){try{RCP.anim.finish()}catch(e){}}
@@ -1996,10 +1997,11 @@ function rcSave(){const R=rcR(),P=rcP(),B=rcB();if(!R||!P||!B||RCP.busy||RCP.st=
     rcT(rcDone,520)};
   if(RCP.st==='torn')go();else{/* not torn yet (Download tapped): a quick tear first */
     P.style.transition='transform .14s ease-out';if(RCP.drag)RCP.drag.tilt(-5);rcT(()=>{rcTorn();P.style.transition='';go()},150)}}
-function rcDone(){const R=rcR(),B=rcB();buzz([20,70,35]);RCP.busy=0;if(!R)return;rcSet('saved');
-  if(B){B.classList.remove('got','beckon','hot');void B.offsetWidth;B.classList.add('got')}
+function rcDone(){const R=rcR();buzz([20,70,35]);RCP.busy=0;if(!R)return;R.classList.remove('hold');rcSet('saved');
   const W=R.querySelector('.rcp-win');if(W){const h=W.offsetHeight;W.style.height=h+'px';void W.offsetHeight;W.classList.add('shut');W.style.height='0px';rcT(()=>{W.remove()},520)}
-  if(!R.querySelector('.rcp-done'))R.insertAdjacentHTML('beforeend',`<div class="rcp-done"><span class="rcp-nk">${ic('check',22)}</span><b>Receipt saved in Download</b><small>Tap “Download receipt” to keep it on your phone.</small><button class="lnk" data-a="rcAgain">Print it again</button></div>`)}
+  const Z=R.querySelector('.rcp-dz');if(Z)Z.remove();
+  if(!R.querySelector('.rcp-done'))R.insertAdjacentHTML('beforeend',rcDoneHtml());
+  const o=curO();if(o)rcFile(o)}
 A.rcFly=()=>rcSave();
 A.rcAgain=()=>{const o=curO(),R=rcR();if(!o||!R)return;rcClr();RCP.busy=0;RCP.st='print';R.outerHTML=rcSect(o);rcpInit()};
 /* the receipt as a picture, drawn on the phone: a proper invoice with the brand logo (config.js → INVOICE can add an address, GSTIN and email) */
@@ -2049,7 +2051,9 @@ async function rcDraw(o){const CF=window.CBT_CONFIG||{},IV=CF.INVOICE||{},site=C
   T([web,sup].filter(Boolean).join('   |   '),W/2,fy+32,'500 17px '+F,MUT,'center');
   return new Promise(res=>c.toBlob(b=>res(b),'image/png'))}
 const rcName=o=>'receipt-'+String(o.code||'order').replace(/[^\w-]/g,'')+'.png';
-A.rcDl=async el=>{const o=curO();if(!o||el.disabled)return;el.disabled=true;if(RCP.st!=='saved'&&RCP.st!=='print')rcSave();try{const b=await rcDraw(o);if(!b)throw 0;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=rcName(o);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast3('Receipt downloaded')}catch(e){toast3('Could not make the receipt. Please try again.')}el.disabled=false};
+async function rcFile(o){try{const b=await rcDraw(o);if(!b)throw 0;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=rcName(o);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast3('Receipt downloaded')}catch(e){toast3('Could not make the receipt. Please try again.')}}
+/* before it is saved, Download tears the slip and drops it in (that saves the file); afterwards it just saves it again */
+A.rcDl=async el=>{const o=curO();if(!o||el.disabled)return;if(RCP.st!=='saved'){rcSave();return}el.disabled=true;await rcFile(o);el.disabled=false};
 A.rcSh=async el=>{const o=curO();if(!o||el.disabled)return;el.disabled=true;try{const b=await rcDraw(o);if(!b)throw 0;const f=new File([b],rcName(o),{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Payment receipt'})}else A.rcDl({disabled:false})}catch(e){if(!e||e.name!=='AbortError')toast3('Could not share the receipt')}el.disabled=false};
 
