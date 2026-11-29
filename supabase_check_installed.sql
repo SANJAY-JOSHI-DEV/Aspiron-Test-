@@ -164,5 +164,10 @@ union all
 -- v105: 'ok' when the receipt can say how an order was paid (UPI / Wallet / Free, last 4 of the transaction id)
 select 45, 'supabase_v105_receipt_payment.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_my_orders(text,text,text)')) like '%''via''%' then 'ok'
   else 'MISSING — run this file (after v103)' end
+union all
+-- v106: 'ok' when Flash cards (decks the admin writes) are installed
+select 46, 'supabase_v106_flash_cards.sql', case when to_regprocedure('public.cbt_admin_flash(text,text,jsonb)') is not null
+  and to_regclass('cbt_private.flash_decks') is not null then 'ok'
+  else 'MISSING — run this file (after v91 and v104), then v35 again' end
 ) x
 order by n;
