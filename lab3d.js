@@ -103,6 +103,7 @@ const IC={x:'<path d="M18 6 6 18M6 6l12 12"/>',back:'<path d="m15 18-6-6 6-6"/>'
   tag:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.4"/>',reset:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   cube:'<path d="m12 2.5 8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="m3.5 7.3 8.5 4.9 8.5-4.9M12 12.2v9.3"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',check:'<path d="m5 12.5 4.5 4.5L19 7"/>',
   spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/>',
+  filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',target:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
   hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5V4a1.5 1.5 0 0 1 3 0v6m0-4.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.9-2.5L5 15.5a1.6 1.6 0 0 1 2.5-2z"/>'};
 const ic=(k,s)=>`<svg viewBox="0 0 24 24" width="${s||20}" height="${s||20}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]||''}</svg>`;
 const SIC={phy:'<circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)"/>',
@@ -249,6 +250,32 @@ section.hero{min-height:420px;display:grid;align-items:end}
 .sht .lbl{font-size:12.5px;font-weight:600;color:var(--faint);margin:14px 0 4px}
 .toast{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));z-index:12;transform:translate(-50%,16px);opacity:0;padding:11px 16px;border-radius:13px;font-size:13.5px;background:var(--ink);color:var(--onInk);transition:opacity .3s,transform .3s var(--ease);pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* home: the hero runs edge to edge and up to the top, with the name, plan, search and filter on it */
+.hx{position:relative;color:var(--heroTx);overflow:hidden;border-radius:0 0 28px 28px;background:radial-gradient(120% 80% at 100% 0%,var(--glow) 0%,transparent 55%),linear-gradient(160deg,var(--hero1) 0%,var(--hero2) 100%);box-shadow:0 18px 40px -24px rgba(0,0,0,.55)}
+.hx-in{max-width:1080px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-areas:"top" "cv" "tx" "sr";gap:12px}
+.hx-top{grid-area:top;display:flex;align-items:center;gap:10px;min-height:44px}
+.hx-bk{width:34px;height:34px;flex:0 0 34px;border-radius:11px;display:grid;place-items:center;color:var(--heroTx);background:rgba(255,255,255,.1)}
+.hx .brand b{font-size:18px}.hx .brand b em{color:var(--acc1)}.hx .brand small{color:var(--heroMut)}
+.hx .plc{background:rgba(255,255,255,.1);color:var(--heroTx)}.hx .plc.u{background:rgba(255,255,255,.1);color:var(--acc1)}
+.hx-cv{grid-area:cv;position:relative;height:230px;margin:0 -16px}.hx-cv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.hx-tx{grid-area:tx}.hx-tx h2{font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1.15}.hx-tx p{margin-top:4px;color:var(--heroMut);font-size:13.5px}
+.hx-sr{grid-area:sr;display:flex;gap:8px}
+.hsb{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:15px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:var(--heroMut)}
+.hsb input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:var(--heroTx);font:inherit;font-size:15px}.hsb input::placeholder{color:var(--heroMut)}
+.hfl{position:relative;width:48px;height:48px;flex:0 0 48px;border-radius:15px;display:grid;place-items:center;color:var(--hero2);background:var(--heroTx);transition:transform .3s var(--spring)}.hfl:active{transform:scale(.93)}
+.hfl.on::after{content:'';position:absolute;right:8px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--acc2);box-shadow:0 0 0 2px var(--heroTx)}
+@media(min-width:820px){.hx-in{grid-template-columns:1fr 1fr;grid-template-areas:"top top" "tx cv" "sr cv";column-gap:32px;padding-bottom:28px}.hx-cv{height:300px;margin:0}.hx-tx{align-self:end}.hx-tx h2{font-size:38px}.hx-sr{align-self:start}}
+.wrap.hw{padding-top:20px}
+.fsum{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);text-align:left}.fsum>span:nth-child(2){flex:1;min-width:0}.fsum small{display:block;font-size:12px;color:var(--mut)}.fsum b{display:block;font-size:15px;font-weight:600}
+.lnk{font-size:13.5px;font-weight:600;color:var(--acc)}
+.sbg{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:620px){.sbg{grid-template-columns:1fr 1fr}}
+.sbc{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:var(--r);text-align:left;transition:transform .35s var(--spring)}.sbc:active{transform:scale(.98)}.sbc>span:nth-child(2){flex:1;min-width:0}
+.sbc b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em}.sbc small{color:var(--mut);font-size:12.5px}.sbc>svg{color:var(--faint)}.sbc .ti{width:46px;height:46px;border-radius:14px}
+.ti{width:42px;height:42px;flex:0 0 42px;border-radius:13px;display:grid;place-items:center;background:var(--surface2);color:var(--tx)}.ti.g{background:var(--accSoft);color:var(--acc)}
+.ct.me{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.fch{display:flex;flex-wrap:wrap;gap:8px}.fch button{height:40px;padding:0 15px;border-radius:12px;font-size:14px;font-weight:500;background:var(--surface2);color:var(--tx);border:1px solid transparent}
+.fch button.on{background:var(--ink);color:var(--onInk)}
+.btn.blk{display:flex;width:100%;height:48px}
 @media(min-width:560px){.tabs em{display:inline}}@media(min-width:820px){.pin span{max-width:260px}}
 `;
 
@@ -262,6 +289,15 @@ function whereOf(id){for(const c of CLASSES)for(const s in CAT[c]){const L=CAT[c
 /* ---------- the app ---------- */
 let host=null,sr=null,$=null,OPT={},NAV=[],closing=null,stg=null,hero=null,seen=new Set(ls.get('l3_seen',[])),recent=ls.get('l3_recent',[]),Q='',tT=0,docOv='';
 const ultra=()=>OPT.plan==='ultra';
+/* the filter = the student's goal in the app (exam + class). v3 passes it in and saves changes back (opt.cat, opt.saveCat) */
+const GOALS0=[{k:'NEET',t:'NEET',cls:['Class 11','Class 12','Dropper']},{k:'JEE',t:'IIT-JEE',cls:['Class 11','Class 12','Dropper']},{k:'CBSE',t:'CBSE Boards',cls:['Class 9','Class 10','Class 11','Class 12']},{k:'CUET',t:'CUET',cls:['Class 12','Dropper']}];
+let FT={e:'',c:''},FD=null;
+const goals=()=>(OPT.goals&&OPT.goals.length?OPT.goals:GOALS0);
+const goalT=k=>((goals().find(g=>g.k===k)||{}).t)||k;
+const clsNums=c=>c==='Dropper'?[11,12]:/^Class (9|10|11|12)$/.test(c||'')?[+c.slice(6)]:[];
+const subjFor=e=>e==='NEET'?['phy','chem','bio']:e==='JEE'?['phy','chem','math']:['phy','chem','bio','math'];
+const ftOk=()=>!!(FT.e&&clsNums(FT.c).length);
+const ftTxt=()=>goalT(FT.e)+' · '+FT.c;
 function isFree(w){return !!w&&w.j===0}
 function canUse(st){return ultra()||(st&&st.free)}
 
@@ -271,10 +307,10 @@ function go(st){NAV.push(st);try{history.pushState({l3:NAV.length},'',location.h
 function onKey(e){if(!host)return;if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();back()}}
 function close(cb){if(!host)return;closing={cb};const n=NAV.length+(sheetOn()?1:0);if(n>0){try{history.go(-n)}catch(e){finish()}setTimeout(()=>{if(host&&closing)finish()},900)}else finish()}
 function finish(){const cb=closing&&closing.cb;closing=null;stopStages();removeEventListener('popstate',onPop,true);removeEventListener('keydown',onKey,true);
-  if(host&&host.parentNode)host.parentNode.removeChild(host);host=null;sr=null;NAV=[];document.documentElement.style.overflow=docOv;if(cb)setTimeout(cb,40)}
+  if(host&&host.parentNode)host.parentNode.removeChild(host);host=null;sr=null;NAV=[];document.documentElement.style.overflow=docOv;const oc=OPT.onClose;if(oc)setTimeout(()=>{try{oc()}catch(e){}},20);if(cb)setTimeout(cb,40)}
 function stopStages(){if(stg){stg.stop();stg=null}if(hero){hero.stop();hero=null}}
 
-function open(opt){OPT=opt||{};if(host){return}docOv=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';
+function open(opt){OPT=opt||{};if(host){return}{const c=OPT.cat&&OPT.cat.e?OPT.cat:ls.get('l3_cat',{});FT={e:c.e||'',c:c.c||''}}docOv=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';
   host=document.createElement('div');host.id='aspiron-3d-lab';host.style.cssText='position:fixed;inset:0;z-index:2147483000';applyTheme(opt&&opt.theme);sr=host.attachShadow({mode:'open'});
   sr.innerHTML=`<style>${CSS}</style><div class="app" role="dialog" aria-label="Aspiron 3D Lab"><div class="bg"><i></i><i></i><i></i><b></b></div><div class="pg" id="pg"></div><div class="scrim" id="scrim"></div><div class="sht" id="sht" role="dialog" aria-modal="true"></div><div class="toast" role="status"></div></div>`;
   $=s=>sr.querySelector(s);document.body.appendChild(host);
@@ -287,31 +323,56 @@ function onClick(e){const el=e.target.closest('[data-a]');if(!el||!sr.contains(e
 A.close=()=>close();A.back=()=>back();
 A.cls=el=>{hap();const c=+el.dataset.c;go({v:'cls',c,s:firstSubj(c)})};
 A.subj=el=>{const st=NAV[NAV.length-1];st.s=el.dataset.s;render('');const pg=$('#pg');pg&&(pg.scrollTop=0)};
-A.ch=el=>{hap();const st=NAV[NAV.length-1];go({v:'ch',c:st.c,s:st.s,ch:+el.dataset.i})};
+A.ch=el=>{hap();const st=NAV[NAV.length-1];go({v:'ch',c:el.dataset.c?+el.dataset.c:st.c,s:el.dataset.s||st.s,ch:+el.dataset.i})};
+A.sub=el=>{hap();go({v:'sub',s:el.dataset.s})};
+A.subj2=el=>{const st=NAV[NAV.length-1];st.s=el.dataset.s;render('');const pg=$('#pg');pg&&(pg.scrollTop=0)};
+/* filter sheet: exam, then class (only the classes of that exam, like the app's goal picker) */
+function fltHtml(){const g=goals().find(x=>x.k===FD.e);return `<h4>Filter</h4><p class="sub">This is your goal in the app too. Change it here and the app changes with it.</p>
+  <div class="lbl">Exam</div><div class="fch">${goals().map(x=>`<button data-a="fE" data-v="${esc(x.k)}" class="${FD.e===x.k?'on':''}" aria-pressed="${FD.e===x.k}">${esc(x.t)}</button>`).join('')}</div>
+  <div class="lbl">Class</div><div class="fch">${g?g.cls.map(c=>`<button data-a="fC" data-v="${esc(c)}" class="${FD.c===c?'on':''}" aria-pressed="${FD.c===c}">${esc(c)}</button>`).join(''):'<p class="sub" style="margin:0">Pick an exam first.</p>'}</div>
+  <button class="btn blk" data-a="fGo" style="margin-top:20px">Show models</button>`}
+A.flt=()=>{FD={e:FT.e,c:FT.c};openSheet(`<div id="fsb">${fltHtml()}</div>`)};
+A.fE=el=>{FD.e=el.dataset.v;const g=goals().find(x=>x.k===FD.e);if(g&&!g.cls.includes(FD.c))FD.c='';hap();$('#fsb').innerHTML=fltHtml()};
+A.fC=el=>{FD.c=el.dataset.v;hap();$('#fsb').innerHTML=fltHtml()};
+A.fGo=()=>{if(!FD.e||!FD.c){toast(FD.e?'Pick your class':'Pick your exam');return}FT={e:FD.e,c:FD.c};ls.set('l3_cat',FT);let ok=true;
+  if(OPT.saveCat){try{ok=OPT.saveCat(FT.e,FT.c)!==false}catch(e){ok=false}}closeSheet();NAV[NAV.length-1]={v:'home'};render('');toast(ok?'Now showing '+ftTxt():'Showing '+ftTxt()+' here. Could not save it in the app.')};
 A.tp=el=>{hap();const id=el.dataset.id,w=el.dataset.c?{c:+el.dataset.c,s:el.dataset.s,ch:+el.dataset.ch}:whereOf(id);go({v:'view',id,c:w.c,s:w.s,ch:w.ch})};
 A.up=()=>{close(()=>{OPT.upgrade&&OPT.upgrade()})};
 A.sheetX=()=>back();
 function firstSubj(c){return Object.keys(CAT[c])[0]}
 
 function render(dir){stopStages();closeSheet(true);const st=NAV[NAV.length-1];if(!st)return;const pg=$('#pg');pg.className='pg'+(dir&&!RM?' '+dir:'');void pg.offsetWidth;
-  if(st.v==='home')vHome(pg);else if(st.v==='cls')vCls(pg,st);else if(st.v==='ch')vCh(pg,st);else vView(pg,st);if(st.v!=='view')pg.scrollTop=st.y||0}
+  if(st.v==='home')vHome(pg);else if(st.v==='sub')vSub(pg,st);else if(st.v==='cls')vCls(pg,st);else if(st.v==='ch')vCh(pg,st);else vView(pg,st);if(st.v!=='view')pg.scrollTop=st.y||0}
 
 const planChip=()=>ultra()?`<span class="plc u">${ic('crown',12)}Ultra</span>`:`<span class="plc">${ic('lock',11)}Preview</span>`;
 const topBar=(t,s)=>`<header class="top"><button class="ib glass" data-a="back" aria-label="Back">${ic('back',21)}</button><div class="tt"><h1>${esc(t)}</h1>${s?`<p>${esc(s)}</p>`:''}</div>${planChip()}</header>`;
 
-function vHome(pg){const rec=recent.filter(i=>TP[i]).slice(0,8);
-  pg.innerHTML=`<div class="wrap"><header class="top"><button class="ib glass" data-a="close" aria-label="Close 3D Lab">${ic('x',20)}</button><div class="brand"><span class="logo">${ic('cube',21)}</span><div><b>3D <em>Lab</em></b><small>Class 9–12 · NEET · JEE</small></div></div>${planChip()}</header>
-  <section class="hero glass"><canvas id="hcv" aria-hidden="true"></canvas><div class="htx"><span class="eb">${ic('cube',14)}Aspiron 3D Lab</span><h2>See every chapter<br>in <span class="grad">3D</span></h2><p>Turn and zoom molecules, cells, fields and waves. Tap a point to learn what it is.</p>
-   <div class="stats"><div><b>${CLASSES.length}</b><small>Classes</small></div><div><b>${TOTALCH}</b><small>Chapter folders</small></div><div><b>${ALLIDS.length}</b><small>3D models</small></div></div></div></section>
-  ${ultra()?'':`<div class="ub glass"><span class="ci">${ic('crown',20)}</span><div><b>You are in preview</b><small>The first model of every chapter is free. Ultra opens all ${ALLIDS.length} models with labels and explanations.</small></div><button class="btn g" data-a="up">Get Ultra</button></div>`}
-  <label class="sb glass">${ic('search',19)}<input id="q" type="search" autocomplete="off" placeholder="Search: DNA, solenoid, sp³, mitosis…" value="${esc(Q)}" aria-label="Search all 3D models"></label>
-  <div id="sres"></div>
-  <div class="sh"><h3>Choose your class</h3><span>${ALLIDS.length} models</span></div>
-  <div class="cls">${CLASSES.map((c,i)=>{const k=countC(c),hu=['#7c5cff','#22d3ee','#f472b6','#f5c76b'][i];return `<button class="ct glass" data-a="cls" data-c="${c}" style="--h:${hu}"><span class="n"><small>Class</small>${c}</span><span class="m"><b>${k.ch} chapters · ${k.m} models</b><span>${Object.keys(CAT[c]).map(s=>`<i style="--c:${SUBJ[s][1]}" title="${SUBJ[s][0]}">${sic(s,13)}</i>`).join('')}</span></span></button>`}).join('')}</div>
+function vHome(pg){const rec=recent.filter(i=>TP[i]).slice(0,8),on=ftOk(),cn=clsNums(FT.c),subs=subjFor(FT.e);
+  const subCard=x=>{let ch=0,ids=new Set();cn.forEach(c=>chapters(c,x).forEach(y=>{ch++;y[1].forEach(i=>ids.add(i))}));if(!ch)return '';
+    return `<button class="sbc card" data-a="sub" data-s="${x}"><span class="ti g">${sic(x,21)}</span><span><b>${SUBJ[x][0]}</b><small>${ch} chapters · ${ids.size} models</small></span>${ic('right',18)}</button>`};
+  pg.innerHTML=`<section class="hx"><div class="hx-in">
+   <div class="hx-top"><button class="hx-bk" data-a="close" aria-label="Back to the app">${ic('back',19)}</button><div class="brand"><div><b>Aspiron <em>3D Lab</em></b><small>Class 9–12 · NEET · JEE · CBSE</small></div></div>${planChip()}</div>
+   <div class="hx-cv"><canvas id="hcv" aria-hidden="true"></canvas></div>
+   <div class="hx-tx"><h2>See every chapter in <span class="grad">3D</span></h2><p>${ALLIDS.length} models to turn and zoom: molecules, cells, fields and waves.</p></div>
+   <div class="hx-sr"><label class="hsb">${ic('search',19)}<input id="q" type="search" autocomplete="off" placeholder="Search DNA, solenoid, sp³…" value="${esc(Q)}" aria-label="Search all 3D models"></label><button class="hfl${on?' on':''}" data-a="flt" aria-label="Filter by exam and class">${ic('filter',20)}</button></div>
+  </div></section>
+  <div class="wrap hw"><div id="sres"></div>
+  ${on?`<button class="fsum card" data-a="flt"><span class="ti g">${ic('target',19)}</span><span><small>Showing models for</small><b>${esc(ftTxt())}</b></span><span class="lnk">Change</span></button>`
+     :`<button class="fsum card" data-a="flt"><span class="ti g">${ic('target',19)}</span><span><small>Set your exam and class</small><b>See the subjects for you</b></span><span class="lnk">Set</span></button>`}
+  ${ultra()?'':`<div class="ub glass"><span class="ci">${ic('crown',20)}</span><div><b>You are in preview</b><small>The first model of every chapter is free. Ultra opens all ${ALLIDS.length} models.</small></div><button class="btn g" data-a="up">Get Ultra</button></div>`}
+  ${on?`<div class="sh"><h3>Subjects</h3><span>${esc(FT.c)}</span></div><div class="sbg">${subs.map(subCard).join('')}</div>`:''}
+  <div class="sh"><h3>${on?'All classes':'Choose your class'}</h3><span>${ALLIDS.length} models</span></div>
+  <div class="cls">${CLASSES.map(c=>{const k=countC(c);return `<button class="ct glass${cn.includes(c)?' me':''}" data-a="cls" data-c="${c}"><span class="n"><small>Class${cn.includes(c)?' · yours':''}</small>${c}</span><span class="m"><b>${k.ch} chapters · ${k.m} models</b><span>${Object.keys(CAT[c]).map(s=>`<i title="${SUBJ[s][0]}">${sic(s,13)}</i>`).join('')}</span></span></button>`}).join('')}</div>
   ${rec.length?`<div class="sh"><h3>Continue exploring</h3><span>Recently opened</span></div><div class="hs">${rec.map(id=>`<button class="rc glass" data-a="tp" data-id="${id}"><canvas data-th="${id}"></canvas><div><b>${esc(TP[id][0])}</b><small>${esc(TP[id][1])}</small></div></button>`).join('')}</div>`:''}
   </div>`;
-  const wide=innerWidth>=820;hero=new Stage($('#hcv'),{spin:.28,dx:wide?.22:0,dy:wide?0:-150});hero.set('dna');hero.cam.zoom=wide?.85:.6;hero.kick();
+  const wide=innerWidth>=820;hero=new Stage($('#hcv'),{spin:.28});hero.set('dna');hero.cam.zoom=wide?.95:1.05;hero.kick();
   thumbs(pg);const q=$('#q');q.addEventListener('input',()=>{Q=q.value;drawSearch()});drawSearch()}
+/* one subject of the student's class: every chapter folder (a dropper sees Class 11 and Class 12) */
+function vSub(pg,st){const cn=clsNums(FT.c).length?clsNums(FT.c):[11,12],subs=subjFor(FT.e).filter(x=>cn.some(c=>chapters(c,x).length));if(!subs.includes(st.s))st.s=subs[0]||st.s;
+  pg.innerHTML=`<div class="wrap">${topBar(SUBJ[st.s][0],(ftOk()?ftTxt():'Class 11 and 12'))}
+  <nav class="tabs glass" role="tablist">${subs.map(x=>`<button role="tab" aria-selected="${x===st.s}" class="${x===st.s?'on':''}" data-a="subj2" data-s="${x}"><i>${sic(x,17)}</i>${SUBJ[x][0]}</button>`).join('')}</nav>
+  ${cn.map(c=>{const L=chapters(c,st.s);if(!L.length)return '';return `${cn.length>1?`<div class="sh"><h3>Class ${c}</h3><span>${L.length} chapters</span></div>`:''}<div class="fg">${L.map((x,i)=>folder(x,i,c,st.s)).join('')}</div>`}).join('')}</div>`}
+function folder(x,i,c,s){const n=x[1].length,d=x[1].filter(id=>seen.has(id)).length;return `<button class="fd glass" data-a="ch" data-i="${i}" data-c="${c}" data-s="${s}"><span class="fi">${ic('folder',24)}</span><span><small>Chapter folder</small><b>${esc(x[0])}</b><span class="pr">${n} ${n===1?'model':'models'}<i><u style="width:${Math.round(d*100/n)}%"></u></i>${d?d+' seen':''}</span></span>${ic('right',18)}</button>`}
 function drawSearch(){const b=$('#sres');if(!b)return;const w=Q.trim().toLowerCase();if(!w){b.innerHTML='';return}
   const hits=ALLIDS.filter(id=>(TP[id][0]+' '+TP[id][1]).toLowerCase().includes(w)).slice(0,24);
   b.innerHTML=hits.length?`<div class="sr card">${hits.map(id=>{const x=whereOf(id);return `<button data-a="tp" data-id="${id}"><i style="--c:${SUBJ[x.s][1]}">${sic(x.s,17)}</i><div><b>${esc(TP[id][0])}</b><small>Class ${x.c} · ${esc(CAT[x.c][x.s][x.ch][0])}</small></div>${ic('right',17)}</button>`}).join('')}</div>`:`<div class="em glass">Nothing found for “${esc(Q)}”. Try “cell”, “lens” or “orbital”.</div>`}
