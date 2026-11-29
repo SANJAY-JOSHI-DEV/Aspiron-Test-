@@ -155,5 +155,10 @@ union all
 select 43, 'supabase_v103_free_access.sql', case when to_regclass('cbt_private.access_dates') is not null
   and pg_get_functiondef(to_regprocedure('public.cbt_my_orders(text,text,text)')) like '%''free''%' then 'ok'
   else 'MISSING — run this file (after v101)' end
+union all
+-- v104: 'ok' when the series page extras (video, other details, FAQs, study material) are installed
+select 44, 'supabase_v104_series_extra.sql', case when to_regprocedure('public.cbt_admin_series_extra(text,text,jsonb)') is not null
+  and to_regclass('cbt_private.series_extra') is not null then 'ok'
+  else 'MISSING — run this file (after v64), then v35 again' end
 ) x
 order by n;
