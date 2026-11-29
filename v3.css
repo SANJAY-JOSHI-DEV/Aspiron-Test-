@@ -3438,67 +3438,100 @@ sup,sub{font-size:.72em;line-height:0}
 .pur-fr{color:var(--ok);font-weight:600}
 .pur-c>.i:last-child{color:var(--faint)}
 
-/* the receipt machine: it shakes and its roller turns while the paper comes out in ONE smooth go; then a finger shows
-   "swipe down", and the paper tears away into the Download button */
-.rcp{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:2px 22px 0}
-.rcp-m{position:relative;z-index:3;height:30px;border-radius:16px;background:linear-gradient(180deg,var(--hero1),var(--hero2));box-shadow:0 12px 22px -14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
-.rcp-sl{width:calc(100% - 56px);height:7px;border-radius:99px;background:#050506 repeating-linear-gradient(90deg,transparent 0 7px,rgba(255,255,255,.09) 7px 9px);box-shadow:inset 0 2px 4px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.1)}
-.rcp-led{position:absolute;left:14px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#f0b429;box-shadow:0 0 8px #f0b429}
-.rcp-led.r{left:auto;right:14px;background:#6ee7a8;box-shadow:0 0 8px #6ee7a8;opacity:.25}
-.rcp:not(.rdy) .rcp-m{animation:rcShake .09s linear infinite}
-.rcp:not(.rdy) .rcp-sl{animation:rcRoll .22s linear infinite}
-.rcp:not(.rdy) .rcp-led:not(.r){animation:rcBlink .3s steps(2,end) infinite}
-.rcp.rdy .rcp-led:not(.r){background:#6ee7a8;box-shadow:0 0 10px #6ee7a8}
-.rcp.rdy .rcp-led.r{opacity:1}
-.rcp.gone .rcp-led:not(.r),.rcp.gone .rcp-led.r{opacity:.35}
-@keyframes rcShake{0%{transform:translate(0,0)}25%{transform:translate(.7px,.5px)}50%{transform:translate(-.6px,0)}75%{transform:translate(.4px,-.5px)}}
-@keyframes rcRoll{to{background-position:9px 0}}
-@keyframes rcBlink{50%{opacity:.25}}
-.rcp-win{position:relative;z-index:1;margin:-10px 14px 0;padding:10px 0 14px;overflow:hidden}
-.rcp.fly .rcp-win{overflow:visible;z-index:30}
-.rcp-paper{position:relative;background:var(--surface);padding:18px 16px 14px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;box-shadow:0 14px 30px -22px rgba(0,0,0,.5);
-  border:1px solid var(--line);border-top:0;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
-.rcp:not(.rdy) .rcp-paper{animation:rcOut 2.9s linear both}
-@keyframes rcOut{from{clip-path:inset(0 0 100% 0);transform:translateY(-8px)}to{clip-path:inset(0 0 -14px 0);transform:translateY(0)}}
-.rcp.rdy:not(.used):not(.drag) .rcp-paper{animation:rcTug 2.4s ease-in-out .5s infinite}
-@keyframes rcTug{0%,12%,100%{transform:translateY(0)}55%,62%{transform:translateY(14px) rotate(.6deg)}}
-.rcp-tear{position:absolute;left:-1px;right:-1px;bottom:-9px;height:10px;background:linear-gradient(135deg,var(--surface) 5px,transparent 0) 0 0/14px 10px repeat-x,linear-gradient(225deg,var(--surface) 5px,transparent 0) 0 0/14px 10px repeat-x;filter:drop-shadow(0 3px 2px rgba(0,0,0,.08))}
-.rcp-ck{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#3ecf84,#1f9d55);box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 14%,transparent)}
-.rcp-ck .i{stroke-width:3.2}
-.rcp-h{font-size:15.5px;font-weight:650;letter-spacing:-.01em}
-.rcp-amt{font-style:normal;font-size:28px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
-.rcp-br{display:flex;align-items:center;gap:10px;width:100%;padding-bottom:10px;border-bottom:2px solid var(--acc1);text-align:left}
-.rcp-br img{width:34px;height:34px;border-radius:9px;flex:none}.rcp-br span{display:flex;flex-direction:column}.rcp-br b{font-size:14.5px;font-weight:650}.rcp-br small{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
-.rcp-rows{width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:left}
-.rcp-rows>div{display:grid;grid-template-columns:36% 1fr;font-size:12.5px;border-bottom:1px solid var(--line)}
-.rcp-rows>div:last-child{border-bottom:0}
-.rcp-rows span{color:var(--mut);background:var(--surface2);padding:7px 10px;border-right:1px solid var(--line)}.rcp-rows b{font-weight:600;padding:7px 10px;word-break:break-word}
-.rcp-rows .tot span,.rcp-rows .tot b{font-size:14px;font-weight:700;color:var(--tx);background:color-mix(in srgb,var(--acc1) 28%,transparent)}
-.rcp-f{font-size:11.5px;color:var(--faint);margin:4px 0 2px}
-/* the finger: shows how to swipe the paper down */
-.rcp-fg{position:absolute;left:50%;top:38%;width:40px;height:40px;margin-left:-14px;opacity:0;pointer-events:none;color:var(--ink);filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
-.rcp-fg svg{width:100%;height:100%;fill:var(--surface);stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.rcp.rdy:not(.used) .rcp-fg{animation:rcFg 2.4s ease-in-out .5s infinite}
-@keyframes rcFg{0%{opacity:0;transform:translateY(0) scale(1.15)}12%{opacity:1;transform:translateY(0) scale(1)}55%,62%{opacity:1;transform:translateY(70px) scale(.94)}80%,100%{opacity:0;transform:translateY(70px) scale(.94)}}
-.rcp-tip{align-self:center;display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:6px 14px;border-radius:99px;font-size:13px;font-weight:500;color:var(--mut);opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .4s,transform .4s var(--out)}
-.rcp.rdy:not(.used) .rcp-tip{opacity:1;transform:none;pointer-events:auto}
-.rcp.rdy:not(.used) .rcp-tip .i{animation:rcNod 1.2s ease-in-out infinite}
-@keyframes rcNod{50%{transform:translateY(3px)}}
-.rcp.fly .rcp-tip,.rcp.used .rcp-tip{opacity:0}
-/* after the paper went into Download */
-.rcp-note{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:18px 12px 8px;animation:rcRow .5s var(--out) both}
+/* ================= RECEIPT PRINTER v140 =================
+   A small POS printer under the slip: a cutter (metal teeth) on its slot, a window with the paper roll turning inside,
+   a green LCD and a status light. The slip is real paper (light in every theme), set like a thermal receipt. */
+.rcp{position:relative;padding:4px 2px 0}
+.rcp-stage{position:relative;display:flex;flex-direction:column}
+.rcp-win{position:relative;z-index:1;margin:0 30px -14px;overflow:hidden}
+.rcp[data-st=ready] .rcp-win,.rcp[data-st=torn] .rcp-win,.rcp.fly .rcp-win{overflow:visible}
+.rcp[data-st=torn] .rcp-win,.rcp.fly .rcp-win{z-index:40}
+.rcp-win.shut{transition:height .5s var(--out),margin .5s var(--out);margin-bottom:0}
+.rcp-paper{--pi:#1c1d21;--pm:#6f7076;--pl:#cdc7ba;position:relative;padding:14px 14px 20px;color:var(--pi);background:linear-gradient(180deg,#fffefb,#faf7ef);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 30px -22px rgba(0,0,0,.6);transform-origin:50% 100%;will-change:transform;touch-action:pan-y;user-select:none;-webkit-user-select:none;
+  font:500 12px/1.38 ui-monospace,"SF Mono","Roboto Mono",Menlo,Consolas,monospace;-webkit-tap-highlight-color:transparent}
+.rcp-paper::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(60,50,30,.018) 0 1px,transparent 1px 3px)}
+.rcp[data-st=ready] .rcp-paper{cursor:grab}
+.rcp[data-st=torn] .rcp-paper{touch-action:none;transform-origin:50% 50%;cursor:grab}
+.rcp-paper.lift{box-shadow:0 34px 50px -18px rgba(0,0,0,.6);cursor:grabbing}
+.rcp-zz{position:absolute;left:0;right:0;bottom:-8px;height:9px;opacity:0;background:linear-gradient(135deg,#faf7ef 4.5px,transparent 0) 0 0/12px 9px repeat-x,linear-gradient(225deg,#faf7ef 4.5px,transparent 0) 0 0/12px 9px repeat-x;filter:drop-shadow(0 2px 1px rgba(0,0,0,.1))}
+.rcp-paper.torn .rcp-zz{opacity:1}
+/* the slip */
+.sl-hd{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px}
+.sl-hd img{width:24px;height:24px;border-radius:7px;margin-bottom:3px}
+.sl-hd b{font:700 14px/1.2 var(--f);letter-spacing:.01em}
+.sl-hd small{font-size:10.5px;color:var(--pm)}
+.sl-hd em{margin-top:4px;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.2em}
+.sl-dash{display:block;border-top:1.5px dashed var(--pl);margin:8px 0}
+.sl-ok{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.12em;color:#1d8a4b}
+.sl-ok span{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#1f9d55;color:#fff}
+.sl-ok span .i{stroke-width:3.4}
+.sl-amt{display:block;text-align:center;font:800 28px/1.1 var(--f);letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.sl-r{display:flex;justify-content:space-between;gap:12px;padding:1.5px 0}
+.sl-r span{color:var(--pm);flex:none}.sl-r b{font-weight:600;text-align:right;word-break:break-word}
+.sl-it{display:grid;grid-template-columns:1fr 30px 62px;gap:6px;font-size:10px;letter-spacing:.1em;color:var(--pm)}
+.sl-it span:nth-child(n+2){text-align:right}
+.sl-it.b{margin-top:4px;font-size:12px;letter-spacing:0;font-weight:600;color:var(--pi)}
+.sl-tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;padding-top:7px;border-top:3px double var(--pi)}
+.sl-tot span{font-weight:800;letter-spacing:.08em}.sl-tot b{font:800 18px var(--f);font-variant-numeric:tabular-nums}
+.sl-w{margin:2px 0 0;font-size:10.5px;color:var(--pm);text-align:right}
+.sl-bc{display:flex;flex-direction:column;align-items:center;gap:3px}
+.sl-bc svg{width:80%;height:26px;fill:var(--pi)}
+.sl-bc small{font-size:10.5px;letter-spacing:.32em}
+.sl-ft{margin:7px 0 0;text-align:center;font-size:10px;color:var(--pm);line-height:1.4}
+/* the finger shows the pull */
+.rcp-fg{position:absolute;left:56%;bottom:64px;z-index:3;width:42px;height:42px;opacity:0;pointer-events:none;color:#1c1d21;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
+.rcp-fg svg{width:100%;height:100%;fill:#fff;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rcp[data-st=ready]:not(.touched) .rcp-fg{animation:rcFg 2.6s ease-in-out .5s infinite}
+.rcp[data-st=ready]:not(.touched) .rcp-paper{animation:rcTug 2.6s ease-in-out .5s infinite}
+@keyframes rcFg{0%{opacity:0;transform:translate(0,0) scale(1.15)}12%{opacity:1;transform:translate(0,0) scale(1)}55%,62%{opacity:1;transform:translate(-76px,-4px) scale(.94)}80%,100%{opacity:0;transform:translate(-76px,-4px) scale(.94)}}
+@keyframes rcTug{0%,12%,100%{transform:none}55%,62%{transform:rotate(-4.5deg)}}
+/* the printer */
+.pm{position:relative;z-index:2;height:84px;padding:24px 16px 10px;border-radius:20px 20px 24px 24px;background:linear-gradient(180deg,#36383e 0%,#1c1d21 55%,#121316 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -3px 0 rgba(0,0,0,.35),0 18px 28px -16px rgba(0,0,0,.6)}
+.pm-slot{position:absolute;left:22px;right:22px;top:9px;height:9px;border-radius:99px;background:#050506;box-shadow:inset 0 2px 3px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
+.pm-teeth{position:absolute;left:3px;right:3px;top:-5px;height:6px;background:linear-gradient(-45deg,#c3c6cc 3px,transparent 0) 0 100%/8px 6px repeat-x,linear-gradient(45deg,#c3c6cc 3px,transparent 0) 0 100%/8px 6px repeat-x;opacity:.9}
+.pm-stub{position:absolute;left:10px;right:10px;bottom:5px;height:0;background:#faf7ef;clip-path:polygon(0% 100%,0.0% 70%,4.55% 0%,9.09% 70%,13.64% 0%,18.18% 70%,22.73% 0%,27.27% 70%,31.82% 0%,36.36% 70%,40.91% 0%,45.45% 70%,50.0% 0%,54.55% 70%,59.09% 0%,63.64% 70%,68.18% 0%,72.73% 70%,77.27% 0%,81.82% 70%,86.36% 0%,90.91% 70%,95.45% 0%,100.0% 70%,100% 100%);transition:height .25s var(--out)}
+.rcp[data-st=torn] .pm-stub,.rcp[data-st=saved] .pm-stub,.rcp.fly .pm-stub{height:9px;animation:pmFlap .5s ease-out}
+@keyframes pmFlap{0%{transform:scaleY(1.8)}40%{transform:scaleY(.7)}100%{transform:none}}
+.pm-face{display:flex;align-items:center;gap:12px;height:100%}
+.pm-glass{position:relative;flex:none;width:56px;height:44px;border-radius:12px;display:grid;place-items:center;overflow:hidden;background:#0b0c0e;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 8px 14px rgba(0,0,0,.6)}
+.pm-glass::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 40%,transparent 60%);pointer-events:none}
+.pm-roll{position:relative;width:38px;height:38px;border-radius:50%;background:repeating-radial-gradient(circle,#f6f2e8 0 2px,#ddd6c6 2px 3px);box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.pm-roll::before{content:"";position:absolute;left:50%;top:2px;width:2px;height:9px;margin-left:-1px;border-radius:1px;background:rgba(0,0,0,.28)}
+.pm-roll::after{content:"";position:absolute;inset:13px;border-radius:50%;background:#2a2b30;box-shadow:inset 0 0 0 2px #46484f}
+.rcp[data-st=print] .pm-roll{animation:pmRoll .7s linear infinite}
+@keyframes pmRoll{to{transform:rotate(-360deg)}}
+.pm-lcd{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:9px;display:flex;align-items:center;background:#0b1a11;box-shadow:inset 0 2px 6px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.06);
+  font:700 12px/1 ui-monospace,"SF Mono","Roboto Mono",Menlo,monospace;letter-spacing:.14em;color:#7dffb0;text-shadow:0 0 6px rgba(125,255,176,.55);white-space:nowrap;overflow:hidden}
+.pm-dots{display:none;font-style:normal;width:0;overflow:hidden}
+.rcp[data-st=print] .pm-dots{display:inline-block;animation:pmDots 1.2s steps(4,end) infinite}
+@keyframes pmDots{to{width:2.6em}}
+.pm-led{flex:none;width:9px;height:9px;border-radius:50%;background:#3ee58a;box-shadow:0 0 10px #3ee58a}
+.rcp[data-st=print] .pm-led{background:#f0b429;box-shadow:0 0 10px #f0b429;animation:pmBlink .34s steps(2,end) infinite}
+@keyframes pmBlink{50%{opacity:.25}}
+.rcp[data-st=print] .pm{animation:pmShake .09s linear infinite}
+@keyframes pmShake{0%{transform:translate(0,0)}25%{transform:translate(.6px,.4px)}50%{transform:translate(-.5px,0)}75%{transform:translate(.4px,-.4px)}}
+/* words under the printer, the saved note, the buttons */
+.rcp-tip{min-height:20px;margin:10px 0 0;text-align:center;font-size:13px;color:var(--mut);transition:opacity .3s}
+.rcp[data-st=print] .rcp-tip,.rcp[data-st=saved] .rcp-tip{opacity:0}
+.rcp-done{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:2px 12px 4px;animation:rcRow .5s var(--out) both}
 .rcp-nk{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent);margin-bottom:4px}
-.rcp-note b{font-size:15.5px}.rcp-note small{font-size:13px;color:var(--mut)}.rcp-note .lnk{margin-top:6px;font-size:13.5px;color:var(--acc)}
+.rcp-done b{font-size:15.5px}.rcp-done small{font-size:13px;color:var(--mut)}.rcp-done .lnk{margin-top:6px;font-size:13.5px;color:var(--acc)}
 @keyframes rcRow{from{opacity:0;transform:translateY(8px)}}
-.rcp-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.rcp-b .btn{padding:0 8px;font-size:14.5px;position:relative}.rcp-b .btn:not(.ghost){color:var(--onInk)}
+.rcp-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.rcp-b .btn{position:relative;padding:0 8px;font-size:14.5px;transition:transform .25s var(--out),box-shadow .25s}
+.rcp-b .btn:not(.ghost){color:var(--onInk)}
+.rcp-b .btn.hot{transform:scale(1.07);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 45%,transparent),0 14px 30px -10px rgba(0,0,0,.5)}
+.rcp-b .btn.beckon{animation:rcBeckon 1.3s ease-in-out infinite}
+@keyframes rcBeckon{50%{transform:translateY(-3px);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 28%,transparent)}}
 .rcp-b .btn.got{animation:rcGot .7s var(--spring) both}
 .rcp-b .btn.got::after{content:"";position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:#2fbf6f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/10px no-repeat;box-shadow:0 0 0 2px var(--bg)}
-@keyframes rcGot{0%{transform:scale(1)}35%{transform:scale(1.08)}60%{transform:scale(.97)}100%{transform:scale(1)}}
+@keyframes rcGot{0%{transform:scale(1)}35%{transform:scale(1.1)}60%{transform:scale(.96)}100%{transform:scale(1)}}
 .rcp-help{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:12px}
 .rcp-help b{display:block;font-size:15.5px}.rcp-help small{font-size:13px;color:var(--mut)}
-@media (prefers-reduced-motion:reduce){.rcp:not(.rdy) .rcp-m,.rcp:not(.rdy) .rcp-sl,.rcp:not(.rdy) .rcp-led,.rcp:not(.rdy) .rcp-paper,.rcp.rdy .rcp-paper,.rcp-fg,.rcp-tip .i,.rcp-note,.rcp-b .btn.got{animation:none!important}}
-:host-context(html[data-lite]) .rcp:not(.rdy) .rcp-paper{animation-duration:1.4s}
+@media (prefers-reduced-motion:reduce){.rcp .pm,.rcp .pm-roll,.rcp .pm-led,.rcp .pm-dots,.rcp-fg,.rcp-paper,.rcp-done,.rcp-b .btn.got,.rcp-b .btn.beckon,.pm-stub{animation:none!important}}
 
 .del-c{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 20px}
 .del-c h2{font-size:19px;font-weight:650}.del-c p{font-size:14.5px;line-height:1.55;color:var(--mut);margin:0}

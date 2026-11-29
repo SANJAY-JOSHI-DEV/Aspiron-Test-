@@ -66,6 +66,9 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   A series they already bought in the store is shown only as the order. Series that are free for everybody (the Free tag) are not listed.
   The date is remembered for new grants from now on; older grants show "Earlier".
   *Check:* `supabase_check_installed.sql` row 43 says ok.
+- [ ] **1.22 "Paid via" on the receipt:** Supabase → SQL Editor: `supabase_v105_receipt_payment.sql` (after v103, nothing after it).
+  The receipt then says "Paid via UPI ··4821" (only the last 4 of the transaction id), "Wallet", "Free" or "Online". Until it is run that line is left out.
+  *Check:* `supabase_check_installed.sql` row 45 says ok.
 - [ ] **1.9** Backup password aur 2FA recovery codes kagaz par likh kar offline rakho.
 
 ## Phase 2: Brand aur email (pehchaan)

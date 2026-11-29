@@ -160,5 +160,9 @@ union all
 select 44, 'supabase_v104_series_extra.sql', case when to_regprocedure('public.cbt_admin_series_extra(text,text,jsonb)') is not null
   and to_regclass('cbt_private.series_extra') is not null then 'ok'
   else 'MISSING — run this file (after v64), then v35 again' end
+union all
+-- v105: 'ok' when the receipt can say how an order was paid (UPI / Wallet / Free, last 4 of the transaction id)
+select 45, 'supabase_v105_receipt_payment.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_my_orders(text,text,text)')) like '%''via''%' then 'ok'
+  else 'MISSING — run this file (after v103)' end
 ) x
 order by n;
