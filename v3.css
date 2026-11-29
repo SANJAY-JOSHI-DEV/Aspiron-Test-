@@ -3609,9 +3609,6 @@ sup,sub{font-size:.72em;line-height:0}
 /* ---- series page: top bar with SP points, bell and three dots; Description sections; Pro & Ultra tab ---- */
 .scr-h{grid-template-columns:42px 1fr auto}
 #scrR{display:flex;align-items:center;gap:6px}
-.spxp{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 8px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh);font-size:14.5px;font-weight:600;color:var(--tx);transition:transform .2s var(--spring)}
-.spxp:active{transform:scale(.94)}
-.spxp svg{flex:none}
 .sh-cmp{align-items:center}
 .vidc{position:relative;display:block;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,var(--hero1),var(--hero2));box-shadow:0 1px 2px rgba(16,18,24,.08),0 10px 18px -6px rgba(16,18,24,.22),0 20px 32px -16px rgba(16,18,24,.28)}
 .vidc img{width:100%;height:100%;object-fit:cover;display:block}
@@ -3631,16 +3628,28 @@ sup,sub{font-size:.72em;line-height:0}
 .matg::-webkit-scrollbar{display:none}
 .mat{flex:none;width:62%;max-width:260px;aspect-ratio:1;border-radius:18px;overflow:hidden;background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,18,24,.06),0 10px 18px -8px rgba(16,18,24,.22),0 18px 28px -16px rgba(16,18,24,.26);scroll-snap-align:start;display:block}
 .mat img{width:100%;height:100%;object-fit:cover;display:block}
-.pu{display:flex;flex-direction:column;gap:12px}
-.pu-h{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;color:#fff;box-shadow:0 10px 22px -12px rgba(16,18,24,.45)}
-.pu.k-pro .pu-h{background:linear-gradient(135deg,#2c5fd0,#4b8cf0)}
-.pu.k-ultra .pu-h{background:linear-gradient(135deg,#5b35c9,#c0892f)}
-.pu-h>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.pu-h b{font-size:17px;font-weight:650}
-.pu-h small{font-size:12.5px;opacity:.85}
-.pu-ic{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.2)}
-.pu-h em{flex:none;font-style:normal;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.22)}
-.pu-h em.ok{background:#fff;color:#1d6b4a}
-.pu .row.lkd{opacity:.92}
-.pu .row.lkd>svg:last-child{color:var(--faint)}
-.pu .row>svg:last-child{flex:none}
+.ibp,.scr.bleed .scr-h .ibp{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;width:38px}
+.ap-n{font-weight:700;font-variant-numeric:tabular-nums}
+/* Ultra Learning tab label: a crown and a gold shine like the Aspiron wordmark in the header */
+.utabs .ult{display:inline-flex;align-items:center;gap:6px}
+.ul-ic{display:inline-grid;color:var(--acc2)}
+.ul-t{background:linear-gradient(105deg,currentColor 38%,var(--acc1) 50%,currentColor 62%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:600;animation:ulShine 3.6s cubic-bezier(.5,0,.2,1) infinite}
+@keyframes ulShine{0%,35%{background-position:130% 0}100%{background-position:-30% 0}}
+@media (prefers-reduced-motion: reduce){.ul-t{animation:none;-webkit-text-fill-color:currentColor}}
+.ulseg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ulseg button svg{color:var(--acc2)}
+.ulh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border-radius:16px;color:var(--heroTx);background:linear-gradient(135deg,var(--hero1),var(--hero2));box-shadow:0 10px 22px -12px rgba(16,18,24,.5)}
+.ulh>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ulh b{font-size:16.5px;font-weight:650;color:var(--acc1)}
+.ulh small{font-size:12.5px;color:var(--heroMut)}
+.ulh em{flex:none;font-style:normal;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.14);color:var(--acc1)}
+.ulh .btn{flex:none;height:38px;padding:0 14px;font-size:13.5px}
+.ulg{display:flex;flex-direction:column;gap:10px}
+.ulc{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;text-align:left;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh);transition:transform .25s var(--spring)}
+.ulc:active{transform:scale(.985)}
+.ulc>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ulc b{font-size:15px;font-weight:550}
+.ulc small{font-size:12.5px;color:var(--mut)}
+.ulc>svg{flex:none;color:var(--faint)}
+.ulc.lk .ti{opacity:.75}
+.ulc-t{flex:none;font-style:normal;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--accSoft);color:var(--acc)}

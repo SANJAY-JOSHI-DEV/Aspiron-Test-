@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=139;
+const V3VER=140;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1076,8 +1076,8 @@ function myPage(){return {t:'My Test Series',s:`${mine().length} enrolled`,key:'
 A.mySeries=()=>{TQ.tile='my';$$('.tt2 button').forEach(b=>b.classList.toggle('on',b.dataset.a==='mySeries'));const c=myCount();TQ.mf=c.paid||!c.free?'paid':'free';closeLayer();if(STORE===null)loadStore();loadExtras();loadMeta();loadExt();if(top()&&top().key==='my')return;push(myPage())};
 
 /* ---------- the series page of a series the student has ---------- */
-const UT=[['d','Description'],['r','Resources'],['t','Tests'],['p','Pro & Ultra'],['v','Reviews']];
-function utabs(){return `<div class="utabs" role="tablist">${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}" data-a="xt" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`}
+const UT=[['d','Description'],['r','Resources'],['t','Tests'],['p','Ultra Learning'],['v','Reviews']];
+function utabs(){return `<div class="utabs" role="tablist">${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}${t[0]==='p'?' ult':''}" data-a="xt" data-v="${t[0]}">${t[0]==='p'?`<span class="ul-ic">${ic('crown',16)}</span><span class="ul-t">${t[1]}</span>`:t[1]}</button>`).join('')}</div>`}
 /* Description: photo, validity, plans (current + upgrades), what the series includes, about */
 const featIc=f=>/schedul|planner|calendar/i.test(f)?'cal':/pdf|note|material|sheet|syllabus/i.test(f)?'file':/rank|leaderboard|all.?india|topper/i.test(f)?'trophy':/solution|analysis|report|progress|insight/i.test(f)?'chart':/doubt/i.test(f)?'doubt':/video/i.test(f)?'play':/test|mock|paper|exam|pyq/i.test(f)?'tests':'';
 const featRow=f=>{const i=featIc(f);return `<div class="row"><span class="ti g">${i?ic(i,17):ic('star',17).replace('class="i"','class="i fill"')}</span><span><b style="font-weight:500">${esc3(f)}</b></span></div>`};
@@ -1183,31 +1183,42 @@ function ownedPage(sid){const s0=sOf(sid);return {t:(s0||{}).title||'Test series
    const it=!sOk(s)&&itemOfSeries(sid);   // v77: not bought → limited view + buy bar
    return utabs()+`<div class="stack sp-pane" style="gap:16px">${!sOk(s)?`<div class="card p lockn"><span class="ti">${ic('lock',18)}</span><span><b>You are exploring this series</b><small>The first test and the schedule are free. Buy the series to open every test, PDF and announcement.</small></span></div>`:''}${TQ.xt==='d'?spDesc(sid):TQ.xt==='r'?spRes(sid):TQ.xt==='t'?spTests(sid):TQ.xt==='p'?spPro(sid):spRev(sid)}${it?`<div class="buybar"><span>${priceH(it)}</span>${actH(it)}</div>`:''}</div>`}}}
 /* ---- top bar of a series page: SP points (the XP crystal and the number), the announcements bell, the three dots ---- */
-function spRight(sid){const xp=xpMe().xp||0;
-  return `<button class="spxp" data-a="hbGo" data-k="xp" aria-label="SP points: ${fmtN(xp)}">${ic('xp',22)}<b>${fmtN(xp)}</b></button><button class="ib" data-a="annOpen" data-id="${esc3(sid)}" aria-label="Announcements">${ic('bell',20)}</button><button class="ib" data-a="spMore" data-id="${esc3(sid)}" aria-label="More options" aria-haspopup="dialog">${ic('dots',20)}</button>`}
+function spRight(sid){
+  return `<button class="ib ibp" data-a="annOpen" data-id="${esc3(sid)}" aria-label="Announcements">${ic('bell',22)}</button><button class="ib ibp" data-a="spMore" data-id="${esc3(sid)}" aria-label="More options" aria-haspopup="dialog">${ic('dots',22)}</button>`}
 A.annOpen=el=>{const s=sOf(el.dataset.id);if(!s)return;hap(6);push({t:'Announcements',s:s.title,key:'ann',html:()=>spAnn(s.id)})};
 /* the paid order (or free access) of this series in My purchases, for its receipt */
 function spOrderIx(sid){const it=itemOfSeries(sid),s=sOf(sid),ti=x=>String(x||'').trim().toLowerCase(),want=[it&&it.title,s&&s.title].filter(Boolean).map(ti);
   return purAll().findIndex(o=>want.includes(ti(o.title)))}
 A.spMore=el=>{const sid=el.dataset.id,s=sOf(sid);if(!s)return;const ix=sOk(s)&&!s.is_free?spOrderIx(sid):-1,paid=sOk(s)&&!s.is_free;
   const row=(i,t,d,a,x)=>`<button class="row" data-a="${a}" data-id="${esc3(sid)}"${x||''}><span class="ti g">${ic(i,19)}</span><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${ic('right',18)}</button>`;
-  openSheet(`<h2 id="sheetT">More</h2><div class="card rows" style="margin-top:8px">${row('share','Share test series','Send the link on WhatsApp or anywhere','spShare')}${row('xp','SP points',`You have ${fmtN(xpMe().xp||0)}`,'spXp')}${paid?(ix>=0?row('receipt','Receipt','Your payment receipt for this series','spReceipt',` data-i="${ix}"`):row('receipt','Receipt','Open My purchases','purchases')):''}</div>`)};
+  openSheet(`<h2 id="sheetT">More</h2><div class="card rows" style="margin-top:8px">${row('share','Share test series','Send the link on WhatsApp or anywhere','spShare')}${row('xp',`<span class="ap-n">${fmtN(xpMe().xp||0)}</span> AP`,'Aura Points','spXp')}${paid?(ix>=0?row('receipt','Receipt','Your payment receipt for this series','spReceipt',` data-i="${ix}"`):row('receipt','Receipt','Open My purchases','purchases')):''}</div>`)};
 A.spShare=el=>{closeLayer();A.shareSeries(el)};
 A.spXp=()=>{closeLayer();openLevel()};
 A.spReceipt=el=>{closeLayer();A.purOpen(el)};
 
-/* ---- Pro & Ultra: what the Pro and Ultra plans give (the compare list the admin keeps in Plans) ---- */
+/* ---- Ultra Learning: what the Pro and Ultra plans add (the compare list the admin keeps in Admin → Plans). Pick Pro or Ultra,
+   every feature is its own card and opens the feature; a feature the student's plan does not have shows the plan sheet,
+   a trial (demo) feature opens for a try. ---- */
+const ULO=[[/question bank|question practice/i,()=>openQB()],[/pyq/i,()=>openPyq()],[/generator/i,()=>openGen()],[/mistake/i,()=>openMistakes()],[/tracker/i,()=>openTracker()],[/notes/i,()=>openNotes()],[/doubt/i,()=>openDoubts()],[/3d|periodic/i,()=>push(ptView())],[/test series/i,()=>A.mySeries()]];
+const ulFn=l=>(ULO.find(x=>x[0].test(l))||[])[1]||null;
+const plV=(x,k)=>String((x||{})[k]||'').trim().toLowerCase();
+A.ulPick=el=>{TQ.ul=el.dataset.v;const b=$('#scrB'),y=b.scrollTop;redraw();b.scrollTop=y};
+A.ulOpen=el=>{const x=((PL3.d||{}).rows||[]).find(r=>r.label===el.dataset.l);if(!x)return;const cur=myPlan(),v=plV(x,cur);
+  if(!v||v==='no'){const need=['basic','pro','ultra'].find(k=>PLR[k]>PLR[cur]&&plV(x,k)&&plV(x,k)!=='no')||el.dataset.k;planWall({need,title:x.label});return}
+  const f=ulFn(x.label);if(f){hap(6);f();return}
+  if(x.info)A.plInfo({dataset:{t:x.label,x:x.info}})};
 function spPro(sid){const d=PL3.d;
-  if(!d){if(PL3.off)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Pro and Ultra are coming soon</b><p>The extra features of the Pro and Ultra plans will appear here.</p></div>`;
-    planLoad().then(()=>{if(top()&&top().key==='sp'&&TQ.xt==='p')redraw()});return '<div class="card sk" style="height:110px"></div><div class="card sk" style="height:260px"></div>'}
-  const cur=myPlan(),blocks=['pro','ultra'].map(k=>{const p=plOf(k);if(!p)return '';
-    const pv={pro:'basic',ultra:'pro'}[k],vv=(x,q)=>String(x[q]||'').trim().toLowerCase();   // only what this plan ADDS to the one below it
-    const L=(d.rows||[]).filter(x=>{const v=vv(x,k);return v&&v!=='no'&&v!==vv(x,pv)}),have=PLR[cur]>=PLR[k],off=plOff(p);
-    return `<section class="pu k-${k}"><div class="pu-h"><span class="pu-ic">${ic('crown',22)}</span><div><b>${esc3(p.title)}</b><small>Everything in ${esc3(plName(pv))}, plus</small></div><em class="${have?'ok':''}">${have?'Your plan':'Locked'}</em></div>
-     <div class="card rows">${L.length?L.map(x=>{const v=String(x[k]||'').trim(),vl=v.toLowerCase(),ic0=featIc(x.label)||'spark';
-       return `<button class="row${have?'':' lkd'}" ${x.info?`data-a="plInfo" data-t="${esc3(x.label)}" data-x="${esc3(x.info)}"`:have?'':`data-a="lbrUp" data-k="${k}"`}><span class="ti g">${ic(ic0,19)}</span><span><b style="font-weight:500">${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(v)}</small>`:vl==='demo'?'<small>Demo</small>':''}</span>${have?ic('check',18):ic('lock',17)}</button>`}).join(''):'<p class="hint" style="padding:14px">Features are coming soon.</p>'}</div>
-     ${have?'':`<button class="btn gold blk" data-a="lbrUp" data-k="${k}">${ic('crown',16)}Upgrade to ${esc3(p.title)}${p.price!=null?' · '+rupee(p.price):''}${off?` · ${off}% off`:''}</button>`}</section>`}).join('');
-  return blocks||`<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Pro and Ultra are coming soon</b><p>The extra features will appear here.</p></div>`}
+  if(!d){if(PL3.off)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Ultra Learning is coming soon</b><p>The extra features of the Pro and Ultra plans will appear here.</p></div>`;
+    planLoad().then(()=>{if(top()&&top().key==='sp'&&TQ.xt==='p')redraw()});return '<div class="card sk" style="height:56px"></div><div class="card sk" style="height:96px"></div><div class="card sk" style="height:64px"></div>'}
+  const cur=myPlan(),ks=['pro','ultra'].filter(k=>plOf(k));if(!ks.length)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Ultra Learning is coming soon</b><p>The extra features will appear here.</p></div>`;
+  if(!ks.includes(TQ.ul))TQ.ul=ks.includes('pro')&&PLR[cur]<PLR.pro?'pro':ks[ks.length-1];
+  const k=TQ.ul,p=plOf(k),pv={pro:'basic',ultra:'pro'}[k],have=PLR[cur]>=PLR[k],off=plOff(p);   // only what this plan ADDS to the one below it
+  const L=(d.rows||[]).filter(x=>{const v=plV(x,k);return v&&v!=='no'&&v!==plV(x,pv)});
+  return `<div class="seg ulseg" role="tablist">${ks.map(q=>`<button role="tab" aria-selected="${q===k}" class="${q===k?'on':''}" data-a="ulPick" data-v="${q}">${ic('crown',14)}${esc3(plTitle(q))}</button>`).join('')}</div>
+   <div class="ulh"><div><b>${esc3(p.title)}</b><small>Everything in ${esc3(plName(pv))}, plus</small></div>${have?'<em>Your plan</em>':`<button class="btn gold sm" data-a="lbrUp" data-k="${k}">Upgrade${p.price!=null?' · '+rupee(p.price):''}</button>`}</div>
+   <div class="ulg">${L.length?L.map(x=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),lock=!mine||mine==='no',trial=mine==='demo',ico=featIc(x.label)||'spark';
+     return `<button class="ulc${lock?' lk':''}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><span class="ti g">${ic(ico,19)}</span><span><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span>${trial?'<em class="ulc-t">Trial</em>':''}${lock?ic('lock',17):ic('right',18)}</button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
+   <button class="btn lg ghost blk" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>`}
 /* v77: Announcements, only for students who have the series (the server refuses everyone else) */
 const ANN3={};
 function lockBox(t,d){return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>${t}</b><p>${d}</p></div>`}
