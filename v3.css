@@ -3712,3 +3712,25 @@ sup,sub{font-size:.72em;line-height:0}
 .rcp-done .lnk{margin-top:10px}
 .rcp:not([data-st=saved])~.rcp-help{display:none}
 @media (prefers-reduced-motion:reduce){.rcp.hold .rcp-dz-i::before,.rcp.hold .rcp-dz-i::after,.rcp-dz.beckon{animation:none!important}}
+
+/* ---- Flash cards ---- */
+.flp{height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.flp i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc2),var(--acc1));transition:width .3s var(--ease)}
+.flc-n{margin:0;text-align:center;font-size:13px;color:var(--mut)}
+.flc{display:block;width:100%;aspect-ratio:4/3;perspective:1000px;text-align:center}
+.flc-in{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s var(--ease)}
+.flc.on .flc-in{transform:rotateY(180deg)}
+.flc-f,.flc-b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px;border-radius:22px;-webkit-backface-visibility:hidden;backface-visibility:hidden;overflow:auto;box-shadow:0 1px 2px rgba(16,18,24,.08),0 12px 22px -8px rgba(16,18,24,.24),0 24px 36px -18px rgba(16,18,24,.3)}
+.flc-f{background:var(--surface);border:1px solid var(--line)}
+.flc-b{background:linear-gradient(135deg,var(--hero1),var(--hero2));color:var(--heroTx);transform:rotateY(180deg)}
+.flc-f small,.flc-b small{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.flc-b small{color:var(--acc1)}
+.flc b{font-size:19px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.flc em{font-style:normal;font-size:12.5px;color:var(--faint)}
+.flb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.flb .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px}
+.flb.sm .btn{height:40px}
+.flend{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:28px 18px}
+.flend h2{font-size:21px;font-weight:650}
+.flend p{margin:0;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){.flc-in{transition:none}}

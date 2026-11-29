@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=148;
+const V3VER=149;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -427,7 +427,8 @@ const FEAT={
  mistakes:['Mistake notebook','mistake',()=>openMistakes(),/mistake/i],
  saved:['Saved questions','bookmark',()=>openSaved(),/saved q|bookmark/i],
  tracker:['Study tracker','tracker',()=>openTracker(),/tracker/i],
- notes:['Notes and PDFs','file',()=>openNotes(),/notes/i],
+ notes:['Notes and PDFs','file',()=>openNotes(),/notes|\bpdf/i],
+ flash:['Flash cards','cards',()=>openFlash(),/flash/i],
  doubts:['My doubts','doubt',()=>openDoubts(),/doubt/i],
  lab3d:['3D Lab','atom',()=>openLab(),/\b3\s*-?d\b|3d|models?\b/i,1],
  ptable:['Periodic table','atom',()=>push(ptView()),/periodic/i],
@@ -1248,7 +1249,9 @@ A.ulOpen=el=>{const x=((PL3.d||{}).rows||[]).find(r=>r.label===el.dataset.l);if(
   if(fk&&FEAT[fk][4]){hap(6);openF(fk);return}
   if(!v||v==='no'){const need=['basic','pro','ultra'].find(k=>PLR[k]>PLR[cur]&&plV(x,k)&&plV(x,k)!=='no')||el.dataset.k;planWall({need,title:x.label});return}
   const f=ulFn(x.label);if(f){hap(6);f();return}
-  if(x.info)A.plInfo({dataset:{t:x.label,x:x.info}})};
+  featSoon(x.label,x.info)};
+/* a plan feature with no page yet (a new label the admin added in Plans): one friendly sheet; add it to FEAT when its page exists */
+function featSoon(label,info){openSheet(`<div class="lk3"><span class="lk3i">${ic(featIc(label)||'spark',26)}</span><h2 id="sheetT">${esc3(label)}</h2>${info?`<p class="sub" style="white-space:pre-wrap">${esc3(info)}</p>`:''}<p class="sub">This feature is being prepared. It will open right here as soon as it is ready.</p></div><div class="sheet-ft"><button class="btn" data-a="close">Okay</button></div>`)}
 function spPro(sid){const d=PL3.d;
   if(!d){if(PL3.off)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Ultra Learning is coming soon</b><p>The extra features of the Pro and Ultra plans will appear here.</p></div>`;
     planLoad().then(()=>{if(top()&&top().key==='sp'&&TQ.xt==='p')redraw()});return '<div class="card sk" style="height:56px"></div><div class="card sk" style="height:96px"></div><div class="card sk" style="height:64px"></div>'}
@@ -1261,6 +1264,40 @@ function spPro(sid){const d=PL3.d;
    <div class="ulg">${L.length?L.map(x=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),fk=featOf(x.label),lock=!(fk&&FEAT[fk][4])&&(!mine||mine==='no'),trial=mine==='demo',ico=featIc(x.label)||'spark';
      return `<button class="ulc${lock?' lk':''}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><span class="ti g">${ic(ico,19)}</span><span><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span>${trial?'<em class="ulc-t">Trial</em>':''}${lock?ic('lock',17):ic('right',18)}</button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
    <button class="btn lg ghost blk" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>`}
+/* ================= FLASH CARDS (an Ultra Learning feature; decks are written in Admin → Flash cards, supabase_v106) =================
+   The list of decks, then one deck: tap the card to flip it, "Again" or "Got it" moves on, and at the end the student can
+   study only the cards that need another look. The plan is checked on the server (cbt_flash_decks / cbt_flash_deck). */
+const FL={d:null,err:'',deck:null,order:[],i:0,res:{},flip:false};
+function flErr(r){return r&&r.error==='plan'?'plan':(r&&r.status===404?'soon':'fail')}
+function flLoad(){rpc('cbt_flash_decks',{}).then(r=>{if(r&&r.ok){FL.d=r.items||[];FL.err=''}else FL.err=flErr(r)}).catch(()=>{FL.err='fail'}).then(()=>{if(top()&&top().key==='flash')redraw()})}
+function openFlash(){closeLayer();FL.d=null;FL.err='';push(flashView());flLoad()}
+function flashView(){return {t:'Flash cards',s:'Quick revision',key:'flash',html:()=>{
+  if(FL.err==='plan')return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>Flash cards come with Ultra</b><p>Upgrade to flip through decks made by your teachers.</p><button class="btn gold" data-a="lbrUp" data-k="ultra">See plans</button></div>`;
+  if(FL.err)return `<div class="card empty"><span class="ti">${ic('cards',22)}</span><b>${FL.err==='soon'?'Flash cards are coming soon':'Could not load the decks'}</b><p>${FL.err==='soon'?'This part is being set up. Please check again later.':'Check your internet and try again.'}</p>${FL.err==='soon'?'':'<button class="btn" data-a="flRetry">Try again</button>'}</div>`;
+  if(!FL.d)return '<div class="card sk" style="height:72px"></div><div class="card sk" style="height:72px"></div><div class="card sk" style="height:72px"></div>';
+  if(!FL.d.length)return `<div class="card empty"><span class="ti">${ic('cards',22)}</span><b>No decks yet</b><p>Flash cards made by your teachers will appear here.</p></div>`;
+  return `<div class="stack" style="gap:10px">${FL.d.map(x=>`<button class="ulc" data-a="flOpen" data-id="${esc3(x.id)}"><span class="ti g">${ic('cards',19)}</span><span><b>${esc3(x.title)}</b><small>${x.subject?esc3(x.subject)+' · ':''}${x.n} card${x.n===1?'':'s'}</small></span>${ic('right',18)}</button>`).join('')}</div>`}}}
+A.flRetry=()=>{FL.err='';FL.d=null;redraw();flLoad()};
+function flDeckView(){return {t:(FL.deck&&FL.deck.title)||'Flash cards',s:(FL.deck&&FL.deck.subject)||'',key:'fld',html:()=>{
+  if(FL.err==='plan')return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>Flash cards come with Ultra</b><p>Upgrade to flip through decks made by your teachers.</p><button class="btn gold" data-a="lbrUp" data-k="ultra">See plans</button></div>`;
+  if(FL.err)return `<div class="card empty"><span class="ti">${ic('info',22)}</span><b>Could not open this deck</b><p>Check your internet and open it again.</p></div>`;
+  if(!FL.deck)return '<div class="card sk" style="height:300px"></div>';
+  const C=FL.deck.cards||[],n=FL.order.length;
+  if(FL.i>=n){const k=FL.order.filter(ix=>FL.res[ix]===1).length,re=n-k;
+    return `<div class="card p flend"><span class="ti g">${ic('check',24)}</span><h2>Deck finished</h2><p>You knew <b>${k}</b> of <b>${n}</b> cards.</p><div class="stack" style="gap:10px;width:100%">${re?`<button class="btn gold blk" data-a="flAgain">Study the ${re} to review</button>`:''}<button class="btn ${re?'ghost ':''}blk" data-a="flAll">Study all ${C.length} again</button></div></div>`}
+  const c=C[FL.order[FL.i]]||{f:'',b:''};
+  return `<div class="stack" style="gap:14px"><div class="flp"><i style="width:${Math.round(FL.i/n*100)}%"></i></div><p class="flc-n">Card ${FL.i+1} of ${n}</p>
+   <button class="flc${FL.flip?' on':''}" data-a="flFlip" aria-label="Flip the card"><span class="flc-in"><span class="flc-f"><small>Question</small><b>${esc3(c.f)}</b><em>Tap to flip</em></span><span class="flc-b"><small>Answer</small><b>${esc3(c.b)}</b></span></span></button>
+   <div class="flb"><button class="btn ghost" data-a="flStep" data-v="0">${ic('x',16)}Again</button><button class="btn gold" data-a="flStep" data-v="1">${ic('check',16)}Got it</button></div>
+   <div class="flb sm"><button class="btn ghost sm" data-a="flPrev"${FL.i?'':' disabled'}>Previous</button><button class="btn ghost sm" data-a="flShuf">Shuffle</button></div></div>`}}}
+A.flOpen=el=>{FL.deck=null;FL.err='';FL.i=0;FL.res={};FL.flip=false;FL.order=[];push(flDeckView());
+  rpc('cbt_flash_deck',{p_id:el.dataset.id}).then(r=>{if(r&&r.ok){FL.deck=r;FL.order=(r.cards||[]).map((_,i)=>i)}else FL.err=flErr(r)||'fail'}).catch(()=>{FL.err='fail'}).then(()=>{if(top()&&top().key==='fld')redraw()})};
+A.flFlip=()=>{FL.flip=!FL.flip;const c=$('.flc');if(c)c.classList.toggle('on',FL.flip);hap(4)};
+A.flStep=el=>{FL.res[FL.order[FL.i]]=+el.dataset.v;FL.i++;FL.flip=false;redraw()};
+A.flPrev=()=>{if(FL.i>0){FL.i--;FL.flip=false;redraw()}};
+A.flShuf=()=>{for(let i=FL.order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[FL.order[i],FL.order[j]]=[FL.order[j],FL.order[i]]}FL.i=0;FL.res={};FL.flip=false;redraw()};
+A.flAgain=()=>{FL.order=FL.order.filter(ix=>FL.res[ix]!==1);FL.i=0;FL.res={};FL.flip=false;redraw()};
+A.flAll=()=>{FL.order=(FL.deck.cards||[]).map((_,i)=>i);FL.i=0;FL.res={};FL.flip=false;redraw()};
 /* v77: Announcements, only for students who have the series (the server refuses everyone else) */
 const ANN3={};
 function lockBox(t,d){return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>${t}</b><p>${d}</p></div>`}
@@ -1422,7 +1459,7 @@ const LMOD=[
  {k:'dbt',h:'#/doubts',ic:'doubt',t:'My doubts',d:'Your doubts on test questions and the answers.',grp:'revise'},
  {k:'notes',h:'#/notes',ic:'file',t:'Notes & PDFs',d:'Notes and PDFs added to your test series.',grp:'material',n:pdfCount},
  {k:'trk',h:'#/trk',ic:'cal',t:'Study tracker',d:'Your weekly plan, tasks and study hours.',grp:'material'}];
-const LULTRA=[['target','Question practice','Topic-wise sets by level'],['cards','Flash cards','Quick revision with flip cards'],['atom','3D models','Molecules, cells, fields and waves in 3D','lab3d']];
+const LULTRA=[['target','Question practice','Topic-wise sets by level','qb'],['cards','Flash cards','Quick revision with flip cards','flash'],['atom','3D models','Molecules, cells, fields and waves in 3D','lab3d']];
 const LSOON=[['book','Books and NCERT reader','Read NCERT and reference books inside the app'],['pen','Handwritten notes and DPPs','Chapter-wise notes and daily practice problems'],['dl','Download manager','Save permitted material for offline reading']];
 /* v91: the student's plan and what is left of each feature. The server decides (supabase_v91_plan_access.sql);
    while the owner keeps the locks off, everything stays open and the Library only shows the plan of each feature. */
@@ -1452,7 +1489,7 @@ function libHome(){const P=LMOD.filter(m=>m.grp==='practice'),R=LMOD.filter(m=>m
     return `<article class="${i?'card':'hero'} pm"><div class="pm-h"><span class="ti${i?' g':''}" ${i?'':'style="background:rgba(255,255,255,.1);color:var(--heroTx)"'}>${ic(m.ic,22)}</span><div><b>${m.t}${lbrTag(f)}</b><small>${m.d}</small></div></div>${f?lbrMeter(a):`<div class="inc">${m.tags.map(t=>`<span>${t}</span>`).join('')}</div>`}
     ${lk?`<button class="btn gold blk" data-a="lbrUp" data-k="${esc3(f.need||f.min||'pro')}">${ic('crown',16)}Upgrade to ${esc3(plName(f.need||f.min||'pro'))}</button>`:`<button class="btn ${i?'ghost':'onhero'} blk" data-a="lmod" data-h="${m.h}">${m.cta}</button>`}</article>`}).join('')}</div></section>
   <section class="sec"><div class="sh"><h2>Revise and track</h2></div><div class="card rows">${R.map(m=>{const n=m.n?m.n():null;return `<button class="row" data-a="lmod" data-h="${m.h}"><span class="ti g">${ic(m.ic,20)}</span><span><b>${m.t}</b><small>${m.d}</small></span>${n?`<span class="badge n">${n}</span>`:ic('right',18)}</button>`}).join('')}</div></section>
-  <section class="sec"><div class="sh"><h2>With Ultra</h2><span class="aside">3D Lab is open</span></div><div class="lgrid">${LULTRA.map(s=>s[3]?`<button class="card lt lbr-u tap" data-a="${s[3]}"><span class="ti g">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Open</span></span></button>`:`<div class="card lt lbr-u"><span class="ti">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Soon</span></span></div>`).join('')}</div></section>
+  <section class="sec"><div class="sh"><h2>With Ultra</h2><span class="aside">Open to try</span></div><div class="lgrid">${LULTRA.map(s=>s[3]?`<button class="card lt lbr-u tap" data-a="f" data-k="${s[3]}"><span class="ti g">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Open</span></span></button>`:`<div class="card lt lbr-u"><span class="ti">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Soon</span></span></div>`).join('')}</div></section>
   <section class="sec"><div class="sh"><h2>Coming soon</h2><span class="aside">Being built</span></div><div class="card rows">${LSOON.map(s=>`<div class="row"><span class="ti">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="badge pro">Soon</span></div>`).join('')}</div></section>`}
 function libResults(){const w=LQ.q.toLowerCase().trim(),SO=LULTRA.concat(LSOON);const M=LMOD.filter(m=>(m.t+' '+m.d).toLowerCase().includes(w)),S2=SO.filter(s=>(s[1]+' '+s[2]).toLowerCase().includes(w));
   return `<section class="sec"><div class="sh"><h2>${M.length+S2.length} ${M.length+S2.length===1?'result':'results'}</h2><button class="lnk" data-a="lqClear">Clear</button></div>

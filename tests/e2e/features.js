@@ -87,7 +87,7 @@ const V3 = fs.readFileSync(path.join(ROOT, 'v3.js'), 'utf8');
     await opened('#drawer [data-a=m][data-k=mistakes]', 'Mistake notebook', 'menu 3 Mistake Notebook opens the mistake notebook');
     // 3D Lab: from the Library and from Tools it is the same full-screen Lab
     await p.evaluate(() => { location.hash = '#/x/lib'; }); await wait(1500);
-    ok(await click(p, '[data-a=lab3d]'), 'lab 1 the Library has the 3D models card'); await wait(3000);
+    ok(await click(p, '[data-a=f][data-k=lab3d]'), 'lab 1 the Library has the 3D models card'); await wait(3000);
     ok(await p.evaluate(() => !!document.getElementById('aspiron-3d-lab')), 'lab 2 the 3D Lab opens from the Library');
     await p.goBack(); await wait(1200);
     ok(await p.evaluate(() => !document.getElementById('aspiron-3d-lab')), 'lab 3 Back closes the 3D Lab');
