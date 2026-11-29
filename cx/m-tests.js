@@ -495,41 +495,85 @@ async function delFolder(f) {
 
 /* ---------- series / folder forms ---------- */
 document.addEventListener('submit', e => { if (e.target.closest && e.target.closest('.modal,.drawer')) e.preventDefault(); }, true);
-function seriesModal(s) {
+const SCOURSES = { neet: 'NEET', jee: 'JEE', cbse: 'CBSE', cuet: 'CUET' };
+const lines = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20);
+// One form for a series: what students see in the app AND the store card (price, photo, section, dates, points) are saved together.
+async function seriesModal(s) {
   if (!canM()) return;
-  const isNew = !s;
+  const isNew = !s, st = AX.can('store', 'manage');
   const cs = (C && C.series) || [];
   s = s || { title: '', description: '', is_free: true, price_label: '', sort_order: Math.max(0, ...cs.map(x => +x.sort_order || 0)) + 1, active: true };
+  let SD = null, MS = null, metaOk = false;
+  if (st && !isNew) {
+    const [a, m] = await Promise.all([AX.sto.load(false), AX.api.call('cbt_admin_series_meta', 'get')]);
+    SD = a && a.ok ? a : null; metaOk = !!(m && m.ok); MS = metaOk ? (m.series || []).find(x => x.id === s.id) || null : null;
+  } else if (st) { const a = await AX.sto.load(false); SD = a && a.ok ? a : null; }
+  const items = SD ? SD.items : [], it = !isNew && SD ? items.find(i => i.series_id === s.id) || null : null;
+  const v32 = !items.length || 'section' in items[0], sells = st && !!SD;
+  const secs = [...new Set([...(SD ? SD.settings.sections || [] : []), ...items.map(x => x.section), 'Full syllabus', 'Subject-wise', 'Chapter-wise', 'Topic-wise'].map(x => String(x || '').trim()).filter(Boolean))];
+  const pm = String(s.price_label || '').replace(/,/g, '').match(/\d+/);
+  const price0 = it ? it.price : pm ? +pm[0] : '', feats0 = it && (it.features || []).length ? it.features : (MS && MS.f) || [];
   UI.modal({
-    title: isNew ? 'New series' : 'Edit series', sub: isNew ? 'A series holds folders and tests, e.g. “NEET Test Series 2027”.' : s.title,
-    body: h`<form id="sf" class="col gap16">
+    title: isNew ? 'New series' : 'Edit series', sub: isNew ? 'Fill it once — the student app and the store card both use it.' : s.title, size: 'wide',
+    body: h`<form id="sf" class="col gap16" autocomplete="off">
       ${AX.f.input({ name: 'title', label: 'Series name', value: s.title, max: 120, placeholder: 'NEET Test Series 2027' })}
-      ${AX.f.textarea({ name: 'description', label: 'Description (optional)', value: s.description, rows: 3, max: 600, placeholder: 'What is inside, who it is for' })}
+      ${AX.f.textarea({ name: 'description', label: 'Description', value: s.description, rows: 3, max: 600, placeholder: 'What is inside, who it is for', hint: sells ? 'Shown on the series page, the store card and the Explore page.' : '' })}
       <div class="fld"><label>Type</label>${AX.f.seg({ name: 'is_free', value: s.is_free ? '1' : '0', options: [{ value: '1', label: 'Free for everyone' }, { value: '0', label: 'Paid — you unlock per student' }] })}</div>
-      <div class="form-grid"><div id="sf-pw" class="${s.is_free ? 'hide' : ''}">${AX.f.input({ name: 'price_label', label: 'Price label', value: s.price_label, max: 40, placeholder: '₹499' })}</div>
-        ${AX.f.input({ name: 'sort_order', label: 'Order', type: 'number', value: s.sort_order || 0, hint: 'Smaller numbers show first.' })}</div>
-      ${AX.f.switch({ name: 'active', value: s.active !== false, label: 'Visible to students', hint: 'Hidden series do not show in the student app.' })}</form>`,
+      <div id="sf-pw" class="col gap16 ${s.is_free ? 'hide' : ''}">${sells
+        ? h`<div class="form-grid">${AX.f.input({ name: 'price', label: 'Price ₹', type: 'number', value: price0, min: 1, inputmode: 'numeric' })}${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: it && it.mrp != null ? it.mrp : '', min: 0, inputmode: 'numeric' })}${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: it ? it.badge : '', max: 24, placeholder: 'e.g. Bestseller' })}</div>`
+        : AX.f.input({ name: 'price_label', label: 'Price label', value: s.price_label, max: 40, placeholder: '₹499' })}
+        ${sells && v32 ? h`<div class="form-grid"><div class="fld"><label>Show for</label>${AX.f.seg({ name: 'course', value: it ? it.course || '' : '', options: [{ value: '', label: 'Everyone' }, ...Object.entries(SCOURSES).map(([value, l]) => ({ value, label: l + ' only' }))] })}</div>
+          <div class="fld"><label for="sf-sec">Store section (one row)</label><input class="inp" id="sf-sec" name="section" maxlength="40" list="sf-secl" value="${it ? it.section || '' : ''}" placeholder="e.g. Full syllabus"><datalist id="sf-secl">${join(secs, t => h`<option value="${t}">`)}</datalist></div></div>` : ''}
+        ${sells ? AX.f.switch({ name: 'buy_on', value: it ? it.buy_on !== false : true, label: 'Buy now is on', hint: 'Turn off for a series that is not launched yet: students see “Coming soon”.' }) : ''}</div>
+      ${st ? h`<div class="grid g2">${UI.dtField({ name: 'starts_at', label: 'Starts on', value: MS ? MS.s || null : null, clear: true })}${UI.dtField({ name: 'ends_at', label: 'Ends on', value: MS ? MS.e || null : null, clear: true })}</div>
+        ${AX.f.textarea({ name: 'features', label: 'What students get — one point per line', value: feats0.join('\n'), rows: 4, placeholder: '20 full-length tests\nAll-India rank after every test', hint: 'Shown on the store card, the Explore page and “This series includes”.' })}` : ''}
+      ${AX.f.input({ name: 'sort_order', label: 'Order', type: 'number', value: s.sort_order || 0, hint: 'Smaller numbers show first.' })}
+      ${AX.f.switch({ name: 'active', value: s.active !== false, label: 'Visible to students', hint: 'Hidden series do not show in the student app or on the store.' })}
+      ${isNew ? '' : h`<div class="xs mut">Cover photo: Series → Settings. It is used on the store card too.</div>`}</form>`,
     foot: h`${!isNew ? h`<button class="btn ghost danger" data-act="del">${icon('trash', 16)} Delete</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('check', 16)} ${isNew ? 'Create series' : 'Save'}</button>`,
     onOpen(el, close) {
-      const f = el.querySelector('#sf');
+      const f = el.querySelector('#sf'); UI.wire(f);
       AX.f.wireSeg(f, (n, v) => { if (n === 'is_free') f.querySelector('#sf-pw').classList.toggle('hide', v === '1'); });
       AX.act(el, {
         del() { close(); delSeries(s); },
         async save(b) {
-          AX.f.clearErrors(f); const d = AX.f.read(f);
+          AX.f.clearErrors(f); const d = AX.f.read(f), free = d.is_free === '1';
           if (!String(d.title || '').trim()) return AX.f.error(f, 'title', 'Please enter a name');
+          const price = parseInt(d.price, 10) || 0, mrp = d.mrp === '' || d.mrp == null ? '' : parseInt(d.mrp, 10) || 0;
+          if (sells && !free) { if (!(price > 0)) return AX.f.error(f, 'price', 'Enter the price'); if (price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000'); if (mrp !== '' && (mrp < 0 || mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP'); }
+          if (st && d.starts_at && d.ends_at && +d.ends_at <= +d.starts_at) return UI.toast('The end must be after the start.', { tone: 'bad' });
           await UI.busy(b, async () => {
-            const r = await AX.api.admin('series_save', { id: isNew ? null : s.id, title: d.title.trim(), description: d.description || '', is_free: d.is_free === '1', price_label: d.is_free === '1' ? (d.price_label || '') : (d.price_label || ''), sort_order: +d.sort_order || 0, active: !!d.active });
+            const label = sells ? (free ? '' : '₹' + price.toLocaleString('en-IN')) : (d.price_label || '');
+            const r = await AX.api.admin('series_save', { id: isNew ? null : s.id, title: d.title.trim(), description: d.description || '', is_free: free, price_label: label, sort_order: +d.sort_order || 0, active: !!d.active });
             if (!r.ok) return r.error === 'title' ? AX.f.error(f, 'title', 'Please enter a name') : UI.err(r);
+            const sid = isNew ? r.id : s.id; let warn = '';
+            if (st && sid) {
+              const features = lines(d.features), desc = String(d.description || '').trim();
+              if (isNew || metaOk) { const m = await AX.api.call('cbt_admin_series_meta', 'save_series', { series_id: sid, starts_at: d.starts_at || null, ends_at: d.ends_at || null, features, upgrades: (MS && MS.u) || [] }); if (!m.ok) warn = 'Saved — but the dates and points could not be saved (run supabase_v64_series_page.sql once).'; }
+              if (sells && !free) {
+                let image = it && it.image || ''; if (!image) { const c = await AX.api.rpc('cbt_admin_series_cover', { p_series: sid }); image = c && c.ok && c.cover ? c.cover : ''; }
+                const nextOrd = Math.max(0, ...items.map(x => x.sort_order || 0)) + 10;
+                const sr = await AX.api.call('cbt_admin_store', 'save_item', { id: it ? it.id : '', title: d.title.trim(), subtitle: desc.slice(0, 200), price, mrp, badge: String(d.badge || '').trim(), color: it ? it.color || 'blue' : 'blue', series_id: sid, sort_order: it ? it.sort_order || nextOrd : nextOrd, active: !!d.active, features, image });
+                if (!sr.ok) warn = 'Series saved — but the store card could not be saved. ' + AX.errText(sr);
+                else {
+                  const iid = sr.id || (it && it.id);
+                  if (v32 && (!it || (d.course || '') !== (it.course || '') || clean(d.section) !== (it.section || ''))) { const p = await AX.api.call('cbt_admin_store_layout', 'place', { item: iid, course: d.course || '', section: clean(d.section) }); if (!p.ok) warn = warn || 'Saved — but NEET / JEE and the section could not be saved.'; }
+                  if (d.buy_on !== (it ? it.buy_on !== false : true)) { const p = await AX.api.call('cbt_admin_store_launch', 'buy', { item: iid, on: !!d.buy_on }); if (!p.ok) warn = warn || 'Saved — but Buy now could not be changed.'; }
+                  if (desc && (!it || desc !== String(s.description || '').trim())) await AX.api.call('cbt_admin_store_explore', 'desc', { item: iid, description: desc.slice(0, 6000) });
+                }
+              }
+              AX.sto.changed();
+            }
             close(true);
-            if (isNew && r.id) { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast('Series created'); AX.go('tests/s/' + r.id); }
-            else changed('Saved');
+            if (isNew && r.id) { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast(warn || 'Series created', warn ? { tone: 'warn', ms: 6000 } : {}); AX.go('tests/s/' + r.id); }
+            else { changed(warn ? undefined : 'Saved'); if (warn) UI.toast(warn, { tone: 'warn', ms: 6000 }); }
           });
         }
       });
     }
   });
 }
+const clean = v => String(v || '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 function folderModal(sid, fo) {
   if (!canM()) return;
   const isNew = !fo;
