@@ -58,6 +58,14 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Separate styles.** Everything is drawn inside a Shadow DOM (`#v3host`), so `v3.css` cannot change the classic design and the
   classic CSS cannot change the new one. It has its own theme (Light / Dark / Black, 5 palettes each, `cbt_v3_theme`); the exam
   screen keeps the classic theme.
+- **One feature, one way to open (`FEAT` + `openF(key)` in `v3.js`).** Every place that opens a feature uses this one list:
+  Home (quick buttons and the tiles lower down), the menu, quick search, Library, Tools, the computer's side buttons and the
+  Ultra Learning cards on a series page. So *Results* is always the Results page (Waiting, History, Leaderboard, Analysis,
+  Mistakes), *Test history* is always the history list, and *3D models* is always the 3D Lab (it checks the plan inside, so
+  no plan wall is shown in front of it, from anywhere). An Ultra Learning card finds its feature by its name in Admin → Plans
+  (the words in the list), so "3D models", "3-D Models" or "3D Lab" all open the Lab.
+  **A new feature:** add one line to `FEAT` and use `data-a="f" data-k="<key>"` on any button; never write a second opener.
+  `tests/e2e/features.js` checks this (and that every menu item goes through the list).
 - **Addresses:** `#/` Home, `#/x/test`, `#/x/tools`, `#/x/lib`, `#/x/stats`. Every other address opens the classic page.
 - **Home** follows the test series picked in the top band (▾): *Upcoming Events* and the *Weekly Schedule* show only that
   series. The schedule can go to any week (‹ ›) or month (month name or the calendar button).

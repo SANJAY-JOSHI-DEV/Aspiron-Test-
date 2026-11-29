@@ -20,3 +20,4 @@ createdb e2e && PGDATABASE=e2e bash tests/db/build.sh
 (cd tests/e2e && npm ci && npx playwright install chromium) && PGDATABASE=e2e node tests/e2e/student.js && PGDATABASE=e2e node tests/e2e/admin.js
 ```
 CI: `.github/workflows/tests.yml` on every push and pull request.
+- `e2e/features.js`: one feature, one way to open (v3.js `FEAT`): Results from the Home quick button, the Home tile and the menu is the same page; the 3D Lab opens the same from the Library, Tools and a series page's Ultra Learning card. Run by hand (not in CI).
