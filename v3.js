@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=144;
+const V3VER=145;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -281,7 +281,8 @@ function applyTheme(t,quick){if(!host)return;const mode=resolveMode(t.mode),pal=
   host.dataset.mode=mode;host.dataset.pal=pal;document.body.style.setProperty('--v3bg',tk.bg);
   /* the few classic pieces still in use (exam engine, its pop-ups) take the same colours: no old blue anywhere */
   if(quick){clearTimeout(docT);docT=setTimeout(()=>applyDoc(t),900)}else applyDoc(t)
-  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',tk.bg)}}
+  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',tk.bg)}
+  try{if(window.__lab3d&&window.__lab3d.theme&&document.getElementById('aspiron-3d-lab'))window.__lab3d.theme(l3Theme())}catch(e){}}
 /* the engine's own pages (exam, its pop-ups) read these on <html>; changing them restyles the whole document */
 let docT=0;
 function applyDoc(t){const mode=resolveMode(t.mode),tk=tkOf(t);
@@ -1312,11 +1313,14 @@ A.ptRetry=()=>{if(!STK.length)return;STK[STK.length-1]=ptView();redraw()};
 
 /* 3D Lab: a separate full-screen app in its own files (lab3d-models.js, lab3d.js), fetched the first time it is opened.
    It keeps its own pages and Back button. Everyone can open it; the plan decides what is unlocked inside (Ultra = all). */
-const L3V=1;let l3Load=null;
+const L3V=2;let l3Load=null;
 function l3Files(){return l3Load||(l3Load=['lab3d-models.js','lab3d.js'].reduce((p,f)=>p.then(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=f+'?v='+L3V;s.onload=ok;s.onerror=()=>{s.parentNode&&s.parentNode.removeChild(s);no()};document.head.appendChild(s)})),Promise.resolve()).then(()=>{if(!window.__lab3d)throw 0}).catch(e=>{l3Load=null;throw e}))}
 function openLab(){closeLayer();settled(()=>{if(!window.__lab3d)toast3('Opening 3D Lab…');
-  Promise.resolve().then(()=>planMine()).catch(()=>{}).then(()=>l3Files()).then(()=>window.__lab3d.open({plan:myPlan(),upgrade:()=>A.lbrUp({dataset:{k:'ultra'}})}),()=>toast3('Could not open 3D Lab. Check your internet connection and try again.'))})}
+  Promise.resolve().then(()=>planMine()).catch(()=>{}).then(()=>l3Files()).then(()=>window.__lab3d.open({plan:myPlan(),theme:l3Theme(),upgrade:()=>A.lbrUp({dataset:{k:'ultra'}})}),()=>toast3('Could not open 3D Lab. Check your internet connection and try again.'))})}
 A.lab3d=()=>{hap(6);openLab()};
+/* the Lab follows the app's theme: the same colour tokens and font as the app itself */
+const L3VARS=Object.values(TK).concat(['--heroTx','--heroMut','--heroLine','--r','--f','--ease','--out','--spring']);
+function l3Theme(){try{const cs=getComputedStyle($('#app3')),o={};L3VARS.forEach(k=>{const v=cs.getPropertyValue(k).trim();if(v)o[k]=v});return {vars:o,mode:host.dataset.mode||'light'}}catch(e){return null}}
 
 /* scientific calculator */
 const CAL={ex:'',res:'0',deg:true};
