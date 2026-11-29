@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=147;
+const V3VER=148;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -409,12 +409,51 @@ A.davM=()=>{const m=$('#dmenu');if(!m)return;if(m.classList.contains('open')){dm
 A.dmGo=el=>{dmClose();({profile:A.profile,settings:A.settings,out:A.setOut}[el.dataset.k]||(()=>{}))()};
 A.theme3=()=>{dmClose();openTheme()};
 addEventListener('keydown',e=>{if(e.key==='Escape')dmClose()});
-A.dk=el=>({pyq:()=>openPyq(),qb:()=>openQB(),gen:()=>openGen(),ranks:()=>openRanks(),hist:()=>A.hist(),mk:()=>openMistakes(),trk:()=>openTracker()}[el.dataset.k]||(()=>{}))();
+/* ================= FEATURES: one list, one way to open =================
+   Every place that opens a feature calls openF(key): Home (quick buttons and the tiles below), the menu, quick search,
+   Library, Tools, the computer's side buttons and the Ultra Learning cards on a series page. So a feature opens the SAME
+   page from everywhere: "Results" is always the Results page (Waiting, History, Leaderboard, Analysis, Mistakes),
+   "Test history" is always the history list, "3D models" is always the 3D Lab.
+   A NEW FEATURE: add ONE line here [name, icon, how it opens, words that name it (the Admin → Plans label too), open to all],
+   then put data-a="f" data-k="<key>" on any button. Do not write a second opener for it anywhere else.
+   "open to all" (1) = the feature checks the plan itself inside (3D Lab), so no plan wall is shown in front of it. */
+const FEAT={
+ results:['Results','results',()=>openResHub(),/^results?$|results? (&|and) ranks/i],
+ history:['Test history','hist',()=>A.hist(),/history|attempts?$/i],
+ ranks:['Ranks and leaderboards','podium',()=>openRanks(),/\brank|leaderboard/i],
+ pyq:['PYQ Analyzer','pyq',()=>openPyq(),/pyq|previous year/i],
+ qb:['Question bank','qb',()=>openQB(),/question bank|question practice/i],
+ gen:['Test generator','spark',()=>openGen(),/generator/i],
+ mistakes:['Mistake notebook','mistake',()=>openMistakes(),/mistake/i],
+ saved:['Saved questions','bookmark',()=>openSaved(),/saved q|bookmark/i],
+ tracker:['Study tracker','tracker',()=>openTracker(),/tracker/i],
+ notes:['Notes and PDFs','file',()=>openNotes(),/notes/i],
+ doubts:['My doubts','doubt',()=>openDoubts(),/doubt/i],
+ lab3d:['3D Lab','atom',()=>openLab(),/\b3\s*-?d\b|3d|models?\b/i,1],
+ ptable:['Periodic table','atom',()=>push(ptView()),/periodic/i],
+ series:['My test series','layers',()=>A.mySeries(),/test series/i],
+ lvl:['Level Up and streak','medal',()=>openLevel(),/level up|streak/i],
+ league:['Weekly league','crown',()=>openXpBoard(),/league/i],
+ refer:['Refer and earn','gift',()=>openRefer(),/refer/i],
+ purchases:['My purchases','receipt',()=>A.purchases(),/purchase|receipt/i],
+ notif:['Notifications','mega',()=>A.bell(),/notification/i],
+ profile:['My profile','user',()=>A.profile(),/profile/i],
+ settings:['Settings','gear',()=>A.settings(),/^settings$/i],
+ theme:['Theme and colours','sun',()=>openTheme(),/theme/i],
+ help:['Help and contact','mail',()=>A.setHelp(),/help|contact/i]};
+/* older short names used by some buttons: they open the same feature */
+const FALIAS={hist:'history',mk:'mistakes',bm:'saved',trk:'tracker',dl:'notes',dbt:'doubts',xpb:'league',ultra3d:'lab3d'};
+const fKey=k=>FEAT[k]?k:(FEAT[FALIAS[k]]?FALIAS[k]:'');
+function openF(k){const f=FEAT[fKey(k)];if(!f)return false;try{f[2]()}catch(e){console.error(e);toast3('Could not open '+f[0]+'. Please try again.')}return true}
+/* the feature a name points to (an Ultra Learning row, a plan label): the first entry whose words match */
+const featOf=l=>Object.keys(FEAT).find(k=>FEAT[k][3]&&FEAT[k][3].test(String(l||'')))||'';
+A.f=el=>{hap(6);openF(el.dataset.k)};
+A.dk=el=>{openF(el.dataset.k)};
 /* ================= QUICK SEARCH (Ctrl/⌘ K or "/"): jump to any page, tool, test series or test ================= */
 const CK={el:null,i:0,L:[]};
 function ckAll(){const L=[];NAV.forEach(n=>L.push([n[1],'Page',n[2],()=>go(n[0])]));
-  [['PYQ Analyzer','pyq',()=>openPyq()],['Question bank','qb',()=>openQB()],['Test generator','spark',()=>openGen()],['Ranks and leaderboards','podium',()=>openRanks()],['Test history','hist',()=>A.hist()],['Mistake notebook','mistake',()=>openMistakes()],['Saved questions','bookmark',()=>openSaved()],['Study tracker','tracker',()=>openTracker()],['Notes and PDFs','file',()=>openNotes()],['Notifications','mega',()=>A.bell()],['Refer and earn','gift',()=>openRefer()],['My profile','user',()=>A.profile()],['My purchases','receipt',()=>A.purchases()],['My test series','layers',()=>A.mySeries()],['Settings','gear',()=>A.settings()],['Theme and colours','sun',()=>openTheme()],['Help and contact','mail',()=>A.setHelp()]].forEach(x=>L.push([x[0],'Page',x[1],x[2]]));
-  Object.keys(TOOLS).forEach(k=>TOOLS[k].forEach(t=>L.push([t[2],'Tool',t[1],()=>A.tool({dataset:{k:t[0]}})])));
+  Object.keys(FEAT).forEach(k=>L.push([FEAT[k][0],'Page',FEAT[k][1],()=>openF(k)]));
+  Object.keys(TOOLS).forEach(k=>TOOLS[k].forEach(t=>{if(!FEAT[t[0]])L.push([t[2],'Tool',t[1],()=>A.tool({dataset:{k:t[0]}})])}));
   try{(C().series||[]).forEach(x=>L.push([x.title,'Test series','layers',()=>openSeriesAny(x.id,'t')]));(C().tests||[]).forEach(t=>L.push([t.title,(sOf(t.series_id)||{}).title||'Test','tests',()=>A.test({dataset:{id:t.id}})]))}catch(e){}
   return L}
 function ckDraw(){const q=CK.el.querySelector('input').value.trim().toLowerCase().split(/\s+/).filter(Boolean),all=ckAll();
@@ -528,7 +567,7 @@ function seriesHero(){const s=curSeries();
 const QK=[['res','Resources','resources'],['tests','All Tests','tests'],['doubts','My Doubts','doubt'],['results','Results','results']];
 function quickGrid(){const s=curSeries();if(!s)return '';
   return `<section class="qk" id="qkBox" aria-label="Shortcuts"><div class="qk-g" style="--n:${QK.length}">${QK.map((x,i)=>`<button class="qk-t" data-a="qk" data-k="${x[0]}" style="--i:${i}"><span class="qk-i">${ic(x[2],21)}</span><span class="qk-l">${x[1]}</span></button>`).join('')}</div></section>`}
-A.qk=el=>{const s=curSeries();if(!s)return;if(el.dataset.k==='doubts'){openDoubts();return}if(el.dataset.k==='results'){openResHub();return}A.openSD({dataset:{id:s.id,t:el.dataset.k==='res'?'r':'t'}})};
+A.qk=el=>{const k=el.dataset.k;if(k==='doubts'||k==='results'){openF(k);return}const s=curSeries();if(!s)return;A.openSD({dataset:{id:s.id,t:el.dataset.k==='res'?'r':'t'}})};
 let UPGB=false;   // one tap at a time; the page opens only if the student is still on Home with nothing open; the store after 2.5 s without the plans data
 /* v90: the plans page (Basic / Pro / Ultra) when the plans are set up; the series' upgrades or the store as before otherwise */
 A.upg=()=>{if(UPGB)return;UPGB=true;Promise.all([planLoad(),planMine()]).then(()=>{if(PL3.d){UPGB=false;openUpgrade();return}UPGB=false;upgOld()})};
@@ -658,7 +697,7 @@ Object.assign(P,{
  zMk:'<circle class="d" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/>',
  zBm:'<path class="d" d="M6.5 3h11a1 1 0 0 1 1 1v17l-6.5-4.2L5.5 21V4a1 1 0 0 1 1-1z"/><path d="M6.5 3h11a1 1 0 0 1 1 1v17l-6.5-4.2L5.5 21V4a1 1 0 0 1 1-1z"/>',
  zRes:'<path class="d" d="M7 3.5h10V9a5 5 0 0 1-10 0z"/><path d="M7 3.5h10V9a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.8a2 2 0 0 0 0 4H7.2M17 5.5h2.2a2 2 0 0 1 0 4h-2.4"/><path d="M12 14v3.5M8 21h8M9.5 21l.6-3.5h3.8l.6 3.5"/>'});
-const ZONE=[['series','zSer','My Test Series'],['qb','zQb','Question Bank'],['pyq','zPyq','PYQ Analyzer'],['gen','zGen','Test Generator'],['dl','zNote','Notes & PDFs'],['mk','zMk','Mistakes'],['bm','zBm','Saved'],['hist','zRes','Results']];
+const ZONE=[['series','zSer','My Test Series'],['qb','zQb','Question Bank'],['pyq','zPyq','PYQ Analyzer'],['gen','zGen','Test Generator'],['notes','zNote','Notes & PDFs'],['mistakes','zMk','Mistakes'],['saved','zBm','Saved'],['results','zRes','Results']];
 function zone(){return `<section class="sec"><div class="sh"><h2>My study zone</h2></div><div class="card qgrid zgrid">
   ${ZONE.map((z,i)=>`<button class="qi zi" data-a="zone" data-k="${z[0]}" style="--zd:${i*35}ms"><span class="zt">${ic(z[1],24)}</span><span class="zl">${z[2]}</span></button>`).join('')}</div></section>`}
 function promoRail(id){let L=[];try{L=(typeof PROMO!=='undefined'&&PROMO)||[]}catch(e){}if(!L.length)return '';
@@ -678,7 +717,7 @@ function autoRail(rs,ds){const c=$(rs);if(!c||!c.children.length)return;const do
   if(!RM)every(()=>{if(touched||document.hidden)return;c.scrollTo({left:((i+1)%c.children.length)*st(),behavior:'smooth'})},5000)}
 A.switchSeries=()=>openSheet(`<h2 id="sheetT">Switch test series</h2><p class="sub">Home, upcoming tests and the weekly schedule follow the series you pick.</p><div>${mine().map(s=>{const k=seriesStats(s);return `<button class="opt${s.id===(curSeries()||{}).id?' on':''}" data-a="pickSeries" data-id="${esc3(s.id)}"><div><b>${esc3(s.title)}</b><small>${s.is_free?'Free':'Premium'}, ${k.done} of ${k.n} tests attempted</small></div><span class="ck">${ic('check')}</span></button>`}).join('')}</div><button class="btn lg ghost" style="margin-top:12px" data-a="toStore">${ic('tests',16)}Get more test series</button>`);
 A.pickSeries=el=>{lsSet('cbt_v3_series',el.dataset.id);closeLayer();const b=$('#serBox');if(b){b.style.transition='opacity .2s';b.style.opacity=0}setTimeout(()=>{softRender();toast3('Switched to '+(curSeries()||{}).title)},200)};
-A.zone=el=>{const k=el.dataset.k;({study:()=>go('lib'),series:()=>A.mySeries(),dl:()=>openNotes(),hist:()=>A.hist(),mk:()=>openMistakes(),bm:()=>openSaved(),qb:()=>openQB(),pyq:()=>openPyq(),gen:()=>openGen()}[k]||(()=>{}))()};
+A.zone=el=>{const k=el.dataset.k;if(k==='study'){go('lib');return}openF(k)};
 A.test=el=>{const t=tOf(el.dataset.id);if(!t)return;if(t.locked){lockedSheet(t);return}oldRun(()=>openTest(t.id))};
 /* a locked test: what it is part of, and the way to unlock it (the series page with its price and Buy) */
 function lockedSheet(t){const s=sOf(t.series_id)||{},x=itemOfSeries(t.series_id),n=testsOf(t.series_id).length;
@@ -1200,11 +1239,13 @@ A.spReceipt=el=>{closeLayer();A.purOpen(el)};
 /* ---- Ultra Learning: what the Pro and Ultra plans add (the compare list the admin keeps in Admin → Plans). Pick Pro or Ultra,
    every feature is its own card and opens the feature; a feature the student's plan does not have shows the plan sheet,
    a trial (demo) feature opens for a try. ---- */
-const ULO=[[/question bank|question practice/i,()=>openQB()],[/pyq/i,()=>openPyq()],[/generator/i,()=>openGen()],[/mistake/i,()=>openMistakes()],[/tracker/i,()=>openTracker()],[/notes/i,()=>openNotes()],[/doubt/i,()=>openDoubts()],[/3d/i,()=>openLab()],[/periodic/i,()=>push(ptView())],[/test series/i,()=>A.mySeries()]];
-const ulFn=l=>(ULO.find(x=>x[0].test(l))||[])[1]||null;
+/* the card opens the same feature as the Library and Tools (the FEATURES list), matched by its name */
+const ulFn=l=>{const k=featOf(l);return k?()=>openF(k):null};
 const plV=(x,k)=>String((x||{})[k]||'').trim().toLowerCase();
 A.ulPick=el=>{TQ.ul=el.dataset.v;const b=$('#scrB'),y=b.scrollTop;redraw();b.scrollTop=y};
-A.ulOpen=el=>{const x=((PL3.d||{}).rows||[]).find(r=>r.label===el.dataset.l);if(!x)return;const cur=myPlan(),v=plV(x,cur);
+A.ulOpen=el=>{const x=((PL3.d||{}).rows||[]).find(r=>r.label===el.dataset.l);if(!x)return;const cur=myPlan(),v=plV(x,cur),fk=featOf(x.label);
+  /* a feature that checks the plan inside (3D Lab) opens for everyone, exactly as from the Library */
+  if(fk&&FEAT[fk][4]){hap(6);openF(fk);return}
   if(!v||v==='no'){const need=['basic','pro','ultra'].find(k=>PLR[k]>PLR[cur]&&plV(x,k)&&plV(x,k)!=='no')||el.dataset.k;planWall({need,title:x.label});return}
   const f=ulFn(x.label);if(f){hap(6);f();return}
   if(x.info)A.plInfo({dataset:{t:x.label,x:x.info}})};
@@ -1217,7 +1258,7 @@ function spPro(sid){const d=PL3.d;
   const L=(d.rows||[]).filter(x=>{const v=plV(x,k);return v&&v!=='no'&&v!==plV(x,pv)});
   return `<div class="seg ulseg" role="tablist">${ks.map(q=>`<button role="tab" aria-selected="${q===k}" class="${q===k?'on':''}" data-a="ulPick" data-v="${q}">${ic('crown',14)}${esc3(plTitle(q))}</button>`).join('')}</div>
    <div class="ulh"><div><b>${esc3(p.title)}</b><small>Everything in ${esc3(plName(pv))}, plus</small></div>${have?'<em>Your plan</em>':`<button class="btn gold sm" data-a="lbrUp" data-k="${k}">Upgrade${p.price!=null?' · '+rupee(p.price):''}</button>`}</div>
-   <div class="ulg">${L.length?L.map(x=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),lock=!mine||mine==='no',trial=mine==='demo',ico=featIc(x.label)||'spark';
+   <div class="ulg">${L.length?L.map(x=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),fk=featOf(x.label),lock=!(fk&&FEAT[fk][4])&&(!mine||mine==='no'),trial=mine==='demo',ico=featIc(x.label)||'spark';
      return `<button class="ulc${lock?' lk':''}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><span class="ti g">${ic(ico,19)}</span><span><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span>${trial?'<em class="ulc-t">Trial</em>':''}${lock?ic('lock',17):ic('right',18)}</button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
    <button class="btn lg ghost blk" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>`}
 /* v77: Announcements, only for students who have the series (the server refuses everyone else) */
@@ -1266,7 +1307,7 @@ VIEW.tools=()=>`<div class="pt"><div><h1>Tools</h1><p>Helpers for study, exams a
    <span><b>Focus timer</b><small class="mut">Today: <span data-ft="done"></span> done, <span data-ft="min"></span> min focused</small></span><span class="btn sm onhero">${ic('play',14)}Open</span></button>
   ${[['study','Study'],['exam','Exam'],['sci','Science']].map(([k,h])=>`<section class="sec"><div class="sh"><h2>${h}</h2><span class="aside">${TOOLS[k].length} tools</span></div><div class="tg">${TOOLS[k].filter(t=>t[0]!=='focus').map(toolTile).join('')}</div></section>`).join('')}`;
 AFTER.tools=ftPaint;
-A.tool=el=>{const k=el.dataset.k;({focus:()=>push(focusView()),planner:A.oldTracker,cd:A.cdEdit,marks:()=>push(marksView()),rank:()=>push(rankView()),pct:()=>push(pctView()),ptable:()=>push(ptView()),lab3d:()=>openLab(),sci:()=>push(sciView()),conv:()=>push(convView()),const:()=>push(constView())}[k])()};
+A.tool=el=>{const k=el.dataset.k;({focus:()=>push(focusView()),planner:A.oldTracker,cd:A.cdEdit,marks:()=>push(marksView()),rank:()=>push(rankView()),pct:()=>push(pctView()),ptable:()=>openF('ptable'),lab3d:()=>openF('lab3d'),sci:()=>push(sciView()),conv:()=>push(convView()),const:()=>push(constView())}[k])()};
 
 /* marks calculator */
 const MKP={NEET:{n:180,r:4,w:1},'JEE Main':{n:75,r:4,w:1},Custom:{n:100,r:4,w:1}};
@@ -1425,7 +1466,7 @@ function drawL(){const b=$('#lBody');if(!b)return;b.innerHTML=LQ.q.trim()?libRes
 AFTER.lib=()=>{const q=$('#lq');q.addEventListener('input',()=>{LQ.q=q.value;drawL()});planLoad().then(()=>planMine(true)).then(()=>{if(S.tab==='lib'&&!LQ.q)drawL()}).catch(()=>{});try{if(typeof loadPdfs==='function'&&pdfCount()===null)loadPdfs().then(()=>{if(S.tab==='lib'&&!LQ.q)drawL()})}catch(e){}};
 A.lbrUp=el=>{const k=el.dataset.k;planLoad().then(()=>{if(PL3.d)openUpgrade(k);else upgOld()})};
 A.lqClear=()=>{LQ.q='';const q=$('#lq');if(q)q.value='';drawL()};
-A.lmod=el=>{const h=el.dataset.h,f={'#/b':openSaved,'#/m':openMistakes,'#/notes':openNotes,'#/qb':openQB,'#/gen':openGen,'#/pyq':()=>openPyq(),'#/doubts':openDoubts,'#/trk':openTracker}[h];if(f)f();else oldHash(h)};
+A.lmod=el=>{const h=el.dataset.h,k={'#/b':'saved','#/m':'mistakes','#/notes':'notes','#/qb':'qb','#/gen':'gen','#/pyq':'pyq','#/doubts':'doubts','#/trk':'tracker'}[h];if(!(k&&openF(k)))oldHash(h)};
 
 /* ================= ANALYTICS: from the student's own results (cbt_catalog.results) ================= */
 const AN={per:'all',chart:'marks',table:false};
@@ -3609,7 +3650,7 @@ A.menu=()=>{const u=unread();let n=0;const web=!standalone3();
   const nw='<em class="mnew">NEW</em>',gh=t=>`<p class="mgh${n<14?' ma':''}" style="--i:${n++}">${t}</p>`;
   drawer.innerHTML=`<div class="mtop ma" style="--i:${n++}"><button class="mx" data-a="close" aria-label="Close menu">${ic('x',18)}</button><span class="mavw${isDr()?' dr':''}">${avatar('mav')}${isDr()?`<i class="mav-st">${ic('steth',16)}</i>`:''}</span><b>${stuNameH()}</b><button class="mlv" data-a="m" data-k="lvl">${crest(myLv().i,18)}Level ${myLv().n} · ${esc3(myLv().name)}</button><button class="mcat" data-a="m" data-k="cat">${esc3(catOk()?catTxt():'Choose class and exam')}${ic('pen',12)}</button><button class="mvp" data-a="m" data-k="profile">View Profile <span aria-hidden="true">→</span></button></div>
   <div class="mlist">${gh('Study')}${mi('home','Home','home',S.tab==='home')}${mi('tests','Test Series','series',S.tab==='test')}${mi('lib','Library','lib',S.tab==='lib')}${mi('pyq','PYQ Analysis','pyq',0,nw)}${mi('qb','Question Bank','qb',0,nw)}${mi('spark','Test Generator','gen',0,nw)}
-   ${gh('My progress')}${mi('medal','Level Up & Streak','lvl',0,nw)}${mi('crown','Weekly League','xpb',0,nw)}${mi('podium','Results & Ranks','ranks')}${mi('hist','Test History','history')}${mi('mistake','Mistake Notebook','mistakes')}${mi('bookmark','Saved Questions','saved')}${mi('tracker','Study Tracker','tracker')}
+   ${gh('My progress')}${mi('medal','Level Up & Streak','lvl',0,nw)}${mi('crown','Weekly League','xpb',0,nw)}${mi('podium','Results & Ranks','results')}${mi('hist','Test History','history')}${mi('mistake','Mistake Notebook','mistakes')}${mi('bookmark','Saved Questions','saved')}${mi('tracker','Study Tracker','tracker')}
    ${gh('Explore')}${mi('store','Store','store')}${mi('gift','Refer & Earn','refer')}${mi('receipt','My Purchases','purchases')}${mi('bell','Notifications','notif',0,u?`<em class="mcnt">${u}</em>`:'')}${mi('hourglass','Exam Countdown','cd')}
    ${gh('Help & settings')}${mi('sun','Theme Settings','theme',0,`<em class="mval">${THEMES[resolveMode(TH.mode)].name}</em>`)}${mi('gear','Settings','settings')}${mi('info','About Us','about')}${mi('mail','Contact Us','contact')}
    ${web?gh('Policies')+mi('file','Terms & Conditions','terms')+mi('file','Privacy Policy','privacy')+mi('file','Refund Policy','refund'):''}
@@ -3618,10 +3659,11 @@ A.menu=()=>{const u=unread();let n=0;const web=!standalone3();
   /* the list is built and laid out first; the slide starts on the next frame, so its first frame is never the heavy one */
   drawer.scrollTop=0;void drawer.offsetHeight;if(RM)openLayer(drawer);else requestAnimationFrame(()=>requestAnimationFrame(()=>openLayer(drawer)))};
 A.m=el=>{const k=el.dataset.k;closeLayer();
-  const M={cat:()=>A.catEdit(),lvl:openLevel,xpb:()=>openXpBoard(),profile:A.profile,theme:openTheme,home:()=>go('home'),series:()=>go('test'),lib:()=>go('lib'),pyq:()=>openPyq(),qb:()=>openQB(),gen:()=>openGen(),ranks:()=>openRanks(),refer:()=>openRefer(),purchases:A.purchases,store:()=>{location.href='store'},history:A.hist,mistakes:()=>openMistakes(),saved:()=>openSaved(),tracker:()=>openTracker(),notif:A.bell,cd:A.cdEdit,
-   settings:A.settings,about:A.setAbout,terms:A.setTerms,privacy:()=>window.open('privacy','_blank','noopener'),refund:()=>window.open('refund','_blank','noopener'),contact:A.setHelp,
+  /* features open through openF (the FEATURES list), so the menu opens the same page as Home and search */
+  const M={cat:()=>A.catEdit(),home:()=>go('home'),series:()=>go('test'),lib:()=>go('lib'),store:()=>{location.href='store'},cd:A.cdEdit,
+   about:A.setAbout,terms:A.setTerms,privacy:()=>window.open('privacy','_blank','noopener'),refund:()=>window.open('refund','_blank','noopener'),contact:A.setHelp,
    logout:A.setOut};
-  setTimeout(()=>{(M[k]||(()=>{}))()},140)};
+  setTimeout(()=>{if(M[k])M[k]();else openF(k)},140)};
 
 /* ---------- theme page: preview live, apply to keep, reset to default ---------- */
 function themeHtml(){const mode=resolveMode(THP.mode),P=THEMES[mode].pals,cur=P[THP.pal[mode]]?THP.pal[mode]:'A',tk=tkOf(THP),art=ART[THP.art]?THP.art:'none',fnt=FONTS[THP.font]?THP.font:'geist';
