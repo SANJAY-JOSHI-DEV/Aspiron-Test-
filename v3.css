@@ -3588,3 +3588,20 @@ sup,sub{font-size:.72em;line-height:0}
 @media (prefers-reduced-motion:reduce){.card.empty .ti{animation:none}}
 
 .pur-ok.fr{color:var(--acc);background:color-mix(in srgb,var(--acc1) 30%,transparent)}
+
+/* ---- series page Description: raised cover, glance tiles, tinted plan cards ---- */
+.x3d{margin-bottom:8px;box-shadow:0 1px 2px rgba(16,18,24,.08),0 10px 18px -6px rgba(16,18,24,.2),0 22px 34px -16px rgba(16,18,24,.28)}
+:host([data-mode="dark"]) .x3d,:host([data-mode="black"]) .x3d{box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 12px 22px -6px rgba(0,0,0,.7),0 26px 38px -16px rgba(0,0,0,.75)}
+.sgl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sgl>div{display:flex;flex-direction:column;gap:2px;padding:13px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh)}
+.sgl span{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--accSoft);color:var(--acc);margin-bottom:6px}
+.sgl b{font-size:16px;font-weight:600;letter-spacing:-.015em;line-height:1.2}
+.sgl small{font-size:12px;color:var(--mut)}
+.plan{box-shadow:var(--sh)}
+.plan.t0{background:linear-gradient(180deg,color-mix(in srgb,#4b8cf0 16%,var(--surface)),var(--surface))}
+.plan.t1{background:linear-gradient(180deg,color-mix(in srgb,#2fae7a 16%,var(--surface)),var(--surface))}
+.plan.t2{background:linear-gradient(180deg,color-mix(in srgb,#e3a72f 20%,var(--surface)),var(--surface))}
+.plan.on{box-shadow:0 0 0 1px var(--ink),0 10px 20px -10px rgba(16,18,24,.35)}
+.ptag{position:absolute;top:-9px;left:50%;transform:translateX(-50%);padding:2px 9px;border-radius:7px;font-style:normal;font-size:11px;font-weight:600;letter-spacing:.02em;background:var(--ink);color:var(--onInk);white-space:nowrap}
+
+.plans{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}

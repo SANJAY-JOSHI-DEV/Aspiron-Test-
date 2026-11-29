@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=135;
+const V3VER=137;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1008,9 +1008,14 @@ function rvBlock(x){const r=x&&rvOf(x);if(!x)return `<div class="card empty"><sp
 function descBlock(x,s){const d=String((x&&XD&&XD[x.id]||{}).description||s&&s.description||'').trim(),F=(x&&x.features)||[];
   return `${x&&x.subtitle?`<p style="font-size:15px">${esc3(x.subtitle)}</p>`:''}
   ${x&&LANGS.has(x.id)?`<div class="card p" style="display:flex;gap:12px;align-items:center"><span class="ti g">${ic('book',19)}</span><span><b style="font-size:14.5px">Available in English and हिंदी</b><br><small class="mut">Choose your medium when you buy. Every test comes in that language.</small></span></div>`:''}
+  ${x&&!s?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Try before you buy</h2></div>${demoBlock(x)}</div>`:''}
   ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
   ${F.length?`<div class="card p stack" style="gap:10px"><b style="font-size:15px">What you get</b><div class="feat" style="margin:0">${F.map(f=>`<span>${ic('check')}${esc3(f)}</span>`).join('')}</div></div>`:''}
   ${!d&&!F.length&&!(x&&x.subtitle)?`<div class="card empty"><span class="ti">${ic('info',22)}</span><b>No description yet</b><p>Details about this series will appear here.</p></div>`:''}`}
+/* the free schedule and the two demo tests of a series on the store: anyone can open them before buying */
+function demoBlock(x){const f=SCHD[x.id],D=((XD||{})[x.id]||{}).demos||[];
+  const row=(ico,lab,t,ok)=>`<div class="row"><span class="ti${ok?' g':''}">${ic(ok?ico:'clock',19)}</span><span><b>${t}</b><small>${lab}</small></span>${ok?`<a class="btn sm ghost" href="${storeUrl(x).replace('#p=','#x=')}">Open</a>`:'<span class="badge n">Soon</span>'}</div>`;
+  return `<div class="card rows">${row('cal','Schedule',f?esc3(f.name||'Test schedule'):'Schedule coming soon',!!f)}${[1,2].map(n=>{const d=D.find(z=>z.slot===n)||{};return row('file',`Demo test ${n}`,esc3(d.title||`Demo test ${n}`),d.size>0)}).join('')}</div>`}
 function resBlock(x,sid){
   if(sid){const L=testsOf(sid),k=seriesStats(sOf(sid)),cnt=g=>L.filter(t=>grp(stOf(t))===g).length,shown=TQ.sf==='all'?L:L.filter(t=>grp(stOf(t))===TQ.sf),up=L.filter(t=>stOf(t)==='wait').sort((a,b)=>a.opens_at-b.opens_at).slice(0,4);
    return `<div class="nums"><div><b>${k.n}</b><small>Total</small></div><div><b>${k.done}</b><small>Attempted</small></div><div><b>${cnt('up')}</b><small>Upcoming</small></div></div>
@@ -1018,12 +1023,10 @@ function resBlock(x,sid){
    <div class="chips" role="tablist">${SF.filter(f=>f[0]==='all'||cnt(f[0])).map(f=>`<button class="${TQ.sf===f[0]?'on':''}" data-a="sf" data-v="${f[0]}">${f[1]}<small>${f[0]==='all'?L.length:cnt(f[0])}</small></button>`).join('')}</div>
    <div class="list">${shown.length?shown.map(tRow).join(''):`<div class="card empty"><span class="ti">${ic('tests',22)}</span><b>No tests here</b><p>Pick another group above.</p></div>`}</div>
    <button class="btn lg ghost" data-a="oldSeries" data-id="${esc3(sid)}">${ic('file',16)}Folders, notes and PDFs</button>`}
-  const f=SCHD[x.id],D=((XD||{})[x.id]||{}).demos||[];
-  const row=(ico,lab,t,ok)=>`<div class="row"><span class="ti${ok?' g':''}">${ic(ok?ico:'clock',19)}</span><span><b>${t}</b><small>${lab}</small></span>${ok?`<a class="btn sm ghost" href="${storeUrl(x).replace('#p=','#x=')}">Open</a>`:'<span class="badge n">Soon</span>'}</div>`;
-  return `<div class="card rows">${row('cal','Schedule',f?esc3(f.name||'Test schedule'):'Schedule coming soon',!!f)}${[1,2].map(n=>{const d=D.find(z=>z.slot===n)||{};return row('file',`Demo test ${n}`,esc3(d.title||`Demo test ${n}`),d.size>0)}).join('')}</div>
+  return `${demoBlock(x)}
    <p class="hint">The full tests, results and solutions open after you get this series.</p>`}
 function seriesPage(o){const x=o.item,sid=o.sid,s=sid&&sOf(sid);return {t:(x||s||{}).title||'Test series',s:sid?(s&&s.is_free?'Free series':'Your test series'):'Explore',store:1,
-  html:()=>`<div class="xcv">${coverOf(x||{title:s&&s.title},sid?'Your test series':'')}</div>
+  html:()=>`<div class="xcv x3d">${coverOf(x||{title:s&&s.title},sid?'Your test series':'')}</div>
    <div class="stack" style="gap:8px"><span class="tag">${x?[courseOf(x),esc3(x.section||'')].filter(Boolean).join(', ')||'Test series':s&&s.is_free?'Free series':'Premium series'}</span><h2 style="font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.25">${esc3((x||s).title)}</h2>
     <div class="meta">${x&&rvOf(x)?starRow(rvOf(x)):''}${sid?`<span class="st ok">Enrolled</span>`:''}${x&&x.buy_on===false?'<span class="st gold">Coming soon</span>':''}</div></div>
    <div class="seg" role="tablist">${[['d','Description'],['r',sid?'Tests & resources':'Resources'],['v','Reviews']].map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}" data-a="xt" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
@@ -1071,16 +1074,21 @@ A.mySeries=()=>{TQ.tile='my';$$('.tt2 button').forEach(b=>b.classList.toggle('on
 const UT=[['d','Description'],['r','Resources'],['t','Tests'],['a','Announcements'],['v','Reviews']];
 function utabs(){return `<div class="utabs" role="tablist">${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}" data-a="xt" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`}
 /* Description: photo, validity, plans (current + upgrades), what the series includes, about */
+const featIc=f=>/schedul|planner|calendar/i.test(f)?'cal':/pdf|note|material|sheet|syllabus/i.test(f)?'file':/rank|leaderboard|all.?india|topper/i.test(f)?'trophy':/solution|analysis|report|progress|insight/i.test(f)?'chart':/doubt/i.test(f)?'doubt':/video/i.test(f)?'play':/test|mock|paper|exam|pyq/i.test(f)?'tests':'';
+const featRow=f=>{const i=featIc(f);return `<div class="row"><span class="ti g">${i?ic(i,17):ic('star',17).replace('class="i"','class="i fill"')}</span><span><b style="font-weight:500">${esc3(f)}</b></span></div>`};
 function spDesc(sid){const s=sOf(sid),it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]),d=String((it&&XD&&XD[it.id]||{}).description||s.description||'').trim();
-  if(TQ.plan==null||TQ.plan>ups.length)TQ.plan=ups.length?1:0;const sel=TQ.plan?ups[TQ.plan-1]:null,inc=sel?(sel.it.features||[]):F;
-  return `<div class="xcv">${coverOf(it||{title:s.title},'Your test series')}</div>
-  ${validity(sid)?`<div class="card p">${validity(sid)}</div>`:''}
-  ${ups.length&&!expired(s)?`<div class="stack" style="gap:12px"><div class="sh" style="margin:0"><h2>Choose a plan</h2></div>
-   <div class="plans">${[{label:s.title,cur:1}].concat(ups).map((p,i)=>`<button class="plan${TQ.plan===i?' on':''}" data-a="plan" data-i="${i}" aria-pressed="${TQ.plan===i}"><b>${esc3(i?p.label:'Your plan')}</b><small>${i?`₹${fmtN(p.it.price)}`:'Current plan'}</small><i>${ic('check',14)}</i></button>`).join('')}</div>
-   ${inc.length?`<div class="card pinc"><p class="pinc-h">${esc3(sel?sel.label:s.title)} includes</p><div class="pinc-g">${inc.map(f=>`<span>${ic('star',15).replace('class="i"','class="i fill"')}${esc3(f)}</span>`).join('')}</div></div>`:''}</div>`:''}
-  ${F.length&&!(ups.length&&!sel)?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>This series includes</h2></div><div class="card rows">${F.map(f=>`<div class="row"><span class="ti g">${ic('star',17).replace('class="i"','class="i fill"')}</span><span><b style="font-weight:500">${esc3(f)}</b></span></div>`).join('')}</div></div>`:''}
-  ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
-  ${sel?`<div class="buybar"><span class="price"><b>₹${fmtN(sel.it.price)}</b>${offPct(sel.it)?`<s>₹${fmtN(sel.it.mrp)}</s><span class="badge off">${offPct(sel.it)}% off</span>`:''}</span><a class="btn gold" href="${buyHref(sel.it)}">Upgrade now</a></div>`:''}`}
+   if(TQ.plan==null||TQ.plan>ups.length)TQ.plan=ups.length?1:0;const sel=TQ.plan?ups[TQ.plan-1]:null,inc=sel?(sel.it.features||[]):F;
+   pdf3Ask();const k=seriesStats(s),G=resGroups(sid).slice(0,5),med=it&&LANGS.has(it.id)?'Hindi + English':'English';
+   return `<div class="xcv x3d">${coverOf(it||{title:s.title},'Your test series')}</div>
+   <div class="sgl"><div><span>${ic('tests',17)}</span><b>${k.n}</b><small>${k.n===1?'Test':'Tests'}</small></div><div><span>${ic('check',17)}</span><b>${k.done}</b><small>Attempted</small></div><div><span>${ic('book',17)}</span><b>${med==='English'?'English':'Hi + En'}</b><small>Medium</small></div></div>
+   ${validity(sid)?`<div class="card p">${validity(sid)}</div>`:''}
+   ${ups.length&&!expired(s)?`<div class="stack" style="gap:12px"><div class="sh" style="margin:0"><h2>Choose a plan</h2></div>
+    <div class="plans">${[{label:s.title,cur:1}].concat(ups).map((p,i)=>`<button class="plan t${i%3}${TQ.plan===i?' on':''}" data-a="plan" data-i="${i}" aria-pressed="${TQ.plan===i}">${i?'':'<em class="ptag">Current</em>'}<b>${esc3(i?p.label:'Your plan')}</b><small>${i?`₹${fmtN(p.it.price)}`:'Active now'}</small><i>${ic('check',14)}</i></button>`).join('')}</div>
+    ${inc.length?`<div class="card pinc"><p class="pinc-h">${esc3(sel?sel.label:s.title)} includes</p><div class="pinc-g">${inc.map(f=>`<span>${ic('star',15).replace('class="i"','class="i fill"')}${esc3(f)}</span>`).join('')}</div></div>`:''}</div>`:''}
+   ${F.length&&!(ups.length&&!sel)?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>This series includes</h2></div><div class="card rows">${F.map(featRow).join('')}</div></div>`:''}
+   ${G.length?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Schedule, syllabus &amp; PDFs</h2></div><div class="card rows">${G.map(g=>`<button class="row" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}"><span class="ti g">${ic(g.lk?'lock':rsIc(g),19)}</span><span><b style="font-weight:500">${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small></span>${ic('right',18)}</button>`).join('')}</div></div>`:''}
+   ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
+   ${sel?`<div class="buybar"><span class="price"><b>₹${fmtN(sel.it.price)}</b>${offPct(sel.it)?`<s>₹${fmtN(sel.it.mrp)}</s><span class="badge off">${offPct(sel.it)}% off</span>`:''}</span><a class="btn gold" href="${buyHref(sel.it)}">Upgrade now</a></div>`:''}`}
 A.plan=el=>{TQ.plan=+el.dataset.i;redraw()};
 /* Resources: the series' files (schedule, syllabus, notes) grouped, each group opens its own list */
 /* Resources: one grid of folders. The admin's file folders (schedule, syllabus, notes) and test folders (answer keys of the
