@@ -87,7 +87,8 @@ html[data-ui="v2"] .lg-side li .ax-ic{color:#fff}
   html[data-ui="v2"] .ax-bottom .on .ax-ic,html[data-ui="v2"][data-theme="dark"] .ax-bottom .on .ax-ic{color:var(--pri)}
   html[data-ui="v2"] .ax-bottom .on .bt{transform:none}
   html[data-ui="v2"] .ax-bottom a,html[data-ui="v2"] .ax-bottom button{min-height:48px}
-  html[data-ui="v2"] .ax-menu-btn{display:none}
+  html[data-ui="v2"] .ax-top .ax-menu-btn{display:inline-grid;position:relative;order:-1}
+  html[data-ui="v2"] .ax-top .ax-menu-btn .dot{top:-5px;right:-5px}
   html[data-ui="v2"] .ax-top #ax-theme{display:inline-grid}
 }
 

@@ -95,8 +95,8 @@ async function rpcRoute(route) {
       const txt = await page.textContent('#ax-page');
       const ovf = vw.width < 500 && await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       ok(!/hit a problem/.test(txt) && !errs.length && !ovf, `${tag} #/${id}${errs.length ? ' errors: ' + errs.join(' | ') : ''}${ovf ? ' horizontal scroll' : ''}`);
-      if (id === 'tests' && vw.width < 500) { await page.click('#ax-more'); await page.waitForTimeout(500); await page.screenshot({ path: path.join(__dirname, 'shots', `more_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); 
-        if (await page.isVisible('#ax-menu')) { await page.click('#ax-menu'); await page.waitForTimeout(500); } /* phones: More is the whole menu; the top menu button only shows on tablets */ await page.screenshot({ path: path.join(__dirname, 'shots', `menu_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
+      if (id === 'tests' && vw.width < 500) { await page.click('#ax-menu'); await page.waitForTimeout(500); await page.screenshot({ path: path.join(__dirname, 'shots', `more_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); 
+        /* phones: the ☰ button in the top bar is the whole menu (screenshot above) */ await page.screenshot({ path: path.join(__dirname, 'shots', `menu_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
       if (id === 'offers' && theme === 'light' && vw.width > 500) {   // wallet: add ₹200, then remove ₹50, through the real dialog
         const wal = async (dir, amt) => { await page.goto(BASE + 'cp-dt764twzf54s5m.html#/offers/refer'); await page.waitForSelector('[data-act=adj][data-m=""]'); await page.click('[data-act=adj][data-m=""]'); await page.waitForSelector('#af');
           await page.fill('#af [name=mobile]', '9866600001'); if (dir === 'remove') await page.click('#af [data-seg=dir] [data-v=remove]'); await page.fill('#af [name=amount]', amt); await page.fill('#af [name=note]', 'tour');
@@ -223,7 +223,7 @@ async function rpcRoute(route) {
       await page.evaluate(() => AX.cache.drop('qotd')); await page.goto(U('qotd')); await page.waitForSelector('.qd-day'); await page.waitForTimeout(400);
       ok(/Today/.test(await page.textContent('.qd-day.now')) && /Tour QOTD physics/.test(await page.textContent('.qd-day.now')) && /No answers yet/.test(await page.textContent('.qd-day.now')) && (await page.$$('.callout.ok')).length === 1, tag + ' question of the day: today is listed with its question and the "today has 1 question" note');
       await sh('qotd');
-      await page.click('#ax-ph [data-act=add]'); await page.waitForSelector('.qa-r'); await page.waitForTimeout(400);
+      await page.click('#ax-ph [data-act=add]'); await page.click('[data-act=way][data-w=bank]'); await page.waitForSelector('.qa-r'); await page.waitForTimeout(400);
       const rowsT = await page.$$eval('.qa-r', a => a.map(x => ({ off: x.classList.contains('off'), t: x.textContent })));
       ok(rowsT.length === 3 && rowsT.some(x => x.off && /picture/.test(x.t)), tag + ' question of the day: the add dialog lists the bank, a picture question is greyed out');
       await page.selectOption('#qa-s', 'phy'); await page.waitForTimeout(700);
