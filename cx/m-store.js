@@ -23,7 +23,7 @@ const clean40 = v => String(v || '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ')
 const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const TABS = [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'items', title: 'Items', icon: 'layers' }, { id: 'layout', title: 'Layout', icon: 'grid' },
   { id: 'explore', title: 'Explore pages', icon: 'compass' }, { id: 'soon', title: 'Coming soon', icon: 'bell' }, { id: 'settings', title: 'Payment settings', icon: 'settings' }];
-const T = { day: null, money: null, cf: '', dp: '30', tab: 'overview', cat: null, notify: undefined, demos: undefined, sched: undefined, view: null };
+const T = { plans: undefined, day: null, money: null, cf: '', dp: '30', tab: 'overview', cat: null, notify: undefined, demos: undefined, sched: undefined, view: null };
 const can = () => AX.can('store', 'manage');
 const D = () => S.cur || { items: [], orders: [], settings: {} };
 
@@ -185,7 +185,15 @@ function overview(el) {
   const bySeries = Object.values(O.reduce((m, o) => { const k = o.item_title || '—'; const g = m[k] = m[k] || { t: k, n: 0, p: 0, v: 0 }; g.n++; if (S.seg(o) === 'done') { g.p++; g.v += Number(o.amount) || 0; } return m; }, {})).sort((a, b) => b.v - a.v || b.n - a.n);
   const DPL = { 1: 'Today', 7: '7 days', 30: '30 days', all: 'All time' };
   const funnel = [['Tapped Buy now', O.length, 'cart'], ['Paid + sent UTR', paidStep.length, 'wallet'], ['Approved & unlocked', done.length, 'checkCircle']];
-  AX.set(el, h`${req ? h`<a class="card st-banner" href="#/orders/req"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
+  // Commerce overview (P08): real counts; each opens the page where it is managed
+  const pubN = d.items.filter(x => x.active !== false).length, coup = O.filter(o => +o.coupon_off > 0), prodRev = done.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+  const cov = h`<div class="st-cov">${join([['Published Products', fmt.num(pubN), 'layers', '#/store/items', 'of ' + d.items.length + ' on the store'],
+      ['Active Plans', T.plans === 'l' ? '…' : T.plans == null ? '—' : fmt.num(T.plans), 'crown', '#/plans', T.plans === 'l' ? 'loading' : T.plans == null ? 'plans not set up' : 'subscription plans'],
+      ['Orders', fmt.num(O.length), 'cart', '#/orders/all', DPL[T.dp]], ['Coupon Usage', fmt.num(coup.length), 'percent', '#/offers', coup.length ? fmt.inr(coup.reduce((s, o) => s + (+o.coupon_off || 0), 0)) + ' off' : DPL[T.dp]],
+      ['Product Revenue', fmt.inr(prodRev), 'rupee', '#/payments', 'approved orders · ' + DPL[T.dp]]],
+    ([l, v, ic, go, f]) => h`<a class="st-covc" href="${go}"><span class="si">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small><em>${f}</em></span></a>`)}</div>`;
+  if (T.plans === undefined) { T.plans = 'l'; AX.api.call('cbt_admin_plans', 'get', {}).then(r => { T.plans = r && r.ok ? (r.plans || []).filter(p => p.active).length : null; if (T.view && T.view.alive() && T.tab === 'overview') T.view.paint(); }); }
+  AX.set(el, h`${cov}${req ? h`<a class="card st-banner" href="#/orders/req"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
     <div class="row wrap between" style="margin-bottom:14px"><div class="chips">${join(['1', '7', '30', 'all'], k => h`<button class="chip ${T.dp === k ? 'on' : ''}" data-act="dp" data-v="${k}">${DPL[k]}</button>`)}</div></div>
     <div class="kpis">
       ${UI.kpi({ label: 'Money received · ' + (pick ? new Date(pick.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : DPL[T.dp]), value: fmt.inr(rev), icon: 'rupee', hero: true, foot: fmt.plural(revN, 'payment') + ' · all time ' + fmt.inr(money.reduce((a, x) => a + (x.amount || 0), 0)) })}
@@ -651,6 +659,12 @@ const ACTS = {
 const CHG = { buy: el => setBuy(el, byId(el.dataset.id)) };
 
 AX.css('store', `
+.st-cov{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.st-covc{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--solid);color:var(--tx);text-decoration:none!important;min-width:0}
+.st-covc:hover{border-color:var(--pri-line)}
+.st-covc .si{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);flex:none}
+.st-covc b{display:block;font-size:17px;font-weight:650;line-height:1.15}.st-covc small{display:block;font-size:11.5px;color:var(--tx-2);font-weight:550}.st-covc em{display:block;font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1100px){.st-cov{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:759px){.st-cov{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .st-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:900px){.st-2{grid-template-columns:minmax(0,1fr)}}
 .st-banner{display:flex;align-items:center;gap:14px;margin-bottom:16px;color:var(--tx);text-decoration:none!important;border-color:color-mix(in srgb,var(--gold) 40%,var(--line));background:linear-gradient(100deg,var(--gold-soft),var(--solid) 60%)}
