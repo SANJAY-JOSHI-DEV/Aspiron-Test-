@@ -31,14 +31,18 @@ const remindMsg = s => `Hi ${first(s)}, a new test is waiting for you. Open ${st
 
 /* ---------- data ---------- */
 async function load(force) {
-  const canR = AX.can('results'), canP = AX.can('payments');
-  const [S, C, R, P] = await Promise.all([
+  const canR = AX.can('results'), canP = AX.can('payments'), canO = AX.can('store');
+  const [S, C, R, P, O] = await Promise.all([
     AX.data.students(force), AX.data.catalog(),
     canR ? AX.data.results() : Promise.resolve({ ok: false, error: 'forbidden' }),
     canP ? AX.data.payments(force) : Promise.resolve({ ok: false, error: 'forbidden' }),
-    AX.amsg.load(force)
+    AX.amsg.load(force),
+    canO ? AX.data.store(force) : Promise.resolve(null)
   ]);
   if (!S.ok) return { ok: false, r: S };
+  // store orders waiting for a payment check, by mobile — shown on the student row and at the top of the profile
+  const pend = new Map(), m10 = m => String(m || '').replace(/\D/g, '').slice(-10);
+  ((O && O.ok && O.orders) || []).forEach(o => { if (o.status !== 'paid' && o.status !== 'rejected' && (o.payer || o.utr)) { const k = m10(o.mobile); if (!pend.has(k)) pend.set(k, []); pend.get(k).push(o); } });
   const students = S.students || [];
   const series = (C.ok && C.series) || [];
   const paid = series.filter(x => !x.is_free);
@@ -53,11 +57,12 @@ async function load(force) {
   perf.forEach(p => { p.avg = Math.round(p.sum / p.n); });
   byMob.forEach(l => l.sort((a, b) => b.at - a.at));
   const M = AX.money ? AX.money.build(P, students) : null;
-  V.D = { students, series, paid, paidSet, perf, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', at: Date.now() };
+  V.D = { students, series, paid, paidSet, perf, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, at: Date.now() };
   return { ok: true };
 }
 const isPaid = s => (s.access || []).some(id => V.D.paidSet.has(id));
 const money = s => V.D && V.D.M && V.D.payOk ? V.D.M.of(s) : null;
+const pendOf = s => (V.D && V.D.pend && V.D.pend.get(String(s.mobile || '').replace(/\D/g, '').slice(-10))) || [];
 const SEGS = [['all', 'All'], ['today', 'Active today'], ['active', 'Active 7d'], ['inactive', 'Inactive'], ['new', 'New'], ['paid', 'Paid'], ['free', 'Free'], ['blocked', 'Blocked']];
 function segTest(k, s) {
   const now = Date.now();
@@ -269,6 +274,7 @@ function wire(ctx) {
     sel: b => { b.checked ? V.sel.add(b.dataset.id) : V.sel.delete(b.dataset.id); drawList(); },
     selAll: b => { const L = shown().slice(0, PAGE * (V.more + 1)); if (b.checked) L.forEach(s => V.sel.add(s.id)); else L.forEach(s => V.sel.delete(s.id)); drawList(); },
     clear: () => { V.sel.clear(); drawList(); },
+    vOrder: b => AX.openOrder ? AX.openOrder(b.dataset.code) : AX.go('orders/verify'),
     acc: b => toggleAccess(b.dataset.id, b.dataset.ser, b),
     more: () => { V.more++; drawList(); },
     bulk: b => bulkAccess(b.dataset.on === '1', b),
@@ -333,6 +339,7 @@ function drawSegs() {
   AX.$$('#sx-k .btnk').forEach(b => b.classList.toggle('on', b.dataset.v === V.s));
 }
 function payChip(s) {
+  const pv = pendOf(s); if (pv.length) return h`<button type="button" class="pill gold" data-act="vOrder" data-code="${pv[0].code}" title="Payment sent — check and approve">${icon('wallet', 12)} To verify</button>`;
   const m = money(s); if (!m) return '';
   return m.total > 0 ? UI.pill(fmt.inr(m.total), 'ok') : m.n ? UI.pill('Free', 'vio') : UI.pill('Not recorded', 'warn');
 }
@@ -673,6 +680,7 @@ function drawDrawer() {
   const counts = { results: R.length || '', payments: M ? M.n || '' : '' };
   AX.set(el.querySelector('#s3-body'), h`<nav class="s3-tabs" role="tablist">${join(TABS, ([k, l, ic]) => h`<button type="button" role="tab" class="${DR.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" aria-selected="${DR.tab === k ? 'true' : 'false'}">${icon(ic, 16)}<span>${l}</span>${counts[k] ? h`<em>${counts[k]}</em>` : ''}</button>`)}</nav>
     ${s.status === 'pending' ? h`<div class="callout gold" style="margin-bottom:16px">${icon('userPlus')}<div class="grow"><b>Access request</b><div class="sm">Requested ${fmt.ago(s.created)}. Approve to create their access code.</div>${AX.can('students', 'manage') ? h`<div class="row mt8"><button class="btn sm pri" data-act="dApprove" data-busy="">${icon('check', 15)} Approve & get code</button><button class="btn sm ghost" data-act="dDelReq">${icon('trash', 15)} Delete</button><button class="btn sm danger" data-act="dReject">${icon('ban', 15)} Reject</button></div>` : ''}</div></div>` : ''}
+    ${pendOf(s).length ? h`<div class="callout gold" style="margin-bottom:16px">${icon('wallet')}<div class="grow"><b>${pendOf(s).length > 1 ? pendOf(s).length + ' payments to verify' : 'Payment to verify'}</b>${join(pendOf(s), o => h`<div class="row wrap mt8" style="gap:8px"><span class="sm grow">${o.item_title || 'Order'} · <b>${fmt.inr(o.amount)}</b>${o.utr ? h` · UTR <span class="mono">${o.utr}</span>` : ''}</span><button class="btn sm pri" data-act="dOrder" data-code="${o.code}">${icon('checkCircle', 15)} Check & approve</button></div>`)}</div></div>` : ''}
     <div id="s3-tab">${tabHtml(s, DR.tab, su, M, R)}</div>`);
 }
 function tabHtml(s, tab, su, M, R) {

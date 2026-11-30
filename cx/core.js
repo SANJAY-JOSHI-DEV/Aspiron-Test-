@@ -232,6 +232,10 @@ AX.data = {
   payments(force) { return AX.cache.get('payments', () => AX.api.call('cbt_admin_payments', 'get'), 30000, force); },
   store(force) { return AX.cache.get('store', () => AX.api.call('cbt_admin_store', 'get'), 30000, force); }
 };
+// one store for the money and people data: any change anywhere (payment approved, access unlocked, payment added, student edited)
+// makes the next read of all three fresh, so dashboard, students, payments, store and reports never show old numbers
+AX.on('data:changed', () => ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)));
+AX.on('orders:changed', x => { if (!(x && x.soft)) ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)); });
 // module-specific CSS, injected once: AX.css('orders', '.ocard{…}')
 AX.css = (id, text) => { if (document.getElementById('css-' + id)) return; const s = document.createElement('style'); s.id = 'css-' + id; s.textContent = text; document.head.appendChild(s); };
 
