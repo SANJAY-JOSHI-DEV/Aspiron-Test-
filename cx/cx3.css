@@ -234,3 +234,12 @@ html[data-ui="v2"] .ax-md .md-i{padding-left:44px}
 .cc-r.soon{cursor:default;opacity:.6}
 .cc-r.soon em{font-style:normal;font-size:10px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--solid-3);color:var(--mut)}
 @media (max-width:759px){.cc-modal .m-b{padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
+
+/* ---------- shared overview strip (department landings) ---------- */
+.ov-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.ov-c{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--solid);color:var(--tx);text-decoration:none!important;min-width:0}
+a.ov-c:hover{border-color:var(--pri-line)}
+.ov-c.na{opacity:.6}
+.ov-c .si{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);flex:none}
+.ov-c b{display:block;font-size:17px;font-weight:650;line-height:1.15}.ov-c small{display:block;font-size:11.5px;color:var(--tx-2);font-weight:550}.ov-c em{display:block;font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:759px){.ov-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
