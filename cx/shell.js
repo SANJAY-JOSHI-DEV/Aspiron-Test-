@@ -23,6 +23,10 @@ const DEPTS = [
   ['Organisation Management', 'team', [['Team Members', '#/team'], ['Activity Logs', '#/team/activity'], ['Roles & Permissions'], ['Departments'], ['Audit Trail'], ['API & Integrations']]],
   ['System Administration', 'settings', [['General Settings', '#/settings'], ['Security Centre', '#/team/alerts'], ['App Configuration'], ['Website Configuration'], ['Data Backup'], ['System Health']]]
 ];
+const DSUB = { 'Overview': 'Dashboard and what needs you', 'Student Management': 'Students, verification, access', 'Academic Management': 'Tests, series, questions, PYQs',
+  'Examination Operations': 'Live tests, results, reports, integrity', 'Courses & Commerce': 'Store, plans, coupons, promotions', 'Orders & Finance': 'Orders, payments, costs',
+  'Communication Centre': 'Notices, push, doubts, reviews', 'Analytics & Intelligence': 'Performance and insights', 'AI & Automation': 'Not set up yet',
+  'Content & Media': 'Files and storage', 'Organisation Management': 'Team, roles, activity', 'System Administration': 'Settings and security' };
 const modOf = go => go && go[0] === '#' ? go.slice(2).split(/[/?]/)[0] : '';
 const itemOk = it => !it[1] || it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])]));
 // the departments this user can see: Soon items always show; a department with real pages shows only if one of them is allowed
@@ -185,10 +189,13 @@ function railHtml() {
     return h`<div class="ax-sec ${on ? 'on' : ''} ${open ? 'open' : ''}"><button type="button" class="ax-sh" data-dept="${d.name}" data-go="${first ? first[1] : ''}" ${mini ? raw(`data-tip="${AX.esc(d.name)}"`) : ''} aria-expanded="${open ? 'true' : 'false'}"><span class="si">${icon(d.ic)}</span><span class="st">${d.name}</span>${open ? '' : nb(deptBadge(d))}${icon(open ? 'chevD' : 'chevR', 15)}</button>
       ${open ? h`<div class="ax-sp">${join(d.L, it => itemHtml(it, cur, ''))}</div>` : ''}</div>`; });
 }
-// full menu (phones, More): every department with its pages
-function menuHtml() {
-  const cur = curItem();
-  return join(depts(), d => h`<div class="md-g">${icon(d.ic, 14)} ${d.name}</div>${join(d.L, it => itemHtml(it, cur, 'md-i'))}`);
+// full menu (phones, More): every department with its pages; q filters by page or department name
+function menuHtml(q) {
+  const cur = curItem(), s = String(q || '').trim().toLowerCase();
+  const L = depts().map(d => ({ d, items: !s || d.name.toLowerCase().includes(s) ? d.L : d.L.filter(it => it[0].toLowerCase().includes(s)) })).filter(x => x.items.length);
+  if (!L.length) return h`<div class="empty" style="padding:28px 8px">${icon('search', 22)}<span class="sm">No page called “${q}”</span></div>`;
+  return join(L, ({ d, items }) => { const n = deptBadge(d);
+    return h`<div class="md-g"><span class="md-gi">${icon(d.ic, 15)}</span><span class="grow"><b>${d.name}</b><small>${DSUB[d.name] || ''}</small></span>${n ? nb(n) : ''}</div>${join(items, it => itemHtml(it, cur, 'md-i'))}`; });
 }
 // strip under the top bar (phones / tablets): the working pages of the open department
 function subHtml() {
@@ -205,7 +212,7 @@ function start() {
   regroup();
   document.body.innerHTML = AX.html(h`<div class="ax-app">
     <aside class="ax-side"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
-      <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div id="ax-mewrap">${meCard()}</div></aside>
+      <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></aside>
     <div class="ax-main">
       <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
         <div class="crumb" id="ax-crumb"></div>
@@ -229,7 +236,7 @@ function start() {
   $('ax-menu').onclick = () => navSheet(true);
   $('ax-prof').onclick = profile;
   $('ax-bell').onclick = e => attention(e.currentTarget);
-  $('ax-help').onclick = help;
+  $('ax-help').onclick = help; $('ax-shelp').onclick = help;
   $('ax-collapse').onclick = () => { const on = document.documentElement.classList.toggle('side-mini'); AX.ls.set('cx_mini', on); UI.tipHide && UI.tipHide(); drawNav(); };
   document.querySelector('.ax-side').addEventListener('click', e => {
     if (e.target.closest('#ax-me')) return profile();
@@ -239,6 +246,12 @@ function start() {
     const n = sh.dataset.dept; OPEN.has(n) ? OPEN.delete(n) : OPEN.add(n); AX.ls.set('cx_open', [...OPEN]); drawNav();
   });
   document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('[data-run]'); if (!r) return; e.preventDefault(); if (r.dataset.run === 'attention') { UI.closeAll(); attention(r); } });
+  $('ax-nav').addEventListener('keydown', e => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const L = [...$('ax-nav').querySelectorAll('.ax-sh, .ax-sp a')], i = L.indexOf(document.activeElement); if (!L.length) return;
+    e.preventDefault(); const j = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : Math.max(0, Math.min(L.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    L[j].focus();
+  });
   window.onhashchange = () => route();
   // the installed app opens with ?app=control (its app id); keep the address short
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
@@ -293,8 +306,16 @@ setInterval(() => {
 const priv = on => { if (S.token && document.getElementById('ax-page')) document.body.classList.toggle('privacy', on); };
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
-function navSheet(all) {
-  UI.drawer({ title: 'All departments', size: 'side left', body: h`<nav class="ax-md" data-close aria-label="Pages">${menuHtml()}</nav>` });
+function navSheet() {
+  UI.drawer({ title: 'All departments', size: 'side left',
+    body: h`<div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>`,
+    onOpen(el, close) {
+      const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
+      q.addEventListener('input', () => AX.set(nav, menuHtml(q.value)));
+      q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = nav.querySelector('a.md-i'); if (a) { e.preventDefault(); a.click(); } } });
+      nav.addEventListener('click', e => { if (e.target.closest('a.md-i')) close(); });
+      if (!UI.isPhone()) setTimeout(() => q.focus(), 60);
+    } });
 }
 // profile: who is signed in, and everything about the own account in one place
 function profile() {
@@ -510,7 +531,9 @@ function palette() {
   box.innerHTML = AX.html(h`<div class="ci">${icon('search', 20)}<input id="ck" placeholder="Search students, orders, tests, or type a command…" autocomplete="off" spellcheck="false"><button class="ibtn sm" data-close aria-label="Close">${icon('x')}</button></div><div class="cr" id="ckr"></div><div class="cf"><span><span class="kbd">↑↓</span> move</span><span><span class="kbd">Enter</span> open</span><span><span class="kbd">Esc</span> close</span></div>`);
   const inp = box.querySelector('#ck'), res = box.querySelector('#ckr');
   const base = () => {
-    const nav = navItems().map(m => ({ g: 'Go to', title: m.title, sub: m.group || '', icon: m.icon, go: '#/' + m.id }));
+    const nav = [];
+    depts().forEach(d => d.L.forEach(it => { if (it[1] && it[1][0] === '#') nav.push({ g: 'Go to', title: it[0], sub: d.name, icon: d.ic, go: it[1] }); }));
+    navItems().forEach(m => { if (!nav.some(x => modOf(x.go) === m.id)) nav.push({ g: 'Go to', title: m.title, sub: m.group || '', icon: m.icon, go: '#/' + m.id }); });
     const acts = AX.actions.concat(AX.creates).filter(a => !a.perm || AX.can(...a.perm)).map(a => ({ g: 'Actions', title: a.label, icon: a.icon || 'zap', run: a.run }));
     return { nav, acts };
   };

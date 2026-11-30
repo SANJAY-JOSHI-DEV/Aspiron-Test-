@@ -209,3 +209,17 @@ html[data-ui="v2"] .ax-sbtn span:not(.kbd){white-space:nowrap;overflow:hidden;te
 html[data-ui="v2"] .kpi .k-f{flex-wrap:wrap;gap:2px 6px}
 html[data-ui="v2"] .kpi .k-f .up,html[data-ui="v2"] .kpi .k-f .down{white-space:nowrap}
 html[data-ui="v2"]{--side:284px}
+
+/* ---------- P05: More menu with search and department subtitles; sidebar footer ---------- */
+.md-q{position:sticky;top:-18px;z-index:2;background:var(--solid);padding:2px 0 10px;margin-bottom:4px}
+html[data-ui="v2"] .ax-md .md-g{display:flex;align-items:center;gap:10px;padding:16px 4px 6px}
+.ax-md .md-gi{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);flex:none}
+.ax-md .md-g b{display:block;color:var(--tx);font-size:13.5px;font-weight:650}
+.ax-md .md-g small{display:block;font-size:11.5px;color:var(--mut);font-weight:450}
+html[data-ui="v2"] .ax-md .md-i{padding-left:44px}
+.ax-foot{display:flex;gap:6px;padding:6px 12px 0}
+.ax-fb{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--solid);color:var(--tx-2);font-size:12.5px;font-weight:550;text-decoration:none!important;cursor:pointer}
+.ax-fb:hover{background:var(--hover);color:var(--tx)}
+@media (min-width:1101px){html.side-mini[data-ui="v2"] .ax-foot{flex-direction:column;align-items:center;padding:6px 0 0}html.side-mini[data-ui="v2"] .ax-fb{width:42px;flex:none}html.side-mini[data-ui="v2"] .ax-fb span{display:none}}
+@media (max-width:1100px) and (min-width:760px){html[data-ui="v2"] .ax-foot{flex-direction:column;align-items:center;padding:6px 0 0}html[data-ui="v2"] .ax-fb{width:42px;flex:none}html[data-ui="v2"] .ax-fb span{display:none}}
+.ax-sh:focus-visible,.ax-sp a:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
