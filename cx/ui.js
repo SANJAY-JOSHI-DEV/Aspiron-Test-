@@ -286,17 +286,36 @@ UI.skeleton = (n = 4, kind = 'line') => kind === 'kpi' ? h`<div class="kpis">${j
 UI.copyBtn = (text, label) => h`<button class="btn xs ghost" data-copy="${text}" title="Copy">${icon('copy', 13)}${label ? h`<span>${label}</span>` : ''}</button>`;
 document.addEventListener('click', async e => { const b = e.target.closest('[data-copy]'); if (!b) return; e.preventDefault(); if (await AX.u.copy(b.dataset.copy)) UI.toast('Copied'); });
 
+/* ---------- tooltips: any [data-tip] shows its text on hover (computers) or on tap (phones) ---------- */
+let TIP = null;
+const tipHide = () => { if (TIP) { TIP.remove(); TIP = null; } };
+const tipShow = el => {
+  tipHide(); const t = el.getAttribute('data-tip'); if (!t) return;
+  TIP = document.createElement('div'); TIP.className = 'ax-tip'; TIP.setAttribute('role', 'tooltip'); TIP.textContent = t; TIP._for = el; document.body.appendChild(TIP);
+  const r = el.getBoundingClientRect(), w = TIP.offsetWidth, hh = TIP.offsetHeight;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)); let y = r.top - hh - 8; if (y < 8) y = r.bottom + 8;
+  TIP.style.left = x + 'px'; TIP.style.top = y + 'px';
+};
+UI.tipHide = tipHide;
+document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { if (!TIP || TIP._for !== el) tipShow(el); } else tipHide(); });
+document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (!el) return tipHide(); if (el.classList.contains('ph-tip')) e.preventDefault(); if (TIP && TIP._for === el && el.classList.contains('ph-tip')) tipHide(); else tipShow(el); }, true);
+addEventListener('scroll', tipHide, { passive: true, capture: true }); addEventListener('hashchange', tipHide);
+
 /* ---------- charts (SVG, no library) ---------- */
 UI.chart = {
-  // bars([{label, value, title}], {money:true, height})
+  // bars([{label, value, title}], {money:true, height}) — gridlines, a max label, values on few bars, tap / hover tip on every bar
   bars(data, o = {}) {
-    const max = Math.max(1, ...data.map(d => d.value || 0));
+    const max = Math.max(1, ...data.map(d => d.value || 0)), fv = v => o.money ? AX.fmt.inr(v) : AX.fmt.num(v);
+    const tot = data.reduce((s, d) => s + (d.value || 0), 0), avg = data.length ? tot / data.length : 0;
     // o.pick: bars are buttons (data-act=o.act || 'pick', data-pick="<index>", wire with AX.act(root, {pick(el){…}})); o.sel: index shown as selected
     // many bars: label only every few bars (counted from the newest) and the selected one, so labels never overlap
-    const n = data.length, step = n > 16 ? Math.ceil(n / 8) : 1;
+    const n = data.length, step = n > 16 ? Math.ceil(n / 8) : 1, vals = n <= 12;
     const showL = i => step === 1 || (o.sel != null && o.sel >= 0 ? (i === o.sel || (Math.abs(i - o.sel) > 1 && (n - 1 - i) % step === 0)) : (n - 1 - i) % step === 0);
-    return h`<div class="bars ${o.pick ? 'pickable' : ''} ${step > 1 ? 'dense' : ''}" style="height:${o.height || 150}px" ${o.pick ? '' : raw('role="img"')} aria-label="${o.label || 'Bar chart'}">${join(data, (d, i) => { const t = d.title || (d.label + ': ' + (o.money ? AX.fmt.inr(d.value) : AX.fmt.num(d.value))); const inner = h`<div class="bv ${d.value ? '' : 'zero'}" style="height:${d.value ? Math.max(4, Math.round(d.value * 100 / max)) : 3}%"></div><span class="bl ${showL(i) ? '' : 'hid'}">${d.label}</span>`;
-      return o.pick ? h`<button type="button" class="bc ${o.sel === i ? 'sel' : ''}" data-act="${o.act || 'pick'}" data-pick="${i}" title="${t}" aria-label="${t}" aria-pressed="${o.sel === i ? 'true' : 'false'}">${inner}</button>` : h`<div class="bc" title="${t}">${inner}</div>`; })}</div>`;
+    return h`<div class="chartw"><div class="bars ${o.pick ? 'pickable' : ''} ${step > 1 ? 'dense' : ''}" style="height:${o.height || 150}px" ${o.pick ? '' : raw('role="img"')} aria-label="${o.label || 'Bar chart'}">
+      <span class="gl" style="bottom:calc(100% - 4px)"><i>${fv(max)}</i></span><span class="gl" style="bottom:50%"><i>${fv(Math.round(max / 2))}</i></span>${avg ? h`<span class="gl avg" style="bottom:${Math.round(avg * 100 / max)}%" data-tip="Average ${fv(Math.round(avg))}"></span>` : ''}
+      ${join(data, (d, i) => { const t = d.title || (d.label + ': ' + fv(d.value)); const inner = h`<div class="bv ${d.value ? '' : 'zero'}" style="height:${d.value ? Math.max(4, Math.round(d.value * 100 / max)) : 3}%">${vals && d.value ? h`<b class="bval">${o.money ? AX.fmt.inr(d.value).replace('₹', '') : AX.fmt.num(d.value)}</b>` : ''}</div><span class="bl ${showL(i) ? '' : 'hid'}">${d.label}</span>`;
+      return o.pick ? h`<button type="button" class="bc ${o.sel === i ? 'sel' : ''}" data-act="${o.act || 'pick'}" data-pick="${i}" data-tip="${t}" aria-label="${t}" aria-pressed="${o.sel === i ? 'true' : 'false'}">${inner}</button>` : h`<div class="bc" data-tip="${t}">${inner}</div>`; })}</div>
+      ${o.foot === false ? '' : h`<div class="chart-f"><span>Total <b>${fv(tot)}</b></span><span>Average <b>${fv(Math.round(avg))}</b></span><span>Best <b>${fv(max === 1 && !tot ? 0 : max)}</b></span></div>`}</div>`;
   },
   // spark([numbers], {w,h,color})
   spark(vals, o = {}) {
@@ -317,9 +336,9 @@ UI.chart = {
     return raw(`<svg class="chart" viewBox="0 0 ${w} ${hh}" role="img" aria-label="${AX.esc(o.label || 'Chart')}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pri)" stop-opacity=".32"/><stop offset="1" stop-color="var(--pri)" stop-opacity="0"/></linearGradient></defs>`
       + [0, .5, 1].map(f => `<line class="axis" x1="${pad}" x2="${w - pad}" y1="${(hh - 22 - f * (hh - 40)).toFixed(1)}" y2="${(hh - 22 - f * (hh - 40)).toFixed(1)}" stroke-dasharray="${f ? '3 4' : ''}"/>`).join('')
       + `<path d="${line} L${x(n - 1).toFixed(1)} ${hh - 22} L${x(0).toFixed(1)} ${hh - 22}Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="var(--pri)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`
-      + data.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(d.value).toFixed(1)}" r="3.2" fill="var(--solid)" stroke="var(--pri)" stroke-width="2"><title>${AX.esc(d.label)}: ${AX.esc(o.money ? AX.fmt.inr(d.value) : AX.fmt.num(d.value))}</title></circle>`).join('')
+      + data.map((d, i) => { const tip = AX.esc(d.label + ': ' + (o.money ? AX.fmt.inr(d.value) : AX.fmt.num(d.value))), cw = (w - pad * 2) / Math.max(1, n - 1); return `<g class="pt" data-tip="${tip}"><rect x="${(x(i) - cw / 2).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${hh - 22}" fill="transparent"/><line class="cross" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="8" y2="${hh - 22}"/><circle cx="${x(i).toFixed(1)}" cy="${y(d.value).toFixed(1)}" r="3.2" fill="var(--solid)" stroke="var(--pri)" stroke-width="2"/></g>`; }).join('')
       + data.map((d, i) => i % step === 0 || i === n - 1 ? `<text x="${x(i).toFixed(1)}" y="${hh - 4}" text-anchor="middle">${AX.esc(d.label)}</text>` : '').join('')
-      + `<text x="${pad}" y="12">${AX.esc(o.money ? AX.fmt.inr(mx) : AX.fmt.num(mx))}</text></svg>`);
+      + `<text x="${pad}" y="12">${AX.esc(o.money ? AX.fmt.inr(mx) : AX.fmt.num(mx))}</text><text x="${pad}" y="${(hh - 22 - .5 * (hh - 40) - 4).toFixed(1)}">${AX.esc(o.money ? AX.fmt.inr(Math.round(mx / 2)) : AX.fmt.num(Math.round(mx / 2)))}</text></svg>`);
   },
   // donut([{label, value, color}], {size, center})
   donut(parts, o = {}) {
