@@ -171,23 +171,16 @@ async function examStrip(el, liveN) {
   const T = CT().filter(t => t.active !== false), n = now();
   const sched = T.filter(t => ms(t.opens_at) > n).length, done = T.filter(t => t.closes_at && ms(t.closes_at) <= n).length;
   const att = (AX.getAttention ? AX.getAttention() : []).slice(), cnt = go => att.filter(a => String(a.go || '').split('?')[0].startsWith(go)).reduce((s, a) => s + (a.count || 0), 0);
-  const draw = (week) => AX.set(el, h`<div class="lv-ov">${join([
+  const draw = (week) => AX.set(el, h`<div class="ov-strip">${join([
     ['Scheduled Exams', sched, 'calendar', '#/tests/all?f=sched', 'info'], ['Live Exams', liveN, 'live', '#/live', liveN ? 'ok' : ''], ['Completed Exams', done, 'checkCircle', '#/tests/all', ''],
     ['Attempts · 7 days', week == null ? '—' : fmt.num(week), 'activity', AX.can('results') ? '#/results' : '', ''], ['Pending Reviews', cnt('#/reports'), 'flag', '#/reports', cnt('#/reports') ? 'warn' : '']],
-    ([l, v, ic, go, tn]) => go ? h`<a class="lv-ovc" href="${go}"><span class="si ${tn}">${icon(ic, 16)}</span><span><b class="num">${v}</b><small>${l}</small></span></a>` : h`<div class="lv-ovc"><span class="si">${icon(ic, 16)}</span><span><b class="num">${v}</b><small>${l}</small></span></div>`)}</div>`);
+    ([l, v, ic, go, tn]) => go ? h`<a class="ov-c" href="${go}"><span class="si ${tn}">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small></span></a>` : h`<div class="ov-c"><span class="si">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small></span></div>`)}</div>`);
   let week = null; draw(week);
   // the attention centre may answer after the page is drawn: redraw the counts when it does
   const offA = AX.on('attention', L => { if (!el.isConnected) return offA(); att.length = 0; att.push(...L); draw(week); });
   const o = await AX.cache.get('ov', () => AX.api.call('cbt_admin2', 'overview'), 30000);
   if (el.isConnected && o && o.ok) { week = o.week; draw(week); }
 }
-AX.css('lv-ov', `.lv-ov{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
-.lv-ovc{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--solid);color:var(--tx);text-decoration:none!important;min-width:0}
-a.lv-ovc:hover{border-color:var(--pri-line)}
-.lv-ovc .si{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--solid-2);color:var(--mut);flex:none}
-.lv-ovc .si.ok{background:var(--ok-soft);color:var(--ok)}.lv-ovc .si.info{background:var(--info-soft);color:var(--info)}.lv-ovc .si.warn{background:var(--warn-soft);color:var(--warn)}
-.lv-ovc b{display:block;font-size:18px;font-weight:650;line-height:1.1}.lv-ovc small{display:block;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:1100px){.lv-ov{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:759px){.lv-ov{grid-template-columns:repeat(2,minmax(0,1fr))}}`);
 /* ---------- nothing is live: say when the next test opens ---------- */
 function noneLive(ctx) {
   watch(ctx, []);
