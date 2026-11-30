@@ -51,8 +51,9 @@ AX.mod({
     ctx.head({ title: 'Storage', sub: 'Live sizes read from the database now. Plan limits are Supabase Free plan numbers.',
       actions: h`<button class="btn sm" data-act="csv">${icon('download', 15)} Export CSV</button><button class="btn sm" data-act="ref">${icon('refresh', 15)} Refresh</button>` });
     AX.act(document.getElementById('ax-ph'), { ref: () => ctx.reload(), csv: () => r.ok && AX.u.csvDownload('aspiron-storage.csv', [['Kind', 'Name', 'Rows/files', 'Bytes'],
-      ...r.tables.map(t => ['table', t.schema + '.' + t.table, t.rows, t.bytes]), ...r.buckets.map(b => ['bucket', b.bucket, b.files, b.bytes]), ...r.largest.map(f => ['file', f.bucket + '/' + f.name, 1, f.bytes])]) });
+      ...(r.tables || []).map(t => ['table', t.schema + '.' + t.table, t.rows, t.bytes]), ...(r.buckets || []).map(b => ['bucket', b.bucket, b.files, b.bytes]), ...(r.largest || []).map(f => ['file', f.bucket + '/' + f.name, 1, f.bytes])]) });
     if (!r.ok) return errOut(ctx, r);
+    ['tables', 'buckets', 'largest', 'types', 'history'].forEach(k => { if (!Array.isArray(r[k])) r[k] = []; });   // a missing list shows as empty, never a broken page
     const hist = r.history || [], first = hist[0], days = first ? Math.max(1, (Date.parse(hist[hist.length - 1].day) - Date.parse(first.day)) / 864e5) : 0;
     const grow = hist.length > 1 && days >= 1 ? (r.db_bytes + r.file_bytes - first.db - first.files) / days : null;
     const tot = r.types.reduce((s, x) => s + x.bytes, 0), COL = { PDFs: '#2563eb', Images: '#0ea5e9', Videos: '#8b5cf6', Backups: '#f59e0b', Other: '#94a3b8' };
