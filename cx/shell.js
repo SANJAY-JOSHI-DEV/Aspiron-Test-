@@ -201,7 +201,8 @@ function menuHtml(q) {
 function subHtml() {
   const cur = curItem(); if (!cur) return '';
   const d = depts().find(x => x.i === cur.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [];
-  return L.length < 2 ? '' : join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}"><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; });
+  // the department's name first (phones), then each of its pages — tap one to switch
+  return L.length < 2 ? '' : h`<span class="sub-h">${icon(d.ic, 15)}<b>${d.name}</b></span>${join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}"><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; })}`;
 }
 function badgeOf(id) { return ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0); }
 function meCard() {
@@ -273,11 +274,12 @@ function drawNav() {
   AX.set(nav, railHtml());
   const sub = document.getElementById('ax-sub'), sh = subHtml(); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
   // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every department
+  const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && DEPTS[ci.di][0] === 'Academic Management');
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
   AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
     <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
-    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests', badge('tests')) : ''}
+    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || inAcad, badge('tests')) : ''}
     ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
   // the ☰ button shows how much is waiting in the parts that are not in the bottom bar
   const restN = ATT.filter(a => a.badge && !['students', 'tests', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0), mb = document.getElementById('ax-menu');
