@@ -983,15 +983,18 @@ function phases(m) {
   else if (!m.closes_at) out.push({ ic: 'trophy', t: 'Result', d: m.practice ? 'Answers are shown during the test.' : 'Each student sees the score, rank and answer key as soon as they submit.', on: false, when: 'Straight away' });
   return out;
 }
+// live = a live end or result time, or a start still to come; a past start alone is only the date shown on the card
+const isLive = m => !!(m.closes_at || m.result_at || (m.opens_at && m.opens_at > Date.now()));
 function vSchedule() {
-  const m = B.meta, err = liveError(m), warn = liveWarn(m), live = !!(m.opens_at || m.closes_at || m.result_at);
+  const m = B.meta, err = liveError(m), warn = liveWarn(m), live = isLive(m);
   return h`<div class="bw-h"><h2>Time & publish</h2><p>Choose when students can start and when the result comes (or leave it open any time), check the list, then publish. Times are as per this device.</p></div>
   <fieldset class="bw-fs" ${B.ro ? raw('disabled') : ''}>
   <div class="card"><div class="card-h">${icon('send')}<h3>How do students get this test?</h3></div>
     <div class="bs-mode" role="radiogroup" aria-label="Live or test list">
       <button type="button" role="radio" aria-checked="${!!live}" class="bs-mo ${live ? 'on' : ''}" data-act="modeLive">${icon('live', 20)}<b>Live test</b><span>A fixed time window, live rank, result at a set time.</span></button>
       <button type="button" role="radio" aria-checked="${!live}" class="bs-mo ${live ? '' : 'on'}" data-act="openNow">${icon('list', 20)}<b>Straight to the test list</b><span>No live. Students start it any time; result and answer key right after submitting.</span></button>
-    </div></div>
+    </div>
+    ${live ? '' : h`<div class="form-grid mt16" id="bs-f">${UI.dtField({ name: 'opens_at', label: 'Date shown to students (optional)', value: m.opens_at, placeholder: 'Not shown', title: 'Date shown on the test card', hint: 'Shown on the test card as “Held on …”. Use a past date, e.g. yesterday when a test is uploaded again. Empty = no date.', full: true })}</div>`}</div>
   ${live ? h`<div class="card mt16"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
     <div class="bw-chips" style="margin:0 0 14px"><button type="button" data-act="fill">${icon('zap', 13)} Live till 9 PM, result 10 PM</button><button type="button" data-act="openNow">Open now · no live window</button>${m.closes_at && !m.result_at ? h`<button type="button" data-act="res1h">Result 1 h after live ends</button>` : ''}</div>
     <div id="bs-f" class="form-grid">
@@ -1000,6 +1003,7 @@ function vSchedule() {
       ${UI.dtField({ name: 'result_at', label: 'Result & answer key at', value: m.result_at, placeholder: 'Straight after submitting', title: 'When do results and the answer key show?', hint: 'Until then students only see “Submitted”.', full: true, min: m.closes_at || m.opens_at || undefined })}
     </div>
     ${err ? h`<div class="callout bad mt16">${icon('alert')}<div class="sm"><b>${err}</b></div></div>` : warn ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">${warn}</div></div>` : ''}
+    ${!m.closes_at ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">Set a <b>Live ends</b> time. Without it students see this as a normal test in the list, not live.</div></div>` : ''}
   </div>` : ''}
   <div class="card mt16"><div class="card-h">${icon('zap')}<h3>Practice mode</h3></div>
     ${sw('practice', m.practice, 'Instant answers (practice)', 'After each question students see the correct answer and the explanation. Not for ranked live tests.')}
@@ -1212,7 +1216,7 @@ const ACTS = {
   repmodal: () => replaceModal(),
   imp: el => doImport(el.dataset.src),
   fill() { liveFill(B.meta); dirty(); render(); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at)); },
-  modeLive() { if (!B.meta.closes_at && !B.meta.opens_at && !B.meta.result_at) { liveFill(B.meta); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
+  modeLive() { if (!isLive(B.meta)) { if (B.meta.opens_at && B.meta.opens_at <= Date.now()) B.meta.opens_at = null; liveFill(B.meta); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
   openNow() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   clrTimes() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   res1h() { B.meta.result_at = B.meta.closes_at + 3600000; dirty(); render(); },
