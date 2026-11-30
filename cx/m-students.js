@@ -10,7 +10,7 @@
 const { h, raw, icon, join, ui: UI, fmt } = AX;
 const CFG = AX.cfg || {};
 const DAY = 864e5, PAGE = 80;
-const V = { s: 'all', q: '', o: 'new', b: 'all', more: 0, sel: new Set(), rsel: new Set(), ctx: null, D: null, tab: 'all' };
+const V = { es: 'all', esrc: 'all', eq: '', s: 'all', q: '', o: 'new', b: 'all', more: 0, sel: new Set(), rsel: new Set(), ctx: null, D: null, tab: 'all' };
 let DR = null;   // the open 360 drawer: {api, id, tab}
 
 /* ---------- helpers ---------- */
@@ -32,7 +32,7 @@ const remindMsg = s => `Hi ${first(s)}, a new test is waiting for you. Open ${st
 /* ---------- data ---------- */
 async function load(force) {
   const canR = AX.can('results'), canP = AX.can('payments'), canO = AX.can('store');
-  const [S, C, R, P, O] = await Promise.all([
+  const [S, C, R, P, , O] = await Promise.all([
     AX.data.students(force), AX.data.catalog(),
     canR ? AX.data.results() : Promise.resolve({ ok: false, error: 'forbidden' }),
     canP ? AX.data.payments(force) : Promise.resolve({ ok: false, error: 'forbidden' }),
@@ -42,6 +42,7 @@ async function load(force) {
   if (!S.ok) return { ok: false, r: S };
   // store orders waiting for a payment check, by mobile — shown on the student row and at the top of the profile
   const pend = new Map(), m10 = m => String(m || '').replace(/\D/g, '').slice(-10);
+  const orders = (O && O.ok && O.orders) || [], items = (O && O.ok && O.items) || [];
   ((O && O.ok && O.orders) || []).forEach(o => { if (o.status !== 'paid' && o.status !== 'rejected' && (o.payer || o.utr)) { const k = m10(o.mobile); if (!pend.has(k)) pend.set(k, []); pend.get(k).push(o); } });
   const students = S.students || [];
   const series = (C.ok && C.series) || [];
@@ -57,13 +58,13 @@ async function load(force) {
   perf.forEach(p => { p.avg = Math.round(p.sum / p.n); });
   byMob.forEach(l => l.sort((a, b) => b.at - a.at));
   const M = AX.money ? AX.money.build(P, students) : null;
-  V.D = { students, series, paid, paidSet, perf, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, at: Date.now() };
+  V.D = { students, series, paid, paidSet, perf, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, orders, items, storeOk: !!(O && O.ok), at: Date.now() };
   return { ok: true };
 }
 const isPaid = s => (s.access || []).some(id => V.D.paidSet.has(id));
 const money = s => V.D && V.D.M && V.D.payOk ? V.D.M.of(s) : null;
 const pendOf = s => (V.D && V.D.pend && V.D.pend.get(String(s.mobile || '').replace(/\D/g, '').slice(-10))) || [];
-const SEGS = [['all', 'All'], ['today', 'Active today'], ['active', 'Active 7d'], ['inactive', 'Inactive'], ['new', 'New'], ['paid', 'Paid'], ['free', 'Free'], ['blocked', 'Blocked']];
+const SEGS = [['all', 'All'], ['today', 'Active today'], ['active', 'Active 7d'], ['inactive', 'Inactive'], ['new', 'New this week'], ['month', 'New this month'], ['paid', 'Paid'], ['free', 'Free'], ['blocked', 'Blocked']];
 function segTest(k, s) {
   const now = Date.now();
   switch (k) {
@@ -71,6 +72,7 @@ function segTest(k, s) {
     case 'active': return s.last_seen && now - s.last_seen < 7 * DAY;
     case 'inactive': return s.status !== 'blocked' && (!s.last_seen || now - s.last_seen >= 7 * DAY);
     case 'new': return s.created && now - s.created < 7 * DAY;
+    case 'month': { const m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0); return s.created && s.created >= +m; }
     case 'paid': return isPaid(s);
     case 'free': return !isPaid(s);
     case 'blocked': return s.status === 'blocked';
@@ -97,14 +99,14 @@ async function act(action, data) { const r = await AX.api.admin(action, data); i
 
 /* ---------- CSS ---------- */
 AX.css('students', `
-.sx-k{grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+.sx-k{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .sx-k .kpi .k-l span,.sx-k .kpi .k-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sx-k .kpi{padding:14px 14px 12px}
 .sx-k .kpi .k-v{font-size:27px}
 .sx-k .kpi.btnk{cursor:pointer;font:inherit;border:1px solid var(--glass-brd)}
 .sx-k .kpi.btnk:hover{transform:translateY(-2px);border-color:var(--pri-line);text-decoration:none}
 .sx-k .kpi.btnk.on{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft),var(--shadow)}
-@media (max-width:1440px){.sx-k{grid-template-columns:repeat(4,minmax(0,1fr))}.sx-k .kpi.hero{grid-column:span 2}}
+@media (max-width:1100px){.sx-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:759px){.sx-k{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sx-k .kpi.hero{grid-column:1/-1}.sx-k .kpi .k-v{font-size:24px}.sx-k .kpi .k-f{display:none}.sx-k .kpi.hero .k-f{display:flex}}
 .sx-req{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 16px;border-radius:var(--r-lg);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);background:var(--gold-soft);color:var(--tx);text-decoration:none!important}
 .sx-req:hover{border-color:var(--gold)}
@@ -150,11 +152,24 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 .s3-hd{display:flex;gap:14px;align-items:flex-start;min-width:0}
 .s3-hd h2{font-family:var(--font-display);font-size:23px;font-weight:600;letter-spacing:-.01em}
 .s3-ct{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
-.s3-tabs{position:sticky;top:-18px;z-index:3;display:flex;gap:2px;margin:-18px -20px 18px;padding:6px 14px 0;background:var(--solid);border-bottom:1px solid var(--line)}
+.s3-tabs{position:sticky;top:-18px;z-index:3;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:-18px -20px 18px;padding:6px 14px 0;background:var(--solid);border-bottom:1px solid var(--line)}
 .s3-tabs button{display:flex;align-items:center;gap:7px;height:42px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mut);font-weight:700;font-size:13.5px;margin-bottom:-1px;white-space:nowrap}
 .s3-tabs button:hover{color:var(--tx)}
 .s3-tabs button.on{color:var(--tx);border-bottom-color:var(--pri)}
 .s3-tabs button em{font-style:normal;font-size:10.5px;font-weight:800;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--hover);display:grid;place-items:center}
+
+.s3-tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.s3-tl li{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.s3-tl li:last-child{border-bottom:0}
+.sx-sg{display:flex;align-items:center;gap:12px;color:var(--tx);text-decoration:none!important;padding:14px 16px}
+.sx-sg:hover{border-color:var(--pri-line)}
+.sx-sg .si{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);flex:none}
+.sx-sgn{display:flex;flex-direction:column;align-items:flex-end}
+.sx-sgn b{font-size:20px;font-weight:650}
+.sx-sgg{gap:12px}
+.sx-vr{align-items:center;flex-wrap:wrap}
+.sx-fb{display:none}
+@media (max-width:759px){.sx-fb{display:inline-flex}#sx-seg,#sx-o,#sx-b{display:none!important}.sx-vr .row{width:100%;justify-content:flex-end}}
 .s3-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .s3-tile{border-radius:14px;background:var(--solid-2);border:1px solid var(--line);padding:12px 14px;min-width:0}
 .s3-tile .l{font-size:11.5px;font-weight:700;color:var(--mut)}
@@ -185,8 +200,9 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
   .sx-bulk>[data-act=bulk]{order:3}
   .sx-bulk>[data-act=copyNums],.sx-bulk>[data-act=selCsv]{order:4}
   .sx-rq .ops{margin-left:0;width:100%;flex-wrap:wrap}.sx-rq .ops .btn{flex:1}.sx-rq .ops [data-act=approve]{flex-basis:100%}
-  .s3-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:4px 6px 0;margin:-18px -20px 16px}
-  .s3-tabs button{flex-direction:column;gap:2px;height:52px;padding:0 2px;font-size:10.5px}
+  .s3-tabs{display:flex;overflow-x:auto;scrollbar-width:none;padding:4px 6px 0;margin:-18px -20px 16px}
+  .s3-tabs::-webkit-scrollbar{display:none}
+  .s3-tabs button{flex-direction:column;gap:2px;height:52px;padding:0 10px;font-size:10.5px;flex:none;min-width:64px}
   .s3-tabs button em{display:none}
   .s3-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .s3-hd h2{font-size:20px}
@@ -203,8 +219,9 @@ AX.mod({
   async render(ctx) {
     V.ctx = ctx; V.more = 0;
     const sub = ctx.parts[0] || '';
-    V.tab = sub === 'requests' ? 'requests' : 'all';
+    V.tab = PTABS.includes(sub) ? sub : 'all';
     if (ctx.q.s && SEGS.some(x => x[0] === ctx.q.s)) V.s = ctx.q.s;
+    if (ctx.q.b) V.b = ctx.q.b;
     if (ctx.q.q != null) V.q = ctx.q.q;
     head(ctx);
     AX.set(ctx.el, h`${UI.skeleton(7, 'kpi')}<div class="mt16">${UI.skeleton(7)}</div>`);
@@ -213,8 +230,8 @@ AX.mod({
     if (!r.ok) { AX.set(ctx.el, UI.errorBox(r.r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     head(ctx);
     wire(ctx);
-    if (V.tab === 'requests') drawRequests(); else drawDirectory();
-    if (sub && sub !== 'requests') openStudent(sub, ctx.q.tab);
+    drawTab();
+    if (sub && !PTABS.includes(sub)) openStudent(sub, ctx.q.tab);
   },
   async search(q) {
     const r = await AX.data.students(); if (!r.ok) return [];
@@ -240,22 +257,26 @@ AX.on('data:changed', AX.u.debounce(async () => {
   if (!page && !DR) return;
   const r = await load(true);
   if (!r.ok) return;
-  if (page && V.ctx.alive()) { head(V.ctx); if (V.tab === 'requests') drawRequests(); else drawDirectory(true); }
+  if (page && V.ctx.alive()) { head(V.ctx); drawTab(true); }
   if (DR) { drawDrawer(); loadInfo(); }
 }, 200));
 
+const PTABS = ['verify', 'requests', 'enrol', 'segments'];
+function drawTab(keep) { if (V.tab === 'requests') drawRequests(); else if (V.tab === 'verify') drawVerify(); else if (V.tab === 'enrol') drawEnrol(); else if (V.tab === 'segments') drawSegments(); else drawDirectory(keep); }
 function head(ctx) {
   const can = AX.can('students', 'manage'), D = V.D;
-  const n = D ? members().length : null, req = D ? pending().length : 0;
-  const tot = D && D.payOk ? D.M.rows().reduce((a, x) => a + x.amount, 0) : null;
-  ctx.head({ title: 'Students', sub: D ? fmt.plural(n, 'student') + (tot != null ? ' · ' + fmt.inr(tot) + ' collected' : '') + (req ? ' · ' + fmt.plural(req, 'request') + ' waiting' : '') : 'Everyone who can use the test series.',
-    tabs: [{ id: 'all', title: 'Directory', icon: 'users', href: '#/students' }, { id: 'requests', title: 'Access requests', icon: 'userPlus', count: req }], tab: V.tab,
-    actions: h`<button class="btn" data-act="exp">${icon('download', 16)} Export</button>${AX.can('payments') ? h`<a class="btn sx-hp" href="#/payments">${icon('wallet', 16)} Payments</a>` : ''}${can ? h`<button class="btn pri" data-act="add">${icon('userPlus', 17)} Add student</button>` : ''}` });
+  const req = D ? pending().length : 0, ver = D ? verifyList().length : 0;
+  ctx.head({ title: 'Student Management', sub: 'Manage student records, enrolments, access and engagement.',
+    tabs: [{ id: 'all', title: 'Directory', icon: 'users', href: '#/students' }, { id: 'verify', title: 'Verification', icon: 'checkCircle', count: ver, href: '#/students/verify' },
+      { id: 'requests', title: 'Access requests', icon: 'userPlus', count: req, href: '#/students/requests' }, { id: 'enrol', title: 'Enrolments', icon: 'layers', href: '#/students/enrol' },
+      { id: 'segments', title: 'Segments', icon: 'filter', href: '#/students/segments' }], tab: V.tab,
+    actions: h`${V.tab === 'all' ? h`<button class="btn sx-fb" data-act="filters">${icon('filter', 16)} Filters</button>` : ''}<button class="btn" data-act="exp">${icon('download', 16)} Export</button>${can ? h`<button class="btn pri" data-act="add">${icon('userPlus', 16)} Add Student</button>` : ''}` });
   const ph = document.getElementById('ax-ph');
   if (ph && !ph.__sx) {
     ph.__sx = 1;
     AX.act(ph, {
       add: () => addStudent(),
+      filters: () => filterSheet(),
       exp: el => UI.menu(el, [{ head: 'Download' }, { label: 'All students (CSV)', icon: 'users', fn: exportCsv },
         V.sel.size ? { label: 'Selected students (' + V.sel.size + ')', icon: 'check', fn: selCsv } : null,
         AX.can('payments') ? { label: 'Payments (CSV)', icon: 'wallet', fn: () => AX.paymentsCsv ? AX.paymentsCsv() : AX.go('payments') } : null])
@@ -275,6 +296,9 @@ function wire(ctx) {
     selAll: b => { const L = shown().slice(0, PAGE * (V.more + 1)); if (b.checked) L.forEach(s => V.sel.add(s.id)); else L.forEach(s => V.sel.delete(s.id)); drawList(); },
     clear: () => { V.sel.clear(); drawList(); },
     vOrder: b => AX.openOrder ? AX.openOrder(b.dataset.code) : AX.go('orders/verify'),
+    openS: b => openStudent(b.dataset.id),
+    emore: () => { V.emore = (V.emore || 0) + 1; drawEnrol(); },
+    retryTab: async () => { await load(true); drawTab(); },
     acc: b => toggleAccess(b.dataset.id, b.dataset.ser, b),
     more: () => { V.more++; drawList(); },
     bulk: b => bulkAccess(b.dataset.on === '1', b),
@@ -294,10 +318,13 @@ function wire(ctx) {
     approveMany: b => approveMany(b.dataset.all ? pending().map(s => s.id) : [...V.rsel], b),
     rejectMany: () => reject([...V.rsel])
   });
-  el.addEventListener('input', AX.u.debounce(e => { if (e.target.id === 'sx-q') { V.q = e.target.value; V.more = 0; drawList(); drawSegs(); } }, 120));
+  el.addEventListener('input', AX.u.debounce(e => { if (e.target.id === 'sx-q') { V.q = e.target.value; V.more = 0; drawList(); drawSegs(); }
+    if (e.target.id === 'sx-eq') { V.eq = e.target.value; V.emore = 0; drawEnrol(); const i = document.getElementById('sx-eq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }, 160));
   el.addEventListener('change', e => {
     if (e.target.id === 'sx-o') { V.o = e.target.value; drawList(); }
     if (e.target.id === 'sx-b') { V.b = e.target.value; V.more = 0; drawList(); drawSegs(); }
+    if (e.target.id === 'sx-es') { V.es = e.target.value; V.emore = 0; drawEnrol(); }
+    if (e.target.id === 'sx-esrc') { V.esrc = e.target.value; V.emore = 0; drawEnrol(); }
   });
 }
 
@@ -323,13 +350,12 @@ function drawDirectory(keepTools) {
     const q = document.getElementById('sx-q');
     if (q && !UI.isPhone() && !UI.top()) setTimeout(() => { if (document.activeElement === document.body) q.focus({ preventScroll: true }); }, 30);
   }
-  AX.set('#sx-k', h`${kbtn({ label: 'Students', value: fmt.num(c.all), icon: 'users', hero: true, v: 'all', on: V.s === 'all', foot: c.new ? '+' + c.new + ' this week' : 'none new this week' })}
-    ${kbtn({ label: 'Active today', value: fmt.num(c.today), icon: 'live', tone: 'info', v: 'today', on: V.s === 'today', foot: AX.fmt.pct(c.today, c.all) + ' of all' })}
-    ${kbtn({ label: 'Active 7d', value: fmt.num(c.active), icon: 'activity', v: 'active', on: V.s === 'active', foot: AX.fmt.pct(c.active, c.all) + ' of all' })}
-    ${kbtn({ label: 'Paid', value: fmt.num(c.paid), icon: 'crown', tone: 'gold', v: 'paid', on: V.s === 'paid', foot: AX.fmt.pct(c.paid, c.all) + ' of all' })}
-    ${kbtn({ label: 'Inactive 7d+', value: fmt.num(c.inactive), icon: 'clock', tone: 'warn', v: 'inactive', on: V.s === 'inactive', foot: 'send a reminder' })}
-    ${kbtn({ label: 'Blocked', value: fmt.num(c.blocked), icon: 'ban', tone: 'bad', v: 'blocked', on: V.s === 'blocked', foot: 'cannot sign in' })}
-    <a class="kpi glass vio" href="#/students/requests"><div class="k-l">${icon('userPlus', 16)}<span>Requests</span></div><div class="k-v">${fmt.num(req)}</div><div class="k-f"><span>${req ? 'review now →' : 'all clear'}</span></div></a>`);
+  const ver = verifyList().length;
+  AX.set('#sx-k', h`${kbtn({ label: 'Total Students', value: fmt.num(c.all), icon: 'users', v: 'all', on: V.s === 'all', foot: c.new ? '+' + c.new + ' this week' : 'none new this week' })}
+    ${kbtn({ label: 'Active Students', value: fmt.num(c.active), icon: 'activity', tone: 'info', v: 'active', on: V.s === 'active', foot: 'seen in 7 days · ' + AX.fmt.pct(c.active, c.all) })}
+    ${kbtn({ label: 'New This Month', value: fmt.num(c.month), icon: 'userPlus', v: 'month', on: V.s === 'month', foot: 'joined since the 1st' })}
+    <a class="kpi glass ${ver ? 'gold' : ''}" href="#/students/verify"><div class="k-l">${icon('checkCircle', 16)}<span>Pending Verification</span></div><div class="k-v">${fmt.num(ver)}</div><div class="k-f"><span>${ver ? 'payments to check →' : D.storeOk ? 'all checked' : 'needs Store access'}</span></div></a>
+    ${kbtn({ label: 'Inactive Students', value: fmt.num(c.inactive), icon: 'clock', tone: 'warn', v: 'inactive', on: V.s === 'inactive', foot: 'not seen for 7+ days' })}`);
   AX.set('#sx-rq', req ? h`<a class="sx-req" href="#/students/requests"><span class="av sm" style="--c:#c9a45c">${icon('userPlus', 15)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="xs mut">${join(pending().slice(0, 3), (s, i) => h`${i ? ', ' : ''}${nameOf(s)}`)}${req > 3 ? ' and ' + (req - 3) + ' more' : ''}</div></div><span class="btn sm gold">Review</span></a>` : '');
   drawSegs(); drawList();
 }
@@ -354,7 +380,7 @@ function row(s, can) {
   return h`<div class="sx-row ${V.sel.has(s.id) ? 'on' : ''}" data-act="open" data-id="${s.id}">
     <span class="ck"><input type="checkbox" data-act="sel" data-id="${s.id}" ${V.sel.has(s.id) ? raw('checked') : ''} aria-label="Select ${nameOf(s)}"></span>
     <div class="sx-stu">${avatarW(s)}<div style="min-width:0"><div class="sx-nm"><span class="t">${nameOf(s)}</span>${s.status === 'blocked' ? UI.pill('Blocked', 'bad') : ''}${isNew ? UI.pill('New', 'info') : ''}</div><div class="sx-sub mono">${fmt.mobile(s.mobile)}</div></div></div>
-    <div class="sx-act"><div class="${live ? 'live' : ''}">${seenTxt(s)}</div><div class="xs mut">${fmt.plural(p ? p.n : (s.attempts || 0), 'test')} · ${s.devices || 0}/${s.max_devices || 2} phones</div></div>
+    <div class="sx-act"><div class="${live ? 'live' : ''}">${seenTxt(s)}</div><div class="xs mut">${fmt.plural(p ? p.n : (s.attempts || 0), 'test')} · ${s.devices || 0}/${s.max_devices || 2} phones${s.created ? ' · joined ' + fmt.date(s.created) : ''}</div></div>
     <div class="sx-sc" title="${p ? 'Average ' + p.avg + '% · best ' + p.best + '%' : ''}">${p ? h`<div class="sm"><b>${p.avg}%</b> <span class="mut xs">avg</span><span class="xs faint sx-best"> · best ${p.best}%</span></div><div class="bar-meter" style="--c:var(--${tone(p.avg)})"><i style="width:${Math.max(3, Math.min(100, p.avg))}%"></i></div>` : h`<span class="xs faint">No tests yet</span>`}</div>
     <div class="sx-acc">${accChips(s, can)}</div>
     <div class="sx-pay">${payChip(s)}</div>
@@ -453,6 +479,71 @@ async function drawRequests() {
     V.blocked = null;
     AX.api.call('cbt_admin_edit', 'req_blocked').then(r => { V.blocked = r.ok ? r.blocked || [] : { _err: r.error }; if (document.getElementById('sx-reqs')) drawRequests(); });
   }
+}
+/* ---------- Verification: store orders whose payment was sent and is waiting for a check (approve & unlock happens in the order) ---------- */
+const verifyList = () => !V.D ? [] : (V.D.orders || []).filter(o => o.status !== 'paid' && o.status !== 'rejected' && (o.payer || o.utr)).sort((a, b) => AX.fmt.ms(a.paid_at || a.created_at) - AX.fmt.ms(b.paid_at || b.created_at));
+const stuByMob = m => { const d = String(m || '').replace(/\D/g, '').slice(-10); return V.D.students.find(s => s.mobile === d) || null; };
+function drawVerify() {
+  const body = document.getElementById('sx-body'); if (!body) return;
+  if (!AX.can('store')) return AX.set(body, h`<div class="card">${UI.empty({ tone: 'lock', icon: 'lock', title: 'Needs Store access', text: 'Payment checks are part of Orders. Ask the owner for Store access.' })}</div>`);
+  if (!V.D.storeOk) return AX.set(body, h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: 'Could not load orders', action: h`<button class="btn sm" data-act="retryTab">${icon('refresh', 15)} Try again</button>` })}</div>`);
+  const L = verifyList(), req = pending().length;
+  AX.set(body, h`<div class="sx-vq">
+    <div class="row wrap between" style="margin-bottom:12px;gap:8px"><b>${L.length ? fmt.plural(L.length, 'payment') + ' waiting for a check' : 'No payments waiting'}</b>${req ? h`<a class="btn sm" href="#/students/requests">${icon('userPlus', 15)} ${fmt.plural(req, 'access request')} →</a>` : ''}</div>
+    ${L.length ? h`<div class="card pad0 list">${join(L, o => { const s = stuByMob(o.mobile);
+      return h`<div class="li sx-vr">${UI.avatar(o.name || 'Student', o.mobile, 'sm')}<div class="grow"><div class="t">${o.name || 'Student'} ${s ? '' : UI.pill('New student', 'info')}</div>
+        <div class="s">${o.item_title || 'Order'} · <b>${fmt.inr(o.amount)}</b>${o.utr ? h` · UTR <span class="mono">${o.utr}</span>` : ''}${o.payer ? ' · paid by ' + o.payer : ''}</div><div class="xs mut">Sent ${fmt.ago(o.paid_at || o.created_at)} · order ${o.code}</div></div>
+        <div class="row gap6">${s ? h`<button class="btn sm ghost" data-act="openS" data-id="${s.id}">${icon('user', 15)} Profile</button>` : ''}<button class="btn sm pri" data-act="vOrder" data-code="${o.code}">${icon('checkCircle', 15)} Check & approve</button></div></div>`; })}</div>`
+      : h`<div class="card">${UI.empty({ icon: 'checkCircle', title: 'All payments checked', text: 'When a student pays and sends the UTR, it waits here until you approve it.' })}</div>`}</div>`);
+}
+/* ---------- Enrolments: who has which paid series and how it came (a store order, or given here) — from real orders and access ---------- */
+function enrolRows() {
+  const D = V.D, itemSer = new Map((D.items || []).map(i => [i.id, i.series_id])), out = [];
+  (D.orders || []).filter(o => o.status === 'paid').forEach(o => { const s = stuByMob(o.mobile), sid = itemSer.get(o.item_id) || '';
+    out.push({ s, name: o.name || (s ? nameOf(s) : 'Student'), mobile: o.mobile, ser: sid, title: o.item_title || ((D.series.find(x => x.id === sid) || {}).title) || 'Series', at: AX.fmt.ms(o.paid_at || o.created_at), src: +o.coupon_off > 0 ? 'Store · coupon' : +o.wallet_used > 0 ? 'Store · wallet' : 'Store order', amt: +o.amount || 0, has: s ? (s.access || []).includes(sid) : null, code: o.code }); });
+  members().forEach(s => (s.access || []).forEach(sid => { if (!D.paidSet.has(sid) || out.some(r => r.s === s && r.ser === sid)) return;
+    out.push({ s, name: nameOf(s), mobile: s.mobile, ser: sid, title: (D.series.find(x => x.id === sid) || {}).title || 'Series', at: 0, src: 'Given in admin', amt: null, has: true }); }));
+  return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+function drawEnrol() {
+  const body = document.getElementById('sx-body'); if (!body) return;
+  const all = enrolRows(), q = (V.eq || '').toLowerCase(), qd = q.replace(/\D/g, '');
+  const L = all.filter(r => (V.es === 'all' || r.ser === V.es) && (V.esrc === 'all' || (V.esrc === 'store' ? r.src !== 'Given in admin' : r.src === 'Given in admin')) && (!q || r.name.toLowerCase().includes(q) || (qd.length > 2 && String(r.mobile).includes(qd))));
+  const shownL = L.slice(0, 100 * ((V.emore || 0) + 1));
+  AX.set(body, h`<div class="sx-tools"><div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="sx-eq" type="search" value="${V.eq || ''}" placeholder="Search name or mobile…" autocomplete="off" aria-label="Search enrolments"></div>
+      <select class="inp" id="sx-es" aria-label="Series"><option value="all">All series</option>${join(V.D.paid, x => h`<option value="${x.id}" ${V.es === x.id ? raw('selected') : ''}>${x.title}</option>`)}</select>
+      <select class="inp" id="sx-esrc" aria-label="Source">${join([['all', 'Every source'], ['store', 'Store orders'], ['admin', 'Given in admin']], ([v, l]) => h`<option value="${v}" ${V.esrc === v ? raw('selected') : ''}>${l}</option>`)}</select></div>
+    <div class="xs mut" style="margin:-4px 0 10px">${fmt.plural(L.length, 'enrolment')}${!V.D.storeOk && AX.can('store') ? ' · store orders could not be loaded' : !AX.can('store') ? ' · store orders need Store access' : ''}</div>
+    ${L.length ? h`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Student</th><th>Series</th><th>Enrolled</th><th>Source</th><th class="r">Amount</th><th>Access</th></tr></thead><tbody>${join(shownL, r => h`<tr class="${r.s ? 'click' : ''}" ${r.s ? raw(`data-act="openS" data-id="${r.s.id}"`) : ''}>
+        <td><b>${r.name}</b><div class="xs mut mono">${fmt.mobile(r.mobile)}</div></td><td>${r.title}</td><td>${r.at ? fmt.date(r.at) : h`<span class="mut">—</span>`}</td><td>${r.src}</td><td class="r">${r.amt == null ? '—' : fmt.inr(r.amt)}</td>
+        <td>${r.has === true ? UI.pill('Unlocked', 'ok') : r.has === false ? UI.pill('Not unlocked', 'warn') : UI.pill('No account', '')}</td></tr>`)}</tbody></table></div>
+      ${L.length > shownL.length ? h`<div class="row mt12" style="justify-content:center"><button class="btn sm" data-act="emore">Show 100 more · ${L.length - shownL.length} left</button></div>` : ''}`
+      : h`<div class="card">${UI.empty({ icon: 'layers', title: 'No enrolments match', text: 'Paid store orders and series access given here show up in this list.' })}</div>`}`);
+}
+/* ---------- Segments: groups from real fields (activity, joining date, payment, batch); tap one to open the directory with it ---------- */
+function drawSegments() {
+  const body = document.getElementById('sx-body'); if (!body) return;
+  const c = counts(), all = members().length || 1;
+  const SG = [['active', 'Active', 'Seen in the last 7 days', 'activity'], ['today', 'Active today', 'Seen in the last 24 hours', 'live'], ['inactive', 'Inactive', 'Not seen for 7 days or more', 'clock'],
+    ['new', 'Recently joined', 'Joined in the last 7 days', 'userPlus'], ['month', 'New this month', 'Joined since the 1st', 'calendar'], ['paid', 'Paid', 'Have at least one paid series', 'crown'], ['free', 'Free only', 'No paid series yet', 'gift'], ['blocked', 'Blocked', 'Cannot sign in', 'ban']];
+  const card = (go, ic, t, d, n) => h`<a class="card sx-sg" href="${go}"><span class="si">${icon(ic, 17)}</span><div class="grow"><b>${t}</b><div class="xs mut">${d}</div></div><div class="sx-sgn"><b class="num">${fmt.num(n)}</b><span class="xs mut">${AX.fmt.pct(n, all)}</span></div></a>`;
+  AX.set(body, h`<div class="section-t" style="margin-top:0">By activity and joining</div><div class="grid g3 sx-sgg">${join(SG, ([k, t, d, ic]) => card('#/students?s=' + k, ic, t, d, c[k] || 0))}</div>
+    ${V.D.paid.length ? h`<div class="section-t">By batch (paid series)</div><div class="grid g3 sx-sgg">${join(V.D.paid, x => card('#/students?b=' + x.id, 'layers', x.title, 'Students with this series', members().filter(s => (s.access || []).includes(x.id)).length))}</div>` : ''}
+    <p class="xs mut mt12">${icon('info', 13)} Segments are worked out live from the student list; they are not saved.</p>`);
+}
+/* ---------- phones: all directory filters in one bottom sheet ---------- */
+function filterSheet() {
+  if (!V.D) return; const c = counts();
+  UI.modal({ title: 'Filters', size: 'narrow', foot: h`<button class="btn ghost" data-act="fReset">Clear</button><span class="sp"></span><button class="btn pri" data-close>Show students</button>`,
+    body: h`<div class="col gap16"><div class="fld"><label>Show</label><div class="chips">${join(SEGS.filter(([k]) => k === 'all' || c[k] || V.s === k), ([k, l]) => h`<button type="button" class="chip ${V.s === k ? 'on' : ''}" data-fs="${k}">${l}<em>${c[k]}</em></button>`)}</div></div>
+      ${V.D.paid.length ? h`<div class="fld"><label for="fs-b">Batch</label><select class="inp" id="fs-b"><option value="all">All batches</option>${join(V.D.paid, x => h`<option value="${x.id}" ${V.b === x.id ? raw('selected') : ''}>${x.title}</option>`)}</select></div>` : ''}
+      <div class="fld"><label for="fs-o">Sort</label><select class="inp" id="fs-o">${join([['new', 'Newest first'], ['name', 'Name A–Z'], ['seen', 'Last seen'], ['tests', 'Most tests'], ['hi', 'Highest score'], ['lo', 'Lowest score']], ([v, l]) => h`<option value="${v}" ${V.o === v ? raw('selected') : ''}>${l}</option>`)}</select></div></div>`,
+    onOpen(el) {
+      const sync = () => { V.more = 0; const o = document.getElementById('sx-o'), bb = document.getElementById('sx-b'); if (o) o.value = V.o; if (bb) bb.value = V.b; drawSegs(); drawList(); };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-fs]'); if (b) { V.s = b.dataset.fs; el.querySelectorAll('[data-fs]').forEach(x => x.classList.toggle('on', x === b)); sync(); }
+        if (e.target.closest('[data-act=fReset]')) { V.s = 'all'; V.b = 'all'; V.o = 'new'; el.querySelectorAll('[data-fs]').forEach(x => x.classList.toggle('on', x.dataset.fs === 'all')); const fb = el.querySelector('#fs-b'); if (fb) fb.value = 'all'; el.querySelector('#fs-o').value = 'new'; sync(); } });
+      el.addEventListener('change', e => { if (e.target.id === 'fs-b') V.b = e.target.value; if (e.target.id === 'fs-o') V.o = e.target.value; sync(); });
+    } });
 }
 // numbers whose request was rejected (v44): they cannot ask again until allowed
 function blockedHtml(can) {
@@ -623,7 +714,10 @@ async function newCode(s) {
 }
 
 /* ---------- student 360° drawer ---------- */
-const TABS = [['overview', 'Overview', 'grid'], ['access', 'Access', 'unlock'], ['results', 'Results', 'trophy'], ['payments', 'Payments', 'wallet'], ['devices', 'Devices', 'smartphone'], ['account', 'Account', 'settings']];
+const TABS0 = [['overview', 'Overview', 'grid'], ['access', 'Enrolments & Access', 'unlock'], ['results', 'Test Performance', 'trophy'], ['payments', 'Payments', 'wallet', 'payments'], ['doubts', 'Doubts', 'msg', 'messaging'], ['timeline', 'Timeline', 'history'], ['devices', 'Devices', 'smartphone'], ['account', 'Account', 'settings']];
+// a tab that needs another permission is not shown to people without it
+const tabsFor = () => TABS0.filter(t => !t[3] || AX.can(t[3]));
+const TABS = TABS0;
 const cheat = force => AX.can('integrity') ? AX.cache.get('cheat', () => AX.api.call('cbt_admin_cheat', 'get'), 30000, force) : Promise.resolve({ ok: false, error: 'forbidden' });
 function findStudent(x) {
   if (!V.D || x == null) return null;
@@ -639,7 +733,7 @@ async function openStudent(x, tab) {
   const c = AX.current && AX.current(), onPage = c && c.mod === 'students';
   DR = { id: s.id, tab: TABS.some(t => t[0] === tab) ? tab : 'overview', cheat: null };
   DR.api = UI.drawer({ size: 'wide', title: nameOf(s), head: h`<div id="s3-head"></div>`, body: h`<div id="s3-body"></div>`,
-    onClose() { DR = null; if (onPage && /^#\/students\/[^/?]+/.test(location.hash) && !/^#\/students\/requests/.test(location.hash)) history.replaceState(null, '', '#/students' + (V.tab === 'requests' ? '/requests' : '')); },
+    onClose() { DR = null; if (onPage && /^#\/students\/[^/?]+/.test(location.hash) && !PTABS.some(x => location.hash.startsWith('#/students/' + x))) history.replaceState(null, '', '#/students' + (V.tab !== 'all' ? '/' + V.tab : '')); },
     onOpen(el) { wireDrawer(el); }
   });
   if (onPage && !location.hash.includes(s.id)) history.replaceState(null, '', '#/students/' + s.id);
@@ -674,11 +768,11 @@ function drawDrawer() {
         <a class="ibtn sm line" href="${AX.u.tg(s.mobile)}" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram">${icon('telegram', 15)}</a>
         <button class="ibtn sm line" data-copy="${s.mobile}" aria-label="Copy number" title="Copy number">${icon('copy', 15)}</button>
         ${AX.can('store', 'manage') && AX.walletPut ? h`<button class="btn xs soft" data-act="dWallet" title="Add money to this student's wallet, or remove money added by mistake">${icon('wallet', 13)} Wallet + / −</button>` : ''}</div>
-      ${infoOk() && DR.info.changes.length ? h`<div class="xs mt8" style="color:var(--gold)">${icon('refresh', 12)} Number changed ${fmt.ago(DR.info.changes[0].at)} · old: <span class="mono">${fmt.mobile(DR.info.changes[0].old)}</span></div>` : ''}
+      ${infoOk() && (DR.info.changes || []).length ? h`<div class="xs mt8" style="color:var(--gold)">${icon('refresh', 12)} Number changed ${fmt.ago(DR.info.changes[0].at)} · old: <span class="mono">${fmt.mobile(DR.info.changes[0].old)}</span></div>` : ''}
       ${infoOk() && DR.info.email ? h`<div class="xs mut mt4">${icon('inbox', 12)} ${DR.info.email}</div>` : ''}
       <div class="xs mut mt8">Joined ${fmt.date(s.created)} · ${seenTxt(s)} · ${s.devices || 0}/${s.max_devices || 2} phones</div></div></div>`);
   const counts = { results: R.length || '', payments: M ? M.n || '' : '' };
-  AX.set(el.querySelector('#s3-body'), h`<nav class="s3-tabs" role="tablist">${join(TABS, ([k, l, ic]) => h`<button type="button" role="tab" class="${DR.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" aria-selected="${DR.tab === k ? 'true' : 'false'}">${icon(ic, 16)}<span>${l}</span>${counts[k] ? h`<em>${counts[k]}</em>` : ''}</button>`)}</nav>
+  AX.set(el.querySelector('#s3-body'), h`<nav class="s3-tabs" role="tablist">${join(tabsFor(), ([k, l, ic]) => h`<button type="button" role="tab" class="${DR.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" aria-selected="${DR.tab === k ? 'true' : 'false'}">${icon(ic, 16)}<span>${l}</span>${counts[k] ? h`<em>${counts[k]}</em>` : ''}</button>`)}</nav>
     ${s.status === 'pending' ? h`<div class="callout gold" style="margin-bottom:16px">${icon('userPlus')}<div class="grow"><b>Access request</b><div class="sm">Requested ${fmt.ago(s.created)}. Approve to create their access code.</div>${AX.can('students', 'manage') ? h`<div class="row mt8"><button class="btn sm pri" data-act="dApprove" data-busy="">${icon('check', 15)} Approve & get code</button><button class="btn sm ghost" data-act="dDelReq">${icon('trash', 15)} Delete</button><button class="btn sm danger" data-act="dReject">${icon('ban', 15)} Reject</button></div>` : ''}</div></div>` : ''}
     ${pendOf(s).length ? h`<div class="callout gold" style="margin-bottom:16px">${icon('wallet')}<div class="grow"><b>${pendOf(s).length > 1 ? pendOf(s).length + ' payments to verify' : 'Payment to verify'}</b>${join(pendOf(s), o => h`<div class="row wrap mt8" style="gap:8px"><span class="sm grow">${o.item_title || 'Order'} · <b>${fmt.inr(o.amount)}</b>${o.utr ? h` · UTR <span class="mono">${o.utr}</span>` : ''}</span><button class="btn sm pri" data-act="dOrder" data-code="${o.code}">${icon('checkCircle', 15)} Check & approve</button></div>`)}</div></div>` : ''}
     <div id="s3-tab">${tabHtml(s, DR.tab, su, M, R)}</div>`);
@@ -725,6 +819,29 @@ function tabHtml(s, tab, su, M, R) {
           ? h`<div class="s3-li"><div class="grow"><div class="row gap6 wrap">${AX.money.chip(r)}<b class="ell">${r.o.item_title || 'Store order'}</b></div><div class="xs mut mt4">${fmt.date(r.at)} · <button class="btn xs ghost mono" style="height:20px;padding:0 4px" data-act="dOrder" data-code="${r.o.code}">${r.o.code}</button>${ordFix(r.o.code) ? h` · <span style="color:var(--gold)">was ${fmt.inr(ordFix(r.o.code).amount_was)}${ordFix(r.o.code).amount_note ? ' · ' + ordFix(r.o.code).amount_note : ''}</span>` : ''}</div></div><span class="s3-amt">${fmt.inr(r.o.amount)}</span>${AX.can('store', 'manage') ? h`<button class="ibtn sm" data-act="dOrdAmt" data-code="${r.o.code}" aria-label="Correct the amount" title="Correct the amount">${icon('edit', 16)}</button>` : ''}</div>`
           : h`<div class="s3-li"><div class="grow"><div class="row gap6 wrap">${AX.money.chip(r)}<b>${AX.money.PSHORT[r.x.method] || r.x.method}</b></div><div class="xs mut mt4">${fmt.date(r.at)}${r.x.note ? ' · ' + r.x.note : ''}</div></div><span class="s3-amt">${Number(r.x.amount) ? fmt.inr(r.x.amount) : 'Free'}</span>${pm ? h`<button class="ibtn sm" data-act="dPayEdit" data-id="${r.x.id}" aria-label="Edit payment">${icon('edit', 16)}</button>` : ''}</div>`)}</div>`
         : h`<div class="card flat">${UI.empty({ icon: 'wallet', title: 'No payment recorded', text: 'Joined before the store? Add what they paid.', action: pm ? h`<button class="btn sm" data-act="dPay">${icon('plus', 15)} Add payment</button>` : '' })}</div>`}`;
+  }
+  if (tab === 'doubts') {
+    if (!AX.can('messaging')) return '';
+    const Dq = DR.doubts;
+    if (Dq === undefined) { DR.doubts = null; AX.cache.get('doubts', () => AX.api.call('cbt_admin_doubts', 'get', {}), 30000).then(r => { if (!DR) return; DR.doubts = r && r.ok ? (r.items || []) : { _err: (r && r.error) || 'server' }; if (DR.tab === 'doubts') drawDrawer(); }); }
+    if (!Dq) return UI.skeleton(3);
+    if (Dq._err) return h`<div class="card flat">${UI.empty({ tone: Dq._err === 'missing' ? 'lock' : 'bad', icon: 'msg', title: Dq._err === 'missing' ? 'Doubts are not set up yet' : 'Could not load doubts' })}</div>`;
+    const L = Dq.filter(x => String(x.mobile || '').replace(/\D/g, '').slice(-10) === s.mobile).sort((a, b) => AX.fmt.ms(b.at) - AX.fmt.ms(a.at));
+    return L.length ? h`<div class="card flat" style="padding:4px 16px">${join(L, x => h`<div class="s3-li"><div class="grow"><div class="row gap6 wrap">${UI.pill(x.status === 'open' ? 'Waiting' : 'Answered', x.status === 'open' ? 'gold' : 'ok')}<b class="ell">${x.test || 'Test'} · Q${(+x.qidx || 0) + 1}</b></div><div class="sm mt4" style="white-space:pre-wrap">${x.body || ''}</div><div class="xs mut mt4">${fmt.dt(x.at)}</div></div></div>`)}</div><div class="row mt12"><a class="btn sm" href="#/doubts" data-close>${icon('msg', 15)} Open Doubts</a></div>`
+      : h`<div class="card flat">${UI.empty({ icon: 'msg', title: 'No doubts', text: first(s) + ' has not asked a doubt yet.' })}</div>`;
+  }
+  if (tab === 'timeline') {
+    // only events the panel has dates for: joining, number change, tests finished, payments and store orders
+    const E = [];
+    if (s.created) E.push({ at: s.created, ic: 'userPlus', t: 'Joined', d: '' });
+    if (infoOk()) (DR.info.changes || []).forEach(c => E.push({ at: AX.fmt.ms(c.at), ic: 'refresh', t: 'Mobile number changed', d: 'old: ' + fmt.mobile(c.old) }));
+    R.forEach(x => E.push({ at: x.at, ic: 'trophy', t: 'Finished ' + x.title, d: x.score + '/' + x.max + ' · ' + pct(x) + '%' }));
+    if (M) { M.sto.forEach(o => E.push({ at: AX.money.dayMs(o.at), ic: 'cart', t: 'Store order · ' + (o.item_title || 'series'), d: fmt.inr(o.amount) })); M.man.forEach(x => E.push({ at: AX.money.dayMs(x.paid_on), ic: 'wallet', t: 'Payment added', d: Number(x.amount) ? fmt.inr(x.amount) : 'Free' })); }
+    pendOf(s).forEach(o => E.push({ at: AX.fmt.ms(o.paid_at || o.created_at), ic: 'clock', t: 'Payment sent, waiting for a check', d: (o.item_title || '') + ' · ' + fmt.inr(o.amount) }));
+    if (s.last_seen) E.push({ at: s.last_seen, ic: 'eye', t: 'Last seen in the app', d: '' });
+    E.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return E.length ? h`<ol class="s3-tl">${join(E.slice(0, 80), e => h`<li><span class="av sm" style="--c:${AX.u.hue(e.ic)}">${icon(e.ic, 14)}</span><div class="grow"><b class="sm">${e.t}</b>${e.d ? h`<div class="xs mut">${e.d}</div>` : ''}</div><span class="xs mut" style="white-space:nowrap">${e.at ? fmt.dt(e.at) : ''}</span></li>`)}</ol>${!AX.can('payments') ? h`<p class="xs mut mt8">Payments are not shown (needs Payments access).</p>` : ''}`
+      : h`<div class="card flat">${UI.empty({ icon: 'history', title: 'Nothing yet' })}</div>`;
   }
   if (tab === 'devices') {
     const d = s.devices || 0, mx = s.max_devices || 2;

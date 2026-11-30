@@ -11,7 +11,7 @@ const S = AX.session;
    Item: [title, link, icon]. A link starting with '!' runs a shell action. The first item that opens a module names its department. ---------- */
 const DEPTS = [
   ['Overview', 'home', [['Command Centre', '#/home'], ['Executive Dashboard'], ['Activity Feed'], ['Notifications', '!attention']]],
-  ['Student Management', 'users', [['All Students', '#/students'], ['Student Verification', '#/students/requests'], ['Access & Permissions', '#/access'], ['Deletion Requests', '#/delreq'], ['Enrolments & Admissions'], ['Student Segments']]],
+  ['Student Management', 'users', [['All Students', '#/students'], ['Student Verification', '#/students/verify'], ['Access Requests', '#/students/requests'], ['Enrolments & Admissions', '#/students/enrol'], ['Student Segments', '#/students/segments'], ['Access & Permissions', '#/access'], ['Deletion Requests', '#/delreq']]],
   ['Academic Management', 'book', [['Test Studio', '#/tests'], ['Test Series', '#/seriespage'], ['Question Bank', '#/qbank'], ['PYQ Repository', '#/pyq'], ['Flashcards', '#/flash'], ['Question of the Day', '#/qotd'], ['Academic Calendar'], ['Curriculum & Syllabus']]],
   ['Examination Operations', 'live', [['Live Test Monitor', '#/live'], ['Exam Scheduling', '#/tests/all?f=sched'], ['Test Attempts', '#/results'], ['Result Processing', '#/results/tests'], ['Question Reports', '#/reports'], ['Exam Integrity', '#/integrity'], ['Re-evaluation']]],
   ['Courses & Commerce', 'store', [['Store Management', '#/store'], ['Products & Courses', '#/store/items'], ['Test Series Pages', '#/look'], ['Subscription Plans', '#/plans'], ['Coupons & Discounts', '#/offers'], ['Referral Programme', '#/offers/refer'], ['Promotions & Campaigns', '#/promos']]],
