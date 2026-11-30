@@ -3734,3 +3734,12 @@ sup,sub{font-size:.72em;line-height:0}
 .flend h2{font-size:21px;font-weight:650}
 .flend p{margin:0;color:var(--mut)}
 @media (prefers-reduced-motion: reduce){.flc-in{transition:none}}
+
+/* v109: Resources folder page: entry cards (date, name, View PDF / Download PDF) */
+.rs3c{padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line);animation:entUp .4s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--d,0)*40ms)}
+.rs3d{font-size:13px;font-weight:600;color:var(--mut)}
+.rs3c h3{font-size:17px;font-weight:700;line-height:1.35;margin:6px 0 14px;word-break:break-word}
+.rs3b{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.rs3btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 12px;border-radius:12px;background:var(--surface2);color:var(--tx);font-weight:700;font-size:14px;border:1px solid var(--line);transition:transform .15s}
+.rs3btn:active{transform:scale(.97)}
+.rs3btn.dl{background:var(--accSoft);color:var(--acc);border-color:transparent}

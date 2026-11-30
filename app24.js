@@ -291,12 +291,8 @@ viewFolder=function(id){
    <div class="xprog"><div class="xkk"><div><b>${ts.length}</b><span>Tests</span></div><div><b>${d}</b><span>Attempted</span></div><div><b>${up}</b><span>Upcoming</span></div><div><b>${lv}</b><span>Live</span></div></div>
     <div class="xpg"><div class="xbar"><i style="width:${p}%"></i></div><span>${p}% complete</span></div></div>
    ${open?'':xBuy(s,it,serInfo(s))}
-   ${(()=>{const fl=(s.files||[]).filter(x=>x.link&&String(x.folder||'').trim().toLowerCase()===String(f.title||'').trim().toLowerCase());
-     if(!fl.length)return '';const G=new Map();fl.forEach(x=>{const k=x.grp||x.id;if(!G.has(k))G.set(k,[]);G.get(k).push(x)});
-     const dt=t=>{try{return new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}catch(e){return ''}};
-     return `<div class="xsh2"><h3>Study material</h3><span>${G.size}</span></div><div class="xgr">${[...G.values()].map(E=>{const x=E[0],btn=E.length>1;
-       return `<div class="xgc"><div class="xgd">Notes${x.at?' • '+dt(x.at):''}</div><div class="xgt">${esc(x.title)}</div><div class="xgb${btn?' two':''}">${E.map(y=>{const op=open||!y.locked;return `<button class="xgbtn${op?'':' lk'}" onclick="${op?`openFile('${esc(y.id)}','${esc(y.kind||'')}',1)`:`tsExplore('${s.id}','rs')`}">${ic(op?'eye':'lock',16)}<span>${esc(y.plabel||(btn?'PDF':'View PDF'))}</span></button>`}).join('')}</div></div>`}).join('')}</div>`})()}
-   ${ts.length?`<div class="xsh2"><h3>Tests</h3><span>${ts.length}</span></div>`+xTl(ts,()=>CAT.tests.filter(t=>t.folder_id===FVID)):((s.files||[]).some(x=>x.link&&String(x.folder||'').trim().toLowerCase()===String(f.title||'').trim().toLowerCase())?'':`<div class="xsh2"><h3>Tests</h3><span>0</span></div>`+xEmpty('file','No tests in this folder yet',''))}
+   <div class="xsh2"><h3>Tests</h3><span>${ts.length}</span></div>
+   ${ts.length?xTl(ts,()=>CAT.tests.filter(t=>t.folder_id===FVID)):xEmpty('file','No tests in this folder yet','')}
    ${pv||nx?`<div class="xfnav">${pv?`<a href="#/f/${pv.id}">${ic('back',15)}<span><small>Previous</small>${esc(pv.title)}</span></a>`:'<i></i>'}${nx?`<a class="nx" href="#/f/${nx.id}"><span><small>Next</small>${esc(nx.title)}</span>${ic('right',15)}</a>`:''}</div>`:''}</div>`);
   xCovers();
 };

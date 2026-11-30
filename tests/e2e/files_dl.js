@@ -99,12 +99,14 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   // v89: a Drive-link file: View and Download go to Google; the link is not in the page data until the student opens it
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   ok(!(await p.evaluate(() => JSON.stringify(CAT.series.map(x => x.files)))).includes('drive.google'), 'the Drive link is not in the catalog the app holds');
-  const lRow = p.locator('[data-a="fileOpen"][data-link="1"]').first();
-  ok(await lRow.count() === 1, 'the Drive-link file is listed');
-  await lRow.click(); await p.waitForTimeout(1200);
-  const lv = await p.locator('.sheet a', { hasText: 'View' }).first().getAttribute('href'), ld = await p.locator('.sheet a', { hasText: 'Download' }).first().getAttribute('href');
-  ok(/^https:\/\/drive\.google\.com\/file\/d\/1DriveNotesAbCdEfGh/.test(lv || ''), 'Drive-link file: View goes to Google Drive');
-  ok(ld === 'https://drive.google.com/uc?export=download&id=1DriveNotesAbCdEfGh', 'Drive-link file: Download is the direct Google link (' + ld + ')');
+  // v109: the Drive-link entry is a card with View PDF / Download PDF: both open Google directly (window.open is recorded here)
+  await p.evaluate(() => { window.__o = []; window.open = u => { window.__o.push(String(u)); return {}; }; });
+  const lView = p.locator('[data-a="rsGo"][data-m="v"]').first(), lDl = p.locator('[data-a="rsGo"][data-m="d"]').first();
+  ok(await lView.count() === 1, 'the Drive-link file is a card with View PDF');
+  await lView.click(); await p.waitForTimeout(1200); await lDl.click(); await p.waitForTimeout(1200);
+  const lo = await p.evaluate(() => window.__o);
+  ok(/^https:\/\/drive\.google\.com\/file\/d\/1DriveNotesAbCdEfGh/.test(lo[0] || ''), 'Drive-link file: View PDF goes to Google Drive');
+  ok(lo[1] === 'https://drive.google.com/uc?export=download&id=1DriveNotesAbCdEfGh', 'Drive-link file: Download PDF is the direct Google link (' + lo[1] + ')');
   // a Google Drive test PDF (answer key): the sheet has View and a direct Download, both to Google; our side stores nothing
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   const TID = 'aaaaaaaa-0000-0000-0000-0000000000e5';
@@ -116,12 +118,13 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.evaluate(sid => { location.hash = '#/s/' + sid; }, SER); await p.waitForTimeout(2500);
   await p.locator('[data-a="xt"][data-v="r"]').click(); await p.waitForTimeout(1200);
   await p.locator('[data-a="resOpen"]', { hasText: /answer keys?|Tests/i }).first().click(); await p.waitForTimeout(900);
-  const pRow = p.locator('[data-a="pdfOpen"]').first();
-  ok(await pRow.count() === 1, 'Drive PDF row is in the folder');
-  await pRow.click(); await p.waitForTimeout(700);
-  const hv = await p.locator('.sheet a', { hasText: 'View' }).first().getAttribute('href'), hd = await p.locator('.sheet a', { hasText: 'Download' }).first().getAttribute('href');
-  ok(/^https:\/\/drive\.google\.com\/file\/d\/1AbCdEfGhIjKlMnOpQrStUv/.test(hv || ''), 'Drive PDF: View goes to Google Drive');
-  ok(hd === 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQrStUv', 'Drive PDF: Download is the direct Google download link (' + hd + ')');
+  await p.evaluate(() => { window.__o = []; window.open = u => { window.__o.push(String(u)); return {}; }; });
+  const pView = p.locator('[data-a="rsGo"][data-m="v"]').first(), pDl = p.locator('[data-a="rsGo"][data-m="d"]').first();
+  ok(await pView.count() === 1, 'Drive PDF card is in the folder');
+  await pView.click(); await p.waitForTimeout(500); await pDl.click(); await p.waitForTimeout(500);
+  const po = await p.evaluate(() => window.__o);
+  ok(/^https:\/\/drive\.google\.com\/file\/d\/1AbCdEfGhIjKlMnOpQrStUv/.test(po[0] || ''), 'Drive PDF: View PDF goes to Google Drive');
+  ok(po[1] === 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQrStUv', 'Drive PDF: Download PDF is the direct Google download link (' + po[1] + ')');
   await q(`delete from cbt_private.test_pdfs where test_id=$1`, [TID]); await q(`delete from cbt_private.tests where id=$1`, [TID]);
   ok(await p.evaluate(() => fileDlName('Plan: A/B?', 'application/pdf') === 'Plan AB.pdf' && fileDlName('x.PDF', 'application/pdf') === 'x.PDF' && fileDlName('pic', 'image/png') === 'pic.png' && fileDlName('raw', '') === 'raw' && fileDlName('', 'application/pdf') === 'file.pdf'), 'download name: unsafe characters removed, right extension, no "undefined"');
   // v89, the owner's case: a student who has NOT bought the series. Paid files stay locked; files marked free open (upload and Drive link).

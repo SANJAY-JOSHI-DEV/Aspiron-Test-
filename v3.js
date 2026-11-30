@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=151;
+const V3VER=152;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1171,12 +1171,38 @@ function spRes(sid){pdf3Ask();const G=resGroups(sid);
   return `<div class="rs3g">${G.map((g,i)=>`<button class="rs3${g.lk?' lk':''}" style="--i:${i}" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}" aria-label="${esc3(g.t)}, ${nFiles(g.n)}${g.lk?', locked':''}">
    <span class="rs3-ic">${ic(g.lk?'lock':rsIc(g),20)}</span><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small><span class="rs3-go">${ic('right',15)}</span></button>`).join('')}</div>`}
 const fSize=f=>f.size?(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'):'';
+/* v109: a folder page of Resources: one card per entry (date, name, View PDF / Download PDF). An entry has one PDF, or two or more
+   (e.g. Question paper + Answer key): then a tap on View / Download asks which one. Drive links of files come from cbt_file_link only. */
+function resEntries(g){const E=[],seen=new Map();
+  for(const f of g.f){const gk=f.grp||'';
+    if(gk&&seen.has(gk)){seen.get(gk).parts.push({l:f.plabel||'',f});continue}
+    const e={kind:f.kind==='schedule'?'Schedule':f.kind==='syllabus'?'Syllabus':'Notes',at:f.at||0,title:f.title||f.name,lock:!!f.locked,parts:[{l:f.plabel||'',f}]};
+    E.push(e);if(gk)seen.set(gk,e)}
+  for(const t of g.p){const p=PDF3[t.id],X=Array.isArray(p.extra)?p.extra:[],L=[{l:X.length?p.label:'',u:p.url}].concat(X.map(x=>({l:x.label,u:x.url})));
+    E.push({kind:'Test',at:t.opens_at||t.closes_at||0,title:X.length?t.title:(p.label||t.title),lock:false,parts:L})}
+  return E}
 function resView(sid,k){if(!resGroups(sid).some(x=>x.k===k))return null;
   return {t:(resGroups(sid).find(x=>x.k===k)||{}).t||'Resources',s:sOf(sid).title,key:'res',html:()=>{const g=resGroups(sid).find(x=>x.k===k);
-   if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;let i=0;
-   return `<div class="stack" style="gap:10px">${g.f.map(f=>f.locked?`<div class="card rows"><button class="row dim rs3r" style="--d:${i++}" data-a="resLocked"><span class="ti">${ic('lock',19)}</span><span><b>${esc3(f.title||f.name)}</b><small>Buy this series to open it</small></span>${ic('lock',18)}</button></div>`
-     :`<div class="card rows"><button class="row rs3r" style="--d:${i++}" data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="${f.link?1:0}" aria-label="${fileAria(f)} ${esc3(f.title||f.name)}"><span class="ti g">${ic(f.kind==='schedule'?'cal':f.kind==='syllabus'?'list':'file',19)}</span><span><b>${esc3(f.title||f.name)}</b>${fSize(f)?`<small>${fSize(f)}</small>`:''}</span>${fileIc(f)}</button></div>`).join('')}${g.p.map(t=>{const l=PDF3[t.id].label||t.title;
-     return `<div class="card rows"><button class="row rs3r" style="--d:${i++}" data-a="pdfOpen" data-id="${esc3(t.id)}"><span class="ti g">${ic('file',19)}</span><span><b>${esc3(l)}</b>${l!==t.title?`<small>${esc3(t.title)}</small>`:''}</span>${ic('dl',18)}</button></div>`}).join('')}</div>`}}}
+   if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;
+   return `<div class="stack" style="gap:12px">${resEntries(g).map((e,i)=>{const up=e.parts.length===1&&e.parts[0].f&&!e.parts[0].f.link,at=`data-id="${esc3(sid)}" data-k="${esc3(k)}" data-e="${i}"`;
+     return `<div class="card rs3c" style="--d:${i}"><div class="rs3d">${e.kind}${e.at?' • '+fD(e.at,{day:'numeric',month:'short'}):''}</div><h3>${esc3(e.title)}</h3>`
+      +(e.lock?`<div class="rs3b"><button class="rs3btn" data-a="resLocked">${ic('lock',16)}Buy this series to open</button></div>`
+       :up?(f=>`<div class="rs3b"><button class="rs3btn" data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="0" aria-label="${fileAria(f)} ${esc3(f.title||f.name)}">${fileIc(f)}${dlOk(f)?'Download file':'View file'}</button></div>`)(e.parts[0].f)
+       :`<div class="rs3b"><button class="rs3btn" data-a="rsGo" ${at} data-m="v">${ic('eye',16)}View PDF</button><button class="rs3btn dl" data-a="rsGo" ${at} data-m="d">${ic('dl',16)}Download PDF</button></div>`)+`</div>`}).join('')}</div>`}}}
+function rsOpenUrl(u,dl){const w=window.open(dl?pdfDl3(u):u,'_blank','noopener');
+  if(!w)openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${dl?'Download':'View'} PDF</h2><p class="sub">Opens in Google Drive</p><div class="g2" style="margin-top:14px;grid-template-columns:1fr"><a class="btn" href="${esc3(dl?pdfDl3(u):u)}" target="_blank" rel="noopener noreferrer">${ic(dl?'dl':'eye',16)}${dl?'Download':'View'}</a></div>`)}
+async function rsPartGo(e,k,dl){const p=e.parts[k];if(!p)return;
+  if(p.u)return rsOpenUrl(p.u,dl);
+  const f=p.f;if(!f.link)return fileGet(f.id,e.title,f.kind==='schedule');
+  let r=null;try{r=await rpc('cbt_file_link',{p_file:f.id})}catch(x){}
+  if(!r||!r.ok||!pdfLinkOk(r.url)){toast3(r&&r.error==='not_open'?'This file opens on '+dS(r.opens_at)+'.':r&&r.error==='locked'?'This file is part of a test series you have not joined.':'Could not open this file. Please try again.');return}
+  rsOpenUrl(r.url,dl)}
+const rsEntry=el=>{const g=resGroups(el.dataset.id).find(x=>x.k===el.dataset.k);return g?resEntries(g)[+el.dataset.e]:null};
+A.rsGo=el=>{const e=rsEntry(el);if(!e)return;const dl=el.dataset.m==='d';
+  if(e.parts.length<2)return rsPartGo(e,0,dl);
+  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(e.title)}</h2><p class="sub">${dl?'Download':'View'} which PDF?</p>
+   <div class="stack" style="gap:10px;margin-top:14px">${e.parts.map((p,k)=>`<button class="btn ${k?'ghost':''} block" data-a="rsPart" data-id="${esc3(el.dataset.id)}" data-k="${esc3(el.dataset.k)}" data-e="${esc3(el.dataset.e)}" data-p="${k}" data-m="${dl?'d':'v'}">${ic(dl?'dl':'eye',16)}${esc3(p.l||'PDF '+(k+1))}</button>`).join('')}</div>`)};
+A.rsPart=el=>{const e=rsEntry(el);if(!e)return;closeLayer();rsPartGo(e,+el.dataset.p,el.dataset.m==='d')};
 A.resOpen=el=>{const v=resView(el.dataset.id,el.dataset.k);if(v){hap(6);push(v)}};
 A.resLocked=()=>toast3('This file opens after you buy the series.');
 /* Tests: category chips (the series' folders), a status filter, the banner from the admin, then the tests in order */
