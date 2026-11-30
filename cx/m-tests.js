@@ -510,8 +510,9 @@ function tMenu(el, t) {
     { label: m ? 'Edit questions' : 'View questions', icon: m ? 'edit' : 'eye', fn: () => AX.openTest(t.id, { step: 'check' }) },
     m && { label: 'Details & marking', icon: 'settings', fn: () => AX.openTest(t.id, { step: 'details' }) },
     m && { label: 'Time & publish', icon: 'calendar', fn: () => AX.openTest(t.id, { step: 'publish' }) },
-    m && (t.opens_at || t.closes_at || t.result_at) && { label: 'Remove live · put in the test list', icon: 'list', fn: () => removeLive(t) },
-    m && !(t.opens_at || t.closes_at || t.result_at) && { label: 'Make it a live test…', icon: 'live', fn: () => AX.openTest(t.id, { step: 'publish' }) },
+    m && isLiveT(t) && { label: 'Remove live · put in the test list', icon: 'list', fn: () => removeLive(t) },
+    m && !isLiveT(t) && { label: 'Make it a live test…', icon: 'live', fn: () => AX.openTest(t.id, { step: 'publish' }) },
+    m && !isLiveT(t) && { label: t.opens_at ? 'Change the date shown…' : 'Show a date on the card…', icon: 'calendar', fn: () => showDate(t) },
     { head: 'See & share' },
     AX.can('results') && { label: 'Analytics', icon: 'chart', fn: () => openAna(t.id) },
     { label: 'Share link', icon: 'link', fn: () => AX.shareTest(t.id) },
@@ -532,6 +533,16 @@ function metaSave(t, patch) {
     title: t.title, duration: t.duration, correct: t.correct, wrong: t.wrong, sort_order: +t.sort_order || 0, lock_back: !!t.lock_back, free_preview: !!t.free_preview, active: t.active !== false }, patch || {}));
 }
 // no live window: the test sits in the series' test list and students can start it any time (result straight after submitting)
+const isLiveT = t => !!(ms(t.closes_at) || ms(t.result_at) || (ms(t.opens_at) && ms(t.opens_at) > Date.now()));
+// a test in the list: the date on its card ("Held on …"), e.g. yesterday's date for a test uploaded again today
+async function showDate(t) {
+  const v = await UI.pickDateTime({ value: ms(t.opens_at) || Date.now() - 86400000, title: 'Date shown on the test card' });
+  if (v === undefined) return;
+  if (v && v > Date.now()) return UI.toast('Pick a past date. A future date would make the test “Upcoming” until then.', { tone: 'warn', ms: 6000 });
+  const r = await metaSave(t, { opens_at: v || null, closes_at: null, result_at: null });
+  if (!r.ok) return UI.err(r);
+  changed(v ? 'Card shows: Held on ' + fmt.dt(v) : 'Date removed from the card');
+}
 async function removeLive(t) {
   const c = ms(t.closes_at), r0 = ms(t.result_at), now = Date.now();
   const ok = await UI.confirm({ title: 'Remove live from “' + t.title + '”?', yes: 'Put in test list', no: 'Cancel',
