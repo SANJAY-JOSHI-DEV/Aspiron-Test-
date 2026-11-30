@@ -249,6 +249,20 @@ S.openStudent = (mobile) => { if (AX.openStudent) AX.openStudent(m10(mobile)); e
 
 /* ---------- order card ---------- */
 let OLANG = {};
+// desktop table (phones see it as cards): one row per order, tap a row for the full order
+const payMethod = o => !(o.payer || o.utr || S.seg(o) === 'done') ? '—' : +o.wallet_used > 0 && +o.wallet_used >= +o.amount ? 'Wallet' : (o.utr ? 'UPI' : 'Manual') + (+o.wallet_used > 0 ? ' + wallet' : '') + (+o.coupon_off > 0 ? ' · coupon' : '');
+function accessOf(o, D) {
+  if (!D.students) return '';
+  const st = D.students.find(s => m10(s.mobile) === m10(o.mobile)), it = D.items.find(x => x.id === o.item_id);
+  if (!st) return UI.pill('No account', ''); if (!it || !it.series_id) return UI.pill('Not linked', 'warn');
+  return (st.access || []).includes(it.series_id) ? UI.pill('Unlocked', 'ok') : UI.pill('Locked', '');
+}
+function orderTable(L, D) {
+  const sh = (k, l, cls) => h`<th class="${cls || ''}"><button type="button" class="oc-th" data-act="osort" data-k="${k}">${l}${V.sort.startsWith(k) ? icon(V.sort.endsWith('-r') ? 'chevU' : 'chevD', 13) : ''}</button></th>`;
+  return h`<div class="tbl-wrap"><table class="tbl oc-tbl"><thead><tr><th>Order ID</th><th>Student</th><th>Product</th>${sh('date', 'Order date')}${sh('amount', 'Amount', 'r')}<th>Method</th><th>Payment</th>${D.students ? h`<th>Access</th>` : ''}</tr></thead>
+    <tbody>${join(L, o => { const P = SEG_PILL[S.seg(o)]; return h`<tr class="click" data-act="open" data-code="${o.code}"><td class="mono">${o.code}</td><td><b>${o.name || 'Student'}</b><div class="xs mut mono">${fmt.mobile(m10(o.mobile))}</div></td>
+      <td>${o.item_title || '—'}</td><td>${fmt.dt(o.created_at)}</td><td class="r num">${fmt.inr(o.amount)}${+o.coupon_off > 0 ? h`<div class="xs mut">−${fmt.inr(o.coupon_off)} coupon</div>` : ''}</td><td>${payMethod(o)}</td><td>${UI.pill(P[0], P[1])}</td>${D.students ? h`<td>${accessOf(o, D)}</td>` : ''}</tr>`; })}</tbody></table></div>`;
+}
 function orderCard(o, D, full) {
   const sg = S.seg(o), P = SEG_PILL[sg], man = AX.can('store', 'manage'), apv = S.canApprove();
   const dup = S.dupUtr(o, D.orders), twin = sg !== 'done' && S.paidTwin(o, D.orders), msg = S.ordMsg(o);
@@ -343,7 +357,7 @@ S.openOrder = async (code) => {
 AX.openOrder = S.openOrder;
 
 /* ---------- page ---------- */
-const V = { seg: 'verify', q: '', d: 'all', day: null, limit: 40 };
+const V = { seg: 'verify', q: '', d: 'all', day: null, limit: 40, view: AX.ls.get('oc_view', 'table'), sort: 'date' };
 const fromTo = () => {
   if (V.d === 'day' && V.day) return [V.day, V.day + DAY];
   if (V.d === 'all') return [0, Infinity];
@@ -361,7 +375,8 @@ function listOf(D) {
   L = L.filter(o => { const t = ms(o.created_at); return t >= a && t < b; });
   if (q) L = L.filter(o => [o.code, o.mobile, o.name, o.payer, o.utr, o.item_title].join(' ').toLowerCase().includes(q));
   const key = o => V.seg === 'verify' ? ms(o.paid_at || o.created_at) : ms(o.created_at);
-  return L.sort((x, y) => key(y) - key(x));
+  if (V.sort.startsWith('amount')) { const r = V.sort.endsWith('-r') ? -1 : 1; return L.sort((x, y) => r * ((Number(y.amount) || 0) - (Number(x.amount) || 0))); }
+  return L.sort((x, y) => (V.sort === 'date-r' ? -1 : 1) * (key(y) - key(x)));
 }
 const HINT = {
   verify: h`Match the <b>amount</b>, <b>paid-from name</b> and <b>UTR</b> with your bank / UPI app and the screenshot on Telegram, then tap <b>Approve & unlock</b> — it creates the student, makes the access code, unlocks the series and marks the order paid.`,
@@ -386,8 +401,9 @@ AX.mod({
     if (!D0.ok) { AX.set(ctx.el, UI.errorBox(D0, 'supabase_v13_store.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     AX.set(ctx.el, h`<div id="oc-k"></div><div class="oc-segs mt16" id="oc-s" role="tablist" aria-label="Order status"></div>
       <div class="oc-tools"><label class="inp-wrap search grow">${icon('search', 17)}<input class="inp" id="oc-q" type="search" placeholder="Search name, mobile, order code, UTR, paid-from…" value="${V.q}" autocomplete="off" aria-label="Search orders"></label>
+        <div class="seg oc-view" role="radiogroup" aria-label="View"><button type="button" data-act="view" data-v="table" class="${V.view === 'table' ? 'on' : ''}" aria-label="Table">${icon('list', 16)}</button><button type="button" data-act="view" data-v="cards" class="${V.view === 'cards' ? 'on' : ''}" aria-label="Cards">${icon('grid', 16)}</button></div>
         <button class="btn" data-act="when" id="oc-when">${icon('calendar', 16)} <span>${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}</span>${icon('chevD', 15)}</button></div>
-      <div id="oc-h"></div><div id="oc-l"></div>`);
+      <div id="oc-sum"></div><div id="oc-h"></div><div id="oc-l"></div>`);
     const $ = id => ctx.el.querySelector('#' + id);
     const paint = () => {
       const D = S.cur, c = counts(D), now = Date.now(), t0 = new Date().setHours(0, 0, 0, 0);
@@ -401,6 +417,11 @@ AX.mod({
         ${kp('done', 'Collected today', fmt.inr(paidT.reduce((s, o) => s + (Number(o.amount) || 0), 0)), fmt.inr(paid7.reduce((s, o) => s + (Number(o.amount) || 0), 0)) + ' in 7 days', 'vio', 'rupee')}</div>`);
       AX.set($('oc-s'), join(SEGS, s => h`<button class="chip ${V.seg === s.id ? 'on' : ''} ${(s.id === 'verify' || s.id === 'req') && c[s.id] ? 'alert' : ''}" data-act="seg" data-seg="${s.id}" role="tab" aria-selected="${V.seg === s.id ? 'true' : 'false'}">${icon(s.icon, 15)}${s.t}<em>${c[s.id]}</em></button>`));
       $('oc-when').classList.toggle('hide', V.seg === 'req');
+      { const [a, b] = fromTo(), R = D.orders.filter(o => { const t = ms(o.created_at); return t >= a && t < b; }), n = sg => R.filter(o => S.seg(o) === sg).length;
+        const gross = R.filter(o => S.seg(o) === 'done').reduce((s, o) => s + (Number(o.amount) || 0), 0);
+        AX.set($('oc-sum'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Orders in this period"><span class="xs mut oc-sl">${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}${D.orders.length >= 300 ? ' · latest 300 orders' : ''}</span>
+          ${join([['Total Orders', fmt.num(R.length), ''], ['Paid', fmt.num(n('done')), 'ok'], ['Pending', fmt.num(n('verify') + n('unpaid')), 'warn'], ['Failed', fmt.num(n('rej')), 'bad'], ['Gross Revenue', fmt.inr(gross), '']], ([l, v, tn]) => h`<div><b class="num ${tn}">${v}</b><span>${l}</span></div>`)}
+          <div class="oc-na" data-tip="Refunds are not set up in this panel; nothing is counted here."><b class="num">—</b><span>Refunded</span></div></div>`); }
       AX.set($('oc-h'), HINT[V.seg] ? h`<div class="callout info sm oc-hint">${icon('info', 16)}<div>${HINT[V.seg]}</div></div>` : '');
       drawList();
     };
@@ -415,7 +436,7 @@ AX.mod({
       const L = listOf(D), more = L.length > V.limit;
       const empty = V.q ? ['search', 'No order matches your search', 'Try a name, mobile, order code or UTR.'] : V.seg === 'verify' ? ['checkCircle', 'No payments waiting', 'When a student sends their UTR it shows up here for you to check.'] : V.seg === 'unpaid' ? ['checkCircle', 'Nobody is waiting', 'Everyone who ordered has paid.'] : ['inbox', 'No orders here', V.d !== 'all' ? 'Try a longer period.' : 'Orders from the store show up here.'];
       AX.set(el, L.length ? h`<div class="xs mut" style="margin:0 2px 10px">${fmt.plural(L.length, 'order')}${V.d !== 'all' ? ' · ' + (V.d === 'day' ? fmt.day(V.day) : D_LABEL[V.d]) : ''} · ${fmt.inr(L.reduce((s, o) => s + (Number(o.amount) || 0), 0))}</div>
-        <div class="oc-grid">${join(L.slice(0, V.limit), o => orderCard(o, D, false))}</div>${more ? h`<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-act="more">Show ${Math.min(40, L.length - V.limit)} more</button></div>` : ''}`
+        ${V.view === 'table' && V.seg !== 'verify' && !UI.isPhone() ? orderTable(L.slice(0, V.limit), D) : h`<div class="oc-grid">${join(L.slice(0, V.limit), o => orderCard(o, D, false))}</div>`}${more ? h`<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-act="more">Show ${Math.min(40, L.length - V.limit)} more</button></div>` : ''}`
         : h`<div class="card">${UI.empty({ icon: empty[0], title: empty[1], text: empty[2], action: V.q || V.d !== 'all' ? h`<button class="btn sm" data-act="clear">${icon('x', 15)} Clear filters</button>` : '' })}</div>`);
     };
     const setSeg = (s) => { V.seg = s; V.limit = 40; history.replaceState(null, '', '#/orders/' + s); paint(); };
@@ -423,6 +444,8 @@ AX.mod({
     AX.act(ctx.el, {
       seg: el => setSeg(el.dataset.seg),
       more: () => { V.limit += 40; drawList(); },
+      view: el => { V.view = el.dataset.v; AX.ls.set('oc_view', V.view); el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); drawList(); },
+      osort: el => { V.sort = V.sort === el.dataset.k ? el.dataset.k + '-r' : el.dataset.k; drawList(); },
       clear: () => { V.q = ''; V.d = 'all'; V.day = null; $('oc-q').value = ''; paint(); syncWhen(); },
       when(el) {
         UI.menu(el, [{ head: 'Ordered' }, ...['all', '1', '7', '30'].map(k => ({ label: D_LABEL[k], icon: V.d === k ? 'check' : 'calendar', fn: () => { V.d = k; V.day = null; syncWhen(); drawList(); } })),
@@ -466,6 +489,15 @@ AX.css('orders', `
 .oc-segs .chip{flex:none}
 .oc-segs .chip .ax-ic{width:15px;height:15px}
 .oc-tools{display:flex;gap:10px;align-items:center;margin:12px 0 14px;min-width:0}
+.oc-sum{display:grid;grid-template-columns:auto repeat(6,minmax(0,1fr));align-items:center;gap:8px;margin:0 0 14px}
+.oc-sum>div{display:flex;flex-direction:column;gap:1px;padding:8px 12px;border-radius:10px;background:var(--solid);border:1px solid var(--line);min-width:0}
+.oc-sum b{font-size:17px;font-weight:650}.oc-sum b.ok{color:var(--ok)}.oc-sum b.warn{color:var(--warn)}.oc-sum b.bad{color:var(--bad)}
+.oc-sum span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-sum .oc-na{opacity:.6}
+@media (max-width:1100px){.oc-sum{grid-template-columns:repeat(3,minmax(0,1fr))}.oc-sum .oc-sl{grid-column:1/-1}}
+.oc-th{border:0;background:none;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.oc-tbl td{vertical-align:top}
+@media (max-width:759px){.oc-view{display:none}}
 .oc-tools .search .inp{border-radius:var(--r-pill)}
 .oc-hint{margin-bottom:14px}
 .oc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:14px;align-items:start}
