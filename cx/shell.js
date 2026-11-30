@@ -7,7 +7,16 @@
 'use strict';
 const { h, raw, icon, join, ui: UI } = AX;
 const S = AX.session;
-const GROUPS = ['', 'Students & accounts', 'Tests & questions', 'Analytics', 'Content & storage', 'Sales & billing', 'Communication', 'Costs & integrations', 'Team & security'];
+const GROUPS = ['', 'Students', 'Content & tests', 'Store', 'Payments', 'Communication', 'Reports', 'Settings'];
+// menu order: every page sits in one group (the modules keep their own id and links; only the menu place changes)
+const REGROUP = { students: 'Students', access: 'Students', delreq: 'Students',
+  tests: 'Content & tests', live: 'Content & tests', qbank: 'Content & tests', pyq: 'Content & tests', qotd: 'Content & tests', flash: 'Content & tests', integrity: 'Content & tests', reports: 'Content & tests', storage: 'Content & tests',
+  store: 'Store', plans: 'Store', offers: 'Store', promos: 'Store', look: 'Store', seriespage: 'Store',
+  payments: 'Payments', orders: 'Payments',
+  messages: 'Communication', doubts: 'Communication', reviews: 'Communication', testfb: 'Communication', social: 'Communication',
+  results: 'Reports', billing: 'Reports', team: 'Settings', settings: 'Settings' };
+const RORDER = { payments: 10, orders: 20, results: 10, billing: 20, settings: 10, team: 20, tests: 10, live: 15, qbank: 20, pyq: 25, qotd: 30, flash: 35, integrity: 40, reports: 45, storage: 50 };
+function regroup() { Object.values(AX.mods).forEach(m => { if (m.id === 'home') { m.group = ''; return; } if (REGROUP[m.id]) m.group = REGROUP[m.id]; else if (!GROUPS.includes(m.group || '')) m.group = 'Settings'; if (RORDER[m.id]) m.order = RORDER[m.id]; }); }
 let ATT = [], ATT_AT = 0, CUR = null, ROUTE_N = 0;
 
 /* ---------- owner profile (supabase_v72_owner_profile.sql): name, mobile, e-mail the owner typed in ---------- */
@@ -141,8 +150,8 @@ function navItems() {
   return Object.values(AX.mods).filter(m => m.nav && AX.allowed(m)).sort((a, b) => GROUPS.indexOf(a.group || '') - GROUPS.indexOf(b.group || '') || a.order - b.order);
 }
 // sections of the rail: group → [short name, icon]
-const SECT = { '': ['Home', 'home'], 'Students & accounts': ['Students', 'users'], 'Tests & questions': ['Tests', 'layers'], 'Analytics': ['Analytics', 'chart'],
-  'Content & storage': ['Storage', 'db'], 'Sales & billing': ['Sales', 'cart'], 'Communication': ['Messages', 'megaphone'], 'Costs & integrations': ['Costs', 'rupee'], 'Team & security': ['Security', 'shield'] };
+const SECT = { '': ['Dashboard', 'home'], 'Students': ['Students', 'users'], 'Content & tests': ['Tests', 'layers'], 'Store': ['Store', 'store'],
+  'Payments': ['Payments', 'rupee'], 'Communication': ['Messages', 'megaphone'], 'Reports': ['Reports', 'chart'], 'Settings': ['Settings', 'settings'] };
 const groupOf = id => { const m = AX.mods[id]; return m ? m.group || '' : ''; };
 const sections = () => { const items = navItems(); return GROUPS.map(x => ({ g: x, L: items.filter(m => (m.group || '') === x) })).filter(x => x.L.length).map(x => Object.assign(x, { name: (SECT[x.g] || [x.g])[0], ic: (SECT[x.g] || [0, 'grid'])[1], n: x.L.reduce((t, m) => t + badgeOf(m.id), 0) })); };
 const nb = n => n ? h`<span class="nb">${n > 99 ? '99+' : n}</span>` : '';
@@ -150,10 +159,10 @@ const nb = n => n ? h`<span class="nb">${n > 99 ? '99+' : n}</span>` : '';
 function railHtml(cur) {
   const g = groupOf(cur);
   return join(sections(), x => { const on = g === x.g, many = x.L.length > 1;
-    return h`<div class="ax-sec ${on ? 'on' : ''}"><a class="ax-sh" href="#/${x.L[0].id}" title="${x.g || 'Command centre'}"><span class="si">${icon(x.ic)}</span><span class="st">${x.g || 'Command centre'}</span>${on && many ? '' : nb(x.n)}${many ? icon(on ? 'chevD' : 'chevR', 15) : ''}</a>
+    return h`<div class="ax-sec ${on ? 'on' : ''}"><a class="ax-sh" href="#/${x.L[0].id}" title="${x.g || 'Dashboard'}"><span class="si">${icon(x.ic)}</span><span class="st">${x.g || 'Dashboard'}</span>${on && many ? '' : nb(x.n)}${many ? icon(on ? 'chevD' : 'chevR', 15) : ''}</a>
       ${on && many ? h`<div class="ax-sp">${join(x.L, m => h`<a class="${cur === m.id ? 'on' : ''}" href="#/${m.id}"><span class="st">${m.title}</span>${nb(badgeOf(m.id))}</a>`)}</div>` : ''}</div>`; });
 }
-const PRIM = ['', 'Students & accounts', 'Tests & questions', 'Sales & billing'];   // the sections of the phone bottom bar
+const PRIM = ['', 'Students', 'Content & tests', 'Payments'];   // the sections of the phone bottom bar; More opens the full menu
 // menu drawer (phones): one line per page, under the name of its section. all = every section; else only those not in the bottom bar
 function menuHtml(cur, all) {
   return join(sections().filter(x => all || !PRIM.includes(x.g)), x => h`${x.g ? h`<div class="md-g">${x.g}</div>` : ''}
@@ -169,6 +178,7 @@ function meCard() {
   return h`<button class="ax-me" id="ax-me" aria-label="Account menu">${UI.avatar(me.name || 'Owner', me.username || 'owner', 'sm')}<div class="grow"><div class="b sm ell">${me.name || 'Owner'}</div><div class="xs mut ell">${me.owner ? (S.legacy ? 'Owner · basic sign-in' : 'Owner · full access') : 'Team · @' + (me.username || '')}</div></div>${icon('moreV', 16)}</button>`;
 }
 function start() {
+  regroup();
   document.body.innerHTML = AX.html(h`<div class="ax-app">
     <aside class="ax-side"><a class="ax-brand" href="#/home" title="Aspiron Control"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Control</span></span></a>
       <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div id="ax-mewrap">${meCard()}</div></aside>
@@ -221,7 +231,7 @@ function drawNav() {
   const all = sections(), gcur = groupOf(cur), prim = PRIM.map(g => all.find(x => x.g === g)).filter(Boolean);
   const rest = all.filter(x => !prim.includes(x)), moreOn = !prim.some(x => x.g === gcur);
   AX.set('#ax-bottom', h`${join(prim, x => h`<a href="#/${x.L[0].id}" class="${x.g === gcur ? 'on' : ''}"><span class="bi">${icon(x.ic)}${nb(x.n)}</span><span class="bt">${x.name}</span></a>`)}<button id="ax-more" class="${moreOn ? 'on' : ''}" aria-label="More sections"><span class="bi">${icon('grid')}${nb(rest.reduce((t, x) => t + x.n, 0))}</span><span class="bt">More</span></button>`);
-  const more = document.getElementById('ax-more'); if (more) more.onclick = () => navSheet(false);
+  const more = document.getElementById('ax-more'); if (more) more.onclick = () => navSheet(true);
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
@@ -245,7 +255,7 @@ const priv = on => { if (S.token && document.getElementById('ax-page')) document
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
 function navSheet(all) {
-  UI.drawer({ title: all ? 'Menu' : 'More', size: all ? 'side left' : 'side', body: h`<nav class="ax-md" data-close aria-label="Pages">${menuHtml(CUR && CUR.mod, all)}</nav>` });
+  UI.drawer({ title: 'Menu', size: 'side left', body: h`<nav class="ax-md" data-close aria-label="Pages">${menuHtml(CUR && CUR.mod, all)}</nav>` });
 }
 // profile: who is signed in, and everything about the own account in one place
 function profile() {
@@ -330,7 +340,7 @@ function route() {
     alive: () => n === ROUTE_N,
     head(o) {
       if (n !== ROUTE_N) return;
-      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}</h1>${o.sub ? h`<p class="ps">${o.sub}</p>` : ''}</div>${o.actions ? h`<div class="pa">${o.actions}</div>` : ''}`);
+      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1></div>${o.actions ? h`<div class="pa">${o.actions}</div>` : ''}`);
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
@@ -363,7 +373,7 @@ new MutationObserver(() => {
     requestAnimationFrame(step);
   });
 }).observe(document.documentElement, { childList: true, subtree: true });
-if (FINE && !CALM) {
+if (FINE && !CALM && false) {   // card tilt is off in the clean look
   let last = null;
   document.addEventListener('pointermove', e => {
     const el = e.target.closest && e.target.closest('.kpi, .ax-page > .ph');
