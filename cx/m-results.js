@@ -688,6 +688,7 @@ async function pageAnalytics(ctx, id) {
 
 /* ---------- module ---------- */
 const SUB = {
+  overview: 'Business analytics from real records: students, learners, enrolments, revenue and test attempts. Hover or tap a number for how it is counted.',
   all: 'Every submitted attempt. Search, filter by test or date, report cheating and export.',
   tests: 'How each test went — attempts, averages, highs and lows. Tap a test for question-by-question analytics.',
   insights: 'How your students are doing — activity, scores, who needs a push and who is topping.'
@@ -698,16 +699,17 @@ AX.mod({
   async render(ctx) {
     const p0 = ctx.parts[0] || 'all';
     if (p0 === 'test' && ctx.parts[1]) return pageAnalytics(ctx, ctx.parts[1]);
-    const tab = ['all', 'tests', 'insights'].includes(p0) ? p0 : 'all';
+    const tab = ['all', 'tests', 'insights', 'overview'].includes(p0) ? p0 : 'all';
     if (tab === 'all') { if (ctx.q.t != null) { S.f.t = ctx.q.t; S.show = 100; } if (ctx.q.q != null) { S.f.q = ctx.q.q; S.show = 100; } }
     const refresh = h`<button class="btn sm ghost" data-act="refresh">${icon('refresh', 15)} Refresh</button>`;
     ctx.head({ title: 'Results & analytics', sub: SUB[tab], tab,
-      tabs: [{ id: 'all', title: 'Results', icon: 'list', href: '#/results' }, { id: 'tests', title: 'Tests', icon: 'bars' }, { id: 'insights', title: 'Insights', icon: 'sparkle' }],
+      tabs: [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'all', title: 'Results', icon: 'list', href: '#/results' }, { id: 'tests', title: 'Tests', icon: 'bars' }, { id: 'insights', title: 'Insights', icon: 'sparkle' }],
       actions: tab === 'all' ? h`${refresh}<button class="btn sm" data-act="csv">${icon('download', 15)} Export CSV</button><button class="btn sm pri" data-act="pub">${icon('download', 15)} Public list</button>` : tab === 'insights' ? h`${refresh}<button class="btn sm" data-act="incsv">${icon('download', 15)} Report CSV</button><button class="btn sm pri" data-act="pub">${icon('download', 15)} Public list</button>` : h`${refresh}<button class="btn sm pri" data-act="pub">${icon('download', 15)} Public list</button>` });
     const ph = document.getElementById('ax-ph');
     if (ph) AX.act(ph, { refresh() { AX.cache.drop('results'); if (tab === 'insights') AX.cache.drop('students'); ctx.reload(); }, pub: () => pickPublic() });
     if (tab === 'tests') return tabTests(ctx);
     if (tab === 'insights') return tabInsights(ctx);
+    if (tab === 'overview') return tabOverview(ctx);
     return tabAll(ctx);
   },
   async search(q) {
@@ -717,6 +719,52 @@ AX.mod({
       .map(t => ({ g: 'Test analytics', title: t.title, sub: (seriesTitle(t) || 'Test') + ' · question-by-question analytics', icon: 'chart', go: '#/results/test/' + encodeURIComponent(t.id) }));
   }
 });
+/* ---------- Overview / Business analytics (P10): every number from real records, with its definition ---------- */
+const OVR = { r: '30' };
+async function tabOverview(ctx) {
+  AX.set(ctx.el, h`${UI.skeleton(6, 'kpi')}<div class="mt16">${UI.skeleton(6)}</div>`);
+  const canS = AX.can('students'), canO = AX.can('store'), canP = AX.can('payments') && AX.money;
+  const [R, St, So, Pa] = await Promise.all([base(), canS ? AX.data.students() : null, canO ? AX.data.store() : null, canP ? AX.data.payments() : null]);
+  if (!ctx.alive()) return;
+  if (!R || !R.ok) { AX.set(ctx.el, UI.errorBox(R || {})); return; }
+  const at = new Date();
+  const draw = () => {
+    const D = +OVR.r, now = Date.now(), from = now - D * 864e5, prev = from - D * 864e5, inR = x => x >= from, inP = x => x >= prev && x < from;
+    const res = (R.results || []).map(x => ({ at: AX.fmt.ms(x.at), p: pctRow(x), m: x.mobile }));
+    const stu = St && St.ok ? (St.students || []).filter(s => s.status !== 'pending') : null;
+    const ord = So && So.ok ? (So.orders || []).filter(o => o.status === 'paid').map(o => ({ at: AX.fmt.ms(o.paid_at || o.created_at), amt: +o.amount || 0, item: o.item_title || 'Other' })) : null;
+    const money = Pa && Pa.ok ? AX.money.build(Pa, []).rows().map(x => ({ at: x.at, amt: x.amount || 0 })) : ord;
+    const pc = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
+    const uniq = L => new Set(L.map(x => x.m)).size;
+    const resR = res.filter(x => inR(x.at)), resP = res.filter(x => inP(x.at));
+    const K = [];
+    if (stu) { const a = stu.filter(s => inR(s.created || 0)).length, b = stu.filter(s => inP(s.created || 0)).length; K.push(['Students acquired', fmt.num(a), pc(a, b), 'userPlus', 'Accounts created in the range (access requests not yet approved are not counted).']); }
+    K.push(['Active learners', fmt.num(uniq(resR)), pc(uniq(resR), uniq(resP)), 'activity', 'Different students who submitted at least one test in the range. Signing in alone does not count.']);
+    if (ord) { const a = ord.filter(o => inR(o.at)).length, b = ord.filter(o => inP(o.at)).length; K.push(['Enrolments', fmt.num(a), pc(a, b), 'layers', 'Store orders approved (paid) in the range.']); }
+    if (money) { const a = money.filter(x => inR(x.at)).reduce((s, x) => s + x.amt, 0), b = money.filter(x => inP(x.at)).reduce((s, x) => s + x.amt, 0); K.push(['Revenue', fmt.inr(a), pc(a, b), 'rupee', canP ? 'Money received in the range: approved store orders plus payments added by hand (same as the Payments page).' : 'Approved store orders in the range (by payment date).']); }
+    K.push(['Test attempts', fmt.num(resR.length), pc(resR.length, resP.length), 'fileText', 'Submitted attempts in the range.']);
+    K.push(['Average score', resR.length ? Math.round(resR.reduce((s, x) => s + x.p, 0) / resR.length) + '%' : '—', null, 'target', 'Average percentage of the submitted attempts in the range.']);
+    // daily (≤31 days) or weekly buckets ending today
+    const wk = D > 31, n = wk ? Math.ceil(D / 7) : D, t0 = new Date(); t0.setHours(0, 0, 0, 0); const end = +t0 + 864e5, step = (wk ? 7 : 1) * 864e5;
+    const B = Array.from({ length: n }, (_, i) => { const b = end - (n - 1 - i) * step; return { a: b - step, b, label: new Date(b - step).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }; });
+    const series = (L, f) => B.map(k => ({ label: k.label, value: L.filter(x => x.at >= k.a && x.at < k.b).reduce((s, x) => s + f(x), 0) }));
+    const hist = Array.from({ length: 10 }, (_, i) => ({ label: i * 10 + '–' + (i * 10 + 10), value: resR.filter(x => Math.min(9, Math.floor(Math.max(0, x.p) / 10)) === i).length }));
+    const prod = ord ? Object.values(ord.filter(o => inR(o.at)).reduce((m, o) => { (m[o.item] = m[o.item] || { label: o.item.length > 14 ? o.item.slice(0, 13) + '…' : o.item, title: o.item + ': ' + fmt.inr(0), value: 0 }).value += o.amt; return m; }, {})).sort((a, b) => b.value - a.value).slice(0, 8) : [];
+    prod.forEach(p => { p.title = p.title.replace(/₹0$/, fmt.inr(p.value)); });
+    const RL = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' }[OVR.r];
+    AX.set(ctx.el, h`<div class="row wrap between" style="margin-bottom:12px;gap:8px"><div class="seg">${join([['7', '7 days'], ['30', '30 days'], ['90', '90 days']], ([v, l]) => h`<button type="button" data-act="ovr" data-v="${v}" class="${OVR.r === v ? 'on' : ''}">${l}</button>`)}</div><span class="xs mut">${RL} vs the ${D} days before · generated ${at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · your time zone</span></div>
+      <div class="kpis ovr-k">${join(K, ([l, v, d, ic, tip]) => h`<div class="kpi" data-tip="${tip}"><div class="k-l">${icon(ic, 16)}<span>${l}</span></div><div class="k-v">${v}</div><div class="k-f">${d != null ? h`<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>` : ''}<span>${d != null ? 'vs previous' : ''}</span></div></div>`)}</div>
+      <div class="grid g2 mt16" style="align-items:start">
+        <div class="card"><div class="card-h">${icon('activity')}<h3>Test attempts over time</h3><span class="grow"></span><span class="xs mut">${wk ? 'weekly' : 'daily'}</span></div>${UI.chart.line([{ name: 'Attempts', data: series(resR.concat([]), () => 1) }], { height: 210, label: 'Attempts over time' })}</div>
+        <div class="card"><div class="card-h">${icon('bars')}<h3>Score distribution</h3><span class="grow"></span><span class="xs mut">% score · ${fmt.plural(resR.length, 'attempt')}</span></div>${resR.length ? UI.chart.bars(hist, { height: 170, label: 'Score distribution', foot: false }) : UI.empty({ icon: 'bars', title: 'No attempts in this range' })}</div>
+        ${money ? h`<div class="card"><div class="card-h">${icon('rupee')}<h3>Revenue trend</h3><span class="grow"></span><a class="btn xs ghost" href="#/orders/all">Orders ${icon('chevR', 13)}</a></div>${UI.chart.line([{ name: 'Revenue', data: series(money.filter(x => inR(x.at)), x => x.amt) }], { money: true, height: 210, label: 'Revenue trend' })}</div>` : ''}
+        ${prod.length ? h`<div class="card"><div class="card-h">${icon('layers')}<h3>Revenue by product</h3><span class="grow"></span><span class="xs mut">approved orders</span></div>${UI.chart.bars(prod, { money: true, height: 170, label: 'Revenue by product' })}</div>` : ''}
+      </div>
+      <p class="xs mut mt12">${icon('info', 13)} Sources: submitted results${stu ? ', student accounts' : ''}${ord ? ', approved store orders' : ''}${canP ? ', payments' : ''}. Retention, batch and question analytics are not shown here: use Insights and each test's analytics.</p>`);
+  };
+  draw();
+  if (!ctx.el.__ovr) { ctx.el.__ovr = 1; AX.act(ctx.el, { ovr: b => { OVR.r = b.dataset.v; draw(); } }); }
+}
 AX.actions.push({ label: 'Export results CSV', icon: 'download', perm: ['results'], async run() {
   const r = await base(); if (!r.ok) return UI.err(r);
   const L = filtered(r.results || []); if (!L.length) return UI.toast('Nothing to export', { tone: 'warn' });
@@ -724,6 +772,8 @@ AX.actions.push({ label: 'Export results CSV', icon: 'download', perm: ['results
 } });
 
 AX.css('results', `
+.ovr-k{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1280px){.ovr-k{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:759px){.ovr-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .rs-tools{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,260px) minmax(0,170px) minmax(0,160px);gap:10px;align-items:center}
 .rs-tools .inp{width:100%}
 .rs-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:var(--r-lg);padding:4px 0}
