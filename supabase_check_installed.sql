@@ -170,9 +170,14 @@ select 46, 'supabase_v106_flash_cards.sql', case when to_regprocedure('public.cb
   and to_regclass('cbt_private.flash_decks') is not null then 'ok'
   else 'MISSING — run this file (after v91 and v104), then v35 again' end
 union all
--- v100: 'ok' when one open test per account and the device check are in
+-- v107: 'ok' when one open test per account and the device check are in
 select 47, 'supabase_v107_one_device.sql', case when exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'sessions' and column_name = 'device')
   and pg_get_functiondef(to_regprocedure('public.cbt_start(text,text,text,uuid)')) like '%running_elsewhere%' then 'ok'
   else 'MISSING — run this file (after v106)' end
+union all
+-- v108: 'ok' when Question of the Day can take a written question or one from a test series (run v35 again after it)
+select 48, 'supabase_v108_qotd_sources.sql', case when to_regprocedure('cbt_private.cbt_admin_qotd_add__core(text,text,jsonb)') is not null then 'ok'
+  when to_regprocedure('public.cbt_admin_qotd_add(text,text,jsonb)') is not null then 'run supabase_v35_admin_team.sql again'
+  else 'MISSING — run this file' end
 ) x
 order by n;
