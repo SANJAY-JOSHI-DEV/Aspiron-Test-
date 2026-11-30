@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=150;
+const V3VER=151;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1747,11 +1747,12 @@ function notesView(){return {t:'Notes & PDFs',s:'Study material of your test ser
   return S.map(s=>`<div class="stack" style="gap:10px"><p class="gh">${esc3(s.title)}</p><div class="card rows">${s.files.map(f=>`<button class="row" data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="${f.link?1:0}" aria-label="${fileAria(f)} ${esc3(f.title||f.name)}"><span class="ti g">${ic(f.kind==='schedule'?'cal':f.kind==='syllabus'?'list':'file',19)}</span><span><b>${esc3(f.title||f.name)}</b><small>${({schedule:'Schedule',syllabus:'Syllabus',notes:'Notes'})[f.kind]||'File'}</small></span>${fileIc(f)}</button>`).join('')}</div></div>`).join('')
    +(T.length?`<div class="stack" style="gap:10px"><p class="gh">Notes of tests</p><div class="card rows">${T.map(t=>`<div class="row"><span class="ti g">${ic('file',19)}</span><span><b>${esc3(PDF3[t.id].label||t.title)}</b><small>${esc3(t.title)}, Google Drive</small></span><button class="btn sm" data-a="pdfOpen" data-id="${esc3(t.id)}" aria-label="Open or download">${ic('dl',15)}Open</button></div>`).join('')}</div></div>`:'')}}}
 const pdfLinkOk=u=>typeof u==='string'&&u.length<=500&&/^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/.test(u);
-function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim()}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
+function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim(),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfLinkOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
 // v88: a Google Drive PDF opens a small sheet: View, or Download straight from Google (nothing is stored on our side)
 A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLinkOk(p.url)){toast3('PDF not available');return}
-  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(p.label||(t&&t.title)||'PDF')}</h2><p class="sub">${t&&p.label&&p.label!==t.title?esc3(t.title)+' · ':''}Opens in Google Drive</p>
-  <div class="g2" style="margin-top:14px;grid-template-columns:1fr 1fr"><a class="btn ghost" href="${esc3(p.url)}" target="_blank" rel="noopener noreferrer">${ic('eye',16)}View</a><a class="btn" href="${esc3(pdfDl3(p.url))}" target="_blank" rel="noopener noreferrer">${ic('dl',16)}Download</a></div>`)};
+  const L=[{url:p.url,label:p.label||''}].concat(p.extra||[]),many=L.length>1;
+  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(many?((t&&t.title)||'PDFs'):(p.label||(t&&t.title)||'PDF'))}</h2><p class="sub">${many?L.length+' PDFs · ':(t&&p.label&&p.label!==t.title?esc3(t.title)+' · ':'')}Opens in Google Drive</p>
+  ${L.map((x,k)=>`${many?`<div style="font-weight:700;margin:16px 0 8px">${esc3(x.label||'PDF '+(k+1))}</div>`:''}<div class="g2" style="margin-top:${many?0:14}px;grid-template-columns:1fr 1fr"><a class="btn ghost" href="${esc3(x.url)}" target="_blank" rel="noopener noreferrer">${ic('eye',16)}View</a><a class="btn" href="${esc3(pdfDl3(x.url))}" target="_blank" rel="noopener noreferrer">${ic('dl',16)}Download</a></div>`).join('')}`)};
 // v68: direct download of a Google Drive / Docs file
 const pdfDl3=u=>{let m=/\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u)||/[?&]id=([A-Za-z0-9_-]{10,})/.exec(u);
   if(m&&/^https:\/\/drive\.google\.com\//.test(u))return 'https://drive.google.com/uc?export=download&id='+m[1];
