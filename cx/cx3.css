@@ -122,3 +122,34 @@ html[data-ui="v2"] .bars.dense .bval{display:none}
 .pal-pick button:hover{background:var(--hover)}
 .pal-pick button.on{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
 .pal-pick .sw{width:20px;height:20px;border-radius:50%;flex:none;background:var(--sw);box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),0 0 0 1px var(--line-2)}
+
+/* ---------- phase 4: calm guide boxes, phone tables as cards, easy taps, no sideways scroll ---------- */
+html[data-ui="v2"] .callout.info{background:var(--solid-2);border:1px solid var(--line);color:var(--tx-2)}
+html[data-ui="v2"] .callout.info>.ax-ic{color:var(--pri)}
+.callout.fold{position:relative;cursor:pointer;padding-right:36px}
+.callout.fold>div{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.callout.fold.open>div{display:block;-webkit-line-clamp:unset}
+.callout.fold .fold-ch{position:absolute;right:14px;top:16px;width:8px;height:8px;border-right:1.8px solid var(--mut);border-bottom:1.8px solid var(--mut);transform:rotate(45deg);transition:transform .15s}
+.callout.fold.open .fold-ch{transform:rotate(-135deg);top:19px}
+html[data-ui="v2"] .ax-page{overflow-x:clip;min-width:0}
+html[data-ui="v2"] .ax-page .card,html[data-ui="v2"] .ax-page .grid>*{min-width:0}
+html[data-ui="v2"] .ax-page img,html[data-ui="v2"] .ax-page video{max-width:100%;height:auto}
+html[data-ui="v2"] .ax-page .t,html[data-ui="v2"] .ax-page .s,html[data-ui="v2"] .ax-page p{overflow-wrap:anywhere}
+@media (max-width:759px){
+  html[data-ui="v2"] .btn.sm{--h:40px}
+  html[data-ui="v2"] .btn.xs{--h:34px;padding:0 11px}
+  html[data-ui="v2"] .ibtn.sm{width:40px;height:40px}
+  html[data-ui="v2"] .chip{height:38px}
+  html[data-ui="v2"] .ptabs a{min-height:44px}
+  html[data-ui="v2"] .tbl-wrap:has(.cardify){overflow:visible;border:0;background:none;box-shadow:none}
+  html[data-ui="v2"] .card:has(>table.cardify){overflow:visible!important;background:none;border:0;box-shadow:none;padding:0}
+  table.tbl.cardify,table.tbl.cardify tbody,table.tbl.cardify tr,table.tbl.cardify td{display:block;width:100%}
+  table.tbl.cardify thead{display:none}
+  table.tbl.cardify tr{background:var(--solid);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;box-shadow:var(--shadow)}
+  table.tbl.cardify td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0!important;border:0;text-align:right;min-width:0;overflow-wrap:anywhere}
+  table.tbl.cardify td::before{content:attr(data-label);flex:none;max-width:45%;text-align:left;color:var(--mut);font-size:12px;font-weight:500}
+  table.tbl.cardify td:not([data-label])::before{display:none}
+  table.tbl.cardify td:first-child{justify-content:flex-start;text-align:left;font-weight:650;padding-bottom:8px!important;border-bottom:1px solid var(--line)!important;margin-bottom:4px}
+  table.tbl.cardify td:first-child::before{display:none}
+  table.tbl.cardify tbody tr:hover{background:var(--solid)}
+}

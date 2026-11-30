@@ -389,6 +389,28 @@ if (FINE && !CALM && false) {   // card tilt is off in the clean look
 }
 AX.current = () => CUR;
 
+/* ---------- every page, every module: long guide boxes fold to one line (tap to read), tables become cards on phones ---------- */
+function tidy() {
+  document.querySelectorAll('.callout.info:not([data-tidy])').forEach(c => {
+    c.dataset.tidy = 1;
+    if ((c.textContent || '').trim().length < 110 || c.querySelector('input,select,textarea')) return;
+    c.classList.add('fold'); c.setAttribute('role', 'button'); c.setAttribute('aria-expanded', 'false'); c.tabIndex = 0;
+    c.insertAdjacentHTML('beforeend', '<span class="fold-ch" aria-hidden="true"></span>');
+  });
+  document.querySelectorAll('table.tbl tbody tr:not([data-tidy])').forEach(tr => {
+    tr.dataset.tidy = 1; const tb = tr.closest('table'); tb.classList.add('cardify');
+    const heads = [...tb.querySelectorAll('thead th')].flatMap(th => Array(+th.colSpan || 1).fill((th.textContent || '').trim()));
+    let i = 0; [...tr.children].forEach(td => { if (!td.hasAttribute('data-label') && heads[i]) td.setAttribute('data-label', heads[i]); i += +td.colSpan || 1; });
+  });
+}
+const tidyLater = AX.u.debounce(tidy, 60);
+new MutationObserver(tidyLater).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('.callout.fold'); if (!c || e.target.closest('a,button,input,select,textarea,label')) return;
+  const on = c.classList.toggle('open'); c.setAttribute('aria-expanded', on ? 'true' : 'false');
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('fold')) { e.preventDefault(); e.target.click(); } });
+
 /* ---------- attention centre ---------- */
 async function refreshAttention() {
   ATT_AT = Date.now();
