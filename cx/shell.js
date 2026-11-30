@@ -20,7 +20,7 @@ const DEPTS = [
   ['Analytics & Intelligence', 'chart', [['Business Analytics', '#/results/overview'], ['Student Performance', '#/results/insights'], ['Test Analytics', '#/results/tests'], ['Question Analytics'], ['Revenue Analytics'], ['Batch Analytics'], ['Retention & Engagement']]],
   ['AI & Automation', 'sparkle', [['ZYRON AI Control Centre'], ['AI Question Generator'], ['AI Test Generator'], ['AI Doubt Assistant'], ['AI Content Assistant'], ['Automated Workflows']]],
   ['Content & Media', 'folder', [['File Storage', '#/storage'], ['Content Library'], ['PDF & Notes Manager'], ['Video Library'], ['NCERT Resources'], ['Media Assets']]],
-  ['Organisation Management', 'team', [['Team Members', '#/team'], ['Activity Logs', '#/team/activity'], ['Roles & Permissions'], ['Departments'], ['Audit Trail'], ['API & Integrations']]],
+  ['Organisation Management', 'team', [['Team Members', '#/team'], ['Roles & Permissions', '#/team/roles'], ['Activity Logs', '#/team/activity'], ['Departments'], ['Audit Trail'], ['API & Integrations']]],
   ['System Administration', 'settings', [['General Settings', '#/settings'], ['Security Centre', '#/team/alerts'], ['App Configuration'], ['Website Configuration'], ['Data Backup'], ['System Health']]]
 ];
 const DSUB = { 'Overview': 'Dashboard and what needs you', 'Student Management': 'Students, verification, access', 'Academic Management': 'Tests, series, questions, PYQs',
