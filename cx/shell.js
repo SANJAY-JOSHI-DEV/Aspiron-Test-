@@ -7,16 +7,39 @@
 'use strict';
 const { h, raw, icon, join, ui: UI } = AX;
 const S = AX.session;
-const GROUPS = ['', 'Students', 'Content & tests', 'Store', 'Payments', 'Communication', 'Reports', 'Settings'];
-// menu order: every page sits in one group (the modules keep their own id and links; only the menu place changes)
-const REGROUP = { students: 'Students', access: 'Students', delreq: 'Students',
-  tests: 'Content & tests', live: 'Content & tests', qbank: 'Content & tests', pyq: 'Content & tests', qotd: 'Content & tests', flash: 'Content & tests', integrity: 'Content & tests', reports: 'Content & tests', storage: 'Content & tests',
-  store: 'Store', plans: 'Store', offers: 'Store', promos: 'Store', look: 'Store', seriespage: 'Store',
-  payments: 'Payments', orders: 'Payments',
-  messages: 'Communication', doubts: 'Communication', reviews: 'Communication', testfb: 'Communication', social: 'Communication',
-  results: 'Reports', billing: 'Reports', team: 'Settings', settings: 'Settings' };
-const RORDER = { payments: 10, orders: 20, results: 10, billing: 20, settings: 10, team: 20, tests: 10, live: 15, qbank: 20, pyq: 25, qotd: 30, flash: 35, integrity: 40, reports: 45, storage: 50 };
-function regroup() { Object.values(AX.mods).forEach(m => { if (m.id === 'home') { m.group = ''; return; } if (REGROUP[m.id]) m.group = REGROUP[m.id]; else if (!GROUPS.includes(m.group || '')) m.group = 'Settings'; if (RORDER[m.id]) m.order = RORDER[m.id]; }); }
+/* ---------- menu: 12 departments. Each item opens an existing page (its #/ link) or is marked Soon (not built yet).
+   Item: [title, link, icon]. A link starting with '!' runs a shell action. The first item that opens a module names its department. ---------- */
+const DEPTS = [
+  ['Overview', 'home', [['Command Centre', '#/home'], ['Executive Dashboard'], ['Activity Feed'], ['Notifications', '!attention']]],
+  ['Student Management', 'users', [['All Students', '#/students'], ['Student Verification', '#/students/requests'], ['Access & Permissions', '#/access'], ['Deletion Requests', '#/delreq'], ['Enrolments & Admissions'], ['Student Segments']]],
+  ['Academic Management', 'book', [['Test Studio', '#/tests'], ['Test Series', '#/seriespage'], ['Question Bank', '#/qbank'], ['PYQ Repository', '#/pyq'], ['Flashcards', '#/flash'], ['Question of the Day', '#/qotd'], ['Academic Calendar'], ['Curriculum & Syllabus']]],
+  ['Examination Operations', 'live', [['Live Test Monitor', '#/live'], ['Exam Scheduling', '#/tests/all?f=sched'], ['Test Attempts', '#/results'], ['Result Processing', '#/results/tests'], ['Question Reports', '#/reports'], ['Exam Integrity', '#/integrity'], ['Re-evaluation']]],
+  ['Courses & Commerce', 'store', [['Store Management', '#/store'], ['Products & Courses', '#/store/items'], ['Test Series Pages', '#/look'], ['Subscription Plans', '#/plans'], ['Coupons & Discounts', '#/offers'], ['Referral Programme', '#/offers/refer'], ['Promotions & Campaigns', '#/promos']]],
+  ['Orders & Finance', 'rupee', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Billing & Costs', '#/billing'], ['Refunds'], ['Transactions'], ['Invoices & GST'], ['Revenue Reports']]],
+  ['Communication Centre', 'megaphone', [['Announcements', '#/messages'], ['Push Notifications', '#/messages/push'], ['Doubt Management', '#/doubts'], ['Reviews & Feedback', '#/reviews'], ['Test Feedback', '#/testfb'], ['Social Media', '#/social'], ['Broadcast Campaigns'], ['Email & SMS'], ['Support Tickets']]],
+  ['Analytics & Intelligence', 'chart', [['Student Performance', '#/results/insights'], ['Business Analytics'], ['Test Analytics'], ['Question Analytics'], ['Revenue Analytics'], ['Batch Analytics'], ['Retention & Engagement']]],
+  ['AI & Automation', 'sparkle', [['ZYRON AI Control Centre'], ['AI Question Generator'], ['AI Test Generator'], ['AI Doubt Assistant'], ['AI Content Assistant'], ['Automated Workflows']]],
+  ['Content & Media', 'folder', [['File Storage', '#/storage'], ['Content Library'], ['PDF & Notes Manager'], ['Video Library'], ['NCERT Resources'], ['Media Assets']]],
+  ['Organisation Management', 'team', [['Team Members', '#/team'], ['Activity Logs', '#/team/activity'], ['Roles & Permissions'], ['Departments'], ['Audit Trail'], ['API & Integrations']]],
+  ['System Administration', 'settings', [['General Settings', '#/settings'], ['Security Centre', '#/team/alerts'], ['App Configuration'], ['Website Configuration'], ['Data Backup'], ['System Health']]]
+];
+const modOf = go => go && go[0] === '#' ? go.slice(2).split(/[/?]/)[0] : '';
+const itemOk = it => !it[1] || it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])]));
+// the departments this user can see: Soon items always show; a department with real pages shows only if one of them is allowed
+const depts = () => DEPTS.map(([name, ic, items], i) => { const L = items.filter(itemOk), real = items.filter(x => x[1]); return { i, name, ic, L, show: real.length ? L.some(x => x[1]) : true }; }).filter(d => d.show);
+function regroup() {
+  // each module is named after the department of its first menu item (top-left trail, search results)
+  Object.values(AX.mods).forEach(m => { const d = DEPTS.find(x => x[2].some(it => modOf(it[1]) === m.id)); m.group = m.id === 'home' ? '' : d ? d[0] : 'System Administration'; });
+}
+// the open item: the one whose link matches the address best
+function curItem() {
+  const hs = location.hash || '#/home', path = hs.split('?')[0]; let best = null, bl = -1;
+  DEPTS.forEach((d, di) => d[2].forEach(it => { const g = it[1]; if (!g || g[0] !== '#') return;
+    const gp = g.split('?')[0], score = g === hs ? 1000 : (path === gp || path.startsWith(gp + '/')) && !g.includes('?') ? gp.length : -1;
+    if (score > bl) { bl = score; best = { di, go: g }; } }));
+  return best;
+}
+const OPEN = new Set(AX.ls.get('cx_open', []));
 let ATT = [], ATT_AT = 0, CUR = null, ROUTE_N = 0;
 
 /* ---------- owner profile (supabase_v72_owner_profile.sql): name, mobile, e-mail the owner typed in ---------- */
@@ -147,30 +170,31 @@ AX.signOut = async (all) => {
 
 /* ---------- app shell ---------- */
 function navItems() {
-  return Object.values(AX.mods).filter(m => m.nav && AX.allowed(m)).sort((a, b) => GROUPS.indexOf(a.group || '') - GROUPS.indexOf(b.group || '') || a.order - b.order);
+  return Object.values(AX.mods).filter(m => m.nav && AX.allowed(m));
 }
-// sections of the rail: group → [short name, icon]
-const SECT = { '': ['Dashboard', 'home'], 'Students': ['Students', 'users'], 'Content & tests': ['Tests', 'layers'], 'Store': ['Store', 'store'],
-  'Payments': ['Payments', 'rupee'], 'Communication': ['Messages', 'megaphone'], 'Reports': ['Reports', 'chart'], 'Settings': ['Settings', 'settings'] };
-const groupOf = id => { const m = AX.mods[id]; return m ? m.group || '' : ''; };
-const sections = () => { const items = navItems(); return GROUPS.map(x => ({ g: x, L: items.filter(m => (m.group || '') === x) })).filter(x => x.L.length).map(x => Object.assign(x, { name: (SECT[x.g] || [x.g])[0], ic: (SECT[x.g] || [0, 'grid'])[1], n: x.L.reduce((t, m) => t + badgeOf(m.id), 0) })); };
 const nb = n => n ? h`<span class="nb">${n > 99 ? '99+' : n}</span>` : '';
-// side menu (computers): every section is a row; the open section shows its pages under it
-function railHtml(cur) {
-  const g = groupOf(cur);
-  return join(sections(), x => { const on = g === x.g, many = x.L.length > 1;
-    return h`<div class="ax-sec ${on ? 'on' : ''}"><a class="ax-sh" href="#/${x.L[0].id}" title="${x.g || 'Dashboard'}"><span class="si">${icon(x.ic)}</span><span class="st">${x.g || 'Dashboard'}</span>${on && many ? '' : nb(x.n)}${many ? icon(on ? 'chevD' : 'chevR', 15) : ''}</a>
-      ${on && many ? h`<div class="ax-sp">${join(x.L, m => h`<a class="${cur === m.id ? 'on' : ''}" href="#/${m.id}"><span class="st">${m.title}</span>${nb(badgeOf(m.id))}</a>`)}</div>` : ''}</div>`; });
+// a count shows once per module: on the first menu item that opens it
+const firstOf = id => { for (const d of DEPTS) for (const it of d[2]) if (modOf(it[1]) === id) return it; return null; };
+const itemBadge = it => { const id = modOf(it[1]); return id && firstOf(id) === it ? ATT.filter(a => a.badge && a.mod === id).reduce((s, a) => s + (a.count || 0), 0) : 0; };
+const deptBadge = d => d.L.reduce((s, it) => s + itemBadge(it), 0);
+const itemHtml = (it, cur, cls) => it[1] ? h`<a class="${cls} ${cur && cur.go === it[1] ? 'on' : ''}" href="${it[1][0] === '!' ? '#' : it[1]}" ${it[1][0] === '!' ? raw(`data-run="${it[1].slice(1)}"`) : ''}><span class="st">${it[0]}</span>${nb(itemBadge(it))}</a>` : h`<span class="${cls} soon" aria-disabled="true"><span class="st">${it[0]}</span><em>Soon</em></span>`;
+// side menu (computers): one row per department; open departments list their pages (Soon ones greyed)
+function railHtml() {
+  const cur = curItem(), mini = matchMedia('(max-width:1100px)').matches || document.documentElement.classList.contains('side-mini');
+  return join(depts(), d => { const on = cur && cur.di === d.i, open = OPEN.has(d.name) || on, first = d.L.find(x => x[1] && x[1][0] === '#');
+    return h`<div class="ax-sec ${on ? 'on' : ''} ${open ? 'open' : ''}"><button type="button" class="ax-sh" data-dept="${d.name}" data-go="${first ? first[1] : ''}" ${mini ? raw(`data-tip="${AX.esc(d.name)}"`) : ''} aria-expanded="${open ? 'true' : 'false'}"><span class="si">${icon(d.ic)}</span><span class="st">${d.name}</span>${open ? '' : nb(deptBadge(d))}${icon(open ? 'chevD' : 'chevR', 15)}</button>
+      ${open ? h`<div class="ax-sp">${join(d.L, it => itemHtml(it, cur, ''))}</div>` : ''}</div>`; });
 }
-const PRIM = ['', 'Students', 'Content & tests', 'Payments'];   // the sections of the phone bottom bar; More opens the full menu
-// menu drawer (phones): one line per page, under the name of its section. all = every section; else only those not in the bottom bar
-function menuHtml(cur, all) {
-  return join(sections().filter(x => all || !PRIM.includes(x.g)), x => h`${x.g ? h`<div class="md-g">${x.g}</div>` : ''}
-    ${join(x.L, m => h`<a class="md-i ${cur === m.id ? 'on' : ''}" href="#/${m.id}"><span class="si">${icon(m.icon)}</span><span class="grow ell">${m.title}</span>${nb(badgeOf(m.id))}</a>`)}`);
+// full menu (phones, More): every department with its pages
+function menuHtml() {
+  const cur = curItem();
+  return join(depts(), d => h`<div class="md-g">${icon(d.ic, 14)} ${d.name}</div>${join(d.L, it => itemHtml(it, cur, 'md-i'))}`);
 }
-function subHtml(cur) {
-  const g = groupOf(cur), L = navItems().filter(m => (m.group || '') === g);
-  return L.length < 2 ? '' : join(L, m => { const n = badgeOf(m.id); return h`<a class="${cur === m.id ? 'on' : ''}" href="#/${m.id}">${icon(m.icon, 16)}<span>${m.title}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; });
+// strip under the top bar (phones / tablets): the working pages of the open department
+function subHtml() {
+  const cur = curItem(); if (!cur) return '';
+  const d = depts().find(x => x.i === cur.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [];
+  return L.length < 2 ? '' : join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}"><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; });
 }
 function badgeOf(id) { return ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0); }
 function meCard() {
@@ -180,15 +204,15 @@ function meCard() {
 function start() {
   regroup();
   document.body.innerHTML = AX.html(h`<div class="ax-app">
-    <aside class="ax-side"><a class="ax-brand" href="#/home" title="Aspiron Control"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Control</span></span></a>
+    <aside class="ax-side"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
       <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div id="ax-mewrap">${meCard()}</div></aside>
     <div class="ax-main">
-      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button>
+      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
         <div class="crumb" id="ax-crumb"></div>
-        <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests…</span><span class="kbd">Ctrl K</span></button>
+        <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests, coupons…</span><span class="kbd">Ctrl K</span></button>
         <button class="ibtn" id="ax-new" aria-label="Create">${icon('plus')}</button>
         <button class="ibtn" id="ax-bell" aria-label="Needs attention">${icon('bell')}</button>
-        <button class="ibtn" id="ax-theme" aria-label="Theme">${icon(AX.theme.get() === 'dark' ? 'sun' : 'moon')}</button>
+        <button class="ibtn ax-help" id="ax-help" aria-label="Help" data-tip="Help & shortcuts">${icon('info')}</button>
         <button class="ax-prof" id="ax-prof" aria-label="Your profile">${UI.avatar((S.me || {}).name || 'Owner', (S.me || {}).username || 'owner', 'sm')}</button>
       </header>
       ${S.legacy ? h`<div class="callout gold" style="margin:14px 28px 0;border-radius:14px">${icon('info')}<div class="sm"><b>Team accounts and sign-in sessions are off.</b> Run <span class="mono">supabase_v35_admin_team.sql</span> once in Supabase → SQL Editor to add team members, permissions, the activity log and remote sign-out. Until then you are signed in with the password for this tab only.</div></div>` : ''}
@@ -196,6 +220,7 @@ function start() {
       <main class="ax-page" id="ax-page"></main>
     </div></div>
     <nav class="ax-bottom glass" id="ax-bottom" aria-label="Main"></nav>`);
+  document.documentElement.classList.toggle('side-mini', !!AX.ls.get('cx_mini', false));
   drawNav();
   const $ = id => document.getElementById(id);
   $('ax-search').onclick = palette;
@@ -204,8 +229,16 @@ function start() {
   $('ax-menu').onclick = () => navSheet(true);
   $('ax-prof').onclick = profile;
   $('ax-bell').onclick = e => attention(e.currentTarget);
-  $('ax-theme').onclick = () => { AX.theme.toggle(); AX.set($('ax-theme'), icon(AX.theme.get() === 'dark' ? 'sun' : 'moon')); };
-  document.querySelector('.ax-side').addEventListener('click', e => { if (e.target.closest('#ax-me')) profile(); });
+  $('ax-help').onclick = help;
+  $('ax-collapse').onclick = () => { const on = document.documentElement.classList.toggle('side-mini'); AX.ls.set('cx_mini', on); UI.tipHide && UI.tipHide(); drawNav(); };
+  document.querySelector('.ax-side').addEventListener('click', e => {
+    if (e.target.closest('#ax-me')) return profile();
+    const sh = e.target.closest('.ax-sh[data-dept]'); if (!sh) return;
+    // folded menu (tablet or collapsed): a department icon opens its first page; else it opens / closes the list
+    if (matchMedia('(max-width:1100px)').matches || document.documentElement.classList.contains('side-mini')) { if (sh.dataset.go) location.hash = sh.dataset.go; return; }
+    const n = sh.dataset.dept; OPEN.has(n) ? OPEN.delete(n) : OPEN.add(n); AX.ls.set('cx_open', [...OPEN]); drawNav();
+  });
+  document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('[data-run]'); if (!r) return; e.preventDefault(); if (r.dataset.run === 'attention') { UI.closeAll(); attention(r); } });
   window.onhashchange = () => route();
   // the installed app opens with ?app=control (its app id); keep the address short
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
@@ -223,18 +256,24 @@ document.addEventListener('keydown', e => {
   else if (e.key === '/' && !typing && !UI.top()) { e.preventDefault(); palette(); }
 });
 function drawNav() {
-  const cur = CUR && CUR.mod;
   const nav = document.getElementById('ax-nav'); if (!nav) return;
-  AX.set(nav, railHtml(cur));
-  const sub = document.getElementById('ax-sub'), sh = subHtml(cur); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
-  // phones: Home, Students, Tests, Sales open their section (its pages are the strip at the top); More = the other sections
-  const all = sections(), gcur = groupOf(cur), prim = PRIM.map(g => all.find(x => x.g === g)).filter(Boolean);
-  const rest = all.filter(x => !prim.includes(x)), moreOn = !prim.some(x => x.g === gcur);
-  AX.set('#ax-bottom', h`${join(prim, x => h`<a href="#/${x.L[0].id}" class="${x.g === gcur ? 'on' : ''}"><span class="bi">${icon(x.ic)}${nb(x.n)}</span><span class="bt">${x.name}</span></a>`)}<button id="ax-more" class="${moreOn ? 'on' : ''}" aria-label="More sections"><span class="bi">${icon('grid')}${nb(rest.reduce((t, x) => t + x.n, 0))}</span><span class="bt">More</span></button>`);
+  AX.set(nav, railHtml());
+  const sub = document.getElementById('ax-sub'), sh = subHtml(); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
+  // phones: Home · Students · Create (+) · Orders · More (the whole menu)
+  const cur = curItem(), cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
+  const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
+  const prim = ['home', 'students', 'orders', 'payments'], moreOn = cm && !prim.includes(cm);
+  const restN = ATT.filter(a => a.badge && !['students', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0);
+  AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
+    <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
+    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}
+    <button id="ax-more" class="${moreOn ? 'on' : ''}" aria-label="More: all departments"><span class="bi">${icon('grid')}${nb(restN)}</span><span class="bt">More</span></button>`);
   const more = document.getElementById('ax-more'); if (more) more.onclick = () => navSheet(true);
+  const cr = document.getElementById('ax-create'); if (cr) cr.onclick = createSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
+  void cur;
 }
 AX.redrawNav = drawNav;
 
@@ -255,7 +294,7 @@ const priv = on => { if (S.token && document.getElementById('ax-page')) document
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
 function navSheet(all) {
-  UI.drawer({ title: 'Menu', size: 'side left', body: h`<nav class="ax-md" data-close aria-label="Pages">${menuHtml(CUR && CUR.mod, all)}</nav>` });
+  UI.drawer({ title: 'All departments', size: 'side left', body: h`<nav class="ax-md" data-close aria-label="Pages">${menuHtml()}</nav>` });
 }
 // profile: who is signed in, and everything about the own account in one place
 function profile() {
@@ -343,7 +382,7 @@ function route(opt) {
     alive: () => n === ROUTE_N,
     head(o) {
       if (n !== ROUTE_N) return;
-      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1></div>${o.actions ? h`<div class="pa">${o.actions}</div>` : ''}`);
+      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions ? h`<div class="pa">${o.actions}</div>` : ''}`);
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
@@ -437,6 +476,24 @@ function attention(anchor) {
 }
 
 /* ---------- quick create ---------- */
+// phones: the Create (+) sheet — the main things to make, each opens the existing form or page
+const QUICK = [['Create Test', 'fileText', 'New test'], ['Create Test Series', 'layers', 'New series'], ['Add Questions', 'list', 'Bank question'], ['Add Student', 'userPlus', 'Student'],
+  ['Create Coupon', 'percent', 'Coupon'], ['Send Announcement', 'megaphone', 'Notice'], ['Upload Content', 'upload', null, 'storage'], ['Create Flashcards', 'book', null, 'flash']];
+function createSheet() {
+  const L = QUICK.map(([t, ic, lab, mod]) => { const c = lab && AX.creates.find(x => x.label === lab && (!x.perm || AX.can(...x.perm))); const m = mod && AX.mods[mod] && AX.allowed(AX.mods[mod]); return c || m ? { t, ic, run: c ? c.run : () => AX.go(mod) } : null; }).filter(Boolean);
+  const extra = AX.creates.filter(c => (!c.perm || AX.can(...c.perm)) && !QUICK.some(q => q[2] === c.label));
+  if (!L.length && !extra.length) return UI.toast('Nothing to create with your access', { tone: 'warn' });
+  UI.modal({ title: 'Create', size: 'narrow', foot: null,
+    body: h`<div class="qk-grid">${join(L, (x, i) => h`<button type="button" class="qk" data-close data-q="${i}"><span class="si">${icon(x.ic, 20)}</span><span>${x.t}</span></button>`)}</div>
+      ${extra.length ? h`<div class="md-g" style="padding-left:2px">More</div><div class="list">${join(extra, (c, i) => h`<button type="button" class="li click" data-close data-x="${i}" style="width:100%;border:0;background:none;text-align:left">${icon(c.icon || 'plus', 16)}<span class="grow">${c.label}</span></button>`)}</div>` : ''}`,
+    onOpen(el) { el.addEventListener('click', e => { const q = e.target.closest('[data-q]'), x = e.target.closest('[data-x]'); if (q) setTimeout(() => L[+q.dataset.q].run(), 60); else if (x) setTimeout(() => extra[+x.dataset.x].run(), 60); }); } });
+}
+AX.createSheet = createSheet;
+function help() {
+  UI.modal({ title: 'Help & shortcuts', size: 'narrow',
+    body: h`<dl class="kv"><dt><span class="kbd">Ctrl K</span> or <span class="kbd">/</span></dt><dd>Search students, orders, tests and run commands</dd><dt><span class="kbd">Esc</span></dt><dd>Close a window</dd><dt>${icon('info', 14)} next to a title</dt><dd>What the page is for</dd><dt>${icon('bell', 14)}</dt><dd>Everything waiting for you</dd><dt>Soon</dt><dd>Planned pages that are not built yet</dd></dl>
+      <div class="col gap6 mt16"><a class="btn sm ghost" style="justify-content:flex-start" href="./" target="_blank" rel="noopener">${icon('external', 15)} Student website / app</a><a class="btn sm ghost" style="justify-content:flex-start" href="#/settings" data-close>${icon('settings', 15)} Settings · theme and colours</a></div>` });
+}
 function createMenu(anchor) {
   const list = AX.creates.filter(c => !c.perm || AX.can(...c.perm));
   if (!list.length) return UI.toast('Nothing to create with your access', { tone: 'warn' });
