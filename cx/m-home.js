@@ -11,7 +11,7 @@ const oSeg = o => o.status === 'paid' ? 'done' : o.status === 'rejected' ? 'rej'
 const ms = t => AX.fmt.ms(t) || 0;
 
 AX.mod({
-  id: 'home', title: 'Command centre', short: 'Home', icon: 'home', group: '', order: 1, perm: 'any',
+  id: 'home', title: 'Dashboard', short: 'Home', icon: 'home', group: '', order: 1, perm: 'any',
   async render(ctx) {
     const me = AX.session.me || {};
     const first = String(me.name || 'Owner').split(' ')[0];
