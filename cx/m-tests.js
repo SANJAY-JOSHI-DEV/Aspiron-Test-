@@ -109,7 +109,7 @@ AX.mod({
   sub: 'Series, folders and tests. Changes are live for students at once.',
   async render(ctx) {
     const p = ctx.parts;
-    CUR = { ctx, view: p[0] === 's' && p[1] ? 'series' : p[0] === 'all' ? 'all' : 'library', sid: p[1] || null, tab: p[0] === 's' ? p[2] || 'tests' : '', q: '' };
+    CUR = { ctx, view: p[0] === 's' && p[1] ? 'series' : p[0] === 'all' ? 'all' : p[0] === 'calendar' ? 'calendar' : 'library', sid: p[1] || null, tab: p[0] === 's' ? p[2] || 'tests' : '', q: '' };
     if (offT) offT();
     offT = AX.on('tests:changed', () => { if (!CUR || !CUR.ctx.alive()) { if (offT) { offT(); offT = null; } return; } draw(false); });
     if (!ctx.el.__w) {
@@ -149,28 +149,31 @@ async function draw(skel, keepFocus) {
   await AX.lang.load();   // medium of each series + Hindi of each test (v41); an error only hides the badges
   if (!ctx.alive()) return;
   const f = document.getElementById('ts-q'), had = keepFocus && f && document.activeElement === f, pos = had ? f.selectionStart : 0;
-  if (CUR.view === 'series') vSeries(ctx); else if (CUR.view === 'all') vAll(ctx); else vLib(ctx);
+  if (CUR.view === 'series') vSeries(ctx); else if (CUR.view === 'all') vAll(ctx); else if (CUR.view === 'calendar') vCal(ctx); else vLib(ctx);
   if (had) { const n = document.getElementById('ts-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
   const ph = document.getElementById('ax-ph');
   if (ph && !ph.__w) { ph.__w = 1; AX.act(ph, ACTS); }
   loadCovers();
 }
-const tabs = () => [{ id: 'library', title: 'Library', icon: 'layers', href: '#/tests' }, { id: 'all', title: 'All tests', icon: 'list', href: '#/tests/all' }];
+const tabs = () => [{ id: 'library', title: 'Library', icon: 'layers', href: '#/tests' }, { id: 'all', title: 'All tests', icon: 'list', href: '#/tests/all' }, { id: 'calendar', title: 'Calendar', icon: 'calendar', href: '#/tests/calendar' }];
 const testsOf = (sid, fid) => C.tests.filter(t => t.series_id === sid && (fid === undefined || (t.folder_id || null) === (fid || null))).sort(bySort);
 
 /* ---------- library ---------- */
 function vLib(ctx) {
   const m = canM();
-  ctx.head({ title: 'Test studio', sub: 'Series → folders → tests. Everything you change here is live for students at once.', tabs: tabs(), tab: 'library',
+  ctx.head({ title: 'Academic Management', sub: 'Create, organize and maintain Aspiron’s learning and assessment content. Series → folders → tests; changes are live for students at once.', tabs: tabs(), tab: 'library',
     actions: m ? h`<button class="btn" data-act="newSeries">${icon('plus', 16)} New series</button><button class="btn pri" data-act="newTest">${icon('fileText', 16)} New test</button>` : '' });
   const T = C.tests, st = T.map(t => status(t, C.practice));
   const live = st.filter(s => s.k === 'live').length, sched = st.filter(s => s.k === 'sched').length, att = T.filter(t => (t.problems || 0) > 0).length;
   const q = CUR.q, ser = C.series.slice().sort(bySort).filter(s => !q || (s.title + ' ' + (s.description || '')).toLowerCase().includes(q) || T.some(t => t.series_id === s.id && t.title.toLowerCase().includes(q)));
   const drafts = m ? AX.testDrafts().filter(d => !d.id || T.some(t => t.id === d.id)) : [];
-  AX.set(ctx.el, h`<div class="kpis">
-      ${UI.kpi({ label: 'Series', value: C.series.length, icon: 'layers', foot: C.series.filter(s => s.is_free).length + ' free · ' + C.series.filter(s => !s.is_free).length + ' paid' })}
-      ${UI.kpi({ label: 'Tests', value: T.length, icon: 'fileText', tone: 'info', foot: fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0)) + ' questions · ' + fmt.plural(T.filter(t => t.active === false).length, 'draft'), go: '#/tests/all' })}
-      ${UI.kpi({ label: 'Live now', value: live, icon: 'live', tone: 'gold', foot: sched ? sched + ' scheduled' : 'none scheduled', go: '#/tests/all?f=' + (live ? 'live' : 'sched') })}
+  const pub = T.filter(t => t.active !== false), draftN = T.length - pub.length;
+  AX.set(ctx.el, h`<div class="kpis ts-k">
+      ${UI.kpi({ label: 'Total Questions', value: fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0)), icon: 'list', foot: 'in ' + fmt.plural(T.length, 'test') })}
+      ${UI.kpi({ label: 'Published Tests', value: fmt.num(pub.length), icon: 'fileText', tone: 'info', foot: 'visible to students', go: '#/tests/all' })}
+      ${UI.kpi({ label: 'Active Test Series', value: fmt.num(C.series.filter(s => s.active !== false).length), icon: 'layers', foot: C.series.filter(s => s.is_free).length + ' free · ' + C.series.filter(s => !s.is_free).length + ' paid' })}
+      ${UI.kpi({ label: 'Draft Content', value: fmt.num(draftN + drafts.length), icon: 'eyeOff', tone: draftN ? 'warn' : '', foot: fmt.plural(draftN, 'hidden test') + (drafts.length ? ' · ' + drafts.length + ' on this device' : ''), go: '#/tests/all?f=draft' })}
+      ${UI.kpi({ label: 'Scheduled', value: fmt.num(sched), icon: 'calendar', tone: 'vio', foot: live ? live + ' live now' : 'see the calendar', go: '#/tests/calendar' })}
       ${UI.kpi({ label: 'Need attention', value: att, icon: 'alert', tone: att ? 'bad' : '', foot: att ? 'questions without an answer' : 'all complete', go: '#/tests/all?f=attention' })}
     </div>
     ${drafts.length ? h`<div class="card pad0 mt16"><div class="card-h" style="padding:14px 16px 4px">${icon('history')}<h3>Unpublished drafts on this device</h3><span class="grow"></span><span class="xs mut">Kept automatically</span></div><div class="list">${join(drafts, d => h`<div class="li"><span class="ts-ic gold">${icon('edit', 17)}</span><div class="grow"><div class="t ell">${d.title}</div><div class="s">${d.id ? 'Changes to a published test' : 'New test'} · ${fmt.plural(d.count, 'question')} · saved ${fmt.ago(d.at)}</div></div><button class="btn xs ghost" data-act="dropDraft" data-k="${d.key}">Discard</button><button class="btn xs soft" data-act="draft" data-k="${d.key}" data-id="${d.id || ''}">Continue</button></div>`)}</div></div>` : ''}
@@ -181,6 +184,20 @@ function vLib(ctx) {
       : h`<div class="card">${UI.empty({ icon: 'layers', title: 'No series yet', text: 'Create your first series, for example “NEET Test Series”. Then add folders and tests to it.', action: m ? h`<button class="btn pri" data-act="newSeries">${icon('plus', 16)} Create a series</button>` : '' })}</div>`}
     <div class="card row wrap mt24"><span class="ts-ic pri">${icon('globe', 18)}</span><div class="grow"><b>Student website</b><div class="xs mut mono ell">${siteUrl()}</div></div>${UI.copyBtn(siteUrl(), 'Copy')}<a class="btn xs soft" href="https://wa.me/?text=${encodeURIComponent((AX.cfg.SITE_NAME || 'Test series') + '\n' + siteUrl())}" target="_blank" rel="noopener">${icon('whatsapp', 13)} WhatsApp</a></div>`);
 }
+AX.css('ts-cal', `
+.ts-k{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:1280px){.ts-k{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:759px){.ts-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cal-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}.cal-mt{min-width:150px;text-align:center;font-size:15px}
+.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:hidden}
+.cal-h{padding:8px 10px;font-size:11.5px;font-weight:600;color:var(--mut);border-bottom:1px solid var(--line)}
+.cal-c{min-height:104px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;min-width:0}
+.cal-c:nth-child(7n){border-right:0}.cal-c.out{background:var(--solid-2)}.cal-c.today .cal-d{background:var(--pri);color:var(--pri-ink)}
+.cal-d{align-self:flex-start;font-size:12px;font-weight:600;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;padding:0 5px}
+.cal-ev{display:flex;align-items:center;gap:5px;width:100%;border:0;background:var(--solid-2);border-radius:6px;padding:2px 6px;font-size:11.5px;color:var(--tx);cursor:pointer;text-align:left;min-width:0}
+.cal-ev:hover{background:var(--hover)}.cal-ev i,.cal-k i{width:6px;height:6px;border-radius:50%;flex:none;background:var(--mut);display:inline-block}
+.cal-ev.ok i,.cal-k.ok i{background:var(--ok)}.cal-ev.warn i,.cal-k.warn i{background:var(--warn)}.cal-ev.info i,.cal-k.info i{background:var(--info)}
+.cal-k{display:inline-flex;align-items:center;gap:5px}
+.cal-dt{display:flex;flex-direction:column;align-items:center;width:40px;flex:none}.cal-dt b{font-size:17px}.cal-dt small{font-size:11px;color:var(--mut)}
+`);
 function card(s) {
   const T = C.tests.filter(t => t.series_id === s.id), st = T.map(t => status(t, C.practice)), F = C.folders.filter(f => f.series_id === s.id);
   const live = st.filter(x => x.k === 'live').length, sch = st.filter(x => x.k === 'sched').length, pr = T.filter(t => (t.problems || 0) > 0).length, dr = st.filter(x => x.k === 'draft').length;
@@ -305,6 +322,33 @@ function testRow(t, wide) {
 }
 
 /* ---------- all tests ---------- */
+/* ---------- Academic calendar: the real dates of tests (opens, closes, result) — nothing else is invented ---------- */
+const CAL = { m: null, ser: 'all', view: 'month' };
+function calEvents() {
+  const E = [];
+  C.tests.forEach(t => { if (CAL.ser !== 'all' && t.series_id !== CAL.ser) return;
+    [['opens_at', 'Opens', 'ok'], ['closes_at', 'Closes', 'warn'], ['result_at', 'Result', 'info']].forEach(([k, l, tn]) => { const v = ms(t[k]); if (v) E.push({ at: v, t, k: l, tn }); }); });
+  return E.sort((a, b) => a.at - b.at);
+}
+function vCal(ctx) {
+  ctx.head({ title: 'Academic Calendar', sub: 'When tests open, close and publish results — taken from each test’s own dates.', tabs: tabs(), tab: 'calendar',
+    actions: canM() ? h`<button class="btn pri" data-act="newTest">${icon('fileText', 16)} New test</button>` : '' });
+  if (CAL.m == null) { const d = new Date(); CAL.m = new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
+  const m0 = new Date(CAL.m), y = m0.getFullYear(), mo = m0.getMonth(), m1 = new Date(y, mo + 1, 1).getTime();
+  const E = calEvents(), inM = E.filter(e => e.at >= CAL.m && e.at < m1), ser = id => (S_(id) || {}).title || '';
+  const day0 = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate(), today = new Date().setHours(0, 0, 0, 0);
+  const cells = []; for (let i = 0; i < (day0 + 6) % 7; i++) cells.push(null); for (let d = 1; d <= days; d++) cells.push(new Date(y, mo, d).getTime());
+  const ev = e => h`<button type="button" class="cal-ev ${e.tn}" data-act="calOpen" data-id="${e.t.id}" data-tip="${e.k} · ${e.t.title} · ${fmt.dt(e.at)}"><i></i><span class="ell">${e.k}: ${e.t.title}</span></button>`;
+  AX.set(ctx.el, h`<div class="cal-bar"><div class="row gap6"><button class="ibtn sm line" data-act="calM" data-d="-1" aria-label="Previous month">${icon('chevL', 16)}</button><b class="cal-mt">${m0.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</b><button class="ibtn sm line" data-act="calM" data-d="1" aria-label="Next month">${icon('chevR', 16)}</button><button class="btn sm ghost" data-act="calM" data-d="0">Today</button></div>
+      <span class="grow"></span><select class="inp sm" id="cal-s" aria-label="Series" style="width:auto"><option value="all">All series</option>${join(C.series.slice().sort(bySort), s => h`<option value="${s.id}" ${CAL.ser === s.id ? raw('selected') : ''}>${s.title}</option>`)}</select>
+      <div class="seg"><button type="button" data-act="calV" data-v="month" class="${CAL.view === 'month' ? 'on' : ''}">Month</button><button type="button" data-act="calV" data-v="list" class="${CAL.view === 'list' ? 'on' : ''}">List</button></div></div>
+    <div class="row wrap gap6 xs mut" style="margin:0 0 12px"><span class="cal-k ok"><i></i>Opens</span><span class="cal-k warn"><i></i>Closes</span><span class="cal-k info"><i></i>Result</span><span>· ${fmt.plural(inM.length, 'date')} this month</span></div>
+    ${CAL.view === 'month' && !UI.isPhone() ? h`<div class="cal-g card pad0">${join(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], d => h`<div class="cal-h">${d}</div>`)}${join(cells, c => { if (c == null) return h`<div class="cal-c out"></div>`; const L = inM.filter(e => e.at >= c && e.at < c + 864e5);
+        return h`<div class="cal-c ${c === today ? 'today' : ''}"><span class="cal-d">${new Date(c).getDate()}</span>${join(L.slice(0, 3), ev)}${L.length > 3 ? h`<span class="xs mut">+${L.length - 3} more</span>` : ''}</div>`; })}</div>`
+      : inM.length ? h`<div class="card pad0 list">${join(inM, e => h`<button type="button" class="li click" data-act="calOpen" data-id="${e.t.id}" style="width:100%;border:0;background:none;text-align:left"><span class="cal-dt"><b>${new Date(e.at).getDate()}</b><small>${new Date(e.at).toLocaleDateString('en-IN', { weekday: 'short' })}</small></span><div class="grow"><div class="t ell">${e.t.title}</div><div class="s">${ser(e.t.series_id)} · ${fmt.time(e.at)}</div></div>${UI.pill(e.k, e.tn)}</button>`)}</div>`
+      : h`<div class="card">${UI.empty({ icon: 'calendar', title: 'No test dates this month', text: 'Dates appear here when a test has an opening, closing or result time.' })}</div>`}`);
+  const s = ctx.el.querySelector('#cal-s'); if (s) s.onchange = () => { CAL.ser = s.value; vCal(ctx); };
+}
 function vAll(ctx) {
   const f = CUR.ctx.q.f || 'all', q = CUR.q;
   ctx.head({ title: 'Test studio', sub: 'Every test in one list. Filter by what is live, scheduled or needs fixing.', tabs: tabs(), tab: 'all',
@@ -322,6 +366,9 @@ function changed(msg) { AX.cache.drop('catalog'); AX.emit('data:changed'); if (m
 const ACTS = {
   retry: () => CUR && CUR.ctx.reload(),
   newSeries: () => seriesModal(null),
+  calM: el => { const d = +el.dataset.d, m = new Date(CAL.m); CAL.m = d ? new Date(m.getFullYear(), m.getMonth() + d, 1).getTime() : new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(); vCal(CUR.ctx); },
+  calV: el => { CAL.view = el.dataset.v; vCal(CUR.ctx); },
+  calOpen: el => { if (AX.openTest && canM()) AX.openTest(el.dataset.id); else AX.go('tests/all'); },
   newTest: () => AX.openTest(null, CUR && CUR.view === 'series' ? { seriesId: CUR.sid } : {}),
   newTestIn: el => AX.openTest(null, { seriesId: el.dataset.sid, folderId: el.dataset.fid || '' }),
   openS: el => AX.go('tests/s/' + el.dataset.id),
