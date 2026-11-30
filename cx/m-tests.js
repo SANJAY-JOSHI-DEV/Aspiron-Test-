@@ -22,10 +22,14 @@ const linksOf = (sid, f) => { const d = LK[sid]; if (!d || !d.ok) return []; con
 /* entries of a folder: files with the same grp are one entry (one or two PDFs) */
 const entriesOf = (sid, f) => { const M = new Map(); linksOf(sid, f).forEach(x => { const g = (LK[sid].lay[x.id] || {}).grp || x.id; if (!M.has(g)) M.set(g, []); M.get(g).push(x); }); return [...M.values()]; };
 async function loadLinks(sid, redraw) {
-  try { const r = await AX.api.call('cbt_admin_files', 'get', { series_id: sid }); LK[sid] = { ok: !!(r && r.ok && r.v89), v107: !!(r && r.v107), lay: (r && r.layout) || {} }; } catch (e) { LK[sid] = { ok: false, lay: {} }; }
+  try { const r = await AX.api.call('cbt_admin_files', 'get', { series_id: sid }); LK[sid] = { ok: !!(r && r.ok && r.v89), v107: !!(r && r.v107), v109: !!(r && r.v109), lay: (r && r.layout) || {} }; } catch (e) { LK[sid] = { ok: false, lay: {} }; }
   if (redraw && CUR && CUR.ctx.alive()) redraw();
 }
 const canM = () => AX.can('content', 'manage');
+// folders closed by the admin on this device (Test studio › series); a search opens every folder
+const SHUT = new Set(AX.ls.get('cx_fold_shut', []));
+const foldShut = id => SHUT.has(String(id));
+function foldToggle(id) { id = String(id); if (SHUT.has(id)) SHUT.delete(id); else SHUT.add(id); AX.ls.set('cx_fold_shut', [...SHUT].slice(-300)); }
 const bySort = (a, b) => (+a.sort_order || 0) - (+b.sort_order || 0);
 
 /* ---------- status of a test ---------- */
@@ -289,10 +293,12 @@ function vSeries(ctx) {
     <div class="ts-tool">${T.length > 3 ? h`<div class="inp-wrap search">${icon('search', 16)}<input class="inp sm" id="ts-q" type="search" placeholder="Find a test in this series…" value="${CUR.q}" autocomplete="off" aria-label="Find a test"></div>` : h`<span class="grow"></span>`}
       ${m ? h`<button class="btn sm" data-act="newFolder" data-sid="${s.id}">${icon('folder', 15)} New folder</button>${F.length > 1 ? h`<button class="btn sm ghost" data-act="reorderF" data-sid="${s.id}">${icon('sort', 15)} Reorder folders</button>` : ''}` : ''}</div>
     ${!T.length && !F.length ? h`<div class="card">${UI.empty({ icon: 'fileText', title: 'Nothing here yet', text: 'Add a folder (for example “Phase 1” or “Day 1”) or create the first test.', action: m ? h`<div class="row wrap" style="justify-content:center"><button class="btn pri" data-act="newTestIn" data-sid="${s.id}">${icon('plus', 16)} New test</button><button class="btn" data-act="newFolder" data-sid="${s.id}">${icon('folder', 16)} New folder</button></div>` : '' })}</div>` : ''}
-    ${join(F, f => { const all = testsOf(s.id, f.id), ft = fT(all); if (q && !ft.length) return ''; return h`<section class="card pad0 ts-fold ${all.length ? '' : 'empty'}"><div class="ts-fh"><span class="fi">${icon('folder', 17)}</span><div class="grow"><div class="row gap6 wrap"><b class="ell">${f.title}</b>${f.active === false ? UI.pill('Hidden', 'warn') : ''}</div><div class="xs mut">${all.length ? fmt.plural(all.length, 'test') : 'No tests yet'}</div></div>
-        ${m ? h`<button class="btn xs soft" data-act="newTestIn" data-sid="${s.id}" data-fid="${f.id}" aria-label="New test in ${f.title}">${icon('plus', 13)}<span class="lbx">Test</span></button><button class="btn xs soft" data-act="fLink" data-id="${f.id}" aria-label="Add a Drive link to ${f.title}">${icon('link', 13)}<span class="lbx">Link</span></button>` : ''}<button class="ibtn sm" data-act="fMenu" data-id="${f.id}" aria-label="More for folder ${f.title}">${icon('moreV', 16)}</button></div>
-      ${linkRows(s.id, f, m)}
-      ${ft.length ? h`<div class="list">${join(ft, t => testRow(t))}</div>` : ''}</section>`; })}
+    ${join(F, f => { const all = testsOf(s.id, f.id), ft = fT(all); if (q && !ft.length) return ''; const nr = entriesOf(s.id, f).length, shut = !q && foldShut(f.id);
+      return h`<section class="card pad0 ts-fold ${all.length || nr ? '' : 'empty'} ${shut ? 'shut' : ''}"><div class="ts-fh">
+        <button class="ts-fx" data-act="fToggle" data-id="${f.id}" aria-expanded="${shut ? 'false' : 'true'}" aria-label="${shut ? 'Open' : 'Close'} folder ${f.title}"><span class="ts-chev">${icon('chevD', 16)}</span><span class="fi">${icon('folder', 17)}</span>
+          <span class="ts-fn"><b>${f.title}</b>${f.active === false ? UI.pill('Hidden', 'warn') : ''}<span class="xs mut">${all.length ? fmt.plural(all.length, 'test') : 'No tests yet'}${nr ? ' · ' + fmt.plural(nr, 'resource') : ''}</span></span></button>
+        <span class="ts-fa">${m ? h`<button class="btn xs soft" data-act="newTestIn" data-sid="${s.id}" data-fid="${f.id}" aria-label="New test in ${f.title}" title="New test">${icon('plus', 13)}<span class="lbx">Test</span></button><button class="btn xs soft" data-act="fLink" data-id="${f.id}" aria-label="Add a resource (Google Drive PDF) to ${f.title}" title="Add a resource">${icon('link', 13)}<span class="lbx">Resource</span></button>` : ''}<button class="ibtn sm" data-act="fMenu" data-id="${f.id}" aria-label="More for folder ${f.title}">${icon('moreV', 16)}</button></span></div>
+      ${shut ? '' : h`${linkRows(s.id, f, m)}${ft.length ? h`<div class="list">${join(ft, t => testRow(t))}</div>` : all.length || nr ? '' : h`<div class="ts-none">Empty folder. Add a test or a resource.</div>`}`}</section>`; })}
     ${root.length && fT(root).length ? h`<section class="card pad0 ts-fold"><div class="ts-fh"><span class="fi" style="background:var(--pri-soft);color:var(--pri)">${icon('fileText', 17)}</span><div class="grow"><b>${F.length ? 'Not in a folder' : 'Tests'}</b><div class="xs mut">${fmt.plural(root.length, 'test')}</div></div>${m && root.length > 1 ? h`<button class="btn xs ghost" data-act="reorderT" data-sid="${s.id}" data-fid="">${icon('sort', 13)} Reorder</button>` : ''}</div>
       <div class="list">${join(fT(root), t => testRow(t))}</div></section>` : ''}`);
 }
@@ -390,6 +396,8 @@ const ACTS = {
   arrangeRes: el => arrangeRes(el.dataset.id),
   newFolder: el => folderModal(el.dataset.sid, null),
   fLink: el => { const f = F_(el.dataset.id); if (f) linkModal(f); },
+  fToggle(el) { foldToggle(el.dataset.id); if (CUR && CUR.ctx) vSeries(CUR.ctx); const n = document.querySelector('[data-act=fToggle][data-id="' + el.dataset.id + '"]'); if (n) n.focus(); },
+  resMenu(el) { resMenu(el, el.dataset.sid, el.dataset.ids.split(','), el.dataset.fid); },
   delLink: el => delLink(el.dataset.sid, el.dataset.ids),
   reorderS: () => reorder('Reorder series', C.series.slice().sort(bySort).map(s => ({ id: s.id, t: s.title, s: s.sort_order })), (x, n) => AX.api.admin('series_save', { id: x.id, sort_order: n })),
   reorderF: el => reorder('Reorder folders', C.folders.filter(f => f.series_id === el.dataset.sid).sort(bySort).map(f => ({ id: f.id, t: f.title, s: f.sort_order })), (x, n) => AX.api.admin('folder_save', { id: x.id, sort_order: n })),
@@ -418,8 +426,79 @@ function sMenu(el, s) {
 }
 function linkRows(sid, f, m) {
   const L = entriesOf(sid, f); if (!L.length) return '';
-  return h`<div class="list ts-links">${join(L, E => { const x = E[0], lay = LK[sid].lay[x.id] || {};
-    return h`<div class="row gap8" style="padding:8px 14px;align-items:center;border-top:1px solid var(--line)"><span class="ts-ic gold">${icon('link', 16)}</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${E.length > 1 ? E.length + ' PDFs: ' + E.map(y => (LK[sid].lay[y.id] || {}).plabel || 'PDF').join(' + ') : '1 PDF'} · ${lay.free ? 'free for everyone' : 'students with the series'}</div></div>${m ? h`<button class="btn xs danger" data-act="delLink" data-ids="${E.map(y => y.id).join(',')}" data-sid="${sid}" aria-label="Delete ${x.title}">${icon('trash', 13)}</button>` : ''}</div>`; })}</div>`;
+  const lay = x => LK[sid].lay[x.id] || {}, files = (S_(sid) || {}).files || [], at = x => { const y = files.find(z => z.id === x.id); return y && y.at ? fmt.date(y.at) : ''; };
+  return h`<div class="ts-links">${join(L, E => { const x = E[0], free = E.every(y => lay(y).free), d = at(x);
+    return h`<div class="ts-res"><span class="ts-ic drive" title="Google Drive link">${icon('link', 16)}</span><div class="grow"><b>${x.title}</b>
+      <div class="ts-rm"><span class="ts-tag drive">Google Drive</span><span>${E.length > 1 ? E.length + ' PDFs: ' + E.map(y => lay(y).plabel || 'PDF').join(' + ') : '1 PDF'}</span>${d ? h`<span>Added ${d}</span>` : ''}</div></div>
+      <span class="ts-acc ${free ? 'ok' : ''}" title="Who can open it">${icon(free ? 'globe' : 'lock', 13)}<span>${free ? 'Free for everyone' : 'Series students'}</span></span>
+      ${m ? h`<button class="ibtn sm" data-act="resMenu" data-sid="${sid}" data-fid="${f.id}" data-ids="${E.map(y => y.id).join(',')}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button>` : ''}</div>`; })}</div>`;
+}
+/* one resource (a Drive entry of one or two PDFs) inside a test folder: preview, edit, who can open it, folder, order, delete */
+function resMenu(el, sid, ids, fid) {
+  const f = F_(fid); if (!f || !LK[sid]) return;
+  const L = entriesOf(sid, f), k = L.findIndex(E => E[0].id === ids[0]), E = L[k] || [], lay = id => LK[sid].lay[id] || {}, free = ids.every(id => lay(id).free);
+  const v109 = !!LK[sid].v109, need = () => UI.toast('Run supabase_v109_resource_edit.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn', ms: 6000 });
+  const others = C.folders.filter(x => x.series_id === sid && x.id !== fid).sort(bySort);
+  UI.menu(el, [{ head: (E[0] || {}).title || 'Resource' },
+    ...ids.map((id, j) => ({ label: ids.length > 1 ? 'Preview: ' + (lay(id).plabel || 'PDF ' + (j + 1)) : 'Preview link', icon: 'eye', fn: () => v109 ? resPreview(id) : need() })),
+    { label: 'Edit name or link…', icon: 'edit', fn: () => v109 ? resEdit(sid, f, E) : need() },
+    { label: free ? 'Only students with the series' : 'Free for everyone', icon: free ? 'lock' : 'globe', fn: () => resFree(sid, ids, !free) },
+    { head: 'Organise' },
+    others.length && { label: 'Move to folder…', icon: 'folder', fn: () => resMove(sid, f, ids, others) },
+    k > 0 && { label: 'Move up', icon: 'chevU', fn: () => resOrder(sid, f, k, -1) },
+    k >= 0 && k < L.length - 1 && { label: 'Move down', icon: 'chevD', fn: () => resOrder(sid, f, k, 1) },
+    { head: 'Danger zone' },
+    { label: 'Delete', icon: 'trash', tone: 'danger', fn: () => delLink(sid, ids.join(',')) }
+  ]);
+}
+async function resAfter(sid, msg) { AX.cache.drop('catalog'); const c = await AX.data.catalog(true); if (c && c.ok) C = c; await loadLinks(sid, null); AX.emit('data:changed'); AX.emit('tests:changed'); if (CUR && CUR.ctx.alive()) vSeries(CUR.ctx); if (msg) UI.toast(msg); }
+async function resPreview(id) {
+  const w = window.open('about:blank', '_blank');   // opened now (on the tap), so the browser does not block it
+  if (w) w.opener = null;
+  const r = await AX.api.call('cbt_admin_files', 'url', { id });
+  const ok = r && r.ok && /^https:\/\/(drive|docs)\.google\.com\//.test(r.url || '');
+  if (!ok) { if (w) w.close(); return UI.err(r && !r.ok ? r : { ok: false, error: 'This link could not be opened.' }); }
+  if (w) w.location.href = r.url; else window.open(r.url, '_blank', 'noopener');
+}
+async function resFree(sid, ids, free) {
+  for (const id of ids) { const r = await AX.api.call('cbt_admin_files', 'free', { id, free }); if (!r.ok) return UI.err(r); }
+  resAfter(sid, free ? 'Now free for everyone' : 'Now only for students with the series');
+}
+async function resOrder(sid, f, k, d) {
+  const L = entriesOf(sid, f), j = k + d; if (j < 0 || j >= L.length) return;
+  [L[k], L[j]] = [L[j], L[k]];
+  const items = []; L.forEach((E, i) => E.forEach((x, n) => items.push({ id: x.id, folder: f.title, sort: (i + 1) * 10 + n })));
+  const r = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items }); if (!r.ok) return UI.err(r);
+  resAfter(sid, 'Order saved');
+}
+function resMove(sid, f, ids, others) {
+  UI.modal({ title: 'Move to another folder', sub: f.title, size: 'narrow',
+    body: h`<div class="fld"><label for="rm-f">Folder</label><select class="inp" id="rm-f">${join(others, x => h`<option value="${x.id}">${x.title}</option>`)}</select></div>`,
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="ok">${icon('folder', 16)} Move</button>`,
+    onOpen(el, close) { AX.act(el, { async ok(b) { const to = F_(el.querySelector('#rm-f').value); if (!to) return;
+      await UI.busy(b, async () => { const n = entriesOf(sid, to).length;
+        const r = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items: ids.map((id, i) => ({ id, folder: to.title, sort: (n + 1) * 10 + i })) });
+        if (!r.ok) return UI.err(r); close(true); resAfter(sid, 'Moved to “' + to.title + '”'); }); } }); } });
+}
+function resEdit(sid, f, E) {
+  const lay = id => LK[sid].lay[id] || {}, URL_RE = /^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/;
+  UI.modal({ title: 'Edit resource', sub: f.title, size: 'narrow',
+    body: h`<form class="col gap12" id="re-f" autocomplete="off" novalidate><div class="fld"><label for="re-t">Name students will see</label><input class="inp" id="re-t" maxlength="80" value="${E[0].title}"></div>
+      ${join(E, (x, j) => h`${E.length > 1 ? h`<div class="fld"><label for="re-l${j}">Button ${j + 1} name</label><input class="inp" id="re-l${j}" maxlength="40" value="${lay(x.id).plabel || ''}"></div>` : ''}
+        <div class="fld"><label for="re-u${j}">${E.length > 1 ? 'Google Drive link ' + (j + 1) : 'Google Drive link'}</label><input class="inp" id="re-u${j}" maxlength="500" inputmode="url" placeholder="Leave empty to keep the link"><div class="hint">Leave empty to keep the current link.</div></div>`)}
+      <div class="err sm" id="re-e"></div></form>`,
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="ok">${icon('check', 16)} Save</button>`,
+    onOpen(el, close) { let busy = false; AX.act(el, { async ok(b) {
+      if (busy) return; const v = id => (el.querySelector(id) || {}).value || '', er = el.querySelector('#re-e'), title = v('#re-t').trim(); er.textContent = '';
+      if (!title) { er.textContent = 'Please type the name students will see.'; return; }
+      const bad = E.some((x, j) => { const u = v('#re-u' + j).trim(); return u && !URL_RE.test(u); });
+      if (bad) { er.textContent = 'Use a Google Drive link (it starts with https://drive.google.com/ or https://docs.google.com/).'; return; }
+      busy = true;
+      await UI.busy(b, async () => { try {
+        for (const [j, x] of E.entries()) { const d = { id: x.id, title }, u = v('#re-u' + j).trim(); if (u) d.url = u; if (E.length > 1) d.plabel = v('#re-l' + j).trim() || lay(x.id).plabel || '';
+          const r = await AX.api.call('cbt_admin_files', 'edit', d); if (!r.ok) { er.textContent = r.error === 'url' ? 'This link is not accepted. Use a drive.google.com or docs.google.com link.' : AX.errText(r); return; } }
+        close(true); resAfter(sid, 'Resource saved');
+      } finally { busy = false; } }); } }); } });
 }
 function linkModal(f) {
   const sid = f.series_id;
@@ -580,7 +659,7 @@ async function delSeries(s) {
   if (CUR && CUR.view === 'series') { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast('Series deleted'); AX.go('tests'); } else changed('Series deleted');
 }
 async function delFolder(f) {
-  const ok = await UI.confirm({ title: 'Delete the folder “' + f.title + '”?', tone: 'danger', yes: 'Delete folder', text: 'Its tests stay in the series; they move out of the folder.' });
+  const ok = await UI.confirm({ title: 'Delete the folder “' + f.title + '”?', tone: 'danger', yes: 'Delete folder', text: 'Its tests stay in the series; they move out of the folder.' + (entriesOf(f.series_id, f).length ? ' Its ' + fmt.plural(entriesOf(f.series_id, f).length, 'resource') + ' (Drive PDFs) stay in Series › Settings › Cover photo & files.' : '') });
   if (!ok) return;
   const r = await AX.api.admin('folder_delete', { id: f.id });
   if (!r.ok) return UI.err(r);
@@ -688,9 +767,13 @@ function folderModal(sid, fo) {
         async save(b) {
           AX.f.clearErrors(f); const d = AX.f.read(f);
           if (!String(d.title || '').trim()) return AX.f.error(f, 'title', 'Please enter a name');
+          const nm = String(d.title).trim().toLowerCase();
+          if (fs.some(x => (isNew || x.id !== fo.id) && String(x.title || '').trim().toLowerCase() === nm)) return AX.f.error(f, 'title', 'This series already has a folder with this name');
+          const moveRes = !isNew && LK[sid] && LK[sid].ok && String(fo.title).trim() !== String(d.title).trim() ? linksOf(sid, fo) : [];   // its Drive resources follow the new name
           await UI.busy(b, async () => {
             const r = await AX.api.admin('folder_save', { id: isNew ? null : fo.id, series_id: sid, title: d.title.trim(), sort_order: +d.sort_order || 0, active: !!d.active });
             if (!r.ok) return r.error === 'title' ? AX.f.error(f, 'title', 'Please enter a name') : UI.err(r);
+            if (moveRes.length) { const a = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items: moveRes.map(x => ({ id: x.id, folder: d.title.trim(), sort: (LK[sid].lay[x.id] || {}).sort || 0 })) }); if (!a.ok) UI.err(a); else await loadLinks(sid, null); }
             close(true); changed(isNew ? 'Folder created' : 'Saved');
           });
         }
@@ -706,12 +789,18 @@ function reorderTests(sid, fid) {
 function reorder(title, items, saveOne) {
   if (!canM()) return;
   let L = items.slice();
-  const rows = () => h`<div class="ts-ro">${join(L, (x, i) => h`<div class="r"><span class="n">${i + 1}</span><b>${x.t}</b><button class="ibtn sm" data-act="mv" data-i="${i}" data-d="-1" ${i ? '' : raw('disabled')} aria-label="Move up">${icon('chevU', 16)}</button><button class="ibtn sm" data-act="mv" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : raw('disabled')} aria-label="Move down">${icon('chevD', 16)}</button></div>`)}</div>`;
+  const rows = () => h`<div class="ts-ro">${join(L, (x, i) => h`<div class="r" draggable="true" data-di="${i}"><span class="grip" aria-hidden="true">${icon('menu', 14)}</span><span class="n">${i + 1}</span><b>${x.t}</b><button class="ibtn sm" data-act="mv" data-i="${i}" data-d="-1" ${i ? '' : raw('disabled')} aria-label="Move up">${icon('chevU', 16)}</button><button class="ibtn sm" data-act="mv" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : raw('disabled')} aria-label="Move down">${icon('chevD', 16)}</button></div>`)}</div>`;
   UI.modal({
-    title, sub: 'Students see them in this order.', size: 'narrow',
+    title, sub: 'Students see them in this order. Drag a row (computer) or use the arrows.', size: 'narrow',
     body: h`<div id="ro">${rows()}</div>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('check', 16)} Save order</button>`,
     onOpen(el, close) {
+      // computer: drag a row to its place (the arrows stay for phones and keyboards)
+      let from = -1;
+      el.addEventListener('dragstart', e => { const r = e.target.closest('[data-di]'); if (!r) return; from = +r.dataset.di; r.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(from)); } catch (x) {} });
+      el.addEventListener('dragover', e => { const r = e.target.closest('[data-di]'); if (from < 0 || !r) return; e.preventDefault(); el.querySelectorAll('.r.over').forEach(x => x.classList.remove('over')); r.classList.add('over'); });
+      el.addEventListener('dragend', () => { from = -1; el.querySelectorAll('.r.drag,.r.over').forEach(x => x.classList.remove('drag', 'over')); });
+      el.addEventListener('drop', e => { const r = e.target.closest('[data-di]'); if (from < 0 || !r) return; e.preventDefault(); const to = +r.dataset.di; if (to !== from) { const [x] = L.splice(from, 1); L.splice(to, 0, x); } from = -1; AX.set(el.querySelector('#ro'), rows()); });
       AX.act(el, {
         mv(b) { const i = +b.dataset.i, j = i + +b.dataset.d; [L[i], L[j]] = [L[j], L[i]]; AX.set(el.querySelector('#ro'), rows()); const nb = el.querySelector('[data-act=mv][data-i="' + j + '"][data-d="' + b.dataset.d + '"]'); if (nb && !nb.disabled) nb.focus(); },
         async save(b) {
@@ -888,7 +977,7 @@ function mediaDrawer(sid) {
   const kindName = k => ({ schedule: 'Schedule', syllabus: 'Syllabus', notes: 'Notes' })[k] || 'Notes';
   const L89 = f => (LAY && LAY[f.id]) || {};   // v89: {free, link} of a file
   const fileRow = (f, sec) => { const S = sec ? sections() : null, me = sec ? sec.files : null, i = me ? me.indexOf(f) : -1;
-    return h`<div class="ts-file"><span class="ts-ic ${f.kind === 'schedule' ? 'info' : f.kind === 'notes' ? 'vio' : 'gold'}">${icon(/\.pdf$/i.test(f.name || '') ? 'pdf' : 'image', 18)}</span><div class="grow"><b class="ell" style="display:block">${f.title}</b><div class="xs mut">${kindName(f.kind)}${f.kind === 'schedule' ? ' · free for everyone' : ''}${L89(f).link ? ' · Google Drive link' : ' · ' + Math.round((f.size || 0) / 1024) + ' KB'}</div>${R89 && f.kind !== 'schedule' ? h`<div class="row gap6 mt4" style="align-items:center">${UI.pill(L89(f).free ? 'Free for everyone' : 'Students with the series', L89(f).free ? 'ok' : 'warn')}<button class="btn xs ghost" data-act="fFree" data-id="${f.id}" data-free="${L89(f).free ? 0 : 1}">${L89(f).free ? 'Make buyers only' : 'Make free'}</button></div>` : ''}${OPENS[f.id] ? h`<div class="xs mt4">${UI.pill((OPENS[f.id] > Date.now() ? 'Opens ' : 'Opened ') + fmt.dt(OPENS[f.id]), OPENS[f.id] > Date.now() ? 'warn' : 'ok')}</div>` : ''}
+    return h`<div class="ts-file"><span class="ts-ic ${L89(f).link ? 'drive' : f.kind === 'schedule' ? 'info' : f.kind === 'notes' ? 'vio' : 'gold'}">${icon(L89(f).link ? 'link' : /\.pdf$/i.test(f.name || '') ? 'pdf' : 'image', 18)}</span><div class="grow"><b class="ell" style="display:block">${f.title}</b><div class="ts-rm">${L89(f).link ? h`<span class="ts-tag drive">Google Drive</span>` : h`<span class="ts-tag up">Uploaded · ${(f.size || 0) >= 1048576 ? ((f.size || 0) / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((f.size || 0) / 1024)) + ' KB'}</span>`}<span>${kindName(f.kind)}${f.kind === 'schedule' ? ' · free for everyone' : ''}</span></div>${R89 && f.kind !== 'schedule' ? h`<div class="row gap6 mt4" style="align-items:center">${UI.pill(L89(f).free ? 'Free for everyone' : 'Students with the series', L89(f).free ? 'ok' : 'warn')}<button class="btn xs ghost" data-act="fFree" data-id="${f.id}" data-free="${L89(f).free ? 0 : 1}">${L89(f).free ? 'Make buyers only' : 'Make free'}</button></div>` : ''}${OPENS[f.id] ? h`<div class="xs mt4">${UI.pill((OPENS[f.id] > Date.now() ? 'Opens ' : 'Opened ') + fmt.dt(OPENS[f.id]), OPENS[f.id] > Date.now() ? 'warn' : 'ok')}</div>` : ''}
       ${sec ? h`<div class="row gap6 mt8" style="flex-wrap:nowrap;align-items:center"><button class="btn xs ghost" data-act="mvU" data-id="${f.id}" ${i === 0 ? raw('disabled') : ''} title="Move up" aria-label="Move up">↑</button><button class="btn xs ghost" data-act="mvD" data-id="${f.id}" ${i === me.length - 1 ? raw('disabled') : ''} title="Move down" aria-label="Move down">↓</button>
         <select class="inp xs fmv" data-id="${f.id}" aria-label="Move to folder" style="flex:1;min-width:0;height:30px;padding:0 8px"><option value="" disabled selected>Folder…</option>${join(S.filter(x => x.name !== sec.name), x => h`<option value="${x.name || '#none#'}">${x.name ? '📁 ' + x.name : 'No folder'}</option>`)}<option value="#new#">+ New folder…</option></select>
         <button class="btn xs ghost" data-act="fOpen" data-id="${f.id}" title="Students can open it only from this time" aria-label="Opens at">${icon('clock', 14)}</button><button class="btn xs danger" data-act="fDel" data-id="${f.id}" aria-label="Delete">${icon('trash', 13)}</button></div>` : ''}</div>

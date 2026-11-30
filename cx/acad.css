@@ -50,11 +50,38 @@ html[data-theme="dark"] .ax-acad{
 }
 .bw-nav .btn.pri{white-space:normal;line-height:1.25;min-height:40px;height:auto;padding-top:8px;padding-bottom:8px}
 
-/* ---- series page: folder name never hidden behind the buttons ---- */
-.ts-fh .grow b.ell{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+/* ---- series page: folder cards (name never hidden behind the buttons), resources, reorder ---- */
+.ts-fh{gap:8px;padding:10px 10px 10px 8px}
+.ts-fx{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--tx);text-align:left;padding:2px 4px;border-radius:10px;cursor:pointer}
+.ts-fx:hover{background:var(--hover)}
+.ts-fx .fi{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold);flex:none}
+.ts-chev{color:var(--mut);display:grid;place-items:center;transition:transform var(--fast,.15s)}
+.ts-fold.shut .ts-chev{transform:rotate(-90deg)}
+.ts-fold.shut .ts-fh{border-bottom:0}
+.ts-fn{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
+.ts-fn b{font-size:14.5px;font-weight:700;overflow-wrap:anywhere}
+.ts-fn .xs{flex-basis:100%}
+.ts-fa{display:flex;align-items:center;gap:6px;flex:none}
 .ts-fh .btn .lbx{margin-left:2px}
-@media (max-width:560px){.ts-fh .btn .lbx{display:none}.ts-fh .btn{width:32px;padding:0;justify-content:center}}
-
+.ts-res{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-top:1px solid var(--line)}
+.ts-res .grow{min-width:0}
+.ts-res b{display:block;font-size:13.5px;font-weight:650;overflow-wrap:anywhere}
+.ts-rm{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--mut);margin-top:2px}
+.ts-tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--hover);color:var(--tx-2)}
+.ts-tag.drive{background:color-mix(in srgb,var(--acad-accent,#16a34a) 12%,transparent);color:var(--ok)}
+.ts-tag.up{background:var(--info-soft);color:var(--info)}
+.ts-ic.drive{background:color-mix(in srgb,var(--acad-accent,#16a34a) 12%,transparent);color:var(--ok)}
+.ts-acc{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap;flex:none}
+.ts-acc.ok{color:var(--ok)}
+.ts-ro .r[draggable=true]{cursor:grab}
+.ts-ro .r .grip{color:var(--faint);display:grid;place-items:center}
+.ts-ro .r.drag{opacity:.45}
+.ts-ro .r.over{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri-soft)}
+@media (hover:none){.ts-ro .r .grip{display:none}}
+@media (max-width:560px){
+  .ts-fh .btn .lbx{display:none}.ts-fh .btn{width:32px;padding:0;justify-content:center}
+  .ts-res{flex-wrap:wrap;padding-left:12px}.ts-res .grow{flex:1 1 60%}.ts-acc{order:3;flex-basis:100%;padding-left:48px}
+}
 /* ---- menus: the first line is the item's name, then grouped actions; delete stays red ---- */
 .pop .danger,html[data-ui="v2"] .pop .danger{color:var(--bad)}
 .pop .ph:first-child{color:var(--tx);font-weight:700;font-size:13.5px;padding:8px 10px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}

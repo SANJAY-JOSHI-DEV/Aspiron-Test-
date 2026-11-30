@@ -179,5 +179,15 @@ union all
 select 48, 'supabase_v108_qotd_sources.sql', case when to_regprocedure('cbt_private.cbt_admin_qotd_add__core(text,text,jsonb)') is not null then 'ok'
   when to_regprocedure('public.cbt_admin_qotd_add(text,text,jsonb)') is not null then 'run supabase_v35_admin_team.sql again'
   else 'MISSING — run this file' end
+union all
+-- v107 (folder cards): 'ok' when a test folder can hold Drive entries of one or two PDFs (Test studio → folder → Resource)
+select 49, 'supabase_v107_folder_cards.sql', case when exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'series_files' and column_name = 'grp') then 'ok'
+  else 'MISSING — run this file (after v106), then v35 again' end
+union all
+-- v109: 'ok' when a Drive resource can be edited and previewed from its folder (run v35 again after it)
+select 50, 'supabase_v109_resource_edit.sql', case when to_regprocedure('cbt_private.cbt_admin_files__core(text,text,jsonb)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_files__core(text,text,jsonb)')) like '%''v109''%' then 'ok'
+  when pg_get_functiondef(to_regprocedure('public.cbt_admin_files(text,text,jsonb)')) like '%''v109''%' then 'run supabase_v35_admin_team.sql again'
+  else 'MISSING — run this file (after v107 folder cards), then v35 again' end
 ) x
 order by n;

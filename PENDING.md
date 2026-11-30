@@ -78,6 +78,11 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Check:* row 47 says ok.
 - [ ] **1.26 Question of the Day: write a question, or take one from a test series:** Supabase → SQL Editor: `supabase_v108_qotd_sources.sql` (after v107) → `supabase_v35_admin_team.sql`.
   *Check:* row 48 says ok; Admin → Question of the Day → Add questions asks how (write / from a test / from the Question bank).
+- [ ] **1.27 Drive resources inside test folders (one or two PDFs per card):** Supabase → SQL Editor: `supabase_v107_folder_cards.sql` (after v106) → `supabase_v35_admin_team.sql`.
+  Without it, a folder's **Resource** button says "Run supabase_v107_folder_cards.sql first". Not sure it was ever run on the live database: row 49 tells.
+  *Check:* row 49 says ok.
+- [ ] **1.28 Edit and preview a Drive resource:** Supabase → SQL Editor: `supabase_v109_resource_edit.sql` (after 1.27) → `supabase_v35_admin_team.sql`.
+  *Check:* row 50 says ok; Test studio → a folder → a resource ⋮ → Preview link opens the PDF, Edit name or link saves.
 - [ ] **1.9** Backup password aur 2FA recovery codes kagaz par likh kar offline rakho.
 
 ## Phase 2: Brand aur email (pehchaan)
