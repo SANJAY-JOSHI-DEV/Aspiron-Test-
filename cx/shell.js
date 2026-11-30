@@ -214,7 +214,7 @@ function start() {
     <aside class="ax-side"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
       <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></aside>
     <div class="ax-main">
-      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
+      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all departments">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
         <div class="crumb" id="ax-crumb"></div>
         <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests, coupons…</span><span class="kbd">Ctrl K</span></button>
         <button class="ibtn" id="ax-new" aria-label="Create">${icon('plus')}</button>
@@ -272,21 +272,20 @@ function drawNav() {
   const nav = document.getElementById('ax-nav'); if (!nav) return;
   AX.set(nav, railHtml());
   const sub = document.getElementById('ax-sub'), sh = subHtml(); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
-  // phones: Home · Students · Create (+) · Orders · More (the whole menu)
-  const cur = curItem(), cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
+  // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every department
+  const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
-  const prim = ['home', 'students', 'orders', 'payments'], moreOn = cm && !prim.includes(cm);
-  const restN = ATT.filter(a => a.badge && !['students', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0);
   AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
     <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
-    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}
-    <button id="ax-more" class="${moreOn ? 'on' : ''}" aria-label="More: all departments"><span class="bi">${icon('grid')}${nb(restN)}</span><span class="bt">More</span></button>`);
-  const more = document.getElementById('ax-more'); if (more) more.onclick = () => navSheet(true);
+    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests', badge('tests')) : ''}
+    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
+  // the ☰ button shows how much is waiting in the parts that are not in the bottom bar
+  const restN = ATT.filter(a => a.badge && !['students', 'tests', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0), mb = document.getElementById('ax-menu');
+  if (mb) AX.set(mb, h`${icon('menu')}${restN ? h`<span class="dot">${restN > 99 ? '99+' : restN}</span>` : ''}`);
   const cr = document.getElementById('ax-create'); if (cr) cr.onclick = createSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
-  void cur;
 }
 AX.redrawNav = drawNav;
 
