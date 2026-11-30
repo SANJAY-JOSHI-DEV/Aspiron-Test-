@@ -346,8 +346,9 @@ UI.chart = {
     series = (series || []).filter(s => s && s.data && s.data.length); if (!series.length) return '';
     const fv = v => o.money ? AX.fmt.inr(v) : AX.fmt.num(v);
     const w = 640, hh = o.height || 220, pl = 52, pr = 10, pt = 12, pb = 26, n = series[0].data.length, base = hh - pb;
-    const raw0 = Math.max(0, ...series.flatMap(s => s.data.map(d => d.value || 0))), mag = Math.pow(10, Math.floor(Math.log10(raw0 || 1)));
-    const mx = raw0 ? Math.ceil(raw0 / mag * 2) / 2 * mag : 1;
+    // y axis: 4 equal steps of a round size (1, 2, 5 × 10ⁿ), never below 1, so every label is a distinct whole number
+    const raw0 = Math.max(0, ...series.flatMap(s => s.data.map(d => d.value || 0))), q = Math.max(1, raw0 / 4), mag = Math.pow(10, Math.floor(Math.log10(q))), f = q / mag;
+    const mx = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag * 4;
     const x = i => pl + (n === 1 ? (w - pl - pr) / 2 : i * (w - pl - pr) / (n - 1)), y = v => base - (v || 0) * (base - pt) / mx;
     const cl = v => Math.max(pt, Math.min(base, v));
     const path = d => { const P = d.map((p, i) => [x(i), y(p.value)]); if (P.length < 3) return P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
