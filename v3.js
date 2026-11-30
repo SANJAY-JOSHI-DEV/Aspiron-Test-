@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=152;
+const V3VER=153;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1171,38 +1171,39 @@ function spRes(sid){pdf3Ask();const G=resGroups(sid);
   return `<div class="rs3g">${G.map((g,i)=>`<button class="rs3${g.lk?' lk':''}" style="--i:${i}" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}" aria-label="${esc3(g.t)}, ${nFiles(g.n)}${g.lk?', locked':''}">
    <span class="rs3-ic">${ic(g.lk?'lock':rsIc(g),20)}</span><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small><span class="rs3-go">${ic('right',15)}</span></button>`).join('')}</div>`}
 const fSize=f=>f.size?(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'):'';
-/* v109: a folder page of Resources: one card per entry (date, name, View PDF / Download PDF). An entry has one PDF, or two or more
-   (e.g. Question paper + Answer key): then a tap on View / Download asks which one. Drive links of files come from cbt_file_link only. */
+/* v109: a folder page of Resources: one card per entry (icon, "PDF • date", the full name, how many PDFs, an arrow).
+   A tap opens a sheet with every PDF of the entry (Syllabus, Question paper, Answer key…), each with Open PDF (Google Drive).
+   The Tests tab's PDF button opens the same sheet. Drive links of files come from cbt_file_link only, when the sheet opens. */
 function resEntries(g){const E=[],seen=new Map();
   for(const f of g.f){const gk=f.grp||'';
     if(gk&&seen.has(gk)){seen.get(gk).parts.push({l:f.plabel||'',f});continue}
-    const e={kind:f.kind==='schedule'?'Schedule':f.kind==='syllabus'?'Syllabus':'Notes',at:f.at||0,title:f.title||f.name,lock:!!f.locked,parts:[{l:f.plabel||'',f}]};
+    const e={at:f.at||0,title:f.title||f.name,lock:!!f.locked,parts:[{l:f.plabel||'',f}]};
     E.push(e);if(gk)seen.set(gk,e)}
-  for(const t of g.p){const p=PDF3[t.id],X=Array.isArray(p.extra)?p.extra:[],L=[{l:X.length?p.label:'',u:p.url}].concat(X.map(x=>({l:x.label,u:x.url})));
-    E.push({kind:'Test',at:t.opens_at||t.closes_at||0,title:X.length?t.title:(p.label||t.title),lock:false,parts:L})}
+  for(const t of g.p)E.push(pdfEntry(t));
   return E}
+function pdfEntry(t){const p=PDF3[t.id],X=Array.isArray(p.extra)?p.extra:[];
+  return {at:t.opens_at||t.closes_at||0,title:X.length?t.title:(p.label||t.title),lock:false,parts:[{l:X.length?p.label:'',u:p.url}].concat(X.map(x=>({l:x.label,u:x.url})))}}
+const nPdf=n=>n+' PDF'+(n===1?'':'s');
 function resView(sid,k){if(!resGroups(sid).some(x=>x.k===k))return null;
   return {t:(resGroups(sid).find(x=>x.k===k)||{}).t||'Resources',s:sOf(sid).title,key:'res',html:()=>{const g=resGroups(sid).find(x=>x.k===k);
    if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;
-   return `<div class="stack" style="gap:12px">${resEntries(g).map((e,i)=>{const up=e.parts.length===1&&e.parts[0].f&&!e.parts[0].f.link,at=`data-id="${esc3(sid)}" data-k="${esc3(k)}" data-e="${i}"`;
-     return `<div class="card rs3c" style="--d:${i}"><div class="rs3d">${e.kind}${e.at?' • '+fD(e.at,{day:'numeric',month:'short'}):''}</div><h3>${esc3(e.title)}</h3>`
-      +(e.lock?`<div class="rs3b"><button class="rs3btn" data-a="resLocked">${ic('lock',16)}Buy this series to open</button></div>`
-       :up?(f=>`<div class="rs3b"><button class="rs3btn" data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="0" aria-label="${fileAria(f)} ${esc3(f.title||f.name)}">${fileIc(f)}${dlOk(f)?'Download file':'View file'}</button></div>`)(e.parts[0].f)
-       :`<div class="rs3b"><button class="rs3btn" data-a="rsGo" ${at} data-m="v">${ic('eye',16)}View PDF</button><button class="rs3btn dl" data-a="rsGo" ${at} data-m="d">${ic('dl',16)}Download PDF</button></div>`)+`</div>`}).join('')}</div>`}}}
-function rsOpenUrl(u,dl){const w=window.open(dl?pdfDl3(u):u,'_blank','noopener');
-  if(!w)openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${dl?'Download':'View'} PDF</h2><p class="sub">Opens in Google Drive</p><div class="g2" style="margin-top:14px;grid-template-columns:1fr"><a class="btn" href="${esc3(dl?pdfDl3(u):u)}" target="_blank" rel="noopener noreferrer">${ic(dl?'dl':'eye',16)}${dl?'Download':'View'}</a></div>`)}
-async function rsPartGo(e,k,dl){const p=e.parts[k];if(!p)return;
-  if(p.u)return rsOpenUrl(p.u,dl);
-  const f=p.f;if(!f.link)return fileGet(f.id,e.title,f.kind==='schedule');
-  let r=null;try{r=await rpc('cbt_file_link',{p_file:f.id})}catch(x){}
-  if(!r||!r.ok||!pdfLinkOk(r.url)){toast3(r&&r.error==='not_open'?'This file opens on '+dS(r.opens_at)+'.':r&&r.error==='locked'?'This file is part of a test series you have not joined.':'Could not open this file. Please try again.');return}
-  rsOpenUrl(r.url,dl)}
+   return `<div class="stack" style="gap:10px">${resEntries(g).map((e,i)=>{const f=e.parts[0].f,up=e.parts.length===1&&f&&!f.link,
+       meta=`<span class="rs3d"><em>PDF</em>${e.at?' • '+fD(e.at,{day:'numeric',month:'short'}):''}</span>`;
+     const act=e.lock?`data-a="resLocked"`:up?`data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="0" aria-label="${fileAria(f)} ${esc3(e.title)}"`
+       :`data-a="rsGo" data-id="${esc3(sid)}" data-k="${esc3(k)}" data-e="${i}" aria-label="${esc3(e.title)}, ${nPdf(e.parts.length)}"`;
+     return `<button class="rs3c${e.lock?' lk':''}" style="--d:${i}" ${act}><span class="ti g">${ic(e.lock?'lock':'file',20)}</span><span class="rs3t">${meta}<b>${esc3(e.title)}</b><small>${e.lock?'Buy this series to open':up?(fSize(f)||'File'):nPdf(e.parts.length)}</small></span><span class="rs3-go">${ic('right',16)}</span></button>`}).join('')}</div>`}}}
+const rsIco=l=>/syllab/i.test(l||'')?'list':'file';
+function rsShow(e){
+  const row=(p,k)=>`<div class="rs3l" data-rk="${k}"><span class="ti g">${ic(rsIco(p.l),18)}</span><b>${esc3(p.l||(e.parts.length>1?'PDF '+(k+1):'PDF'))}</b>${p.u?rsOpenA(p.u)
+    :p.f&&!p.f.link?`<button class="btn sm" data-a="fileOpen" data-id="${esc3(p.f.id)}" data-t="${esc3(e.title)}" data-kind="${esc3(p.f.kind||'')}" data-link="0">Open</button>`:`<span class="rs3o mut">Loading…</span>`}</div>`;
+  openSheet(`<h2 id="sheetT">${esc3(e.title)}</h2><p class="sub">PDF${e.at?' • '+fD(e.at,{day:'numeric',month:'short'}):''} · Opens in Google Drive</p><div class="stack" style="gap:10px;margin-top:14px">${e.parts.map(row).join('')}</div>`);
+  e.parts.forEach(async(p,k)=>{if(p.u||!p.f||!p.f.link)return;let r=null;try{r=await rpc('cbt_file_link',{p_file:p.f.id})}catch(x){}
+    const el=sheet.querySelector(`[data-rk="${k}"] .rs3o`);if(!el)return;
+    if(r&&r.ok&&pdfLinkOk(r.url))el.outerHTML=rsOpenA(r.url);
+    else el.textContent=r&&r.error==='not_open'?'Opens '+dS(r.opens_at):r&&r.error==='locked'?'Locked':'Not available'})}
+const rsOpenA=u=>`<a class="btn sm rs3o" href="${esc3(u)}" target="_blank" rel="noopener noreferrer">Open PDF</a>`;
 const rsEntry=el=>{const g=resGroups(el.dataset.id).find(x=>x.k===el.dataset.k);return g?resEntries(g)[+el.dataset.e]:null};
-A.rsGo=el=>{const e=rsEntry(el);if(!e)return;const dl=el.dataset.m==='d';
-  if(e.parts.length<2)return rsPartGo(e,0,dl);
-  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(e.title)}</h2><p class="sub">${dl?'Download':'View'} which PDF?</p>
-   <div class="stack" style="gap:10px;margin-top:14px">${e.parts.map((p,k)=>`<button class="btn ${k?'ghost':''} block" data-a="rsPart" data-id="${esc3(el.dataset.id)}" data-k="${esc3(el.dataset.k)}" data-e="${esc3(el.dataset.e)}" data-p="${k}" data-m="${dl?'d':'v'}">${ic(dl?'dl':'eye',16)}${esc3(p.l||'PDF '+(k+1))}</button>`).join('')}</div>`)};
-A.rsPart=el=>{const e=rsEntry(el);if(!e)return;closeLayer();rsPartGo(e,+el.dataset.p,el.dataset.m==='d')};
+A.rsGo=el=>{const e=rsEntry(el);if(e){hap(6);rsShow(e)}};
 A.resOpen=el=>{const v=resView(el.dataset.id,el.dataset.k);if(v){hap(6);push(v)}};
 A.resLocked=()=>toast3('This file opens after you buy the series.');
 /* Tests: category chips (the series' folders), a status filter, the banner from the admin, then the tests in order */
@@ -1775,10 +1776,7 @@ function notesView(){return {t:'Notes & PDFs',s:'Study material of your test ser
 const pdfLinkOk=u=>typeof u==='string'&&u.length<=500&&/^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/.test(u);
 function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim(),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfLinkOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
 // v88: a Google Drive PDF opens a small sheet: View, or Download straight from Google (nothing is stored on our side)
-A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLinkOk(p.url)){toast3('PDF not available');return}
-  const L=[{url:p.url,label:p.label||''}].concat(p.extra||[]),many=L.length>1;
-  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(many?((t&&t.title)||'PDFs'):(p.label||(t&&t.title)||'PDF'))}</h2><p class="sub">${many?L.length+' PDFs · ':(t&&p.label&&p.label!==t.title?esc3(t.title)+' · ':'')}Opens in Google Drive</p>
-  ${L.map((x,k)=>`${many?`<div style="font-weight:700;margin:16px 0 8px">${esc3(x.label||'PDF '+(k+1))}</div>`:''}<div class="g2" style="margin-top:${many?0:14}px;grid-template-columns:1fr 1fr"><a class="btn ghost" href="${esc3(x.url)}" target="_blank" rel="noopener noreferrer">${ic('eye',16)}View</a><a class="btn" href="${esc3(pdfDl3(x.url))}" target="_blank" rel="noopener noreferrer">${ic('dl',16)}Download</a></div>`).join('')}`)};
+A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLinkOk(p.url)||!t){toast3('PDF not available');return}rsShow(pdfEntry(t))};
 // v68: direct download of a Google Drive / Docs file
 const pdfDl3=u=>{let m=/\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u)||/[?&]id=([A-Za-z0-9_-]{10,})/.exec(u);
   if(m&&/^https:\/\/drive\.google\.com\//.test(u))return 'https://drive.google.com/uc?export=download&id='+m[1];
