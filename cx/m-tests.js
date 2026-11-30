@@ -1094,10 +1094,16 @@ async function pdfLink(t) {
   const names = sortByOrder(resNames(t.series_id, (fg && fg.layout) || {}, g.items || {}), (fg && fg.order) || []).filter(n => n.toLowerCase() !== own.toLowerCase());
   const curF = String(cur.folder || '').trim();
   if (curF && !names.some(n => n.toLowerCase() === curF.toLowerCase())) names.push(curF);
+  const rows0 = [{ label: cur.label || '', url: cur.url || '' }].concat(Array.isArray(cur.extra) ? cur.extra.map(x => ({ label: x.label || '', url: x.url || '' })) : []);
+  const rowHtml = (x, i) => h`<div class="card flat tight pdf-r" data-i="${i}"><div class="row gap8" style="align-items:center"><input class="inp sm grow pl" maxlength="60" placeholder="Name, e.g. Question paper" value="${x.label}" aria-label="Link name"><button type="button" class="btn xs danger" data-act="pdfDel" aria-label="Remove this link">${icon('trash', 13)}</button></div>
+    <input class="inp sm mt8 pu" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view" value="${x.url}" aria-label="Google Drive link"></div>`;
+  function linkRowsHtml() { return join(rows0, rowHtml); }
   UI.modal({
     title: 'Result & answer key PDF', sub: t.title, size: 'narrow',
     body: h`<form id="pdff" class="col gap16">
-      ${AX.f.input({ name: 'url', label: 'Google Drive link', value: cur.url || '', max: 500, placeholder: 'https://drive.google.com/file/d/…/view', hint: 'Share the file as "Anyone with the link → Viewer". Leave empty to remove the link.' })}
+      <div class="fld"><label>Google Drive links</label><div id="pdf-ls" class="col gap8">${linkRowsHtml()}</div>
+        <button type="button" class="btn sm soft mt8" data-act="pdfAdd" id="pdf-add">${icon('plus', 15)} Add another link</button>
+        <div class="xs mut mt4">Give each link a name, for example “Question paper”, “Answer key”, “Solutions”. Share every file as "Anyone with the link → Viewer". Leave all empty to remove.</div></div>
       ${v85 ? h`<div class="fld"><label for="pdf-f">Folder in Resources</label><select class="inp" id="pdf-f"><option value="">Same as the test: ${own}</option>${join(names, n => h`<option value="${n}" ${curF && n.toLowerCase() === curF.toLowerCase() ? raw('selected') : ''}>${n}</option>`)}<option value="__new">+ New folder…</option></select></div>
       <div class="fld hide" id="pdf-nw"><label for="pdf-n">New folder name</label><input class="inp" id="pdf-n" maxlength="60" placeholder="e.g. Answer keys"></div>`
       : h`<div class="xs mut">To choose the folder of this PDF in Resources, run supabase_v85_resource_folders.sql in Supabase.</div>`}
@@ -1106,15 +1112,24 @@ async function pdfLink(t) {
     onOpen(el, close) {
       const sel = el.querySelector('#pdf-f'), nw = el.querySelector('#pdf-nw');
       if (sel) sel.addEventListener('change', () => nw.classList.toggle('hide', sel.value !== '__new'));
-      AX.act(el, { async save(b) {
-        const url = String(el.querySelector('[name=url]').value || '').trim();
-        if (url && (url.length > 500 || !PDF_RE.test(url))) { UI.toast('Only drive.google.com or docs.google.com links.', { tone: 'bad' }); return; }
+      const box = el.querySelector('#pdf-ls'), addB = el.querySelector('#pdf-add');
+      const read = () => [...box.querySelectorAll('.pdf-r')].map(r => ({ label: r.querySelector('.pl').value.trim(), url: r.querySelector('.pu').value.trim() }));
+      const paint = L => { rows0.length = 0; L.forEach(x => rows0.push(x)); AX.set(box, linkRowsHtml()); addB.classList.toggle('hide', rows0.length >= 6); };
+      AX.act(el, {
+        pdfAdd() { const L = read(); if (L.length >= 6) return; L.push({ label: '', url: '' }); paint(L); const u = box.querySelectorAll('.pu'); u[u.length - 1].focus(); },
+        pdfDel(b) { const k = [...box.querySelectorAll('.pdf-r')].indexOf(b.closest('.pdf-r')), L = read(); L.splice(k, 1); paint(L.length ? L : [{ label: '', url: '' }]); },
+        async save(b) {
+        const L = read().filter(x => x.url || x.label);
+        if (L.some(x => !x.url)) { UI.toast('Every name needs a Google Drive link', { tone: 'warn' }); return; }
+        if (L.some(x => x.url.length > 500 || !PDF_RE.test(x.url))) { UI.toast('Only drive.google.com or docs.google.com links.', { tone: 'bad' }); return; }
+        if (L.length > 1 && !g.v108) { UI.toast('Run supabase_v108_test_pdf_links.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn' }); return; }
+        const url = L.length ? L[0].url : '', label = L.length ? L[0].label : '', extra = L.slice(1);
         let folder = sel ? sel.value : '';
         if (folder === '__new') { folder = String(el.querySelector('#pdf-n').value || '').trim(); if (!folder) { UI.toast('Type the folder name', { tone: 'warn' }); return; } }
         await UI.busy(b, async () => {
-          const r = await AX.api.call('cbt_admin_test_pdf', url ? 'set' : 'remove', url ? Object.assign({ id: String(t.id), url, label: cur.label || '' }, v85 ? { folder } : {}) : { id: String(t.id) });
+          const r = await AX.api.call('cbt_admin_test_pdf', url ? 'set' : 'remove', url ? Object.assign({ id: String(t.id), url, label }, v85 ? { folder } : {}, g.v108 ? { extra } : {}) : { id: String(t.id) });
           if (!r || !r.ok) return UI.err(r);
-          close(true); UI.toast(url ? 'PDF link saved' : 'PDF link removed');
+          close(true); UI.toast(url ? (L.length > 1 ? L.length + ' PDF links saved' : 'PDF link saved') : 'PDF link removed');
         });
       } });
     }
