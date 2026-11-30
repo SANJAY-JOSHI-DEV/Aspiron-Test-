@@ -202,6 +202,14 @@ async function rpcRoute(route) {
     ok(await page.evaluate(() => /Admin <i>wrote<\/i>/.test(document.querySelector('#ax-page').innerText) && ![...document.querySelectorAll('#ax-page i')].some(e => e.textContent === 'wrote')), tag + ' QOTD: the written question is shown as text on the day list');
     const ovf6 = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); ok(!ovf6, tag + ' no horizontal scroll (qotd)');
     await q(`delete from cbt_private.qotd where show_on = cbt_private.qotd_day() + 3`);
+    // Flash cards: the "New deck" button in the page header opens the form; the deck is saved
+    await q(`delete from cbt_private.flash_decks where title = 'Header deck'`);
+    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/flash'); await page.waitForSelector('#ax-ph [data-act=add]'); await page.waitForTimeout(500);
+    await page.click('#ax-ph [data-act=add]'); await page.waitForSelector('#fl-new [name=title]', { timeout: 5000 }).catch(() => {});
+    ok(!!(await page.$('#fl-new [name=title]')), tag + ' Flash cards: New deck (page header) opens the form');
+    if (await page.$('#fl-new [name=title]')) { await page.fill('#fl-new [name=title]', 'Header deck'); await page.fill('#fl-new [name=cards]', 'Front A || Back A'); await page.click('#fl-new [data-act=save]'); await page.waitForTimeout(1500); }
+    ok(+((await q(`select count(*)::int n from cbt_private.flash_decks where title = 'Header deck'`))[0].n) === 1, tag + ' Flash cards: the new deck is saved');
+    await q(`delete from cbt_private.flash_decks where title = 'Header deck'`);
     await q(`delete from cbt_private.plan_grants`); await q(`update cbt_private.plan_settings set enforce = false`); await q(`update cbt_private.plan_features set free = 0 where key = 'qb'`);
     await q(`update cbt_private.plans set price = null, mrp = null`); await q(`delete from cbt_private.plan_addons`);
     ok(!errs.length, tag + ' no page errors ' + errs.join(' | '));
