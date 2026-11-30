@@ -1304,7 +1304,7 @@ function lockBox(t,d){return `<div class="card empty"><span class="ti">${ic('loc
 function spAnn(sid){const s=sOf(sid);
   if(!sOk(s))return lockBox('Announcements are for enrolled students','Buy this series to get its announcements: schedule changes, tips and important notices.');
   const a=ANN3[sid];
-  if(a===undefined){ANN3[sid]=null;rpc('cbt_series_posts',{p_series:sid}).then(r=>{ANN3[sid]=r&&r.ok?(r.items||[]):(r&&r.error==='locked'?'locked':'err');if(top()&&top().key==='sp')redraw()}).catch(()=>{ANN3[sid]='err';if(top()&&['sp','ann'].includes(top().key))redraw()})}
+  if(a===undefined){ANN3[sid]=null;rpc('cbt_series_posts',{p_series:sid}).then(r=>{ANN3[sid]=r&&r.ok?(r.items||[]):(r&&r.error==='locked'?'locked':'err');if(top()&&['sp','ann'].includes(top().key))redraw()}).catch(()=>{ANN3[sid]='err';if(top()&&['sp','ann'].includes(top().key))redraw()})}
   if(!a)return '<div class="card sk" style="height:90px"></div><div class="card sk" style="height:90px"></div>';
   if(a==='locked')return lockBox('Announcements are for enrolled students','Buy this series to get its announcements.');
   if(a==='err'){delete ANN3[sid];return `<div class="card empty"><span class="ti">${ic('info',22)}</span><b>Could not load</b><p>Check your internet and open this tab again.</p></div>`}

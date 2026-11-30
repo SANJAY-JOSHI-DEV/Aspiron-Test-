@@ -153,3 +153,59 @@ html[data-ui="v2"] .ax-page .t,html[data-ui="v2"] .ax-page .s,html[data-ui="v2"]
   table.tbl.cardify td:first-child::before{display:none}
   table.tbl.cardify tbody tr:hover{background:var(--solid)}
 }
+
+/* ---------- departments menu (12), collapsible side menu, Soon items ---------- */
+html[data-ui="v2"] .ax-brandrow{display:flex;align-items:center;justify-content:space-between;padding-right:10px}
+html[data-ui="v2"] .ax-brandrow .ax-brand{flex:1;min-width:0}
+html[data-ui="v2"] .ax-collapse{color:var(--faint)}
+html[data-ui="v2"] .ax-sh{width:100%;border:0;background:none;text-align:left;cursor:pointer;height:40px;font-size:13.5px}
+html[data-ui="v2"] .ax-sh .si{width:30px;height:30px;border-radius:9px}
+html[data-ui="v2"] .ax-sh .si .ax-ic{width:16px;height:16px}
+html[data-ui="v2"] .ax-sh>.ax-ic{width:14px;height:14px;color:var(--faint)}
+html[data-ui="v2"] .ax-sh:hover{background:var(--hover)}
+html[data-ui="v2"] .ax-sh:hover .si{transform:none}
+html[data-ui="v2"] .ax-sp{margin:2px 0 6px 21px;padding-left:12px}
+html[data-ui="v2"] .ax-sp a,html[data-ui="v2"] .ax-sp .soon{height:32px;font-size:13px}
+html[data-ui="v2"] .ax-sp a.on::before{left:-13.5px}
+.ax-sp .soon,.md-i.soon{position:relative;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--faint);cursor:default;user-select:none}
+.ax-sp .soon em,.md-i.soon em{font-style:normal;font-size:10px;font-weight:600;letter-spacing:.02em;padding:1px 6px;border-radius:6px;background:var(--solid-3);color:var(--mut);flex:none}
+html[data-ui="v2"] .md-g{display:flex;align-items:center;gap:6px;color:var(--mut);font-weight:650;text-transform:none}
+html[data-ui="v2"] .md-i{min-height:40px;padding:4px 10px 4px 28px}
+html[data-ui="v2"] .md-i.on{background:var(--pri-soft);color:var(--pri);font-weight:650}
+html[data-ui="v2"] .md-i .nb{margin-left:auto}
+.ax-mlogo{display:none}
+/* collapsed side menu on computers: icons only, names as tooltips */
+@media (min-width:1101px){
+  html.side-mini[data-ui="v2"] .ax-app{grid-template-columns:76px minmax(0,1fr)}
+  html.side-mini[data-ui="v2"] .ax-brandrow{flex-direction:column;gap:6px;padding:0}
+  html.side-mini[data-ui="v2"] .ax-brand{justify-content:center;padding:16px 0 4px}
+  html.side-mini[data-ui="v2"] .ax-brand .bn,html.side-mini[data-ui="v2"] .ax-sh .st,html.side-mini[data-ui="v2"] .ax-sh>.ax-ic,html.side-mini[data-ui="v2"] .ax-sh>.nb,html.side-mini[data-ui="v2"] .ax-sp,html.side-mini[data-ui="v2"] .ax-side .ax-me .grow,html.side-mini[data-ui="v2"] .ax-side .ax-me>.ax-ic{display:none}
+  html.side-mini[data-ui="v2"] .ax-rail-nav{padding:6px 10px;align-items:center}
+  html.side-mini[data-ui="v2"] .ax-sh{padding:0;justify-content:center;width:46px}
+  html.side-mini[data-ui="v2"] .ax-side .ax-me{margin:8px auto 14px;padding:4px;border-radius:50%}
+}
+@media (max-width:1100px) and (min-width:760px){html[data-ui="v2"] .ax-collapse{display:none}html[data-ui="v2"] .ax-sh>.ax-ic{display:none}}
+@media (min-width:1101px){html[data-ui="v2"]:not(.side-mini) .ax-sh[data-tip]{pointer-events:auto}}
+
+/* ---------- phones: logo in the header, Create (+) in the middle of the bottom bar ---------- */
+@media (max-width:759px){
+  html[data-ui="v2"] .ax-mlogo{display:grid;place-items:center;flex:none;margin-right:2px}
+  html[data-ui="v2"] .ax-mlogo img{width:30px;height:30px;border-radius:9px;display:block}
+  html[data-ui="v2"] .ax-top #ax-new,html[data-ui="v2"] .ax-top #ax-theme{display:none}
+  html[data-ui="v2"] .ax-top .ax-help{display:none}
+  html[data-ui="v2"] .ax-bottom .ax-create .bi{width:52px;height:40px;border-radius:14px;background:var(--grad-pri);color:var(--pri-ink)}
+  html[data-ui="v2"] .ax-bottom .ax-create .bi .ax-ic{color:var(--pri-ink);width:24px;height:24px}
+  html[data-ui="v2"] .ax-bottom .ax-create{color:var(--tx)}
+}
+html[data-ui="v2"] .ax-top #ax-theme{display:none}
+.qk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.qk{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--solid);color:var(--tx);font-weight:600;font-size:13.5px;text-align:left}
+.qk:hover{background:var(--hover)}
+.qk .si{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);flex:none}
+/* page header: the title never gets squeezed by the actions; they move below on narrow screens */
+html[data-ui="v2"] .ax-page>.ph{flex-wrap:wrap}
+html[data-ui="v2"] .ax-page>.ph .pt{flex:1 1 280px;min-width:0}
+html[data-ui="v2"] .ax-sbtn span:not(.kbd){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html[data-ui="v2"] .kpi .k-f{flex-wrap:wrap;gap:2px 6px}
+html[data-ui="v2"] .kpi .k-f .up,html[data-ui="v2"] .kpi .k-f .down{white-space:nowrap}
+html[data-ui="v2"]{--side:284px}
