@@ -592,3 +592,11 @@ body.privacy::after{content:"";position:fixed;inset:0;z-index:999;background:var
 .pub-pv{margin-top:14px;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px -22px rgba(0,0,0,.55)}.pub-pv img{width:100%;display:block}
 @media(max-width:560px){.pub-fns{grid-template-columns:repeat(2,minmax(0,1fr))}.pub-tx{grid-template-columns:1fr}.pub-num span{display:none}}
 @media(prefers-reduced-motion:reduce){.pub-th.open .pub-thb{animation:none}.pub-chev{transition:none}}
+
+/* Time & publish: live test or straight to the test list */
+.bs-mode{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bs-mo{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface,transparent);color:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.bs-mo b{font-size:15px}.bs-mo span{font-size:12.5px;color:var(--tx2,var(--mut));line-height:1.4}
+.bs-mo.on{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,transparent)}
+.bs-mo.on svg{color:var(--pri)}
+@media (max-width:520px){.bs-mode{grid-template-columns:1fr}}
