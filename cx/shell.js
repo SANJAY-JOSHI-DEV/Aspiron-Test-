@@ -206,7 +206,7 @@ function start() {
   $('ax-bell').onclick = e => attention(e.currentTarget);
   $('ax-theme').onclick = () => { AX.theme.toggle(); AX.set($('ax-theme'), icon(AX.theme.get() === 'dark' ? 'sun' : 'moon')); };
   document.querySelector('.ax-side').addEventListener('click', e => { if (e.target.closest('#ax-me')) profile(); });
-  window.onhashchange = route;
+  window.onhashchange = () => route();
   // the installed app opens with ?app=control (its app id); keep the address short
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   if (!location.hash || location.hash === '#' || location.hash === '#/') history.replaceState(null, '', '#/home');
@@ -321,7 +321,8 @@ function crumb(m, sub, tab) {
   return h`${back}${grp}<a href="#/${m.id}" class="cb-mod">${m.title}</a>${sep}${sub && tab ? h`<a href="${tab.href}" class="cb-tab">${tab.title}</a>${sep}` : ''}<b class="ell">${last}</b>`;
 }
 function goBack() { if (NAV.length > 1) history.back(); else AX.go(CUR.mod !== 'home' && CUR.parts.length ? CUR.mod : 'home'); }
-function route() {
+function route(opt) {
+  const keep = !!(opt && opt.keep), y0 = keep ? scrollY : 0;   // keep = refresh the open page in place (after a change elsewhere)
   const p = AX.parseHash();
   let m = AX.mods[p.mod];
   if (!m) { history.replaceState(null, '', '#/home'); m = AX.mods.home; p.mod = 'home'; p.parts = []; }
@@ -332,9 +333,11 @@ function route() {
   const hs = location.hash; if (NAV[NAV.length - 2] === hs) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
   AX.set('#ax-crumb', crumb(m));
   const page = document.getElementById('ax-page');
-  page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
+  if (!keep || !document.getElementById('ax-body')) {
+    page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
+    window.scrollTo(0, 0); page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter');
+  }
   const body = document.getElementById('ax-body');
-  window.scrollTo(0, 0); page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter');
   const ctx = {
     el: body, mod: m, parts: p.parts, q: p.q,
     alive: () => n === ROUTE_N,
@@ -348,12 +351,13 @@ function route() {
       if (o.crumb || tab) AX.set('#ax-crumb', crumb(m, o.crumb, tab));
       document.title = (o.title || m.title) + ' · Aspiron Control';
     },
-    reload: () => route()
+    reload: () => route(),
+    refresh: () => route({ keep: true })
   };
   if (!AX.allowed(m)) { ctx.head({ title: m.title }); AX.set(body, UI.noAccess(m.title)); return; }
   ctx.head({ title: m.title, sub: m.sub });
-  AX.set(body, UI.skeleton(5));
-  Promise.resolve().then(() => m.render(ctx)).catch(err => {
+  if (!keep) AX.set(body, UI.skeleton(5));
+  Promise.resolve().then(() => m.render(ctx)).then(() => { if (keep && n === ROUTE_N) scrollTo(0, y0); }).catch(err => {
     console.error(err);
     if (n === ROUTE_N) AX.set(body, h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: 'This page hit a problem', text: String(err && err.message || err), action: h`<button class="btn sm" data-reload>${icon('refresh', 15)} Reload</button>` })}</div>`);
   });
@@ -397,6 +401,8 @@ async function refreshAttention() {
 AX.refreshAttention = refreshAttention;
 AX.getAttention = () => ATT.slice();
 AX.on('data:changed', AX.u.debounce(refreshAttention, 800));
+const LIVE = ['home'];   // pages without their own listener: redrawn in place after a change made anywhere
+AX.on('data:changed', AX.u.debounce(() => { if (CUR && LIVE.includes(CUR.mod) && !CUR.parts.length && !UI.top() && !document.hidden) route({ keep: true }); }, 900));
 function attention(anchor) {
   const tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   UI.modal({

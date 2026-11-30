@@ -232,6 +232,10 @@ AX.data = {
   payments(force) { return AX.cache.get('payments', () => AX.api.call('cbt_admin_payments', 'get'), 30000, force); },
   store(force) { return AX.cache.get('store', () => AX.api.call('cbt_admin_store', 'get'), 30000, force); }
 };
+// one store for the money and people data: any change anywhere (payment approved, access unlocked, payment added, student edited)
+// makes the next read of all three fresh, so dashboard, students, payments, store and reports never show old numbers
+AX.on('data:changed', () => ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)));
+AX.on('orders:changed', x => { if (!(x && x.soft)) ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)); });
 // module-specific CSS, injected once: AX.css('orders', '.ocard{…}')
 AX.css = (id, text) => { if (document.getElementById('css-' + id)) return; const s = document.createElement('style'); s.id = 'css-' + id; s.textContent = text; document.head.appendChild(s); };
 
@@ -485,9 +489,43 @@ const I = AX.ICONS = {
 AX.icon = (name, size, cls) => AX.raw('<svg class="ax-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24"' + (size ? ' style="width:' + size + 'px;height:' + size + 'px"' : '') + ' aria-hidden="true">' + (I[name] || I.info) + '</svg>');
 
 /* ---------- theme ---------- */
+// colour palettes: the same five as the student app, each with a light and a dark version (saved on this device)
+// keys: canvas, solid, solid-2, solid-3, line, line-2, tx, tx-2, mut, faint, pri, pri-2, pri-soft, btn (button colour), ink (text on the button)
+const PK = ['canvas', 'solid', 'solid-2', 'solid-3', 'line', 'line-2', 'tx', 'tx-2', 'mut', 'faint', 'pri', 'pri-2', 'pri-soft', 'btn', 'ink'];
+const PAL = {
+  lavender: ['Lavender Mist', '#5a4a9a',
+    '#f5f4f8 #ffffff #efedf5 #e9e7f0 #e0dde9 #cfcadc #1c1a26 #3a3650 #5c5870 #8e8aa2 #5a4a9a #4a3c85 #ebe7f6 #5a4a9a #ffffff',
+    '#15131c #1d1a26 #252130 #2e2a3b #332e42 #433d55 #ece9f5 #cfcadf #a39fb8 #75708a #a99bea #8f80c8 rgba(169,155,234,.15) #a99bea #161226'],
+  silver: ['Silver Mist', '#4f5866',
+    '#f3f4f6 #fcfcfd #eceef1 #e7e9ed #dfe2e6 #cdd1d7 #1f2228 #3b4048 #5d636d #8c929b #4f5866 #343941 #e9ecf0 #343941 #ffffff',
+    '#19191b #222326 #2c2d31 #333438 #37383c #46474c #f0f0f2 #d4d5d9 #b0b2b8 #7c7e84 #c9cdd4 #9ba1aa rgba(201,205,212,.12) #c9cdd4 #151618'],
+  bluegray: ['Blue Gray', '#3b5779',
+    '#f2f4f7 #ffffff #ebeff4 #e6eaf0 #dce2ea #c8d0db #1a2230 #33405a #556072 #8792a3 #3b5779 #24324a #e5ecf5 #3b5779 #ffffff',
+    '#151a21 #1c222b #252d38 #2b3646 #2f3844 #3e4957 #e6ebf1 #c9d2dd #9ca8b7 #6c7888 #93afd2 #6789b3 rgba(147,175,210,.14) #93afd2 #0f141b'],
+  emerald: ['Pearl & Emerald', '#1f6b4c',
+    '#f5f6f3 #ffffff #eef1ec #e9ece6 #dfe4dc #cad2c6 #17201b #33413a #56635b #87938b #1f6b4c #17352a #e3f1ea #1f6b4c #ffffff',
+    '#121816 #19211e #212b27 #283430 #2b3833 #3a4a44 #e6eee9 #c8d6ce #9cada4 #6c7d74 #6cc09c #3f9373 rgba(108,192,156,.14) #6cc09c #04140d'],
+  mono: ['Pure Black & White', '#000000',
+    '#f4f4f4 #ffffff #f2f2f2 #ebebeb #e6e6e6 #d0d0d0 #000000 #262626 #4f4f4f #767676 #000000 #3a3a3a #f0f0f0 #000000 #ffffff',
+    '#121212 #1a1a1a #242424 #2a2a2a #2e2e2e #3d3d3d #f5f5f5 #d6d6d6 #a8a8a8 #767676 #f5f5f5 #bdbdbd #262626 #f5f5f5 #111111']
+};
+AX.PALETTES = Object.entries(PAL).map(([id, p]) => ({ id, name: p[0], color: p[1] }));
 AX.theme = {
   get() { return document.documentElement.dataset.theme || 'dark'; },
-  set(t) { document.documentElement.dataset.theme = t; AX.ls.set('cx_theme', t); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0f1012' : '#f5f5f3'; AX.emit('theme', t); },
+  pal() { const p = AX.ls.get('cx_pal', 'lavender'); return PAL[p] ? p : 'lavender'; },
+  apply() {
+    const el = document.documentElement, dark = AX.theme.get() === 'dark', P = PAL[AX.theme.pal()], v = P[dark ? 3 : 2].split(' '), s = el.style;
+    el.dataset.pal = AX.theme.pal();
+    PK.forEach((k, i) => { if (k !== 'btn' && k !== 'ink') s.setProperty('--' + k, v[i]); });
+    const btn = v[13], ink = v[14];
+    ['--grad-pri', '--goldg', '--grad-gold'].forEach(k => s.setProperty(k, btn));
+    s.setProperty('--pri-ink', ink); s.setProperty('--acc1', v[10]); s.setProperty('--acc2', v[10]); s.setProperty('--canvas-2', v[0]);
+    s.setProperty('--hero', v[1]); s.setProperty('--glass', v[1]); s.setProperty('--glass-2', v[1]); s.setProperty('--glass-brd', v[4]);
+    s.setProperty('--pri-line', 'color-mix(in srgb,' + v[10] + ' 40%,transparent)');
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = v[0];
+  },
+  set(t) { document.documentElement.dataset.theme = t; AX.ls.set('cx_theme', t); AX.theme.apply(); AX.emit('theme', t); },
+  setPal(p) { if (!PAL[p]) return; AX.ls.set('cx_pal', p); AX.theme.apply(); AX.emit('theme', AX.theme.get()); },
   toggle() { AX.theme.set(AX.theme.get() === 'dark' ? 'light' : 'dark'); }
 };
 })();
