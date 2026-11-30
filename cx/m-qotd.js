@@ -142,8 +142,8 @@ function addModal(day, today) {
 function writeModal(day, today) {
   UI.modal({ title: 'Write a question', sub: 'It is saved in the Question bank too, so students can practise it later.', size: 'lg',
     body: h`<form id="qw" class="col gap16">${dayField('qw-d', day, today)}
-      <div class="row gap12 wrap"><div class="fld"><label for="qw-s">Subject</label><select class="inp" id="qw-s" name="subject"><option value="">Choose…</option>${subOpts('')}</select></div>
-        <div class="fld grow"><label for="qw-c">Chapter (optional)</label><select class="inp" id="qw-c" name="chapter" disabled><option value="">Choose a subject first</option></select></div></div>
+      <div class="form-grid"><div class="fld"><label for="qw-s">Subject</label><select class="inp" id="qw-s" name="subject"><option value="">Choose…</option>${subOpts('')}</select></div>
+        <div class="fld"><label for="qw-c">Chapter (optional)</label><select class="inp" id="qw-c" name="chapter" disabled><option value="">Choose a subject first</option></select></div></div>
       ${AX.f.textarea({ name: 'q', label: 'Question', rows: 3, max: 2000 })}
       <div class="fld"><label>Options · tick the right one</label><div class="col gap8">${join([0, 1, 2, 3], i => h`<div class="row gap8 qw-o"><input type="radio" name="answer" value="${i}" id="qw-a${i}" aria-label="${'ABCD'[i]} is right"><label class="qw-k" for="qw-a${i}">${'ABCD'[i]}</label><input class="inp grow" name="o${i}" maxlength="300" autocomplete="off" aria-label="Option ${'ABCD'[i]}"></div>`)}</div></div>
       ${AX.f.textarea({ name: 'explanation', label: 'Explanation (shown after the student answers)', rows: 3, max: 3000 })}</form>`,

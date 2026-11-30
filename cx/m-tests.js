@@ -290,7 +290,7 @@ function vSeries(ctx) {
       ${m ? h`<button class="btn sm" data-act="newFolder" data-sid="${s.id}">${icon('folder', 15)} New folder</button>${F.length > 1 ? h`<button class="btn sm ghost" data-act="reorderF" data-sid="${s.id}">${icon('sort', 15)} Reorder folders</button>` : ''}` : ''}</div>
     ${!T.length && !F.length ? h`<div class="card">${UI.empty({ icon: 'fileText', title: 'Nothing here yet', text: 'Add a folder (for example “Phase 1” or “Day 1”) or create the first test.', action: m ? h`<div class="row wrap" style="justify-content:center"><button class="btn pri" data-act="newTestIn" data-sid="${s.id}">${icon('plus', 16)} New test</button><button class="btn" data-act="newFolder" data-sid="${s.id}">${icon('folder', 16)} New folder</button></div>` : '' })}</div>` : ''}
     ${join(F, f => { const all = testsOf(s.id, f.id), ft = fT(all); if (q && !ft.length) return ''; return h`<section class="card pad0 ts-fold ${all.length ? '' : 'empty'}"><div class="ts-fh"><span class="fi">${icon('folder', 17)}</span><div class="grow"><div class="row gap6 wrap"><b class="ell">${f.title}</b>${f.active === false ? UI.pill('Hidden', 'warn') : ''}</div><div class="xs mut">${all.length ? fmt.plural(all.length, 'test') : 'No tests yet'}</div></div>
-        ${m ? h`<button class="btn xs soft" data-act="newTestIn" data-sid="${s.id}" data-fid="${f.id}">${icon('plus', 13)} Test</button><button class="btn xs soft" data-act="fLink" data-id="${f.id}">${icon('link', 13)} Link</button>` : ''}<button class="ibtn sm" data-act="fMenu" data-id="${f.id}" aria-label="More for folder ${f.title}">${icon('moreV', 16)}</button></div>
+        ${m ? h`<button class="btn xs soft" data-act="newTestIn" data-sid="${s.id}" data-fid="${f.id}" aria-label="New test in ${f.title}">${icon('plus', 13)}<span class="lbx">Test</span></button><button class="btn xs soft" data-act="fLink" data-id="${f.id}" aria-label="Add a Drive link to ${f.title}">${icon('link', 13)}<span class="lbx">Link</span></button>` : ''}<button class="ibtn sm" data-act="fMenu" data-id="${f.id}" aria-label="More for folder ${f.title}">${icon('moreV', 16)}</button></div>
       ${linkRows(s.id, f, m)}
       ${ft.length ? h`<div class="list">${join(ft, t => testRow(t))}</div>` : ''}</section>`; })}
     ${root.length && fT(root).length ? h`<section class="card pad0 ts-fold"><div class="ts-fh"><span class="fi" style="background:var(--pri-soft);color:var(--pri)">${icon('fileText', 17)}</span><div class="grow"><b>${F.length ? 'Not in a folder' : 'Tests'}</b><div class="xs mut">${fmt.plural(root.length, 'test')}</div></div>${m && root.length > 1 ? h`<button class="btn xs ghost" data-act="reorderT" data-sid="${s.id}" data-fid="">${icon('sort', 13)} Reorder</button>` : ''}</div>
@@ -513,17 +513,17 @@ function tMenu(el, t) {
     m && isLiveT(t) && { label: 'Remove live · put in the test list', icon: 'list', fn: () => removeLive(t) },
     m && !isLiveT(t) && { label: 'Make it a live test…', icon: 'live', fn: () => AX.openTest(t.id, { step: 'publish' }) },
     m && !isLiveT(t) && { label: t.opens_at ? 'Change the date shown…' : 'Show a date on the card…', icon: 'calendar', fn: () => showDate(t) },
-    { head: 'See & share' },
+    { head: 'Analytics & sharing' },
     AX.can('results') && { label: 'Analytics', icon: 'chart', fn: () => openAna(t.id) },
     { label: 'Share link', icon: 'link', fn: () => AX.shareTest(t.id) },
     AX.isOwner() && { label: 'PDF notes link', icon: 'fileText', fn: () => pdfLink(t) },
     m && { head: 'Organise' },
     m && { label: p ? 'Turn practice mode off' : 'Turn practice mode on', icon: 'zap', fn: () => setPractice(t, !p) },
     m && { label: t.active === false ? 'Show to students' : 'Hide from students', icon: t.active === false ? 'eye' : 'eyeOff', fn: async () => { const r = await metaSave(t, { active: t.active === false }); if (!r.ok) return UI.err(r); changed(t.active === false ? 'Visible to students' : 'Hidden from students'); } },
-    m && { label: 'Move to…', icon: 'folder', fn: () => moveModal(t) },
+    m && { label: 'Move to folder…', icon: 'folder', fn: () => moveModal(t) },
     m && testsOf(t.series_id, t.folder_id || null).length > 1 && { label: 'Reorder tests here', icon: 'sort', fn: () => reorderTests(t.series_id, t.folder_id || null) },
     m && { label: 'Duplicate…', icon: 'copy', fn: () => dupModal(t) },
-    m && { sep: true },
+    m && { head: 'Danger zone' },
     m && { label: 'Delete test', icon: 'trash', tone: 'danger', fn: () => delTest(t) }
   ]);
 }

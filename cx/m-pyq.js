@@ -64,9 +64,9 @@ async function overview(ctx) {
       <p class="xs faint mt8">Tip: if the PDF has the answer key at the end, it is read too. Diagrams are not stored — such questions are marked "has a diagram" for students.</p>
       <div id="pq-prev"></div></div>` : ''}
     <div class="section-t">Papers in the bank · ${P.papers.length}</div>
-    <div class="card pad0 list">${P.papers.length ? join(P.papers, p => h`<div class="li"><span class="av sm" style="--c:${AX.u.hue(p.paper)}">${String(p.year).slice(2)}</span><div class="grow"><div class="t">${p.paper}</div><div class="s">${p.year} · ${fmt.plural(p.n, 'question')} · ${(p.subjects || []).map(s => SUBJ_SHORT[s] || s).join(', ')}${p.verified != null ? h` · ${p.verified === p.n ? '✓ all verified' : p.verified + ' verified'}` : ''}</div></div>
-        ${can() && p.verified != null && p.verified < p.n ? h`<button class="btn sm" data-act="verp" data-p="${p.paper}">${icon('check', 14)} Verify all</button>` : ''}
-        <a class="btn sm" href="#/pyq/paper/${encodeURIComponent(p.paper)}">${icon('tag', 14)} Check tags</a>${can() ? h`<button class="ibtn sm" data-act="delp" data-p="${p.paper}" aria-label="Delete paper">${icon('trash', 15)}</button>` : ''}</div>`)
+    <div class="card pad0 list">${P.papers.length ? join(P.papers, p => h`<div class="li pq-paper"><span class="av sm" style="--c:${AX.u.hue(p.paper)}">${String(p.year).slice(2)}</span><div class="grow"><div class="t">${p.paper}</div><div class="s">${p.year} · ${fmt.plural(p.n, 'question')} · ${(p.subjects || []).map(s => SUBJ_SHORT[s] || s).join(', ')}${p.verified != null ? h` · ${p.verified === p.n ? '✓ all verified' : p.verified + ' verified'}` : ''}</div></div>
+        <div class="pq-acts">${can() && p.verified != null && p.verified < p.n ? h`<button class="btn sm" data-act="verp" data-p="${p.paper}">${icon('check', 14)} Verify all</button>` : ''}
+        <a class="btn sm" href="#/pyq/paper/${encodeURIComponent(p.paper)}">${icon('tag', 14)} Check tags</a>${can() ? h`<button class="ibtn sm" data-act="delp" data-p="${p.paper}" aria-label="Delete paper">${icon('trash', 15)}</button>` : ''}</div></div>`)
       : UI.empty({ icon: 'book', title: 'No papers yet', text: 'Add a ready-made paper or one of your tests above.' })}</div>`);
   AX.act(ctx.el, {
     retry: () => ctx.reload(),
@@ -117,6 +117,8 @@ function toRows(Q, pp) {
 }
 AX.css('pyq-ways', `.pq-ways{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:6px}
 .pq-way{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--solid-2);color:var(--tx);text-align:left;cursor:pointer}
+.pq-paper{flex-wrap:wrap;row-gap:8px}.pq-paper>.grow{flex:1 1 200px;min-width:0}.pq-paper .t,.pq-paper .s{overflow-wrap:anywhere}.pq-acts{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+@media (max-width:560px){.pq-acts{width:100%;margin-left:42px}}
 .pq-way:hover{border-color:var(--pri-line);background:var(--pri-soft)}.pq-way .ax-ic{color:var(--pri)}.pq-way b{font-size:13.5px}.pq-way small{font-size:11.5px;color:var(--mut)}`);
 async function importFile(f, btn, quiet) {
   if (!/^[a-z0-9-]+\.json$/.test(f)) return false;
