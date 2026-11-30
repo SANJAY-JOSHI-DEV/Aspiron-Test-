@@ -2688,6 +2688,33 @@ select pg_temp.chk('49d the test question is linked to its test in the bank; the
   and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_qotd_add' and act = 'write' and who = 'Owner'));
 delete from cbt_private.qotd where show_on = cbt_private.qotd_day() + 2;
 
+
+-- ===== 60. v107 folder cards + v109: a Drive resource in a test folder — edit it, open its link (admin only) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow109 \gset
+select public.cbt_admin_login('viewer1','Tr7k-9mQz-pLx2','V')->>'token' as vt109 \gset
+set role anon;
+select public.cbt_admin_files(:'ow109','link',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111','title','AITS 01 paper','kind','notes','url','https://drive.google.com/file/d/abc123/view','free',false,'grp','g109','plabel','Question paper'))->>'id' as r109 \gset
+select pg_temp.chk('62a get says v107 + v109; the owner edits the name, link and button text; the link is checked',
+  public.cbt_admin_files(:'ow109','get',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111'))->>'v109' = 'true'
+  and public.cbt_admin_files(:'ow109','get',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111'))->'layout'->:'r109'->>'grp' = 'g109'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','title','AITS 01 · paper','url','https://docs.google.com/document/d/xyz/edit','plabel','Paper <b>'))->>'ok' = 'true'
+  and public.cbt_admin_files(:'ow109','url',jsonb_build_object('id',:'r109'))->>'url' = 'https://docs.google.com/document/d/xyz/edit'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','url','https://evil.example.com/x'))->>'error' = 'url'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','url','javascript:alert(1)'))->>'error' = 'url'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','title','   '))->>'error' = 'title'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id','00000000-0000-0000-0000-000000000000','title','x'))->>'error' = 'not_found');
+select pg_temp.chk('62b a view-only member cannot read the link or edit; a wrong password gets nothing; students never get the link',
+  public.cbt_admin_files(:'vt109','url',jsonb_build_object('id',:'r109'))->>'ok' = 'false'
+  and public.cbt_admin_files(:'vt109','edit',jsonb_build_object('id',:'r109','title','hack'))->>'ok' = 'false'
+  and public.cbt_admin_files('wrong','url',jsonb_build_object('id',:'r109'))->>'ok' = 'false'
+  and not (public.cbt_catalog('9876500001','x','d')::text like '%docs.google.com/document/d/xyz%'));
+reset role;
+select pg_temp.chk('62c the edit is saved (button text cleaned) and is in the activity log',
+  exists (select 1 from cbt_private.series_files where id = :'r109'::uuid and title = 'AITS 01 · paper' and plabel = 'Paper b' and url like 'https://docs.google.com/%')
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_files' and act = 'edit' and who = 'Owner'));
+delete from cbt_private.series_files where id = :'r109'::uuid;
+
 -- ===== report =====
 \t off
 \a
