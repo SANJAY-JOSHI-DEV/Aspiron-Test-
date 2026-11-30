@@ -86,3 +86,23 @@ html[data-theme="dark"] .ax-acad{
 .pop .danger,html[data-ui="v2"] .pop .danger{color:var(--bad)}
 .pop .ph:first-child{color:var(--tx);font-weight:700;font-size:13.5px;padding:8px 10px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .pop .ph:not(:first-child){padding:10px 10px 2px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+
+/* ---- phones: less scrolling on Academic pages ---- */
+@media (max-width:560px){
+  /* Library numbers: three small tiles per row instead of six big cards */
+  html[data-ui] .ts-k.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  html[data-ui] .ts-k .kpi{padding:10px;min-height:0}
+  html[data-ui] .ts-k .kpi .k-l{font-size:11.5px;gap:5px;line-height:1.25}
+  .ts-k .kpi .k-l .ax-ic{display:none}
+  html[data-ui] .ts-k .kpi .k-v{font-size:20px;margin:4px 0 0}
+  .ts-k .kpi .k-f{display:none}
+  /* All tests filters: one row that slides sideways */
+  .ax-acad .ax-page .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .ax-acad .ax-page .chips::-webkit-scrollbar{display:none}
+  .ax-acad .ax-page .chips .chip{flex:none}
+  /* Question bank filters and bulk actions: two per row */
+  .qk-filt .grid.g3{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .qk-bulk .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .qk-bulk .row>.grow{display:none}
+  .qk-bulk .row select{width:100%!important}
+}
