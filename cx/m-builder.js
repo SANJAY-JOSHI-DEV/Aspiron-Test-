@@ -105,7 +105,7 @@ AX.css('builder', `
 .bw-nav .sp{flex:1}
 .bw-fs{border:0;margin:0;padding:0;min-width:0}
 .bw-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.bw-chips button{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line-2);background:var(--solid-2);font-size:12.5px;font-weight:650;color:var(--tx-2)}
+.bw-chips button{min-height:28px;padding:4px 11px;line-height:1.35;text-align:left;border-radius:14px;border:1px solid var(--line-2);background:var(--solid-2);font-size:12.5px;font-weight:650;color:var(--tx-2)}
 .bw-chips button:hover,.bw-chips button.on{border-color:var(--pri-line);color:var(--pri);background:var(--pri-soft)}
 .bw-sw{display:flex;flex-direction:column;gap:14px}
 .bq-tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -170,7 +170,7 @@ AX.css('builder', `
 .bw-prev{font-size:13px;color:var(--tx-2);padding:10px 12px;border-radius:10px;background:var(--solid-2);border:1px solid var(--line);margin-bottom:10px;overflow-wrap:anywhere}
 @media (max-width:760px){.bw-two{grid-template-columns:1fr}}
 @media (max-width:900px){.ws-rail .step small{display:none}.ws-top .hide-ph{display:none}.ws-main{padding-bottom:140px}}
-@media (max-width:560px){.bq-hph{display:none}.bw-h h2{font-size:22px}.bw-nav .btn{flex:1}.qcard{padding:12px;gap:10px}.qcard .qn{width:30px;height:30px}}
+@media (max-width:560px){.bq-hph{display:none}.bw-h h2{font-size:22px}.bw-nav .sp{display:none}.bw-nav .btn.ghost{flex:none}.bw-nav .btn.pri{flex:1;min-width:0}.qcard{padding:12px;gap:10px}.qcard .qn{width:30px;height:30px}}
 `);
 
 /* ---------- open / close ---------- */
@@ -240,12 +240,13 @@ AX.dropTestDraft = key => AX.ls.del(DK + key);
 
 function mountShell() {
   WS = document.createElement('div');
-  WS.className = 'ws'; WS.setAttribute('role', 'dialog'); WS.setAttribute('aria-modal', 'true'); WS.setAttribute('aria-label', 'Test builder');
+  WS.className = 'ws ax-acad'; WS.setAttribute('role', 'dialog'); WS.setAttribute('aria-modal', 'true'); WS.setAttribute('aria-label', 'Test builder');
   WS.innerHTML = AX.html(h`<div class="ws-top glass"><button class="ibtn" data-act="close" aria-label="Close builder">${icon('x')}</button>
       <div class="grow"><div class="bw-tt ell" id="bw-t">Loading…</div><div class="xs mut ell" id="bw-s"></div></div>
       <span class="xs mut hide-ph" id="bw-saved"></span><span id="bw-ta"></span></div>
     <div class="ws-body"><nav class="ws-rail glass" id="bw-rail" aria-label="Steps"></nav><main class="ws-main" id="bw-main"><div class="ws-inner" id="bw-in">${UI.skeleton(6)}</div></main></div>`);
   document.body.appendChild(WS);
+  document.body.classList.add('ax-acad');   // its dialogs get the Academic look too
   document.body.style.overflow = 'hidden';
   AX.act(WS, ACTS);
   WS.addEventListener('input', onField); WS.addEventListener('change', onField);
@@ -255,6 +256,7 @@ function mountShell() {
 function unmount() {
   clearInterval(savedTick);
   if (WS) { WS.remove(); WS = null; }
+  document.body.classList.toggle('ax-acad', /^#\/(tests|seriespage|qbank|pyq|flash|qotd)\b/.test(location.hash));
   B = null;
   if (!UI.top()) document.body.style.overflow = '';
 }
@@ -331,10 +333,17 @@ function chrome() {
     4: nsol || hsol ? 'English ' + nsol + (hsol ? ' · हिंदी ' + hsol : '') : 'Optional',
     5: st.n ? (st.nb ? st.nb + ' to fix' : 'All look complete') : 'No questions yet',
     6: B.published && !B.dirty ? 'Published' : schedLine(m) };
-  AX.set(WS.querySelector('#bw-rail'), h`${join(STEPS, (x, i) => h`<button class="step ${B.step === i + 1 ? 'on' : ''} ${done[i + 1] && B.step !== i + 1 ? 'done' : ''} ${warn[i + 1] && B.step !== i + 1 && (i !== 0 || B.id) ? 'bad' : ''}" data-act="step" data-s="${i + 1}" ${B.step === i + 1 ? raw('aria-current="step"') : ''}>
+  B.sDone = done; B.sWarn = warn;
+  const nDone = STEPS.filter((x, i) => done[i + 1]).length, cur = STEPS[B.step - 1];
+  // phones and small tablets: one compact step bar (step n of 6, title, progress, back / all steps / next) instead of the sideways strip
+  const mStep = h`<div class="bw-ms"><div class="bw-ms-r"><button class="ibtn sm" data-act="step" data-s="${B.step - 1}" ${B.step === 1 ? raw('disabled') : ''} aria-label="Previous step">${icon('arrowL', 16)}</button>
+      <button class="bw-ms-c" data-act="stepMenu" aria-label="All steps"><span class="xs mut">Step ${B.step} of ${NSTEP}</span><b>${cur.t}</b><span class="bw-ms-dd">${icon('chevD', 15)}</span></button>
+      <button class="ibtn sm" data-act="step" data-s="${B.step + 1}" ${B.step === NSTEP ? raw('disabled') : ''} aria-label="Next step">${icon('arrowR', 16)}</button></div>
+    <div class="bw-ms-bar" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="${NSTEP}" aria-valuenow="${nDone}"><i style="width:${Math.round(nDone / NSTEP * 100)}%"></i></div></div>`;
+  AX.set(WS.querySelector('#bw-rail'), h`${mStep}${join(STEPS, (x, i) => h`<button class="step ${B.step === i + 1 ? 'on' : ''} ${done[i + 1] && B.step !== i + 1 ? 'done' : ''} ${warn[i + 1] && B.step !== i + 1 && (i !== 0 || B.id) ? 'bad' : ''}" data-act="step" data-s="${i + 1}" ${B.step === i + 1 ? raw('aria-current="step"') : ''}>
       <span class="n">${done[i + 1] && B.step !== i + 1 ? icon('check', 14) : i + 1}</span><span class="st"><span>${x.t}</span><small>${sub[i + 1]}</small></span></button>`)}
     <div class="bw-rf rail-x"><dl class="kv"><dt>Questions</dt><dd class="num">${st.n}</dd><dt>To fix</dt><dd class="num" style="color:${st.nb ? 'var(--warn)' : 'var(--ok)'}">${st.nb || 'None'}</dd><dt>Max marks</dt><dd class="num">${fmt.num(st.max)}</dd><dt>Time</dt><dd>${+m.duration || 180} min</dd><dt>हिंदी</dt><dd class="num" style="color:${st.hiAll ? 'var(--ok)' : st.hiAny ? 'var(--warn)' : 'var(--mut)'}">${st.hiAny ? st.hiDone + ' / ' + st.n : 'Not added'}</dd></dl>
-      <div class="xs faint mt12">${B.ro ? 'You can look but not change this test.' : raw('<span class="kbd">Alt 1–6</span> steps · <span class="kbd">Ctrl S</span> save draft · <span class="kbd">Esc</span> close')}</div></div>`);
+      <div class="xs faint mt12">${B.ro ? 'You can look but not change this test.' : raw('<span class="kbd-hint"><span class="kbd">Alt 1–6</span> steps · <span class="kbd">Ctrl S</span> save draft · <span class="kbd">Esc</span> close</span>')}</div></div>`);
   savedText();
 }
 function go(n) {
@@ -1171,6 +1180,7 @@ const findSoon = AX.u.debounce(() => { if (B && B.step === S_CHECK) fillList(); 
 const ACTS = {
   close: () => closeWs(),
   step: el => go(+el.dataset.s),
+  stepMenu(el) { UI.menu(el, STEPS.map((x, i) => ({ label: (i + 1) + '. ' + x.t, icon: B.step === i + 1 ? 'arrowR' : B.sDone && B.sDone[i + 1] ? 'check' : B.sWarn && B.sWarn[i + 1] ? 'alert' : x.i, hint: B.step === i + 1 ? 'Now' : B.sDone && B.sDone[i + 1] ? 'Done' : '', fn: () => go(i + 1) }))); },
   dur(el) { B.meta.duration = +el.dataset.v; dirty(); render(); },
   preset(el) { const v = el.dataset.v; if (v === 'none') B.meta.wrong = 0; else Object.assign(B.meta, { duration: 180, correct: 4, wrong: 1 }); dirty(); render(); },
   qadd: () => editQ(B.Q.length),
