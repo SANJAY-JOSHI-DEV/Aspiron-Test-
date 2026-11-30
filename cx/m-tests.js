@@ -764,6 +764,17 @@ function annDrawer(s) {
 }
 
 /* ---------- cover & files ---------- */
+// Create Centre: upload notes / a PDF or add a Drive link (video, notes) — choose the series, then the usual Resources form
+AX.uploadResource = async () => {
+  if (!canM()) return UI.toast('You can view tests but not change them.', { tone: 'warn' });
+  const c = await AX.data.catalog(); if (!c || !c.ok) return UI.err(c || {});
+  C = c; if (!C.practice) C.practice = new Set();
+  const L = C.series.slice().sort(bySort); if (!L.length) return UI.toast('Create a test series first', { tone: 'warn' });
+  if (L.length === 1) return mediaDrawer(L[0].id);
+  UI.modal({ title: 'Add to which series?', sub: 'Students find it in that series under Resources.', size: 'narrow', foot: null,
+    body: h`<div class="list">${join(L, s => h`<button type="button" class="li click" data-close data-sid="${s.id}" style="width:100%;border:0;background:none;text-align:left">${icon('layers', 16)}<span class="grow t">${s.title}</span>${icon('chevR', 15)}</button>`)}</div>`,
+    onOpen(el) { el.addEventListener('click', e => { const b = e.target.closest('[data-sid]'); if (b) setTimeout(() => mediaDrawer(b.dataset.sid), 80); }); } });
+};
 function mediaDrawer(sid) {
   if (!canM()) return;
   let kind = 'syllabus', file = null, busy = false, OPENS = {}, LAY = null, R89 = false, src = 'up', acc = 'paid';   // R89: supabase_v89_file_access.sql is run (free / paid per file, Drive links)

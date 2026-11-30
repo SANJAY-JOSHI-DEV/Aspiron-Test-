@@ -232,7 +232,7 @@ function start() {
   const $ = id => document.getElementById(id);
   $('ax-search').onclick = palette;
   $('ax-crumb').onclick = e => { if (e.target.closest('[data-act=back]')) goBack(); };
-  $('ax-new').onclick = e => createMenu(e.currentTarget);
+  $('ax-new').onclick = () => createSheet();
   $('ax-menu').onclick = () => navSheet(true);
   $('ax-prof').onclick = profile;
   $('ax-bell').onclick = e => attention(e.currentTarget);
@@ -497,28 +497,67 @@ function attention(anchor) {
 }
 
 /* ---------- quick create ---------- */
-// phones: the Create (+) sheet — the main things to make, each opens the existing form or page
-const QUICK = [['Create Test', 'fileText', 'New test'], ['Create Test Series', 'layers', 'New series'], ['Add Questions', 'list', 'Bank question'], ['Add Student', 'userPlus', 'Student'],
-  ['Create Coupon', 'percent', 'Coupon'], ['Send Announcement', 'megaphone', 'Notice'], ['Upload Content', 'upload', null, 'storage'], ['Create Flashcards', 'book', null, 'flash']];
+/* Create Centre (P03): one launcher for the + button (computers) and Create (+) (phones). Each action opens its existing form or page.
+   [title, icon, description, how] — how: {c: label of an AX.creates entry} · {m: module id to open} · {f: AX function, p: permission} · {soon: reason} */
+const CC = [
+  ['Academic', [['Create Test', 'fileText', 'Open the test editor', { c: 'New test' }], ['Create Test Series', 'layers', 'Name, price and dates for the app and the store', { c: 'New series' }],
+    ['Add Questions', 'list', 'Add a question to the question bank', { c: 'Bank question' }], ['Create Flashcards', 'book', 'Open Flash cards to write a deck', { m: 'flash' }],
+    ['Create Question of the Day', 'target', 'Open Question of the Day', { m: 'qotd' }]]],
+  ['Content', [['Upload Notes / PDF', 'upload', 'Choose a series, then upload to its Resources', { f: 'uploadResource', p: ['content', 'manage'] }],
+    ['Add Video / Learning Resource', 'link', 'Choose a series, then add a Google Drive link', { f: 'uploadResource', p: ['content', 'manage'] }],
+    ['Add PYQ Paper', 'file', 'A previous-year paper for the PYQ bank', { c: 'PYQ paper' }]]],
+  ['Student', [['Add Student', 'userPlus', 'Create a student and an access code', { c: 'Student' }]]],
+  ['Commerce', [['Create Coupon / Discount', 'percent', 'A coupon code for the store', { c: 'Coupon' }], ['Add Store Item', 'store', 'A card on the store page', { c: 'Store item' }],
+    ['Record a Payment', 'wallet', 'A payment received outside the store', { c: 'Payment' }], ['Create Promotion Link', 'link', 'A link that tracks sales for a promoter', { c: 'Promotion link' }]]],
+  ['Communication', [['Send Announcement', 'megaphone', 'A notice on students’ Home screen', { c: 'Notice' }], ['Send Push Notification', 'send', 'A notification on students’ phones', { c: 'Phone notification' }],
+    ['Create Broadcast Campaign', 'megaphone', 'Not set up yet — use Send Announcement or Send Push Notification', { soon: 1 }]]],
+  ['Team', [['Add Team Member', 'team', 'Give someone access to this panel', { c: 'Team member' }]]]
+];
+// the actions this person may use (others are hidden); Soon ones stay visible but disabled with the reason
+function ccList() {
+  const used = new Set(), out = [];
+  CC.forEach(([g, L]) => L.forEach(([t, ic, d, how]) => {
+    let run = null;
+    if (how.c) { const c = AX.creates.find(x => x.label === how.c); if (c) used.add(c); if (c && (!c.perm || AX.can(...c.perm))) run = c.run; else return; }
+    else if (how.m) { const m = AX.mods[how.m]; if (!m || !AX.allowed(m)) return; run = () => AX.go(how.m); }
+    else if (how.f) { if (!AX[how.f] || (how.p && !AX.can(...how.p))) return; run = () => AX[how.f](); }
+    out.push({ g, t, ic, d, run, soon: !!how.soon });
+  }));
+  AX.creates.filter(c => !used.has(c) && (!c.perm || AX.can(...c.perm))).forEach(c => out.push({ g: 'Other', t: c.label, ic: c.icon || 'plus', d: '', run: c.run }));
+  return out;
+}
+const ccRecent = () => { const r = AX.ls.get('cx_cc_recent', []); return Array.isArray(r) ? r : []; };
 function createSheet() {
-  const L = QUICK.map(([t, ic, lab, mod]) => { const c = lab && AX.creates.find(x => x.label === lab && (!x.perm || AX.can(...x.perm))); const m = mod && AX.mods[mod] && AX.allowed(AX.mods[mod]); return c || m ? { t, ic, run: c ? c.run : () => AX.go(mod) } : null; }).filter(Boolean);
-  const extra = AX.creates.filter(c => (!c.perm || AX.can(...c.perm)) && !QUICK.some(q => q[2] === c.label));
-  if (!L.length && !extra.length) return UI.toast('Nothing to create with your access', { tone: 'warn' });
-  UI.modal({ title: 'Create', size: 'narrow', foot: null,
-    body: h`<div class="qk-grid">${join(L, (x, i) => h`<button type="button" class="qk" data-close data-q="${i}"><span class="si">${icon(x.ic, 20)}</span><span>${x.t}</span></button>`)}</div>
-      ${extra.length ? h`<div class="md-g" style="padding-left:2px">More</div><div class="list">${join(extra, (c, i) => h`<button type="button" class="li click" data-close data-x="${i}" style="width:100%;border:0;background:none;text-align:left">${icon(c.icon || 'plus', 16)}<span class="grow">${c.label}</span></button>`)}</div>` : ''}`,
-    onOpen(el) { el.addEventListener('click', e => { const q = e.target.closest('[data-q]'), x = e.target.closest('[data-x]'); if (q) setTimeout(() => L[+q.dataset.q].run(), 60); else if (x) setTimeout(() => extra[+x.dataset.x].run(), 60); }); } });
+  const L = ccList(); if (!L.some(x => x.run)) return UI.toast('Nothing to create with your access', { tone: 'warn' });
+  const rows = (q) => {
+    const s = String(q || '').trim().toLowerCase(), M = L.filter(x => !s || (x.t + ' ' + x.d + ' ' + x.g).toLowerCase().includes(s));
+    if (!M.length) return h`<div class="empty" style="padding:24px 8px">${icon('search', 22)}<span class="sm">No action matches “${q}”</span></div>`;
+    const rec = s ? [] : ccRecent().map(t => L.find(x => x.t === t && x.run)).filter(Boolean).slice(0, 3);
+    const groups = [...new Set(M.map(x => x.g))].map(g => [g, M.filter(x => x.g === g)]);
+    const row = x => x.soon ? h`<div class="cc-r soon" aria-disabled="true"><span class="si">${icon(x.ic, 17)}</span><span class="grow"><b>${x.t}</b><small>${x.d}</small></span><em>Soon</em></div>`
+      : h`<button type="button" class="cc-r" data-t="${x.t}"><span class="si">${icon(x.ic, 17)}</span><span class="grow"><b>${x.t}</b>${x.d ? h`<small>${x.d}</small>` : ''}</span>${icon('chevR', 15)}</button>`;
+    return h`${rec.length ? h`<div class="cc-g">Recently used</div>${join(rec, row)}` : ''}${join(groups, ([g, X]) => h`<div class="cc-g">${g}</div>${join(X, row)}`)}`;
+  };
+  UI.modal({ title: 'Create new', sub: 'Pick what to make — it opens the usual form.', size: 'narrow cc-modal', foot: null,
+    body: h`<div class="inp-wrap search cc-q">${icon('search', 16)}<input class="inp" id="cc-q" type="search" placeholder="Search actions…" autocomplete="off" aria-label="Search actions"></div><div class="cc-list" id="cc-list" role="list">${rows('')}</div>`,
+    onOpen(el, close) {
+      const q = el.querySelector('#cc-q'), box = el.querySelector('#cc-list');
+      const go = b => { const x = L.find(y => y.t === b.dataset.t); if (!x || !x.run) return; AX.ls.set('cx_cc_recent', [x.t, ...ccRecent().filter(t => t !== x.t)].slice(0, 6)); close(); setTimeout(() => x.run(), 80); };
+      q.addEventListener('input', () => AX.set(box, rows(q.value)));
+      box.addEventListener('click', e => { const b = e.target.closest('button.cc-r'); if (b) go(b); });
+      el.addEventListener('keydown', e => {
+        const B = [...box.querySelectorAll('button.cc-r')], i = B.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!B.length) return; const j = i < 0 ? (e.key === 'ArrowDown' ? 0 : B.length - 1) : Math.max(0, Math.min(B.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); B[j].focus(); }
+        else if (e.key === 'Enter' && document.activeElement === q && B[0]) { e.preventDefault(); go(B[0]); }
+      });
+      if (!UI.isPhone()) setTimeout(() => q.focus(), 60);
+    } });
 }
 AX.createSheet = createSheet;
 function help() {
   UI.modal({ title: 'Help & shortcuts', size: 'narrow',
     body: h`<dl class="kv"><dt><span class="kbd">Ctrl K</span> or <span class="kbd">/</span></dt><dd>Search students, orders, tests and run commands</dd><dt><span class="kbd">Esc</span></dt><dd>Close a window</dd><dt>${icon('info', 14)} next to a title</dt><dd>What the page is for</dd><dt>${icon('bell', 14)}</dt><dd>Everything waiting for you</dd><dt>Soon</dt><dd>Planned pages that are not built yet</dd></dl>
       <div class="col gap6 mt16"><a class="btn sm ghost" style="justify-content:flex-start" href="./" target="_blank" rel="noopener">${icon('external', 15)} Student website / app</a><a class="btn sm ghost" style="justify-content:flex-start" href="#/settings" data-close>${icon('settings', 15)} Settings · theme and colours</a></div>` });
-}
-function createMenu(anchor) {
-  const list = AX.creates.filter(c => !c.perm || AX.can(...c.perm));
-  if (!list.length) return UI.toast('Nothing to create with your access', { tone: 'warn' });
-  UI.menu(anchor, [{ head: 'Create' }, ...list.map(c => ({ label: c.label, icon: c.icon, fn: c.run }))]);
 }
 
 /* ---------- command palette ---------- */
