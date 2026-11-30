@@ -223,7 +223,7 @@ async function rpcRoute(route) {
       await page.evaluate(() => AX.cache.drop('qotd')); await page.goto(U('qotd')); await page.waitForSelector('.qd-day'); await page.waitForTimeout(400);
       ok(/Today/.test(await page.textContent('.qd-day.now')) && /Tour QOTD physics/.test(await page.textContent('.qd-day.now')) && /No answers yet/.test(await page.textContent('.qd-day.now')) && (await page.$$('.callout.ok')).length === 1, tag + ' question of the day: today is listed with its question and the "today has 1 question" note');
       await sh('qotd');
-      await page.click('#ax-ph [data-act=add]'); await page.waitForSelector('.qa-r'); await page.waitForTimeout(400);
+      await page.click('#ax-ph [data-act=add]'); await page.click('[data-act=way][data-w=bank]'); await page.waitForSelector('.qa-r'); await page.waitForTimeout(400);
       const rowsT = await page.$$eval('.qa-r', a => a.map(x => ({ off: x.classList.contains('off'), t: x.textContent })));
       ok(rowsT.length === 3 && rowsT.some(x => x.off && /picture/.test(x.t)), tag + ' question of the day: the add dialog lists the bank, a picture question is greyed out');
       await page.selectOption('#qa-s', 'phy'); await page.waitForTimeout(700);
