@@ -115,3 +115,10 @@ html[data-ui="v2"] .bars.dense .bval{display:none}
 .chart .pt .cross{stroke:var(--line-2);stroke-width:1;opacity:0}
 .chart .pt:hover .cross{opacity:1}
 .chart .pt:hover circle{r:5}
+
+/* ---------- colour picker (Settings → Appearance) ---------- */
+.pal-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pal-pick button{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--solid);color:var(--tx);font-weight:550;font-size:13px;text-align:left}
+.pal-pick button:hover{background:var(--hover)}
+.pal-pick button.on{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.pal-pick .sw{width:20px;height:20px;border-radius:50%;flex:none;background:var(--sw);box-shadow:inset 0 0 0 2px rgba(255,255,255,.6),0 0 0 1px var(--line-2)}
