@@ -487,6 +487,8 @@ function tMenu(el, t) {
     { label: m ? 'Edit questions' : 'View questions', icon: m ? 'edit' : 'eye', fn: () => AX.openTest(t.id, { step: 'check' }) },
     m && { label: 'Details & marking', icon: 'settings', fn: () => AX.openTest(t.id, { step: 'details' }) },
     m && { label: 'Time & publish', icon: 'calendar', fn: () => AX.openTest(t.id, { step: 'publish' }) },
+    m && (t.opens_at || t.closes_at || t.result_at) && { label: 'Remove live · put in the test list', icon: 'list', fn: () => removeLive(t) },
+    m && !(t.opens_at || t.closes_at || t.result_at) && { label: 'Make it a live test…', icon: 'live', fn: () => AX.openTest(t.id, { step: 'publish' }) },
     { head: 'See & share' },
     AX.can('results') && { label: 'Analytics', icon: 'chart', fn: () => openAna(t.id) },
     { label: 'Share link', icon: 'link', fn: () => AX.shareTest(t.id) },
@@ -505,6 +507,17 @@ function tMenu(el, t) {
 function metaSave(t, patch) {
   return AX.api.admin('test_save', Object.assign({ id: t.id, series_id: t.series_id, folder_id: t.folder_id || null, opens_at: ms(t.opens_at), closes_at: ms(t.closes_at), result_at: ms(t.result_at),
     title: t.title, duration: t.duration, correct: t.correct, wrong: t.wrong, sort_order: +t.sort_order || 0, lock_back: !!t.lock_back, free_preview: !!t.free_preview, active: t.active !== false }, patch || {}));
+}
+// no live window: the test sits in the series' test list and students can start it any time (result straight after submitting)
+async function removeLive(t) {
+  const c = ms(t.closes_at), r0 = ms(t.result_at), now = Date.now();
+  const ok = await UI.confirm({ title: 'Remove live from “' + t.title + '”?', yes: 'Put in test list', no: 'Cancel',
+    text: 'The start, live-end and result times are cleared. The test stays in its series’ test list and students can start it any time; each one sees the result and answer key right after submitting.'
+      + (r0 && r0 > now && t.results ? ' ' + fmt.plural(t.results, 'student') + ' who already wrote it will see their result now.' : '') + (c && c > now ? ' It is live right now: it stops being a live test at once.' : '') });
+  if (!ok) return;
+  const r = await metaSave(t, { opens_at: null, closes_at: null, result_at: null });
+  if (!r.ok) return UI.err(r);
+  changed('Live removed: the test is in the test list');
 }
 async function setPractice(t, on) {
   if (on && t.result_at) return UI.toast('Practice tests show answers at once: clear the result time or turn practice off', { tone: 'bad', ms: 6000, action: { label: 'Edit schedule', fn: () => AX.openTest(t.id, { step: 'publish' }) } });
@@ -716,7 +729,8 @@ function dupModal(t) {
     title: 'Duplicate test', size: 'narrow', sub: t.title,
     body: h`<div class="callout info">${icon('info')}<div class="sm">Makes a copy with all questions. The copy is <b>hidden</b> until you show it, so you can edit it first. To <b>move</b> a test instead, use “Move to…”.</div></div>
       <form id="df" class="col gap16 mt16">${AX.f.input({ name: 'title', label: 'Name of the copy', value: t.title + ' (copy)', max: 120 })}
-      <div class="fld"><label for="f-dser">Series</label><select class="inp" id="f-dser" name="series_id">${join(C.series.slice().sort(bySort), s => h`<option value="${s.id}" ${s.id === t.series_id ? raw('selected') : ''}>${s.title}</option>`)}</select></div></form>`,
+      <div class="fld"><label for="f-dser">Series</label><select class="inp" id="f-dser" name="series_id">${join(C.series.slice().sort(bySort), s => h`<option value="${s.id}" ${s.id === t.series_id ? raw('selected') : ''}>${s.title}</option>`)}</select></div>
+      ${t.opens_at || t.closes_at || t.result_at ? h`<label class="row gap6 sm" style="align-items:flex-start"><input type="checkbox" id="f-dlive" style="margin-top:3px"><span><b>Keep it a live test</b> (copy the start, live-end and result times). Off = the copy goes straight into the test list, no live.</span></label>` : ''}</form>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="go" data-busy="Copying…">${icon('copy', 16)} Create copy</button>`,
     onOpen(el, close) {
       AX.act(el, { async go(b) {
@@ -725,6 +739,11 @@ function dupModal(t) {
         await UI.busy(b, async () => {
           const r = await AX.api.call('cbt_admin2', 'duplicate', { id: t.id, title: d.title.trim(), series_id: d.series_id });
           if (!r.ok) return ['unknown', 'unknown_action', 'missing', 'server'].includes(r.error) ? UI.toast('Duplicating needs the v6 SQL update in Supabase', { tone: 'bad' }) : UI.err(r);
+          const lv = el.querySelector('#f-dlive');
+          if (lv && !lv.checked && r.id) {   // the copy must not go live again by itself
+            const r2 = await metaSave(Object.assign({}, t, { id: r.id, series_id: d.series_id, folder_id: d.series_id === t.series_id ? t.folder_id : null, title: d.title.trim(), active: false }), { opens_at: null, closes_at: null, result_at: null });
+            if (!r2.ok) UI.toast('Copy made, but its live times could not be cleared: open it → Time & publish → “Straight to the test list”', { tone: 'warn', ms: 8000 });
+          }
           close(true); AX.cache.drop('catalog'); AX.emit('data:changed'); AX.emit('tests:changed');
           UI.toast('Copy created (hidden)', r.id ? { action: { label: 'Open', fn: () => AX.openTest(r.id) } } : {});
         });

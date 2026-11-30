@@ -411,6 +411,7 @@ function vQuestions() {
     <div class="card tight"><div class="bq-tb">
       <div class="inp-wrap search">${icon('search', 16)}<input class="inp sm" id="bq-find" type="search" placeholder="Find in questions…" value="${v.find}" autocomplete="off" aria-label="Find in questions"></div>
       ${B.ro ? '' : h`<button class="btn sm pri" data-act="qadd">${icon('plus', 15)} Add</button>
+      <button class="btn sm" data-act="repmodal">${icon('refresh', 15)} <span>Replace</span></button>
       <button class="btn sm" data-act="secmodal">${icon('layers', 15)} <span>Sections</span></button>
       <button class="ibtn sm line" data-act="qtools" aria-label="More tools">${icon('more', 17)}</button>`}
     </div>
@@ -484,6 +485,7 @@ function qMenu(el, i) {
     !B.ro && i > 0 && { label: 'Move up', icon: 'chevU', fn: () => moveQ(i, i - 1) },
     !B.ro && i < B.Q.length - 1 && { label: 'Move down', icon: 'chevD', fn: () => moveQ(i, i + 1) },
     !B.ro && { label: 'Move to number…', icon: 'sort', fn: async () => { const v = await UI.prompt({ title: 'Move question ' + (i + 1), label: 'New number (1 – ' + B.Q.length + ')', type: 'number', value: i + 1 }); if (v == null) return; const n = Math.max(1, Math.min(B.Q.length, parseInt(v, 10) || 1)) - 1; moveQ(i, n); } },
+    !B.ro && { label: 'Replace this question…', icon: 'refresh', fn: () => replaceModal(i + 1) },
     !B.ro && { label: 'Set section…', icon: 'layers', fn: () => setSection([i]) },
     { label: 'Copy question text', icon: 'copy', fn: async () => { if (await AX.u.copy(q.q + '\n' + q.options.map((o, j) => '(' + L[j] + ') ' + o).join('\n'))) UI.toast('Copied'); } },
     !B.ro && { sep: true },
@@ -509,6 +511,7 @@ async function setSection(idx) {
 }
 function qTools(el) {
   UI.menu(el, [
+    { label: 'Replace questions (EN + हिंदी + key + solution)', icon: 'refresh', fn: () => replaceModal() },
     { label: 'Find & replace', icon: 'search', fn: findModal },
     { label: B.view.selMode ? 'Stop selecting' : 'Select several', icon: 'checkCircle', fn: () => { B.view.selMode = !B.view.selMode; B.view.sel.clear(); fillList(); } },
     { label: 'Add more questions (import)', icon: 'upload', fn: () => go(S_Q) },
@@ -750,6 +753,103 @@ function explainModal(lang) {
     onClose() { refreshQ(); }
   });
 }
+/* ---------- replace questions: new English + हिंदी question, answer and solution for chosen numbers, in one go ---------- */
+// "41-45, 50" → [41,42,43,44,45,50] (only numbers this test has, each once)
+function numList(s, max) {
+  const out = [];
+  String(s || '').split(/[,\s]+/).forEach(p => { const m = p.match(/^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/); if (!m) return; const a = +m[1], b = m[2] ? +m[2] : a;
+    for (let n = Math.min(a, b); n <= Math.max(a, b) && out.length < 300; n++) if (n >= 1 && n <= max && !out.includes(n)) out.push(n); });
+  return out;
+}
+// pasted text that carries the real numbers (41., 42., 50.) is renumbered 1., 2., 3. so the readers take it; text already 1, 2, 3 stays
+function renum(text, nums) {
+  let t = String(text || '').replace(/\r/g, ''), pos = 0, hit = 0;
+  for (let i = 0; i < nums.length; i++) {
+    const re = new RegExp('^([ \\t]*(?:(?:Q(?:ues(?:tion)?)?|Sol(?:ution)?|Exp(?:lanation)?|Ans(?:wer)?)\\s*\\.?\\s*(?:no\\.?\\s*)?)?)' + nums[i] + '(?=\\s*[.):\\-–]|\\s+\\S)', 'gim');
+    re.lastIndex = pos; const m = re.exec(t); if (!m) break;
+    const lab = String(i + 1); t = t.slice(0, m.index) + m[1] + lab + t.slice(m.index + m[0].length); pos = m.index + m[1].length + lab.length; hit++;
+  }
+  return hit === nums.length ? t : String(text || '').replace(/\r/g, '');
+}
+function replaceModal(preset) {
+  if (!window.CBTParser) return UI.toast('The question reader did not load. Reload the page.', { tone: 'bad' });
+  const P = CBTParser, F = { nums: preset ? String(preset) : '', en: '', hi: '', key: '', sol: '', hsol: '' };
+  const hiT = t => P.normHi ? P.normHi(t) : t;
+  // everything read from the boxes, one entry per chosen number (null = that box is empty: the old one stays)
+  const read = () => {
+    const nums = numList(F.nums, B.Q.length), k = nums.length, R = { nums, en: [], hi: [], key: [], sol: [], hsol: [], solAns: [], warn: [] };
+    if (!k) return R;
+    if (F.en.trim()) { const qs = P.parse(renum(F.en, nums), '').questions; R.en = nums.map((n, i) => qs[i] && (qs[i].q || qs[i].options.some(Boolean)) ? qs[i] : null); if (qs.length !== k) R.warn.push('English: ' + qs.length + ' questions found for ' + k + ' numbers'); }
+    if (F.hi.trim()) { const qs = P.parse(renum(hiT(F.hi), nums), '').questions; R.hi = nums.map((n, i) => qs[i] && (qs[i].q || qs[i].options.some(Boolean)) ? qs[i] : null); if (qs.length !== k) R.warn.push('हिंदी: ' + qs.length + ' questions found for ' + k + ' numbers'); }
+    if (F.key.trim()) { const m = P.parseKey(hiKeyText(F.key)).map, real = nums.some(n => m[n] != null); R.key = nums.map((n, i) => { const v = real ? m[n] : m[i + 1]; return v == null ? null : v; }); }
+    const ex = (txt, hi) => { const r = P.parseExplain(renum(hi ? hiT(txt) : txt, nums)); return { s: nums.map((n, i) => r.map[i + 1] != null ? r.map[i + 1].replace(/\s*⟦IMG:\d+⟧\s*/g, ' ').trim() : null), a: nums.map((n, i) => r.ans[i + 1] != null ? r.ans[i + 1] : null) }; };
+    if (F.sol.trim()) { const r = ex(F.sol); R.sol = r.s; R.solAns = r.a; }
+    if (F.hsol.trim()) R.hsol = ex(F.hsol, true).s;
+    return R;
+  };
+  const ansOfR = (R, i) => R.key[i] != null ? R.key[i] : R.en[i] && R.en[i].answer != null ? R.en[i].answer : R.solAns[i] != null ? R.solAns[i] : null;
+  const sumHtml = () => {
+    const R = read(), k = R.nums.length;
+    if (!F.nums.trim()) return h`<div class="hint">Type the question numbers to replace, e.g. <span class="mono">41-45, 50</span>. Then paste only what changes — an empty box keeps the old one.</div>`;
+    if (!k) return h`<div class="callout warn">${icon('info')}<div class="sm">No valid numbers. This test has questions 1 – ${B.Q.length}.</div></div>`;
+    const any = (F.en + F.hi + F.key + F.sol + F.hsol).trim();
+    const yes = v => v ? h`<span class="pill ok">✓</span>` : h`<span class="mut">—</span>`;
+    return h`${R.warn.length ? h`<div class="callout warn">${icon('alert')}<div class="sm">${R.warn.join(' · ')}. Check that each question starts with its number.</div></div>` : ''}
+      <div class="tbl-wrap mt8"><table class="tbl sm"><thead><tr><th>Q</th><th>English</th><th>हिंदी</th><th>Answer</th><th>Solution</th><th>हिं Sol</th></tr></thead><tbody>
+      ${join(R.nums.slice(0, 60), (n, i) => { const a = ansOfR(R, i), old = B.Q[n - 1];
+        return h`<tr><td><b>${n}</b></td><td>${R.en[i] ? h`<span class="ell" style="max-width:180px;display:inline-block">${R.en[i].q.slice(0, 60) || '[options only]'}</span>` : yes(false)}</td><td>${yes(R.hi[i])}</td>
+          <td>${a != null ? h`<b>${L[a]}</b>${old.answer != null && old.answer !== a ? h` <span class="xs mut">was ${L[old.answer]}</span>` : ''}` : R.en[i] ? h`<span style="color:var(--warn)">needed</span>` : yes(false)}</td><td>${yes(R.sol[i] != null)}</td><td>${yes(R.hsol[i] != null)}</td></tr>`; })}
+      </tbody></table></div>${k > 60 ? h`<div class="xs mut">…and ${k - 60} more</div>` : ''}
+      ${any ? '' : h`<div class="hint mt8">Paste at least one box.</div>`}`;
+  };
+  const box = (id, lbl, ph, hi) => h`<div class="fld"><label for="rp-${id}">${lbl}</label><textarea class="inp ${id === 'key' ? 'mono' : ''}" id="rp-${id}" data-f="${id}" rows="${id === 'key' ? 2 : 5}" ${hi ? raw('lang="hi"') : ''} placeholder="${ph}"></textarea></div>`;
+  UI.modal({
+    title: 'Replace questions', sub: 'New question (English + हिंदी), answer and solution for the numbers you choose — all at once.', size: 'wide',
+    body: h`<div class="fld"><label for="rp-nums">Question numbers to replace</label><input class="inp" id="rp-nums" data-f="nums" value="${F.nums}" placeholder="e.g. 41-45, 50" autocomplete="off" inputmode="numeric"><div class="xs mut">This test has ${B.Q.length} questions. Paste the new ones in the same order, numbered 1, 2, 3 … or with their own numbers (41, 42 …).</div></div>
+      <div class="grid g2 mt12" style="align-items:start">
+        ${box('en', 'English questions', '1. New question …&#10;(A) …  (B) …  (C) …  (D) …&#10;2. …')}
+        ${box('hi', 'हिंदी questions', '1. नया प्रश्न …&#10;(अ) …  (ब) …  (स) …  (द) …', true)}
+        ${box('sol', 'English solutions', '1. (B) Because …&#10;2. …')}
+        ${box('hsol', 'हिंदी solutions', '1. क्योंकि …&#10;2. …', true)}
+      </div>
+      ${box('key', 'Answer key', '1. B  2. D  3. A …   or   41-B, 42-D …')}
+      <div class="callout info mt8">${icon('info')}<div class="xs">An empty box keeps the old one. A new English question clears that question’s old pictures, old solution and old हिंदी (they belonged to the old question) unless you paste new ones here. Students’ old scores do not change.</div></div>
+      <div class="mt12" id="rp-sum">${sumHtml()}</div>`,
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="rpgo">${icon('check', 16)} Replace</button>`,
+    onOpen(el, close) {
+      const sum = AX.u.debounce(() => AX.set(el.querySelector('#rp-sum'), sumHtml()), 250);
+      el.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.f; if (f) { F[f] = e.target.value; sum(); } });
+      setTimeout(() => { const x = el.querySelector(preset ? '#rp-en' : '#rp-nums'); if (x) x.focus(); }, 60);
+      AX.act(el, {
+        rpgo() {
+          const R = read(), k = R.nums.length;
+          if (!k) return UI.toast('Type the question numbers first, e.g. 41-45', { tone: 'warn' });
+          if (!(F.en + F.hi + F.key + F.sol + F.hsol).trim()) return UI.toast('Paste at least one box', { tone: 'warn' });
+          let n = 0, noAns = 0, hiCh = false, enCh = false;
+          R.nums.forEach((num, i) => {
+            const q = B.Q[num - 1], e = R.en[i], hq = R.hi[i], a = ansOfR(R, i); let ch = false;
+            if (e) { q.q = e.q; q.options = e.options.slice(); q.img = null; q.oimg = [null, null, null, null]; q.gap = false; enCh = ch = true;
+              if (R.sol[i] == null) { q.explanation = ''; q.eimg = null; }
+              if (q.hi) { if (!hq) { q.hi.q = ''; q.hi.options = ['', '', '', '']; } if (R.hsol[i] == null) q.hi.explanation = ''; hiCh = true; }
+              if (a == null) { q.answer = null; noAns++; } }
+            if (a != null && q.answer !== a) { q.answer = a; enCh = ch = true; }
+            if (R.sol[i] != null) { q.explanation = R.sol[i]; q.eimg = null; enCh = ch = true; }
+            if (hq || R.hsol[i] != null) { const x = q.hi || blankHi(); if (hq) { x.q = hq.q; x.options = hq.options.slice(); } if (R.hsol[i] != null) x.explanation = R.hsol[i]; q.hi = x; hiCh = ch = true; }
+            if (q.hi && hiEmpty(q.hi)) q.hi = null;
+            if (ch) n++;
+          });
+          if (!n) return UI.toast('Nothing to change: the boxes match what is there', { tone: 'warn' });
+          if (enCh) dirty(true); if (hiCh) dirtyHi();
+          close(); B.view = Object.assign(B.view, { filter: 'all', sec: null, find: '', page: 0 });
+          if (B.step === S_CHECK) refreshQ(); else go(S_CHECK);
+          UI.toast(fmt.plural(n, 'question') + ' replaced. Press “' + (B.id ? 'Update test' : 'Publish test') + '” in Time & publish to save it for students.', { ms: 7000, action: { label: 'Go there', fn: () => go(S_PUB) } });
+          if (noAns) UI.toast(fmt.plural(noAns, 'new question') + ' without an answer — set it in Answer key', { tone: 'warn', ms: 7000 });
+          setTimeout(() => jumpQ(R.nums[0] - 1), 300);
+        }
+      });
+    }
+  });
+}
 /* ---------- Hindi helpers ---------- */
 const blankHi = () => ({ q: '', options: ['', '', '', ''], explanation: '' });
 function enPaper() {
@@ -884,10 +984,15 @@ function phases(m) {
   return out;
 }
 function vSchedule() {
-  const m = B.meta, err = liveError(m), warn = liveWarn(m);
+  const m = B.meta, err = liveError(m), warn = liveWarn(m), live = !!(m.opens_at || m.closes_at || m.result_at);
   return h`<div class="bw-h"><h2>Time & publish</h2><p>Choose when students can start and when the result comes (or leave it open any time), check the list, then publish. Times are as per this device.</p></div>
   <fieldset class="bw-fs" ${B.ro ? raw('disabled') : ''}>
-  <div class="card"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
+  <div class="card"><div class="card-h">${icon('send')}<h3>How do students get this test?</h3></div>
+    <div class="bs-mode" role="radiogroup" aria-label="Live or test list">
+      <button type="button" role="radio" aria-checked="${!!live}" class="bs-mo ${live ? 'on' : ''}" data-act="modeLive">${icon('live', 20)}<b>Live test</b><span>A fixed time window, live rank, result at a set time.</span></button>
+      <button type="button" role="radio" aria-checked="${!live}" class="bs-mo ${live ? '' : 'on'}" data-act="openNow">${icon('list', 20)}<b>Straight to the test list</b><span>No live. Students start it any time; result and answer key right after submitting.</span></button>
+    </div></div>
+  ${live ? h`<div class="card mt16"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
     <div class="bw-chips" style="margin:0 0 14px"><button type="button" data-act="fill">${icon('zap', 13)} Live till 9 PM, result 10 PM</button><button type="button" data-act="openNow">Open now · no live window</button>${m.closes_at && !m.result_at ? h`<button type="button" data-act="res1h">Result 1 h after live ends</button>` : ''}</div>
     <div id="bs-f" class="form-grid">
       ${UI.dtField({ name: 'opens_at', label: 'Opens at', value: m.opens_at, placeholder: 'Open now', title: 'When can students start?', hint: 'Empty = students can start as soon as you publish.' })}
@@ -895,7 +1000,7 @@ function vSchedule() {
       ${UI.dtField({ name: 'result_at', label: 'Result & answer key at', value: m.result_at, placeholder: 'Straight after submitting', title: 'When do results and the answer key show?', hint: 'Until then students only see “Submitted”.', full: true, min: m.closes_at || m.opens_at || undefined })}
     </div>
     ${err ? h`<div class="callout bad mt16">${icon('alert')}<div class="sm"><b>${err}</b></div></div>` : warn ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">${warn}</div></div>` : ''}
-  </div>
+  </div>` : ''}
   <div class="card mt16"><div class="card-h">${icon('zap')}<h3>Practice mode</h3></div>
     ${sw('practice', m.practice, 'Instant answers (practice)', 'After each question students see the correct answer and the explanation. Not for ranked live tests.')}
     ${m.practice && m.result_at ? h`<div class="callout bad mt12">${icon('alert')}<div class="sm">Practice tests show answers at once: clear the result time or turn practice off.</div></div>` : ''}
@@ -1104,8 +1209,10 @@ const ACTS = {
   async hicopy() { if (await AX.u.copy(enPaper())) UI.toast('English paper copied — translate it, keep the numbers, and paste it in “हिंदी paper”'); },
   expmodal: el => explainModal(el.dataset.l),
   secmodal: () => secModal(),
+  repmodal: () => replaceModal(),
   imp: el => doImport(el.dataset.src),
   fill() { liveFill(B.meta); dirty(); render(); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at)); },
+  modeLive() { if (!B.meta.closes_at && !B.meta.opens_at && !B.meta.result_at) { liveFill(B.meta); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
   openNow() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   clrTimes() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   res1h() { B.meta.result_at = B.meta.closes_at + 3600000; dirty(); render(); },
