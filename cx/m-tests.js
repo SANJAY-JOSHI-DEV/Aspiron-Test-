@@ -397,6 +397,7 @@ const ACTS = {
   sPush: el => AX.pushTo({ series: [el.dataset.id] }),
   cover: el => coverModal(el.dataset.id),
   resAdd: el => resAdd(el.dataset.sid, el.dataset.fn || ''),
+  resRen: el => resRename(el.dataset.sid, el.dataset.fn),
   akEdit: el => { const t = T_(el.dataset.id); if (t) pdfLink(t); },
   ann: el => annDrawer(S_(el.dataset.id)),
   delS: el => delSeries(S_(el.dataset.id)),
@@ -519,7 +520,7 @@ function vResources(ctx, s) {
       ${own ? h`<button class="btn xs soft" data-act="akEdit" data-id="${t.id}">${icon('edit', 13)} Edit</button>` : ''}</div>`; };
   const sec = n => { const E = entriesOf(sid, { title: n }), K = keys.filter(t => ansFolder(sid, t).toLowerCase() === n.toLowerCase()), c = E.length + K.length;
     return h`<section class="card pad0 ts-fold"><div class="ts-fh"><span class="fi">${icon('folder', 17)}</span><div class="grow"><b class="ell">${n}</b><div class="xs mut">${fmt.plural(c, 'item')}</div></div>
-      ${m ? h`<button class="btn xs soft" data-act="resAdd" data-sid="${sid}" data-fn="${n}">${icon('plus', 13)} Add</button>` : ''}</div>
+      ${m ? h`<button class="btn xs soft" data-act="resAdd" data-sid="${sid}" data-fn="${n}">${icon('plus', 13)} Add</button><button class="ibtn sm" data-act="resRen" data-sid="${sid}" data-fn="${n}" aria-label="Rename folder ${n}" title="Rename folder">${icon('edit', 15)}</button>` : ''}</div>
       <div class="ts-links">${join(E, e => rowE(e, n))}${join(K, rowK)}</div></section>`; };
   AX.set(ctx.el, h`<div class="ts-tool"><span class="grow xs mut">Everything students see under Resources of this series: folders, PDFs and answer keys.</span>
       ${m ? h`<button class="btn sm pri" data-act="resAdd" data-sid="${sid}" data-fn="">${icon('plus', 15)} Add resource</button>${names.length > 1 ? h`<button class="btn sm ghost" data-act="arrangeRes" data-sid="${sid}">${icon('sort', 15)} Arrange folders</button>` : ''}` : ''}</div>
@@ -613,6 +614,23 @@ function resAdd(sid, fold0) {
       });
     }
   });
+}
+/* rename a Resources folder: its files, its answer-key PDFs and its place in the saved order */
+async function resRename(sid, old) {
+  const d = LK[sid]; if (!d || !canM()) return;
+  const lo = old.toLowerCase(), asTestFolder = C.folders.some(f => f.series_id === sid && f.title.trim().toLowerCase() === lo);
+  const files = ((S_(sid) || {}).files || []).filter(x => d.lay[x.id] && String(d.lay[x.id].folder || '').trim().toLowerCase() === lo);
+  const keys = testsOf(sid).filter(t => { const p = d.pdfs[String(t.id)]; return p && String(p.folder || '').trim().toLowerCase() === lo; });
+  if (!files.length && !keys.length) return UI.toast('This folder takes its name from a test folder. Rename that folder in the Tests tab (⋮ → Edit folder).', { tone: 'warn', ms: 6000 });
+  const v = await UI.prompt({ title: 'Rename folder', label: 'Folder name', value: old, max: 60, placeholder: 'e.g. Pro Test' });
+  const nn = v == null ? '' : v.replace(/[<>\\]/g, '').trim().slice(0, 60);
+  if (!nn || nn === old) return;
+  if (resNamesFor(sid).some(n => n.toLowerCase() === nn.toLowerCase() && n.toLowerCase() !== lo)) return UI.toast('A folder with this name already exists. Use Move to put entries in it.', { tone: 'warn' });
+  if (asTestFolder) UI.toast('A test folder has the same name; it keeps its name. Only these resources move.', { tone: 'info' });
+  if (files.length) { const r = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items: files.map(x => ({ id: x.id, folder: nn, sort: d.lay[x.id].sort || 0 })) }); if (!r.ok) return UI.err(r); }
+  for (const t of keys) { const p = d.pdfs[String(t.id)]; const r = await AX.api.call('cbt_admin_test_pdf', 'set', { id: String(t.id), url: p.url, label: p.label || '', folder: nn, extra: p.extra || [] }); if (!r.ok) return UI.err(r); }
+  if ((d.order || []).some(x => String(x).trim().toLowerCase() === lo)) await AX.api.call('cbt_admin_files', 'order', { series_id: sid, names: d.order.map(x => String(x).trim().toLowerCase() === lo ? nn : x) });
+  resAfter(sid, 'Folder renamed');
 }
 /* series cover photo (Settings) */
 function coverModal(sid) {

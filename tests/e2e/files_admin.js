@@ -87,6 +87,11 @@ async function rpcRoute(route) {
   await page.keyboard.press('Escape'); await page.waitForTimeout(600);
   const tx = (await page.textContent('#ax-page')).replace(/\s+/g, ' ');
   ok(/E2E folder/.test(tx) && /e2e89 two/.test(tx) && /2 PDFs: Question paper \+ Answer key/.test(tx) && /Free for everyone/.test(tx) && /Series students/.test(tx), 'the Resources tab lists the folder, the two-PDF entry and who can open each');
+  // 6. rename the folder: its files move with the new name
+  await page.evaluate(() => { AX.ui.prompt = async () => 'E2E renamed'; });
+  await page.click('[data-act=resRen][data-fn="E2E folder"]'); await page.waitForTimeout(2200);
+  const rn = await q(`select folder from cbt_private.series_files where title like 'e2e89%' order by title`);
+  ok(rn.length >= 3 && rn.every(x => x.folder === 'E2E renamed'), 'renaming a Resources folder moves all its files (' + rn.map(x => x.folder).join(',') + ')');
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   await q(`delete from cbt_private.series_files where title like 'e2e89%'`);
   console.log(fails ? 'FAILED ' + fails : 'ALL PASS');
