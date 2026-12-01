@@ -3734,3 +3734,16 @@ sup,sub{font-size:.72em;line-height:0}
 .flend h2{font-size:21px;font-weight:650}
 .flend p{margin:0;color:var(--mut)}
 @media (prefers-reduced-motion: reduce){.flc-in{transition:none}}
+
+/* v109: Resources folder page: entry cards (icon, PDF • date, name, count, arrow) and the sheet of PDFs */
+.rs3c{display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;align-items:center;width:100%;padding:14px;border-radius:20px;background:var(--surface);border:1px solid var(--line);text-align:left;color:var(--tx);box-shadow:0 10px 24px -22px rgba(0,0,0,.45);transition:transform .2s;animation:entUp .4s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--d,0)*40ms)}
+.rs3c:active{transform:scale(.98)}
+.rs3t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rs3d{font-size:12.5px;font-weight:600;color:var(--mut)}.rs3d em{font-style:normal;color:var(--acc)}
+.rs3t b{font-size:15.5px;font-weight:600;line-height:1.35;word-break:break-word}
+.rs3t small{font-size:12.5px;color:var(--mut)}
+.rs3c .rs3-go{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);color:var(--mut)}
+.rs3c.lk .ti{background:var(--surface2);color:var(--mut)}
+.rs3l{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.rs3l b{font-size:15px;font-weight:600;line-height:1.3;word-break:break-word}
+.rs3l .rs3o{white-space:nowrap}.rs3l span.rs3o{font-size:13px}

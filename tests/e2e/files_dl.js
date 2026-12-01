@@ -99,12 +99,12 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   // v89: a Drive-link file: View and Download go to Google; the link is not in the page data until the student opens it
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   ok(!(await p.evaluate(() => JSON.stringify(CAT.series.map(x => x.files)))).includes('drive.google'), 'the Drive link is not in the catalog the app holds');
-  const lRow = p.locator('[data-a="fileOpen"][data-link="1"]').first();
-  ok(await lRow.count() === 1, 'the Drive-link file is listed');
-  await lRow.click(); await p.waitForTimeout(1200);
-  const lv = await p.locator('.sheet a', { hasText: 'View' }).first().getAttribute('href'), ld = await p.locator('.sheet a', { hasText: 'Download' }).first().getAttribute('href');
-  ok(/^https:\/\/drive\.google\.com\/file\/d\/1DriveNotesAbCdEfGh/.test(lv || ''), 'Drive-link file: View goes to Google Drive');
-  ok(ld === 'https://drive.google.com/uc?export=download&id=1DriveNotesAbCdEfGh', 'Drive-link file: Download is the direct Google link (' + ld + ')');
+  // v109: the Drive-link entry is a card; a tap opens a sheet whose Open PDF goes straight to Google Drive
+  const lCard = p.locator('[data-a="rsGo"]').first();
+  ok(await lCard.count() === 1, 'the Drive-link file is a card');
+  await lCard.click(); await p.waitForTimeout(1500);
+  const lv = await p.locator('.sheet a', { hasText: 'Open PDF' }).first().getAttribute('href');
+  ok(/^https:\/\/drive\.google\.com\/file\/d\/1DriveNotesAbCdEfGh/.test(lv || ''), 'Drive-link file: Open PDF goes to Google Drive');
   // a Google Drive test PDF (answer key): the sheet has View and a direct Download, both to Google; our side stores nothing
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   const TID = 'aaaaaaaa-0000-0000-0000-0000000000e5';
@@ -116,12 +116,11 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.evaluate(sid => { location.hash = '#/s/' + sid; }, SER); await p.waitForTimeout(2500);
   await p.locator('[data-a="xt"][data-v="r"]').click(); await p.waitForTimeout(1200);
   await p.locator('[data-a="resOpen"]', { hasText: /answer keys?|Tests/i }).first().click(); await p.waitForTimeout(900);
-  const pRow = p.locator('[data-a="pdfOpen"]').first();
-  ok(await pRow.count() === 1, 'Drive PDF row is in the folder');
-  await pRow.click(); await p.waitForTimeout(700);
-  const hv = await p.locator('.sheet a', { hasText: 'View' }).first().getAttribute('href'), hd = await p.locator('.sheet a', { hasText: 'Download' }).first().getAttribute('href');
-  ok(/^https:\/\/drive\.google\.com\/file\/d\/1AbCdEfGhIjKlMnOpQrStUv/.test(hv || ''), 'Drive PDF: View goes to Google Drive');
-  ok(hd === 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQrStUv', 'Drive PDF: Download is the direct Google download link (' + hd + ')');
+  const pCard = p.locator('[data-a="rsGo"]').first();
+  ok(await pCard.count() === 1, 'Drive PDF card is in the folder');
+  await pCard.click(); await p.waitForTimeout(700);
+  const hv = await p.locator('.sheet a', { hasText: 'Open PDF' }).first().getAttribute('href');
+  ok(/^https:\/\/drive\.google\.com\/file\/d\/1AbCdEfGhIjKlMnOpQrStUv/.test(hv || ''), 'Drive PDF: Open PDF goes to Google Drive');
   await q(`delete from cbt_private.test_pdfs where test_id=$1`, [TID]); await q(`delete from cbt_private.tests where id=$1`, [TID]);
   ok(await p.evaluate(() => fileDlName('Plan: A/B?', 'application/pdf') === 'Plan AB.pdf' && fileDlName('x.PDF', 'application/pdf') === 'x.PDF' && fileDlName('pic', 'image/png') === 'pic.png' && fileDlName('raw', '') === 'raw' && fileDlName('', 'application/pdf') === 'file.pdf'), 'download name: unsafe characters removed, right extension, no "undefined"');
   // v89, the owner's case: a student who has NOT bought the series. Paid files stay locked; files marked free open (upload and Drive link).
@@ -135,13 +134,13 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(await pa.locator('.rs3.lk', { hasText: 'Cumulative Test' }).count() === 1, 'non-buyer: the folder with only paid files is locked');
   ok(await pa.locator('.rs3:not(.lk)', { hasText: 'Free pack' }).count() === 1, 'non-buyer: the folder with free files is open');
   await pa.locator('[data-a="resOpen"]', { hasText: 'Free pack' }).first().click(); await pa.waitForTimeout(900);
-  ok(await pa.locator('[data-a="fileOpen"]').count() === 2 && await pa.locator('[data-a="resLocked"]').count() === 0, 'non-buyer: both free files are open rows, not "Buy this series to open it"');
+  ok(await pa.locator('[data-a="fileOpen"]').count() === 1 && await pa.locator('[data-a="rsGo"]').count() === 1 && await pa.locator('[data-a="resLocked"]').count() === 0, 'non-buyer: both free files are open cards, not "Buy this series to open it"');
   await pa.locator('[data-a="fileOpen"][data-link="0"]').first().click(); await pa.waitForTimeout(2500);
   ok(await pa.locator('.sheet a.btn', { hasText: 'View' }).count() >= 1, 'non-buyer: a free uploaded syllabus opens (View)');
   await pa.keyboard.press('Escape'); await pa.waitForTimeout(500);
-  await pa.locator('[data-a="fileOpen"][data-link="1"]').first().click(); await pa.waitForTimeout(1500);
-  const fv = await pa.locator('.sheet a', { hasText: 'View' }).first().getAttribute('href');
-  ok(/^https:\/\/drive\.google\.com\/file\/d\/1FreeNotesAbCdEfGh/.test(fv || ''), 'non-buyer: a free Drive-link file opens (View goes to Google Drive)');
+  await pa.locator('[data-a="rsGo"]').first().click(); await pa.waitForTimeout(1800);
+  const fv = await pa.locator('.sheet a', { hasText: 'Open PDF' }).first().getAttribute('href');
+  ok(/^https:\/\/drive\.google\.com\/file\/d\/1FreeNotesAbCdEfGh/.test(fv || ''), 'non-buyer: a free Drive-link file opens (Open PDF goes to Google Drive)');
   ok(!(await pa.evaluate(() => JSON.stringify(CAT.series.map(x => x.files)))).includes('drive.google'), 'non-buyer: no Drive link in the catalog the app holds');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await q(`delete from cbt_private.file_parts where file_id in ('eeeeeeee-0000-0000-0000-0000000000f1','eeeeeeee-0000-0000-0000-0000000000f2','eeeeeeee-0000-0000-0000-0000000000f4')`);
