@@ -103,7 +103,7 @@ function login(reason) {
       <div class="fld ${mode === 'owner' ? 'hide' : ''}" id="lgu"><label for="lg-u">Username</label><div class="inp-wrap">${icon('user')}<input class="inp" id="lg-u" name="u" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. ravi.k"></div></div>
       <div class="fld"><label for="lg-p">Password</label><div class="inp-wrap">${icon('key')}<input class="inp" id="lg-p" name="p" type="password" autocomplete="current-password" placeholder="Your password" style="padding-right:46px"><button type="button" class="ibtn sm suffix" data-eye aria-label="Show password">${icon('eye', 17)}</button></div></div>
       <div class="fld hide" id="lgo"><label for="lg-o">Code from your authenticator app</label><div class="inp-wrap">${icon('shield')}<input class="inp mono" id="lg-o" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="11" placeholder="6-digit code"></div><div class="hint">Lost your phone? Type one of your recovery codes instead.</div></div>
-      <label class="check"><input type="checkbox" id="lg-r" checked><span>Keep me signed in on this device<span class="xs mut" style="display:block">You can sign this device out any time from Team & access.</span></span></label>
+      <label class="check"><input type="checkbox" id="lg-r"><span>Keep me signed in on this device<span class="xs mut" style="display:block">Only on your own phone or computer. Off = signed out when this tab closes (safer). You can sign this device out any time from Team & access.</span></span></label>
       <div class="err sm" id="lg-e" role="alert" style="min-height:20px;color:var(--bad);font-weight:650"></div>
       <button class="btn pri lg block" id="lg-go" type="submit">${icon('arrowR')} Sign in</button>
     </div>
@@ -201,9 +201,9 @@ function menuHtml(q) {
 function subHtml() {
   const cur = curItem(); if (!cur) return '';
   const d = depts().find(x => x.i === cur.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [];
-  return L.length < 2 ? '' : join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}"><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; });
+  // the department's name first (phones), then each of its pages — tap one to switch
+  return L.length < 2 ? '' : h`<span class="sub-h">${icon(d.ic, 15)}<b>${d.name}</b></span><div class="sub-l">${join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}" ${cur.go === it[1] ? raw('aria-current="page"') : ''}><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; })}</div>`;
 }
-function badgeOf(id) { return ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0); }
 function meCard() {
   const me = S.me || {};
   return h`<button class="ax-me" id="ax-me" aria-label="Account menu">${UI.avatar(me.name || 'Owner', me.username || 'owner', 'sm')}<div class="grow"><div class="b sm ell">${me.name || 'Owner'}</div><div class="xs mut ell">${me.owner ? (S.legacy ? 'Owner · basic sign-in' : 'Owner · full access') : 'Team · @' + (me.username || '')}</div></div>${icon('moreV', 16)}</button>`;
@@ -214,7 +214,7 @@ function start() {
     <aside class="ax-side"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
       <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></aside>
     <div class="ax-main">
-      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
+      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all departments">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
         <div class="crumb" id="ax-crumb"></div>
         <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests, coupons…</span><span class="kbd">Ctrl K</span></button>
         <button class="ibtn" id="ax-new" aria-label="Create">${icon('plus')}</button>
@@ -272,21 +272,26 @@ function drawNav() {
   const nav = document.getElementById('ax-nav'); if (!nav) return;
   AX.set(nav, railHtml());
   const sub = document.getElementById('ax-sub'), sh = subHtml(); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
-  // phones: Home · Students · Create (+) · Orders · More (the whole menu)
-  const cur = curItem(), cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
+  { // the open page is always in view in the sliding page row (phones), without moving the page itself
+    const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
+    if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
+  }
+  // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every department
+  const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && DEPTS[ci.di][0] === 'Academic Management');
+  document.body.classList.toggle('ax-acad', inAcad);   // navy + green look of Academic Management (cx/acad.css)
+  const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
-  const prim = ['home', 'students', 'orders', 'payments'], moreOn = cm && !prim.includes(cm);
-  const restN = ATT.filter(a => a.badge && !['students', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0);
   AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
     <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
-    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}
-    <button id="ax-more" class="${moreOn ? 'on' : ''}" aria-label="More: all departments"><span class="bi">${icon('grid')}${nb(restN)}</span><span class="bt">More</span></button>`);
-  const more = document.getElementById('ax-more'); if (more) more.onclick = () => navSheet(true);
+    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || inAcad, badge('tests')) : ''}
+    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
+  // the ☰ button shows how much is waiting in the parts that are not in the bottom bar
+  const restN = ATT.filter(a => a.badge && !['students', 'tests', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0), mb = document.getElementById('ax-menu');
+  if (mb) AX.set(mb, h`${icon('menu')}${restN ? h`<span class="dot">${restN > 99 ? '99+' : restN}</span>` : ''}`);
   const cr = document.getElementById('ax-create'); if (cr) cr.onclick = createSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
-  void cur;
 }
 AX.redrawNav = drawNav;
 
@@ -403,10 +408,17 @@ function route(opt) {
     alive: () => n === ROUTE_N,
     head(o) {
       if (n !== ROUTE_N) return;
-      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions ? h`<div class="pa">${o.actions}</div>` : ''}`);
+      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
+      { // phones: the department strip already names this page — hide a title or a tab row that only repeats it
+        const ci = curItem(), d = ci && depts().find(x => x.i === ci.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [], norm = x => String(x || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+        const names = d && L.length > 1 ? [d.name].concat(L.map(it => it[0])).map(x => x.toLowerCase()) : [];
+        const ph = document.getElementById('ax-ph'); if (ph) ph.classList.toggle('dup', names.includes(String(o.title || m.title).toLowerCase()));
+        const links = [...tb.querySelectorAll('a')].map(a => norm(a.getAttribute('href'))), hrefs = L.map(it => norm(it[1]));
+        tb.classList.toggle('dup', !!names.length && links.length > 0 && links.every(x => hrefs.includes(x)));
+      }
       const ot = o.crumbTab !== false && o.tabs && o.tab != null && o.tabs.find(t => t.id === o.tab), tab = ot ? { title: ot.title, href: ot.href || '#/' + m.id + '/' + ot.id } : null;
       if (o.crumb || tab) AX.set('#ax-crumb', crumb(m, o.crumb, tab));
       document.title = (o.title || m.title) + ' · Aspiron Control';

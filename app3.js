@@ -37,6 +37,12 @@ async function startTest(id){
     if(r.error==='not_open'){CAT=null;await route();toast('This test opens on '+fmtWhen(r.opens_at));return}
     if(r.error==='attempted'){CAT=null;await route();toast('You have already attempted this live test. You can attempt it again after '+fmtWhen(r.result_at)+'.');return}
     if(r.error==='closed'){CAT=null;await route();toast('This test closed on '+fmtWhen(r.closes_at)+(r.result_at?'. Result after '+fmtWhen(r.result_at):''));return}
+    // v110: one open test per account. Another test is running on this phone: finish that one first (it can be resumed)
+    if(r.error==='other_open'&&/^[0-9a-f-]{36}$/i.test(r.test_id||'')){
+      setApp(`<div class="wrap"><div class="card empty">${ic('clock',32)}<h3 style="margin:10px 0 4px;color:var(--tx)">Another test is open</h3>
+        <p class="sm">${r.title?`<b>${esc(r.title)}</b> is`:'Another test is'} still running on this phone${r.ends_at?` (until ${esc(fmtWhen(r.ends_at))})`:''}. Submit it first, then start this one.</p>
+        <button class="btn" onclick="startTest('${r.test_id}')">Open the running test</button> <button class="btn ghost" onclick="CAT=null;if(window.v3BackNew)v3BackNew();else{location.hash='#/';route()}">Back</button></div></div>`);return}
+    if(r.error==='running_elsewhere'){CAT=null;await route();toast('A test is open on your other phone. Finish it there'+(r.ends_at?', or wait until '+fmtWhen(r.ends_at):'')+'.');return}
     toast(r.error==='not_found'?'This test is no longer available.':errText(r));CAT=null;route();return;
   }
   T=r.test;const off=r.now-Date.now();SOFF=off;
@@ -180,7 +186,7 @@ async function sendPending(it){
   }
   if(authErr(r))return;
   delPend(it.cid);CAT=null;
-  toast(r.error==='no_session'?'This attempt was already closed.':'Could not submit this test.');
+  toast(r.error==='no_session'?'This attempt was already closed.':r.error==='running_elsewhere'?'This test is open on your other phone. Submit it from that phone.':'Could not submit this test.');
   location.hash=RET;route();
 }
 

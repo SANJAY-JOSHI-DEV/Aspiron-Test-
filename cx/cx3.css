@@ -87,7 +87,8 @@ html[data-ui="v2"] .lg-side li .ax-ic{color:#fff}
   html[data-ui="v2"] .ax-bottom .on .ax-ic,html[data-ui="v2"][data-theme="dark"] .ax-bottom .on .ax-ic{color:var(--pri)}
   html[data-ui="v2"] .ax-bottom .on .bt{transform:none}
   html[data-ui="v2"] .ax-bottom a,html[data-ui="v2"] .ax-bottom button{min-height:48px}
-  html[data-ui="v2"] .ax-menu-btn{display:none}
+  html[data-ui="v2"] .ax-top .ax-menu-btn{display:inline-grid;position:relative;order:-1}
+  html[data-ui="v2"] .ax-top .ax-menu-btn .dot{top:-5px;right:-5px}
   html[data-ui="v2"] .ax-top #ax-theme{display:inline-grid}
 }
 
@@ -244,3 +245,73 @@ a.ov-c:hover{border-color:var(--pri-line)}
 .ov-c .si.ok{background:var(--ok-soft);color:var(--ok)}.ov-c .si.info{background:var(--info-soft);color:var(--info)}.ov-c .si.warn{background:var(--warn-soft);color:var(--warn)}
 .ov-c b{display:block;font-size:17px;font-weight:650;line-height:1.15}.ov-c small{display:block;font-size:11.5px;color:var(--tx-2);font-weight:550}.ov-c em{display:block;font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:759px){.ov-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* phones: the department's name at the start of its page strip (Tests → Academic Management pages) */
+.ax-sub .sub-h{display:none}
+@media (max-width:759px){
+  html[data-ui="v2"] .ax-sub .sub-h{display:inline-flex;align-items:center;gap:6px;flex:none;padding:0 4px 0 2px;font-size:12px;color:var(--mut);white-space:nowrap}
+  html[data-ui="v2"] .ax-sub .sub-h b{font-weight:650;color:var(--tx-2)}
+  html[data-ui="v2"] .ax-sub .sub-h .ax-ic{color:var(--pri)}
+}
+
+/* ---------- phones: a calm, three-part top (owner's layout) ----------
+   1. top bar: ☰ · logo … search · bell · profile
+   2. under it, still in the top bar: a plain ← and the trail (Students › Directory)
+   3. the department's name, then its pages in one sliding row (not sticky, so nothing overlaps while scrolling)
+   A page title or a tab row that only repeats the department strip is hidden (shell.js marks it .dup). */
+.ph-tip-m{display:none}
+.ax-sub .sub-l{display:contents}
+@media (max-width:759px){
+  html[data-ui="v2"]{--stick:77px}
+  html[data-ui="v2"] .ax-top{flex-wrap:wrap;row-gap:0;height:auto;min-height:52px;padding-top:6px;padding-bottom:4px;background:var(--canvas)}
+  html[data-ui="v2"] .ax-top .ax-sbtn{margin-left:auto}
+  html[data-ui="v2"] .ax-top .crumb{order:20;flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:4px;height:30px;font-size:13px;color:var(--mut)}
+  html[data-ui="v2"] .ax-top .crumb .cb-back{width:30px;height:30px;border:0;background:none;box-shadow:none;margin-left:-6px;color:var(--tx)}
+  html[data-ui="v2"] .ax-top .crumb .cb-back:hover{background:var(--hover)}
+  html[data-ui="v2"] .ax-top .crumb b{color:var(--tx);font-weight:650}
+  html[data-ui="v2"] .ax-sub{position:static;display:block;padding:10px 12px 4px;background:none}
+  html[data-ui="v2"] .ax-sub .sub-h{display:flex;align-items:center;gap:8px;padding:0 2px 8px;font-size:17px}
+  html[data-ui="v2"] .ax-sub .sub-h b{font-weight:750;color:var(--tx)}
+  html[data-ui="v2"] .ax-sub .sub-l{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px}
+  html[data-ui="v2"] .ax-sub .sub-l::-webkit-scrollbar{display:none}
+  html[data-ui="v2"] .ax-sub a{flex:none;height:34px;padding:0 14px;border:0;border-radius:999px;background:var(--solid-3);color:var(--tx-2);font-weight:550}
+  html[data-ui="v2"] .ax-sub a.on{background:var(--pri);color:var(--pri-ink);font-weight:650}
+  html[data-ui="v2"] .ax-sub a.on .ax-ic{color:var(--pri-ink)}
+  html[data-ui="v2"] .ax-sub+.ax-page .ptabs{top:var(--stick)}
+  html[data-ui="v2"] .ph.dup .ph-ic,html[data-ui="v2"] .ph.dup .pt{display:none}
+  html[data-ui="v2"] .ph.dup{margin-bottom:12px}
+  html[data-ui="v2"] .ph.dup .pa{width:100%;justify-content:flex-start;flex-wrap:nowrap;gap:6px}
+  html[data-ui="v2"] .ph.dup .pa .btn{height:36px;padding:0 11px;font-size:13px;gap:6px;min-width:0;white-space:nowrap}
+  html[data-ui="v2"] .ph.dup .ph-tip-m{display:inline-grid;margin-right:auto}
+  html[data-ui="v2"] .ptabs.dup{display:none}
+}
+
+/* ---------- smooth feel (motion and touch) ----------
+   Short, calm motion; quick tap feedback on phones; no heavy blur behind sheets on phones (it stutters on
+   low-end Android). Everything is switched off for people who ask their device for reduced motion. */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+a,button,[role=button],.chip,.seg button,label.sw,summary{touch-action:manipulation}
+/* a page opens with a short fade and rise (shell.js adds .enter on every route) */
+/* (was a slow .5 s rise of 14 px, which made every page feel late) */
+html[data-ui="v2"] .ax-page.enter>.ph,html[data-ui="v2"] .ax-page.enter>#ax-body{animation:ax-in .22s var(--ease) both}
+html[data-ui="v2"] .ax-page.enter>#ax-body{animation-delay:.03s}
+@keyframes ax-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* lists, cards and tabs answer every hover and tap */
+.chip,.ax-sub a,.ptabs a,.li,.kpi,.card a,.ibtn,.btn,.seg button,.ax-bottom a,.ax-bottom button,.pop button,.pop a{transition:background-color .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease),box-shadow .16s var(--ease),transform .12s var(--ease),opacity .16s var(--ease)}
+.ibtn:active,.chip:active,.ax-sub a:active,.seg button:active,.pop button:active,.ax-bottom a:active,.ax-bottom button:active{transform:scale(.96)}
+button.kpi:active,a.kpi:active,.li[data-act]:active,.ts-tr:active,.ts-fx:active{transform:scale(.99)}
+/* sheets and dialogs: slide out the way they came in */
+.ov.out .modal,.ov.out .drawer{animation:ax-pop-out .16s ease forwards}
+@keyframes ax-pop-out{to{opacity:0;transform:translateY(8px) scale(.985)}}
+.modal .m-b,.drawer .d-b,.ws-main,.ws-rail{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (max-width:759px){
+  .ov{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .ov.sheetable .modal{animation:ax-sheet .26s cubic-bezier(.22,1,.36,1)}
+  .ov.sheetable.out .modal{animation:ax-sheet-out .16s cubic-bezier(.4,0,1,1) forwards}
+  .ax-sub .sub-l,.ptabs,.chips{scroll-behavior:smooth;scroll-snap-type:x proximity}
+  .ax-sub .sub-l a,.ptabs a{scroll-snap-align:start}
+}
+@keyframes ax-sheet-out{to{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

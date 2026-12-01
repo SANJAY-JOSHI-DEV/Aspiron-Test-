@@ -79,10 +79,6 @@ function trkSave(){const c=Object.assign({},TK);delete c._m;LS.set(trkKey(),c)}
 const trkId=()=>TK.nid++;
 function trkStats(w){let d=0,t=0;w.subjects.forEach(s=>{t+=s.tasks.length;d+=s.tasks.filter(x=>x.done).length});return{done:d,total:t,pct:t?Math.round(d*100/t):0}}
 const trkW=()=>trkLoad().weeks[TK.cur];
-function trkMini(){
-  const T=trkLoad(),w=T.weeks[T.cur],s=trkStats(w);
-  return `<div class="card mkcard" onclick="location.hash='#/t'"><span class="mki">${ic('target',22)}</span><div class="grow"><b>Study tracker</b><div class="sm mut">${s.total?esc(w.label)+' · '+s.done+'/'+s.total+' tasks done ('+s.pct+'%)':'Plan your weekly subjects and tasks'}</div></div>${ic('right',18)}</div>`;
-}
 function viewTracker(){
   trkLoad();TKS=-1;TKF='all';
   setApp('<div class="wrap" id="trk"></div>');setNav('tr');trkRender();
@@ -425,17 +421,6 @@ function openLook(only){
    <div class="eyebrow" style="margin:18px 0 10px">Colour palette</div>
    <div class="pgrid">${Object.keys(A).map(a=>`<button class="accb ${ac===a?'on':''}" data-a="${a}" onclick="setAccent('${a}')"><i style="background:${A[a][1]}"></i><span>${A[a][0]}</span></button>`).join('')}</div>
    <p class="sm mut" style="margin:14px 0 0">Saved on this phone. Your tests, results and profile are not affected by the look.</p>`,'look');
-}
-/* switch between the new look and the old one. Only the look changes: no data is moved or deleted. */
-function setDesign(d){
-  const h=document.documentElement,v=d==='classic'?'classic':'v2';
-  LS.set('cbt_ds',v);
-  themeSwap(()=>{
-    h.dataset.ds=v;
-    h.dataset.accent=v==='v2'?(LS.get('cbt_accent_v2','gold')||'gold'):(LS.get('cbt_accent','cyber')||'cyber');
-    if(AUTH&&!INTEST&&document.body.classList.contains('hasnav'))setNav(navTab(location.hash||'#/'));
-    syncTheme();closeModal();openLook();
-  });
 }
 function pfField(k,l,t,ph,v){return `<label class="pfl">${l}</label><input class="pfi" id="pf_${k}" type="${t}" placeholder="${ph}" value="${esc(v||'')}" autocomplete="off">`}
 function openProfile(){

@@ -55,3 +55,18 @@ a custom domain (no change possible on GitHub Pages; frame-buster + CSP meta sta
 
 Accepted / by design: account sharing by copying a whole phone's browser data; function names visible in the public repo
 and the Supabase API listing (security never depends on hiding them).
+
+## 3. Admin panel attack, 2026-12-01 (A27)
+| # | Sev | Finding | Status |
+|---|---|---|---|
+| A27-01 | **High** (with owner 2FA off) | The bare owner password, sent straight to any `cbt_admin…` function (not `cbt_admin_login`), was accepted: the page key, "sign out everywhere" and the 12-hour re-check were skipped. [T] | ✅ fixed in `admin_ok` (v35, v34, v49_v50): `need_session`. Tests `break_it.sql` 63a–63c. Owner re-runs v35. |
+| A27-02 | Medium | The full SHA-256 of the admin key was in the public page (`cp-dt764twzf54s5m.html`): the key can be guessed offline (one SHA-256 per guess, no salt). [C] | ✅ page keeps only 4 hex characters; 🔧 owner makes a new long key (PENDING 1.29), because the old hash stays in git history. |
+| A27-03 | Medium (needs an XSS) | Student app (`index.html`, CSP `'unsafe-inline'`) shares the origin and `localStorage` with the admin console: an XSS there could read a remembered admin token (`cx_tok`). [C] | ✅ partly: "Keep me signed in" is now off by default (token in this tab's `sessionStorage`, which other tabs cannot read). Full fix: admin on its own subdomain (Phase 7, Cloudflare). |
+| A26-05 | Medium (if headers can be faked) | `adm_raw_ip` trusts `cf-connecting-ip` / `x-real-ip` / first `x-forwarded-for`; in the test DB a new fake `x-forwarded-for` each time skips the per-address locks. [T] | ⏸ live check needed (PENDING 1.30); with A27-01 fixed, password guessing needs the page key first. |
+
+## 4. Full code scan, 2026-12-01 (S28)
+| # | Sev | Finding | Status |
+|---|---|---|---|
+| S28-01 | **High** (availability) | v107 allows one open attempt per student (`sessions_one_open`), but an attempt whose time ran out with no answer saved on the server was never closed. `cbt_start` then failed with a database error for every test: the student was locked out (the app said "No connection"). A second test on the same phone failed the same way. [T] | ✅ `supabase_v110_open_test_fix.sql` (PENDING 1.31); `break_it.sql` 64a–64d; `tests/e2e/one_open.js` |
+| S28-02 | Low | The 3D Lab had two models with the id `trans`: the Coordination Compounds model *trans-[Co(NH₃)₄Cl₂]⁺* was overwritten by *Transverse wave*. [C] | ✅ renamed `transco` (`lab3d-models.js`) |
+| S28-03 | Info | The website published the repository's notes, SQL files, tests and security reports (GitHub Pages serves every file). Nothing secret, but the attack notes were one click away. [C] | ✅ `_config.yml` `exclude`; live check PENDING 5.5 |

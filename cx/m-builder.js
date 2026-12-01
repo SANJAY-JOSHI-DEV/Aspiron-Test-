@@ -105,7 +105,7 @@ AX.css('builder', `
 .bw-nav .sp{flex:1}
 .bw-fs{border:0;margin:0;padding:0;min-width:0}
 .bw-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.bw-chips button{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line-2);background:var(--solid-2);font-size:12.5px;font-weight:650;color:var(--tx-2)}
+.bw-chips button{min-height:28px;padding:4px 11px;line-height:1.35;text-align:left;border-radius:14px;border:1px solid var(--line-2);background:var(--solid-2);font-size:12.5px;font-weight:650;color:var(--tx-2)}
 .bw-chips button:hover,.bw-chips button.on{border-color:var(--pri-line);color:var(--pri);background:var(--pri-soft)}
 .bw-sw{display:flex;flex-direction:column;gap:14px}
 .bq-tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -170,7 +170,7 @@ AX.css('builder', `
 .bw-prev{font-size:13px;color:var(--tx-2);padding:10px 12px;border-radius:10px;background:var(--solid-2);border:1px solid var(--line);margin-bottom:10px;overflow-wrap:anywhere}
 @media (max-width:760px){.bw-two{grid-template-columns:1fr}}
 @media (max-width:900px){.ws-rail .step small{display:none}.ws-top .hide-ph{display:none}.ws-main{padding-bottom:140px}}
-@media (max-width:560px){.bq-hph{display:none}.bw-h h2{font-size:22px}.bw-nav .btn{flex:1}.qcard{padding:12px;gap:10px}.qcard .qn{width:30px;height:30px}}
+@media (max-width:560px){.bq-hph{display:none}.bw-h h2{font-size:22px}.bw-nav .sp{display:none}.bw-nav .btn.ghost{flex:none}.bw-nav .btn.pri{flex:1;min-width:0}.qcard{padding:12px;gap:10px}.qcard .qn{width:30px;height:30px}}
 `);
 
 /* ---------- open / close ---------- */
@@ -240,12 +240,13 @@ AX.dropTestDraft = key => AX.ls.del(DK + key);
 
 function mountShell() {
   WS = document.createElement('div');
-  WS.className = 'ws'; WS.setAttribute('role', 'dialog'); WS.setAttribute('aria-modal', 'true'); WS.setAttribute('aria-label', 'Test builder');
+  WS.className = 'ws ax-acad'; WS.setAttribute('role', 'dialog'); WS.setAttribute('aria-modal', 'true'); WS.setAttribute('aria-label', 'Test builder');
   WS.innerHTML = AX.html(h`<div class="ws-top glass"><button class="ibtn" data-act="close" aria-label="Close builder">${icon('x')}</button>
       <div class="grow"><div class="bw-tt ell" id="bw-t">Loading…</div><div class="xs mut ell" id="bw-s"></div></div>
       <span class="xs mut hide-ph" id="bw-saved"></span><span id="bw-ta"></span></div>
     <div class="ws-body"><nav class="ws-rail glass" id="bw-rail" aria-label="Steps"></nav><main class="ws-main" id="bw-main"><div class="ws-inner" id="bw-in">${UI.skeleton(6)}</div></main></div>`);
   document.body.appendChild(WS);
+  document.body.classList.add('ax-acad');   // its dialogs get the Academic look too
   document.body.style.overflow = 'hidden';
   AX.act(WS, ACTS);
   WS.addEventListener('input', onField); WS.addEventListener('change', onField);
@@ -255,6 +256,7 @@ function mountShell() {
 function unmount() {
   clearInterval(savedTick);
   if (WS) { WS.remove(); WS = null; }
+  document.body.classList.toggle('ax-acad', /^#\/(tests|seriespage|qbank|pyq|flash|qotd)\b/.test(location.hash));
   B = null;
   if (!UI.top()) document.body.style.overflow = '';
 }
@@ -331,10 +333,17 @@ function chrome() {
     4: nsol || hsol ? 'English ' + nsol + (hsol ? ' · हिंदी ' + hsol : '') : 'Optional',
     5: st.n ? (st.nb ? st.nb + ' to fix' : 'All look complete') : 'No questions yet',
     6: B.published && !B.dirty ? 'Published' : schedLine(m) };
-  AX.set(WS.querySelector('#bw-rail'), h`${join(STEPS, (x, i) => h`<button class="step ${B.step === i + 1 ? 'on' : ''} ${done[i + 1] && B.step !== i + 1 ? 'done' : ''} ${warn[i + 1] && B.step !== i + 1 && (i !== 0 || B.id) ? 'bad' : ''}" data-act="step" data-s="${i + 1}" ${B.step === i + 1 ? raw('aria-current="step"') : ''}>
+  B.sDone = done; B.sWarn = warn;
+  const nDone = STEPS.filter((x, i) => done[i + 1]).length, cur = STEPS[B.step - 1];
+  // phones and small tablets: one compact step bar (step n of 6, title, progress, back / all steps / next) instead of the sideways strip
+  const mStep = h`<div class="bw-ms"><div class="bw-ms-r"><button class="ibtn sm" data-act="step" data-s="${B.step - 1}" ${B.step === 1 ? raw('disabled') : ''} aria-label="Previous step">${icon('arrowL', 16)}</button>
+      <button class="bw-ms-c" data-act="stepMenu" aria-label="All steps"><span class="xs mut">Step ${B.step} of ${NSTEP}</span><b>${cur.t}</b><span class="bw-ms-dd">${icon('chevD', 15)}</span></button>
+      <button class="ibtn sm" data-act="step" data-s="${B.step + 1}" ${B.step === NSTEP ? raw('disabled') : ''} aria-label="Next step">${icon('arrowR', 16)}</button></div>
+    <div class="bw-ms-bar" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="${NSTEP}" aria-valuenow="${nDone}"><i style="width:${Math.round(nDone / NSTEP * 100)}%"></i></div></div>`;
+  AX.set(WS.querySelector('#bw-rail'), h`${mStep}${join(STEPS, (x, i) => h`<button class="step ${B.step === i + 1 ? 'on' : ''} ${done[i + 1] && B.step !== i + 1 ? 'done' : ''} ${warn[i + 1] && B.step !== i + 1 && (i !== 0 || B.id) ? 'bad' : ''}" data-act="step" data-s="${i + 1}" ${B.step === i + 1 ? raw('aria-current="step"') : ''}>
       <span class="n">${done[i + 1] && B.step !== i + 1 ? icon('check', 14) : i + 1}</span><span class="st"><span>${x.t}</span><small>${sub[i + 1]}</small></span></button>`)}
     <div class="bw-rf rail-x"><dl class="kv"><dt>Questions</dt><dd class="num">${st.n}</dd><dt>To fix</dt><dd class="num" style="color:${st.nb ? 'var(--warn)' : 'var(--ok)'}">${st.nb || 'None'}</dd><dt>Max marks</dt><dd class="num">${fmt.num(st.max)}</dd><dt>Time</dt><dd>${+m.duration || 180} min</dd><dt>हिंदी</dt><dd class="num" style="color:${st.hiAll ? 'var(--ok)' : st.hiAny ? 'var(--warn)' : 'var(--mut)'}">${st.hiAny ? st.hiDone + ' / ' + st.n : 'Not added'}</dd></dl>
-      <div class="xs faint mt12">${B.ro ? 'You can look but not change this test.' : raw('<span class="kbd">Alt 1–6</span> steps · <span class="kbd">Ctrl S</span> save draft · <span class="kbd">Esc</span> close')}</div></div>`);
+      <div class="xs faint mt12">${B.ro ? 'You can look but not change this test.' : raw('<span class="kbd-hint"><span class="kbd">Alt 1–6</span> steps · <span class="kbd">Ctrl S</span> save draft · <span class="kbd">Esc</span> close</span>')}</div></div>`);
   savedText();
 }
 function go(n) {
@@ -983,15 +992,18 @@ function phases(m) {
   else if (!m.closes_at) out.push({ ic: 'trophy', t: 'Result', d: m.practice ? 'Answers are shown during the test.' : 'Each student sees the score, rank and answer key as soon as they submit.', on: false, when: 'Straight away' });
   return out;
 }
+// live = a live end or result time, or a start still to come; a past start alone is only the date shown on the card
+const isLive = m => !!(m.closes_at || m.result_at || (m.opens_at && m.opens_at > Date.now()));
 function vSchedule() {
-  const m = B.meta, err = liveError(m), warn = liveWarn(m), live = !!(m.opens_at || m.closes_at || m.result_at);
+  const m = B.meta, err = liveError(m), warn = liveWarn(m), live = isLive(m);
   return h`<div class="bw-h"><h2>Time & publish</h2><p>Choose when students can start and when the result comes (or leave it open any time), check the list, then publish. Times are as per this device.</p></div>
   <fieldset class="bw-fs" ${B.ro ? raw('disabled') : ''}>
   <div class="card"><div class="card-h">${icon('send')}<h3>How do students get this test?</h3></div>
     <div class="bs-mode" role="radiogroup" aria-label="Live or test list">
       <button type="button" role="radio" aria-checked="${!!live}" class="bs-mo ${live ? 'on' : ''}" data-act="modeLive">${icon('live', 20)}<b>Live test</b><span>A fixed time window, live rank, result at a set time.</span></button>
       <button type="button" role="radio" aria-checked="${!live}" class="bs-mo ${live ? '' : 'on'}" data-act="openNow">${icon('list', 20)}<b>Straight to the test list</b><span>No live. Students start it any time; result and answer key right after submitting.</span></button>
-    </div></div>
+    </div>
+    ${live ? '' : h`<div class="form-grid mt16" id="bs-f">${UI.dtField({ name: 'opens_at', label: 'Date shown to students (optional)', value: m.opens_at, placeholder: 'Not shown', title: 'Date shown on the test card', hint: 'Shown on the test card as “Held on …”. Use a past date, e.g. yesterday when a test is uploaded again. Empty = no date.', full: true })}</div>`}</div>
   ${live ? h`<div class="card mt16"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
     <div class="bw-chips" style="margin:0 0 14px"><button type="button" data-act="fill">${icon('zap', 13)} Live till 9 PM, result 10 PM</button><button type="button" data-act="openNow">Open now · no live window</button>${m.closes_at && !m.result_at ? h`<button type="button" data-act="res1h">Result 1 h after live ends</button>` : ''}</div>
     <div id="bs-f" class="form-grid">
@@ -1000,6 +1012,7 @@ function vSchedule() {
       ${UI.dtField({ name: 'result_at', label: 'Result & answer key at', value: m.result_at, placeholder: 'Straight after submitting', title: 'When do results and the answer key show?', hint: 'Until then students only see “Submitted”.', full: true, min: m.closes_at || m.opens_at || undefined })}
     </div>
     ${err ? h`<div class="callout bad mt16">${icon('alert')}<div class="sm"><b>${err}</b></div></div>` : warn ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">${warn}</div></div>` : ''}
+    ${!m.closes_at ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">Set a <b>Live ends</b> time. Without it students see this as a normal test in the list, not live.</div></div>` : ''}
   </div>` : ''}
   <div class="card mt16"><div class="card-h">${icon('zap')}<h3>Practice mode</h3></div>
     ${sw('practice', m.practice, 'Instant answers (practice)', 'After each question students see the correct answer and the explanation. Not for ranked live tests.')}
@@ -1167,6 +1180,7 @@ const findSoon = AX.u.debounce(() => { if (B && B.step === S_CHECK) fillList(); 
 const ACTS = {
   close: () => closeWs(),
   step: el => go(+el.dataset.s),
+  stepMenu(el) { UI.menu(el, STEPS.map((x, i) => ({ label: (i + 1) + '. ' + x.t, icon: B.step === i + 1 ? 'arrowR' : B.sDone && B.sDone[i + 1] ? 'check' : B.sWarn && B.sWarn[i + 1] ? 'alert' : x.i, hint: B.step === i + 1 ? 'Now' : B.sDone && B.sDone[i + 1] ? 'Done' : '', fn: () => go(i + 1) }))); },
   dur(el) { B.meta.duration = +el.dataset.v; dirty(); render(); },
   preset(el) { const v = el.dataset.v; if (v === 'none') B.meta.wrong = 0; else Object.assign(B.meta, { duration: 180, correct: 4, wrong: 1 }); dirty(); render(); },
   qadd: () => editQ(B.Q.length),
@@ -1212,7 +1226,7 @@ const ACTS = {
   repmodal: () => replaceModal(),
   imp: el => doImport(el.dataset.src),
   fill() { liveFill(B.meta); dirty(); render(); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at)); },
-  modeLive() { if (!B.meta.closes_at && !B.meta.opens_at && !B.meta.result_at) { liveFill(B.meta); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
+  modeLive() { if (!isLive(B.meta)) { if (B.meta.opens_at && B.meta.opens_at <= Date.now()) B.meta.opens_at = null; liveFill(B.meta); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
   openNow() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   clrTimes() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   res1h() { B.meta.result_at = B.meta.closes_at + 3600000; dirty(); render(); },

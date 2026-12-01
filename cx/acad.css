@@ -1,0 +1,109 @@
+/* =====================================================================
+   Academic Management look (loaded after cx3.css).
+   Navy + a little green, only on Academic pages (body.ax-acad, set by shell.js) and in the test builder (.ws.ax-acad).
+   The rest of the panel keeps the palette chosen in Settings → Appearance.
+   Also small fixes that every page gets: menu headings, empty date fields, option groups that wrap.
+   ===================================================================== */
+html[data-theme="light"] .ax-acad{
+  --pri:#1e3a5f;--pri-2:#152a45;--pri-ink:#fff;--pri-soft:#e9eff6;--pri-line:rgba(30,58,95,.32);
+  --grad-pri:#1e3a5f;--goldg:#1e3a5f;--grad-gold:#1e3a5f;--acc1:#1e3a5f;--acc2:#1e3a5f;
+  --ok:#15803d;--ok-soft:#e9f7ee;--acad-accent:#16a34a;
+}
+html[data-theme="dark"] .ax-acad{
+  --pri:#9fbbe0;--pri-2:#7d9fcf;--pri-ink:#0b1524;--pri-soft:rgba(159,187,224,.13);--pri-line:rgba(159,187,224,.38);
+  --grad-pri:#9fbbe0;--goldg:#9fbbe0;--grad-gold:#9fbbe0;--acc1:#9fbbe0;--acc2:#9fbbe0;
+  --ok:#4ade80;--ok-soft:rgba(74,222,128,.12);--acad-accent:#4ade80;
+}
+/* green marks "where you are": the active page tab and the strip item */
+.ax-acad .ptabs a.on,html[data-ui="v2"] .ax-acad .ptabs a.on{border-bottom-color:var(--acad-accent)}
+.ax-acad .ax-sub a.on{box-shadow:inset 0 -2px 0 var(--acad-accent)}
+
+/* ---- fixes for everyone ---- */
+/* a menu heading and an empty date field use the class "ph", which is also the page header: undo its margins */
+.pop .ph,.dtf .v.ph{display:block;margin:0;gap:0}
+.st-thumb.ph{margin:0;gap:0}   /* Store item: the empty photo box */
+.pop .ph:first-child{padding-top:6px}
+/* option groups inside forms (Free / Paid, Show for …) wrap instead of hiding options off-screen */
+.fld [data-seg]{display:flex;flex-wrap:wrap;overflow:visible;width:100%}
+.fld [data-seg] button{flex:1 1 auto;white-space:normal;height:auto;min-height:32px;padding:6px 12px;line-height:1.3;text-align:center}
+/* bottom sheets: room for the phone keyboard and the home bar */
+@media (max-width:759px){
+  .ov.sheetable .modal{max-height:92dvh}
+  .ov.sheetable .m-f{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+/* keyboard hints only where there is a keyboard */
+@media (max-width:900px),(hover:none){.kbd-hint{display:none}}
+
+/* ---- test builder: compact step bar on phones and small tablets ---- */
+.bw-ms{display:none}
+@media (max-width:900px){
+  .ws-rail{display:block!important;padding:8px 12px 10px}
+  .ws-rail .step{display:none!important}
+  .bw-ms{display:block}
+  .bw-ms-r{display:flex;align-items:center;gap:8px}
+  .bw-ms-c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 8px;border:0;background:none;color:var(--tx);border-radius:10px;position:relative}
+  .bw-ms-c b{font-size:15px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bw-ms-c:hover{background:var(--hover)}
+  .bw-ms-dd{position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--mut)}
+  .bw-ms .ibtn[disabled]{opacity:.35}
+  .bw-ms-bar{height:4px;border-radius:2px;background:var(--line);margin-top:8px;overflow:hidden}
+  .bw-ms-bar i{display:block;height:100%;background:var(--acad-accent,var(--ok));border-radius:2px;transition:width var(--std,.2s)}
+}
+.bw-nav .btn.pri{white-space:normal;line-height:1.25;min-height:40px;height:auto;padding-top:8px;padding-bottom:8px}
+
+/* ---- series page: folder cards (name never hidden behind the buttons), resources, reorder ---- */
+.ts-fh{gap:8px;padding:10px 10px 10px 8px}
+.ts-fx{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--tx);text-align:left;padding:2px 4px;border-radius:10px;cursor:pointer}
+.ts-fx:hover{background:var(--hover)}
+.ts-fx .fi{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold);flex:none}
+.ts-chev{color:var(--mut);display:grid;place-items:center;transition:transform var(--fast,.15s)}
+.ts-fold.shut .ts-chev{transform:rotate(-90deg)}
+.ts-fold.shut .ts-fh{border-bottom:0}
+.ts-fn{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
+.ts-fn b{font-size:14.5px;font-weight:700;overflow-wrap:anywhere}
+.ts-fn .xs{flex-basis:100%}
+.ts-fa{display:flex;align-items:center;gap:6px;flex:none}
+.ts-fh .btn .lbx{margin-left:2px}
+.ts-res{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-top:1px solid var(--line)}
+.ts-res .grow{min-width:0}
+.ts-res b{display:block;font-size:13.5px;font-weight:650;overflow-wrap:anywhere}
+.ts-rm{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--mut);margin-top:2px}
+.ts-tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--hover);color:var(--tx-2)}
+.ts-tag.drive{background:color-mix(in srgb,var(--acad-accent,#16a34a) 12%,transparent);color:var(--ok)}
+.ts-tag.up{background:var(--info-soft);color:var(--info)}
+.ts-ic.drive{background:color-mix(in srgb,var(--acad-accent,#16a34a) 12%,transparent);color:var(--ok)}
+.ts-acc{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap;flex:none}
+.ts-acc.ok{color:var(--ok)}
+.ts-ro .r[draggable=true]{cursor:grab}
+.ts-ro .r .grip{color:var(--faint);display:grid;place-items:center}
+.ts-ro .r.drag{opacity:.45}
+.ts-ro .r.over{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri-soft)}
+@media (hover:none){.ts-ro .r .grip{display:none}}
+@media (max-width:560px){
+  .ts-fh .btn .lbx{display:none}.ts-fh .btn{width:32px;padding:0;justify-content:center}
+  .ts-res{flex-wrap:wrap;padding-left:12px}.ts-res .grow{flex:1 1 60%}.ts-acc{order:3;flex-basis:100%;padding-left:48px}
+}
+/* ---- menus: the first line is the item's name, then grouped actions; delete stays red ---- */
+.pop .danger,html[data-ui="v2"] .pop .danger{color:var(--bad)}
+.pop .ph:first-child{color:var(--tx);font-weight:700;font-size:13.5px;padding:8px 10px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.pop .ph:not(:first-child){padding:10px 10px 2px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+
+/* ---- phones: less scrolling on Academic pages ---- */
+@media (max-width:560px){
+  /* Library numbers: three small tiles per row instead of six big cards */
+  html[data-ui] .ts-k.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  html[data-ui] .ts-k .kpi{padding:10px;min-height:0}
+  html[data-ui] .ts-k .kpi .k-l{font-size:11.5px;gap:5px;line-height:1.25}
+  .ts-k .kpi .k-l .ax-ic{display:none}
+  html[data-ui] .ts-k .kpi .k-v{font-size:20px;margin:4px 0 0}
+  .ts-k .kpi .k-f{display:none}
+  /* All tests filters: one row that slides sideways */
+  .ax-acad .ax-page .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .ax-acad .ax-page .chips::-webkit-scrollbar{display:none}
+  .ax-acad .ax-page .chips .chip{flex:none}
+  /* Question bank filters and bulk actions: two per row */
+  .qk-filt .grid.g3{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .qk-bulk .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .qk-bulk .row>.grow{display:none}
+  .qk-bulk .row select{width:100%!important}
+}

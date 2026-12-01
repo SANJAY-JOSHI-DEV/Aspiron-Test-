@@ -2652,6 +2652,119 @@ select pg_temp.chk('58e only one open attempt per account at any time',
   (select count(*) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
     where st.mobile = '9000000002' and not s.submitted) = 1);
 set role anon;
+-- ===== 59. v108 (was v93): Question of the Day — write a question, or take one from a test (not before its result) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow93 \gset
+select public.cbt_admin_login('viewer1','Tr7k-9mQz-pLx2','V')->>'token' as vt93 \gset
+select (cbt_private.qotd_day() + 2)::text as d93 \gset
+update cbt_private.tests set result_at = (extract(epoch from now()) * 1000)::bigint + 3600000 where id = 'aaaaaaaa-0000-0000-0000-000000000001';   -- its result is not out
+set role anon;
+select public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','phy','q','<b>Owner</b> wrote this?','options',jsonb_build_array('1 J','2 J','3 J','4 J'),'answer','2','explanation','Because.')) as w93 \gset
+select public.cbt_admin_qotd_add(:'ow93','add_test',jsonb_build_object('date',:'d93','subject','chem','test_id','aaaaaaaa-0000-0000-0000-000000000004','idx',jsonb_build_array(0, 0, 7))) as t93 \gset
+select public.cbt_admin_qotd_add(:'ow93','add_test',jsonb_build_object('date',:'d93','subject','chem','test_id','aaaaaaaa-0000-0000-0000-000000000004','idx',jsonb_build_array(0))) as t93b \gset
+select pg_temp.chk('49a the admin writes a question (kept as text) and takes one from a test with its result out; a repeat is skipped',
+  (:'w93'::jsonb)->>'ok' = 'true' and (:'w93'::jsonb)->>'added' = '1'
+  and (:'t93'::jsonb)->>'added' = '1' and (:'t93'::jsonb)->>'bad' = '1'
+  and (:'t93b'::jsonb)->>'added' = '0' and (:'t93b'::jsonb)->>'skipped' = '1'
+  and jsonb_array_length(public.cbt_admin_qotd(:'ow93','list',jsonb_build_object('from',:'d93','to',:'d93'))->'items') = 2
+  and exists (select 1 from jsonb_array_elements(public.cbt_admin_qotd(:'ow93','list',jsonb_build_object('from',:'d93','to',:'d93'))->'items') i where i->>'q' = '<b>Owner</b> wrote this?' and i->>'a' = '2'));
+select pg_temp.chk('49b a test whose result is not out is refused (no early answers); bad input is refused',
+  public.cbt_admin_qotd_add(:'ow93','add_test',jsonb_build_object('date',:'d93','subject','phy','test_id','aaaaaaaa-0000-0000-0000-000000000001','idx',jsonb_build_array(0)))->>'error' = 'held'
+  and public.cbt_admin_qotd_add(:'ow93','test',jsonb_build_object('test_id','aaaaaaaa-0000-0000-0000-000000000001'))->>'held' = 'true'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','phy','q','Two options only?','options',jsonb_build_array('a','b'),'answer','0'))->>'error' = 'options'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','phy','q','Bad answer here','options',jsonb_build_array('a','b','c','d'),'answer','4'))->>'error' = 'answer'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','<x>','q','Bad subject here','options',jsonb_build_array('a','b','c','d'),'answer','1'))->>'error' = 'subject'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date','2001-01-01','subject','phy','q','Old day here','options',jsonb_build_array('a','b','c','d'),'answer','1'))->>'error' = 'date'
+  and public.cbt_admin_qotd_add(:'ow93','test',jsonb_build_object('test_id','nope'))->>'error' = 'test');
+select pg_temp.chk('49c the picker lists series and tests; a viewer may look but not add; a wrong password gets nothing',
+  jsonb_array_length(public.cbt_admin_qotd_add(:'ow93','series','{}')->'series') >= 2
+  and public.cbt_admin_qotd_add(:'ow93','test',jsonb_build_object('test_id','aaaaaaaa-0000-0000-0000-000000000004'))->'items'->0->>'use' = 'true'
+  and public.cbt_admin_qotd_add(:'vt93','write',jsonb_build_object('date',:'d93','subject','phy','q','Viewer writes?','options',jsonb_build_array('a','b','c','d'),'answer','1'))->>'error' = 'forbidden'
+  and public.cbt_admin_qotd_add('wrong','series','{}')->>'ok' = 'false');
+reset role;
+select pg_temp.chk('49d the test question is linked to its test in the bank; the helpers are private; the change is in the activity log',
+  exists (select 1 from cbt_private.qbank where src = 'test:aaaaaaaa-0000-0000-0000-000000000004:0')
+  and not has_function_privilege('anon', 'cbt_private.qotd_put(uuid,date)', 'execute')
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_qotd_add' and act = 'write' and who = 'Owner'));
+delete from cbt_private.qotd where show_on = cbt_private.qotd_day() + 2;
+
+
+-- ===== 60. v107 folder cards + v109: a Drive resource in a test folder — edit it, open its link (admin only) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow109 \gset
+select public.cbt_admin_login('viewer1','Tr7k-9mQz-pLx2','V')->>'token' as vt109 \gset
+set role anon;
+select public.cbt_admin_files(:'ow109','link',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111','title','AITS 01 paper','kind','notes','url','https://drive.google.com/file/d/abc123/view','free',false,'grp','g109','plabel','Question paper'))->>'id' as r109 \gset
+select pg_temp.chk('62a get says v107 + v109; the owner edits the name, link and button text; the link is checked',
+  public.cbt_admin_files(:'ow109','get',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111'))->>'v109' = 'true'
+  and public.cbt_admin_files(:'ow109','get',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111'))->'layout'->:'r109'->>'grp' = 'g109'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','title','AITS 01 · paper','url','https://docs.google.com/document/d/xyz/edit','plabel','Paper <b>'))->>'ok' = 'true'
+  and public.cbt_admin_files(:'ow109','url',jsonb_build_object('id',:'r109'))->>'url' = 'https://docs.google.com/document/d/xyz/edit'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','url','https://evil.example.com/x'))->>'error' = 'url'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','url','javascript:alert(1)'))->>'error' = 'url'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','title','   '))->>'error' = 'title'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id','00000000-0000-0000-0000-000000000000','title','x'))->>'error' = 'not_found');
+select pg_temp.chk('62b a view-only member cannot read the link or edit; a wrong password gets nothing; students never get the link',
+  public.cbt_admin_files(:'vt109','url',jsonb_build_object('id',:'r109'))->>'ok' = 'false'
+  and public.cbt_admin_files(:'vt109','edit',jsonb_build_object('id',:'r109','title','hack'))->>'ok' = 'false'
+  and public.cbt_admin_files('wrong','url',jsonb_build_object('id',:'r109'))->>'ok' = 'false'
+  and not (public.cbt_catalog('9876500001','x','d')::text like '%docs.google.com/document/d/xyz%'));
+reset role;
+select pg_temp.chk('62c the edit is saved (button text cleaned) and is in the activity log',
+  exists (select 1 from cbt_private.series_files where id = :'r109'::uuid and title = 'AITS 01 · paper' and plabel = 'Paper b' and url like 'https://docs.google.com/%')
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_files' and act = 'edit' and who = 'Owner'));
+delete from cbt_private.series_files where id = :'r109'::uuid;
+
+-- ===== 63. audit 2026-12-01 (A27-01): the bare owner password opens nothing outside the sign-in =====
+reset role;
+delete from cbt_private.admin_totp where acct = 'owner'; delete from cbt_private.admin_fails; delete from cbt_private.admin_ip_blocks;
+delete from cbt_private.settings where key in ('admin_locked_until', 'team_locked_until');
+insert into cbt_private.settings (key, value) values ('admin_gate', encode(sha256(convert_to('aspiron-admin:TestKey77', 'UTF8')), 'hex'))
+  on conflict (key) do update set value = excluded.value;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.63"}', false);
+set role anon;
+select pg_temp.chk('63a with two-step sign-in OFF, the right owner password sent straight to admin functions opens nothing (no key, no session)',
+  public.cbt_admin('OwnerPass2026x','students','{}')->>'error' = 'need_session'
+  and public.cbt_admin_me('OwnerPass2026x')->>'error' = 'need_session'
+  and public.cbt_admin_store('OwnerPass2026x','get','{}')->>'ok' = 'false'
+  and public.cbt_admin_team('OwnerPass2026x','get','{}')->>'ok' = 'false'
+  and public.cbt_admin('OwnerPass2026x','set_password','{"password":"Hacked2026xx"}')->>'ok' is distinct from 'true');
+select pg_temp.chk('63b the sign-in still needs the page key, and with it the owner gets a working session',
+  public.cbt_admin_login('','OwnerPass2026x','X')->>'error' = 'gate'
+  and public.cbt_admin_me(public.cbt_admin_login('','OwnerPass2026x','X','','TestKey77')->>'token')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('63c the owner password was not changed by the refused call',
+  cbt_private.adm_pw_ok((select value from cbt_private.settings where key = 'admin_salt'),
+                        (select value from cbt_private.settings where key = 'admin_hash'), 'OwnerPass2026x'));
+delete from cbt_private.settings where key = 'admin_gate'; delete from cbt_private.admin_fails;
+
+-- ===== 64. v110: an attempt whose time ran out (never saved) does not lock the student out of every test =====
+reset role;
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000002';
+select pg_temp.close_open('9000000002');
+set role anon;
+select public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'ok' as s64a \gset
+reset role;
+update cbt_private.sessions s set answers = null, started_at = s.started_at - 36000000, ends_at = s.ends_at - 36000000
+  from cbt_private.students st where st.id = s.student_id and st.mobile = '9000000002' and not s.submitted;
+set role anon;
+select pg_temp.chk('64a time over, nothing saved: the next test starts (no database error) and the old attempt is closed',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000959')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('64b the expired attempt is closed, the new one is the only open attempt',
+  (select bool_and(s.submitted) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+    where st.mobile = '9000000002' and s.test_id = 'aaaaaaaa-0000-0000-0000-000000000958')
+  and (select count(*) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+    where st.mobile = '9000000002' and not s.submitted) = 1);
+set role anon;
+select pg_temp.chk('64c same phone, another test while one is running: "other_open" with the running test, not a database error',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'error' = 'other_open'
+  and public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'title' = 'Device test B');
+select pg_temp.chk('64d the running test still resumes on its own phone, and another phone is still refused',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000959')->>'ok' = 'true'
+  and public.cbt_start('9000000002',:'tkb58','dev-phoneb','aaaaaaaa-0000-0000-0000-000000000958')->>'error' = 'running_elsewhere');
+reset role;
+select pg_temp.close_open('9000000002');
 
 -- ===== report =====
 \t off

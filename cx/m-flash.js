@@ -53,8 +53,12 @@ AX.mod({
         UI.toast('Saved. Students see it the next time they open Flash cards.'); ctx.reload();
       });
     };
+    const addDeck = () => { const box = ctx.el.querySelector('#fl-new'); AX.set(box, form({}, true)); UI.wire(box); const b = box.querySelector('[data-act=save]'); b && b.scrollIntoView({ block: 'center', behavior: 'smooth' }); const t = box.querySelector('[name=title]'); if (t && !UI.isPhone()) t.focus(); };
+    // "New deck" is in the page header (#ax-ph), outside ctx.el: wire it there as well (once per header)
+    const ph = document.getElementById('ax-ph');
+    if (ph) { ph.__flAdd = addDeck; if (!ph.__fl) { ph.__fl = 1; AX.act(ph, { add: () => ph.__flAdd && ph.__flAdd() }); } }
     AX.act(ctx.el, {
-      add() { const box = ctx.el.querySelector('#fl-new'); AX.set(box, form({}, true)); UI.wire(box); const b = box.querySelector('[data-act=save]'); b && b.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+      add: addDeck,
       async save(btn) { await save(btn, btn.closest('details')); },
       async del(btn) {
         if (!(await UI.confirm({ title: 'Delete this deck?', text: 'Its cards are removed. Students will not see it any more.', yes: 'Delete', tone: 'danger' }))) return;

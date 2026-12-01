@@ -180,7 +180,9 @@ const liveEndT=(t,m)=>t.closes_at||liveEnd(liveStart(t,m));
 // every live test (all series); the classic Home card shows the newest two of them
 function liveAll(){
   const m=liveSeen(),now=srvNow();
-  return CAT.tests.filter(t=>!t.locked&&!t.practice&&!isWait(t)&&CAT.series.some(s=>s.id===t.series_id)
+  // only a test the admin made live (it has a "Live ends" time) is live; any other test sits in the test list (admin: "Straight to the test list"),
+  // its start time then only gives the date shown on its card ("Held on …")
+  return CAT.tests.filter(t=>!t.locked&&!t.practice&&t.closes_at&&!isWait(t)&&CAT.series.some(s=>s.id===t.series_id)
     &&now<liveEndT(t,m)).sort((a,b)=>liveStart(b,m)-liveStart(a,m));
 }
 function liveTests(){return liveAll().slice(0,2)}
