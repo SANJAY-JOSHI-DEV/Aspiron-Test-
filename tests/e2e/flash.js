@@ -39,13 +39,17 @@ const click = (p, sel) => S(p, `const e=root.querySelector(a);if(!e)return false
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const shot = async (p, n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
 const MOB = '9000000002', CODE = 'BBBB2222', PW = 'OwnerPass2026x', SID = '11111111-1111-1111-1111-111111111111';
-const adm = (a, d) => q(`select public.cbt_admin_flash($1, $2, $3::jsonb) as r`, [PW, a, JSON.stringify(d || {})]).then(r => r[0].r);
+// A27-01: the bare password works only through the sign-in, so the test signs in once and uses the session token
+let TOK = '';
+const adm = (a, d) => q(`select public.cbt_admin_flash($1, $2, $3::jsonb) as r`, [TOK, a, JSON.stringify(d || {})]).then(r => r[0].r);
 
 (async () => {
   await db.connect();
   await q(`select set_config('request.headers', '{"x-real-ip":"4.4.4.6"}', false)`);
   await q(`update cbt_private.students set fail_count=0, locked_until=0, devices='{}', keep=$2::jsonb where mobile = $1`, [MOB, JSON.stringify({ pf: { cls: 'Class 12', exam: 'NEET' } })]);
   await q(`delete from cbt_private.rate_hits`); await q(`delete from cbt_private.flash_decks`);
+  await q(`delete from cbt_private.settings where key = 'admin_gate'`); await q(`delete from cbt_private.admin_totp where acct = 'owner'`); await q(`delete from cbt_private.admin_fails`);
+  TOK = (await q(`select public.cbt_admin_login('', $1, 'e2e') as r`, [PW]))[0].r.token;
   await q(`delete from cbt_private.plan_rows where label = 'Zebra tools'`); await q(`insert into cbt_private.plan_rows (section, label, v_free, v_basic, v_pro, v_ultra, sort, info) values ('Ultra', 'Zebra tools', 'no', 'no', 'no', 'yes', 99, 'Something new for students.')`);
   // ---- the admin function ----
   ok((await q(`select public.cbt_admin_flash('wrong-password','list','{}'::jsonb) as r`))[0].r.ok !== true, 'admin 1 a wrong password is refused');

@@ -2715,6 +2715,29 @@ select pg_temp.chk('62c the edit is saved (button text cleaned) and is in the ac
   and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_files' and act = 'edit' and who = 'Owner'));
 delete from cbt_private.series_files where id = :'r109'::uuid;
 
+-- ===== 63. audit 2026-12-01 (A27-01): the bare owner password opens nothing outside the sign-in =====
+reset role;
+delete from cbt_private.admin_totp where acct = 'owner'; delete from cbt_private.admin_fails; delete from cbt_private.admin_ip_blocks;
+delete from cbt_private.settings where key in ('admin_locked_until', 'team_locked_until');
+insert into cbt_private.settings (key, value) values ('admin_gate', encode(sha256(convert_to('aspiron-admin:TestKey77', 'UTF8')), 'hex'))
+  on conflict (key) do update set value = excluded.value;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.63"}', false);
+set role anon;
+select pg_temp.chk('63a with two-step sign-in OFF, the right owner password sent straight to admin functions opens nothing (no key, no session)',
+  public.cbt_admin('OwnerPass2026x','students','{}')->>'error' = 'need_session'
+  and public.cbt_admin_me('OwnerPass2026x')->>'error' = 'need_session'
+  and public.cbt_admin_store('OwnerPass2026x','get','{}')->>'ok' = 'false'
+  and public.cbt_admin_team('OwnerPass2026x','get','{}')->>'ok' = 'false'
+  and public.cbt_admin('OwnerPass2026x','set_password','{"password":"Hacked2026xx"}')->>'ok' is distinct from 'true');
+select pg_temp.chk('63b the sign-in still needs the page key, and with it the owner gets a working session',
+  public.cbt_admin_login('','OwnerPass2026x','X')->>'error' = 'gate'
+  and public.cbt_admin_me(public.cbt_admin_login('','OwnerPass2026x','X','','TestKey77')->>'token')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('63c the owner password was not changed by the refused call',
+  cbt_private.adm_pw_ok((select value from cbt_private.settings where key = 'admin_salt'),
+                        (select value from cbt_private.settings where key = 'admin_hash'), 'OwnerPass2026x'));
+delete from cbt_private.settings where key = 'admin_gate'; delete from cbt_private.admin_fails;
+
 -- ===== report =====
 \t off
 \a

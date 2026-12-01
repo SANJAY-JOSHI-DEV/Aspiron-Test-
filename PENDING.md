@@ -83,6 +83,15 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Check:* row 49 says ok.
 - [x] **1.28 Edit and preview a Drive resource:** Supabase → SQL Editor: `supabase_v109_resource_edit.sql` (after 1.27) → `supabase_v35_admin_team.sql`.
   *Check:* row 50 says ok; Test studio → a folder → a resource ⋮ → Preview link opens the PDF, Edit name or link saves.
+- [ ] **1.29 Admin security fixes (audit 2026-12-01, A27-01..03):** Supabase → SQL Editor: `supabase_v35_admin_team.sql` (nothing after it).
+  Then make a **new admin key** (the old one's full hash is in GitHub history and can be guessed offline), SQL Editor:
+  `with k as (select replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-','') as key), u as (update cbt_private.settings set value = encode(sha256(convert_to('aspiron-admin:' || (select key from k), 'UTF8')), 'hex') where key = 'admin_gate' returning value) select (select key from k) as new_key, left((select value from u), 4) as page_prefix;`
+  → `new_key` sirf apne paas rakho (password manager), kisi ko mat bhejo. `page_prefix` (4 akshar) Claude ko do: wo `cp-dt764twzf54s5m.html` me `var H` badal dega. Naya link: `…/cp-dt764twzf54s5m.html#k=<new_key>`.
+  Dhyan do: SQL chalane se le kar Claude ka change merge hone tak admin page "404" dikhayega (kuch minute). Isliye SQL tabhi chalao jab merge kar sako.
+  *Check:* naya link se login hota hai; purana link "404" dikhata hai.
+- [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):
+  `curl -s -X POST https://klvvhbqkhbdzysgpykpr.supabase.co/rest/v1/rpc/cbt_admin_login -H "apikey: <config.js wali SUPABASE_KEY>" -H "Content-Type: application/json" -H "X-Forwarded-For: 203.0.113.99" -H "X-Real-IP: 203.0.113.99" -d '{"p_user":"","p_pw":"x"}'`
+  → answer `gate`. Phir Admin → Team & access → Security me "Sign-in without the admin key" event dekho: IP `203.0.113.99` dikhe = header fake ho sakta hai (Claude ko batao, fix chahiye); aapka asli IP dikhe = safe, tick kar do.
 - [ ] **1.9** Backup password aur 2FA recovery codes kagaz par likh kar offline rakho.
 
 ## Phase 2: Brand aur email (pehchaan)
