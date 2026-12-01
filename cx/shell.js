@@ -204,7 +204,6 @@ function subHtml() {
   // the department's name first (phones), then each of its pages — tap one to switch
   return L.length < 2 ? '' : h`<span class="sub-h">${icon(d.ic, 15)}<b>${d.name}</b></span><div class="sub-l">${join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}" ${cur.go === it[1] ? raw('aria-current="page"') : ''}><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; })}</div>`;
 }
-function badgeOf(id) { return ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0); }
 function meCard() {
   const me = S.me || {};
   return h`<button class="ax-me" id="ax-me" aria-label="Account menu">${UI.avatar(me.name || 'Owner', me.username || 'owner', 'sm')}<div class="grow"><div class="b sm ell">${me.name || 'Owner'}</div><div class="xs mut ell">${me.owner ? (S.legacy ? 'Owner · basic sign-in' : 'Owner · full access') : 'Team · @' + (me.username || '')}</div></div>${icon('moreV', 16)}</button>`;

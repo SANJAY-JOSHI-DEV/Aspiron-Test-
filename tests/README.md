@@ -21,3 +21,5 @@ createdb e2e && PGDATABASE=e2e bash tests/db/build.sh
 ```
 CI: `.github/workflows/tests.yml` on every push and pull request.
 - `e2e/features.js`: one feature, one way to open (v3.js `FEAT`): Results from the Home quick button, the Home tile and the menu is the same page; the 3D Lab opens the same from the Library, Tools and a series page's Ultra Learning card. Run by hand (not in CI).
+- `e2e/one_open.js`: v110, one open test per account. An attempt whose time ran out with nothing saved does not stop the next test,
+  and a second test on the same phone says which test is still running (with a button back to it). Run by hand (not in CI).

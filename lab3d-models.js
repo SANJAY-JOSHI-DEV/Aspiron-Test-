@@ -11,8 +11,6 @@ const len=a=>Math.hypot(a[0],a[1],a[2]),nrm=a=>{const l=len(a)||1;return [a[0]/l
 const rad=d=>d*PI/180;
 function rng(seed){let s=seed|0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function basis(d){const u=nrm(d),t=Math.abs(u[1])<.9?[0,1,0]:[1,0,0],v=nrm(cross(u,t));return [u,v,cross(u,v)]}
-const rotY=(p,a)=>[p[0]*cos(a)+p[2]*sin(a),p[1],-p[0]*sin(a)+p[2]*cos(a)];
-const rotX=(p,a)=>[p[0],p[1]*cos(a)-p[2]*sin(a),p[1]*sin(a)+p[2]*cos(a)];
 const rotZ=(p,a)=>[p[0]*cos(a)-p[1]*sin(a),p[0]*sin(a)+p[1]*cos(a),p[2]];
 
 /* ---------- shapes ---------- */
@@ -465,7 +463,7 @@ const TP={
  diamond:['Diamond','3D network of sp³ carbon','diamond',{}],graphite:['Graphite','Layers of sp² carbon','graphite',{}],
  coNH3:['[Co(NH₃)₆]³⁺','Octahedral, d²sp³','complex',{m:'Co',g:'oct',lig:['NH3','NH3','NH3','NH3','NH3','NH3'],dirs:[0,1,2,3,4,5],lb:[[[0,0,0],'Co³⁺ (central metal ion)','Coordination number 6. Inner-orbital (d²sp³), low-spin, diamagnetic complex.'],[[1,0,0],'NH₃ ligand','Neutral, unidentate. Donates the lone pair on N.'],[[0,-1.5,0],'Octahedral geometry','Hexaamminecobalt(III) ion.']]}],
  cis:['cis-[Co(NH₃)₄Cl₂]⁺','Geometrical isomer','complex',{m:'Co',g:'oct',lig:['Cl','NH3','Cl','NH3','NH3','NH3'],dirs:[0,1,2,3,4,5],lb:[[[.8,0,.8],'cis isomer','The two Cl⁻ ligands are next to each other (90° apart). Violet colour.'],[[0,0,0],'Co³⁺','']]}],
- trans:['trans-[Co(NH₃)₄Cl₂]⁺','Geometrical isomer','complex',{m:'Co',g:'oct',lig:['NH3','NH3','NH3','NH3','Cl','Cl'],dirs:[0,1,2,3,4,5],lb:[[[0,1.1,0],'trans isomer','The two Cl⁻ ligands are opposite each other (180° apart). Green colour.'],[[0,0,0],'Co³⁺','']]}],
+ transco:['trans-[Co(NH₃)₄Cl₂]⁺','Geometrical isomer','complex',{m:'Co',g:'oct',lig:['NH3','NH3','NH3','NH3','Cl','Cl'],dirs:[0,1,2,3,4,5],lb:[[[0,1.1,0],'trans isomer','The two Cl⁻ ligands are opposite each other (180° apart). Green colour.'],[[0,0,0],'Co³⁺','']]}],
  nico:['[Ni(CO)₄]','Tetrahedral, sp³','complex',{m:'Ni',g:'tet',lig:['CO','CO','CO','CO'],dirs:[0,1,2,3],lb:[[[0,0,0],'Ni(0)','sp³ hybridised. Diamagnetic: the CO ligands pair up the 3d electrons.'],[[0,1.35,0],'CO (carbonyl)','Bonds through carbon; also back-bonding from metal d into CO π* orbitals.']]}],
  nicn:['[Ni(CN)₄]²⁻','Square planar, dsp²','complex',{m:'Ni',g:'oct',lig:['CN','CN','CN','CN'],dirs:[0,1,2,3],lb:[[[0,0,0],'Ni²⁺','dsp² hybridised, square planar, diamagnetic (CN⁻ is a strong field ligand).'],[[1.35,0,0],'CN⁻ ligand','']]}],
  glucose:['Glucose (β-D-glucopyranose)','Ring form of glucose','glucose',{}],
@@ -524,7 +522,7 @@ const CAT={
     bio:[['Biological Classification',['bact','phage']],['Morphology of Flowering Plants',['flower']],['Cell: The Unit of Life',['animal','plant','bact','mito','chloro']],['Biomolecules',['amino','glucose']],['Cell Cycle and Cell Division',['chromo','mitosis']],['Neural Control and Coordination',['neuron']]],
     math:[['Introduction to Three Dimensional Geometry',['axes']],['Conic Sections',['conic']]]},
  12:{phy:[['Electric Charges and Fields',['point','dipole']],['Electrostatic Potential and Capacitance',['cap']],['Moving Charges and Magnetism',['helix','wire','sol']],['Magnetism and Matter',['magnet']],['Electromagnetic Waves',['em']],['Ray Optics and Optical Instruments',['lens','prism']],['Wave Optics',['ydse']],['Atoms',['ruth','bohrH']],['Nuclei',['nucleus']]],
-    chem:[['Solid State',['sc','bcc','fcc','nacl','cscl']],['The d- and f-Block Elements',['d5']],['Coordination Compounds',['coNH3','cis','trans','nico','nicn']],['Biomolecules',['glucose','amino','dna']]],
+    chem:[['Solid State',['sc','bcc','fcc','nacl','cscl']],['The d- and f-Block Elements',['d5']],['Coordination Compounds',['coNH3','cis','transco','nico','nicn']],['Biomolecules',['glucose','amino','dna']]],
     bio:[['Sexual Reproduction in Flowering Plants',['flower']],['Molecular Basis of Inheritance',['dna','chromo']],['Biotechnology: Principles and Processes',['plasmid','bact']]],
     math:[['Vector Algebra',['cross']],['Three Dimensional Geometry',['skew','plane','axes']]]}};
 const SUBJ={phy:['Physics','#38bdf8'],chem:['Chemistry','#a78bfa'],bio:['Biology','#34d399'],math:['Maths','#fbbf24']};

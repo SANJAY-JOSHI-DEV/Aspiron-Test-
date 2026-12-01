@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=151;
+const V3VER=152;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -100,7 +100,6 @@ const P={zup:'<path d="m7 12 5-5 5 5"/><path d="m7 18 5-5 5 5"/>',zdn:'<path d="
  sigma:'<path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/>',
  atom:'<circle cx="12" cy="12" r="1.5"/><path d="M20.2 20.2c2-2-.3-7.6-5.3-12.5S4.4 1.8 2.4 3.8s.3 7.6 5.3 12.5 10.5 5.9 12.5 3.9z"/><path d="M15.7 15.7c5-5 7.4-10.5 5.4-12.5s-7.6.4-12.6 5.4-7.4 10.6-5.4 12.6 7.6-.4 12.6-5.5z"/>',
  ruler:'<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>',
- sigma:'<path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/>',
  chart:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
  medal:'<path d="M7.2 15 2.7 7.4A1 1 0 0 1 3 6.3l2-1.2a1 1 0 0 1 1.3.3L10 11"/><path d="m16.8 15 4.5-7.6a1 1 0 0 0-.3-1.1l-2-1.2a1 1 0 0 0-1.3.3L14 11"/><circle cx="12" cy="17" r="5"/>',
  percent:'<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
@@ -368,7 +367,6 @@ function oldHash(h){closeLayer();unwind(()=>{toOld();if(location.hash===h)_route
 /* run a classic function that draws straight into the page (openReview …) */
 function oldRun(fn){closeLayer();unwind(()=>{toOld();lockHash=location.hash||'#/';try{fn()}catch(e){toNew();toast3('Could not open this. Please try again.')}})}
 /* a classic pop-up (modal) over the new design: nothing to switch */
-function oldModal(fn){closeLayer();try{fn()}catch(e){toast3('Could not open this. Please try again.')}}
 /* the catalog could not load (no internet): say so in the new look, with Try again */
 function netErr3(){if(!main)return;toNew();try{S.tab=tabOf(location.hash);main.dataset.tab=S.tab;syncDock()}catch(e){}main.innerHTML=`<div class="card empty net3"><span class="ti">${ic('wifiOff',26)}</span><b>You are offline</b><p>${navigator.onLine===false?'No internet connection. Check your data or Wi-Fi and try again.':'Could not reach Aspiron. Please try again in a moment.'}</p><button class="btn" data-a="retryNet">Try again</button></div>`}
 A.retryNet=()=>{main.innerHTML='<div class="card sk" style="height:220px;margin-top:8px"></div>';route()};
@@ -634,9 +632,6 @@ function tick(first){let c=null;try{c=cdGet()}catch(e){}if(!c||!$('#cdBox'))retu
 function upList(){const cs=curSeries(),ok=new Set(cs?[cs.id]:[]),t0=nowMs();return (C().tests||[]).filter(t=>ok.has(t.series_id)).map(t=>({t,st:stOf(t)}))
   .filter(x=>['live','prog','held'].includes(x.st)||x.st==='wait')   // v86: 'held' = a live test already attempted: it stays on Home until its result time
   .sort((a,b)=>{const r=x=>['live','prog'].includes(x.st)?0:x.st==='held'?1:2;return (r(a)-r(b))||((a.t.opens_at||0)-(b.t.opens_at||0))})}
-function evRow(x){const t=x.t,live=['live','prog'].includes(x.st),when=t.opens_at||nowMs(),s=sOf(t.series_id);
-  return `<button class="evr" data-a="${x.st==='wait'?'openSD':'test'}" data-id="${esc3(x.st==='wait'?t.series_id:t.id)}">${live?`<span class="when lv3" role="img" aria-label="Live now"><i class="lv3-r"></i><i class="lv3-r"></i><span class="lv3-d"></span><b>LIVE</b></span>`:`<span class="when"><b>${new Date(when).getDate()}</b><small>${fD(when,{month:'short'})}</small></span>`}
-   <span style="min-width:0"><b>${esc3(t.title)}</b><small>${live?(x.st==='prog'?'You started this test':'Open now'):dayWord(when)+', '+fT(when)}, ${dur(t.duration||0)}</small></span>${live?'':stBadge(t)}</button>`}
 /* v80: the one test on Home as a card: a status pill (LIVE / LIVE TODAY / UPCOMING) with its times,
    the test's name and details, then Start now (live) or a ticking "Starts in" countdown with the alert bell */
 const cdTxt=ms=>{ms=Math.max(0,ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/36e5),m=Math.floor(ms%36e5/6e4),sc=Math.floor(ms%6e4/1e3),p=n=>String(n).padStart(2,'0');return d?`${d}d ${p(h)}h ${p(m)}m`:`${p(h)}:${p(m)}:${p(sc)}`};
@@ -706,9 +701,6 @@ function promoRail(id){let L=[];try{L=(typeof PROMO!=='undefined'&&PROMO)||[]}ca
    const body=img?`<img src="${esc3(bimg(img))}" alt="${esc3(x.title||'Offer')}">`:`<span class="bn-tx"><small class="gold">${esc3(x.label||'Aspiron')}</small><b>${esc3(x.title||'')}</b>${x.text?`<em>${esc3(x.text)}</em>`:''}</span>`;
    return `<a class="pbn${img?'':' hero'}" ${u?`href="${esc3(u)}"${/^https?:/i.test(u)?' target="_blank" rel="noopener noreferrer"':''}`:''}>${body}</a>`}).join('')}</div>
    ${L.length>1?`<div class="dots" id="${id}D" aria-hidden="true">${L.slice(0,6).map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}</section>`}
-function storeCard(x,cls){const off=x.mrp&&x.mrp>x.price?Math.round((1-x.price/x.mrp)*100):0,soon=x.buy_on===false&&!x.prebook;
-  return `<article class="card ${cls||'tc'}"><span class="tag">${[courseOf(x),esc3(x.section||'')].filter(Boolean).join(', ')||'Test series'}</span><h3>${esc3(x.title)}</h3>${x.subtitle?`<p class="mut" style="font-size:13px">${esc3(x.subtitle)}</p>`:''}
-   <div class="ft"><span class="price">${x.price?`<b>₹${fmtN(x.price)}</b>${off?`<s>₹${fmtN(x.mrp)}</s><span class="badge off">${off}% off</span>`:''}`:'<span class="free">Free</span>'}</span><a class="btn sm ${soon?'':'gold'}" href="${storeUrl(x)}">${soon?ic('bell',15)+'Notify me':x.prebook&&x.buy_on===false?'Pre-book':'Buy now'}</a></div></article>`}
 function trending(){if(!STORE){loadStore();return `<section class="sec"><div class="sh"><h2>Trending test series</h2></div><div class="card sk" style="height:190px"></div></section>`}loadExtras();return trendRail(true)}
 VIEW.home=()=>seriesHero()+quickGrid()+cdCard3()+upcoming()+zone()+trending();
 AFTER.home=()=>{tick(true);planMine();every(()=>{tick(false);evTick()},1000);autoRail('#trRail','#trDots')};
@@ -853,9 +845,6 @@ const sorted=L=>L;
 const mpass=s=>{const w=TQ.q.toLowerCase().split(/\s+/).filter(Boolean),h=[s.title,s.description,testsOf(s.id).map(t=>t.title).join(' ')].join(' ').toLowerCase();return w.every(v=>h.includes(v))};
 
 /* ---------- the student's category on the Tests page: "For NEET · Class 12", Change, See all ---------- */
-function catBar(){if(!catOk()||STORE===null)return '';const hid=(STORE||[]).filter(x=>!bought(x)&&!forMe(x)).length;
-  return `<div class="catbar${TQ.all?' all':''}"><span class="ti g">${ic('target',18)}</span><span class="catbar-t"><small>${TQ.all?'Showing every test series':'Test series for you'}${TQ.all?' · <button class="lnk" data-a="catMine">Only mine</button>':hid?` · <button class="lnk" data-a="catAll">See all</button>`:''}</small><b>${esc3(catTxt())}</b></span>
-   <button class="btn sm" data-a="catEdit">${ic('pen',14)}Change</button></div>`}
 A.catAll=()=>{TQ.all=true;drawT()};A.catMine=()=>{TQ.all=false;drawT()};
 /* ONE place to choose the exam goal (v121), the same on every path: Tests filter, Settings, menu, Profile.
    Step 1 "Select your goal" (NEET, IIT-JEE, CBSE Boards, CUET) → step 2 "Select your class" (only the classes that make
@@ -1391,7 +1380,7 @@ A.ptRetry=()=>{if(!STK.length)return;STK[STK.length-1]=ptView();redraw()};
 
 /* 3D Lab: a separate full-screen app in its own files (lab3d-models.js, lab3d.js), fetched the first time it is opened.
    It keeps its own pages and Back button. Everyone can open it; the plan decides what is unlocked inside (Ultra = all). */
-const L3V=4;let l3Load=null;
+const L3V=5;let l3Load=null;
 function l3Files(){return l3Load||(l3Load=['lab3d-models.js','lab3d.js'].reduce((p,f)=>p.then(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=f+'?v='+L3V;s.onload=ok;s.onerror=()=>{s.parentNode&&s.parentNode.removeChild(s);no()};document.head.appendChild(s)})),Promise.resolve()).then(()=>{if(!window.__lab3d)throw 0}).catch(e=>{l3Load=null;throw e}))}
 function openLab(){closeLayer();settled(()=>{if(!window.__lab3d)toast3('Opening 3D Lab…');
   Promise.resolve().then(()=>planMine()).catch(()=>{}).then(()=>l3Files()).then(()=>window.__lab3d.open({plan:myPlan(),theme:l3Theme(),cat:myCat(),goals:GOALS.map(g=>({k:g.k,t:g.t,cls:g.cls.slice()})),saveCat:l3SaveCat,onClose:l3Closed,upgrade:()=>A.lbrUp({dataset:{k:'ultra'}})}),()=>toast3('Could not open 3D Lab. Check your internet connection and try again.'))})}
@@ -3463,12 +3452,6 @@ function lvHero(m){const L=myLv(),r=lgMine();
    <button class="lvh2-lg" data-a="xpBoard" data-p="lg"><span>${lg}</span><em>${ic('clock',12)}${cdTo(lgEnds())}${ic('right',14)}</em></button>
    ${lvKeys(m,L,r)}
    <nav class="lvh2-n">${[['How it works','lvHow',''],['How to climb','lvHow','6'],['Earn XP','lvHow','2'],[`Awards ${awCount(m)}/${AW3.length}`,'lvAw','']].map(x=>`<button data-a="${x[1]}"${x[2]?` data-s="${x[2]}"`:''}>${x[0]}</button>`).join('')}</nav></section>`}
-function lvParts(m){const p=m.parts||{},L=[['Live tests',p.live,'#ef7a73'],['First attempts',p.first,'#6c86f5'],['Re-attempts',p.re,'#b9bbc1'],['Full test bonus',p.bonus,'#f0c24f'],['Practice questions',p.practice,'#4cc8bf']],tot=Math.max(1,L.reduce((a,x)=>a+(x[1]||0),0));
-  return `<section class="card lvw"><div class="lvw-h"><div><small>THIS WEEK</small><b><span data-cu="${m.week_xp||0}">${fmtN(m.week_xp||0)}</span> XP</b></div><button class="btn sm ghost" data-a="xpBoard" data-p="lg">${ic('trophy',15)}My league</button></div>
-   <small class="lvw-k">Where your ${fmtN(m.xp||0)} XP came from</small><div class="lvw-bar">${L.map(x=>x[1]?`<i style="--w:${(x[1]/tot*100).toFixed(2)}%;background:${x[2]}"></i>`:'').join('')}</div>
-   <div class="lvw-l">${L.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]}<b>${fmtN(x[1]||0)}</b></span>`).join('')}</div>
-   <div class="lvw-n"><div><b>${fmtN(m.tests||0)}</b><small>Tests</small></div><div><b>${fmtN(m.live||0)}</b><small>Live</small></div><div><b>${fmtN((m.attempted||0)+(m.practice||0))}</b><small>Questions</small></div></div>
-   ${m.local?'<p class="hint">Practice questions start counting once the server update is in.</p>':''}</section>`}
 function lvAwards(m){const L=awList(m),on=L.filter(a=>a.on).length,first=L.findIndex(a=>!a.on);
   return `<section class="sec" id="lvAwS"><div class="sh car-h"><h2>Awards <small>${on}/${L.length}</small></h2>${carNav('awCar','award')}</div>
    ${carH('awCar',L.map((a,i)=>`<button class="awc t${a.tier}${a.on?' on':''}${i===first?' nx':''}" data-a="awOpen" data-k="${a.k}" style="--i:${i}" aria-label="${esc3(a.name)}${a.on?', earned':', locked'}">
@@ -3482,13 +3465,6 @@ function lvRoad(m){const cur=myLv().i;
        <span class="lrc-m${(m.xp||0)>=L[0]?' ok':''}">${ic((m.xp||0)>=L[0]?'check':'xp',12)}${i?fmtN(L[0])+' XP':'Start'}</span>
        <em>${st==='cur'?'You are here':st==='done'?`${ic('check',13)}Passed`:i===cur+1?((m.xp||0)>=L[0]?'Climb this week':`${fmtN(L[0]-(m.xp||0))} XP to the mark`):`${i-cur} climbs away`}</em><span class="lrc-pd"></span></div>`}).join(''))}
    <p class="hint">Each level needs two keys: its XP Mark (total XP) and a Climb-zone finish in your weekly league. One level per week at most, so Dr. needs 20,000 XP and at least 9 good weeks.</p></section>`}
-function lvZones(){const L=myLv();return `<section class="sec"><div class="sh"><h2>How you climb</h2></div><div class="card lgw">
-   <div class="lgw-k"><div><span>${ic('xp',18)}</span><b>XP Mark</b><small>Total XP from tests and practice. Each level has its mark.</small></div><em>+</em><div><span>${ic('zup',18)}</span><b>Climb zone</b><small>Top third of your weekly league with ${LG_MIN}+ XP.</small></div></div>
-   <p>Every Monday you play in a league of up to 45 students at your level, from every Aspiron test series. You join with your first XP of the week. On Sunday night the league is ranked by the XP earned in the week:</p>
-   ${['up','ready','stay','down'].map(z=>`<div class="lgw-z ${z}"><span>${ic(ZN3[z][1],18)}</span><div><b>${ZN3[z][0]}</b><small>${z==='up'?`Top third (15 of 45), ${LG_MIN}+ XP and the XP Mark reached: next week one level up`:z==='ready'?'Top third, but the XP Mark is not reached yet: you keep your level and climb once you have it':z==='stay'?'The middle third: same level next week':'Bottom third (15 of 45): one level down'}</small></div></div>`).join('')}
-   <p class="hint">Level 1 has no Drop zone and Level 10 has no Climb zone. The golden Dr. title stays once you reach Level 10.</p></div></section>`}
-function lvWays(){return `<section class="sec"><div class="sh"><h2>How to earn XP</h2></div><div class="card lvx">${XPWAYS.map((x,i)=>`<div class="lvx-i" style="--i:${i}"><span class="ti">${ic(x[0],18)}</span><div><b>${x[1]}</b><small>${x[3]}</small></div><em>${x[2]}</em></div>`).join('')}
-   <p class="hint">Right answers only. XP from a live test shows once its result is out. Tests flagged for cheating give no XP.</p></div></section>`}
 function levelView(){return {t:'Level Up',s:'',key:'lvl',bleed:1,right:()=>`<button class="ib" data-a="xpBoard" data-p="lg" aria-label="My league">${ic('trophy',20)}</button>`,
   html:()=>{const m=xpMe();return `<div class="stack lvp">${lvHero(m)}${skCard(m)}${lvRoad(m)}${lvAwards(m)}</div>`},
   after:()=>{const b=$('#scrB');if(!b.dataset.bl){b.dataset.bl=1;b.addEventListener('scroll',()=>scr.classList.toggle('solid',!!(top()&&top().bleed)&&b.scrollTop>150),{passive:true})}carSync({lvCar:'.lrc.cur',awCar:'.awc.nx'});if(!XP3.cu){XP3.cu=1;cuRun(b);if(!lsGet('cbt_v3_lvintro',0))setTimeout(()=>{if(top()&&top().key==='lvl'&&!STY)lvStory()},650)}}}}
@@ -3845,7 +3821,6 @@ function cwArm(){if(cwArmed||!root)return;cwArmed=true;
 const hap=ms=>{try{navigator.vibrate&&navigator.vibrate(ms||8)}catch(e){}};
 const tabIx=()=>Math.max(0,NAV.findIndex(n=>n[0]===S.tab));
 let SWD='',swGhost=null;
-function swTo(i,dir){if(i<0||i>=NAV.length||NAV[i][0]===S.tab)return false;SWD=dir||'';hap(8);go(NAV[i][0]);return true}
 function hScroller(el){for(let e=el;e&&e!==main;e=e.parentElement){if(e.closest&&e.closest('[data-noswipe],input,textarea,select,[contenteditable]'))return true;
   if(e.scrollWidth>e.clientWidth+4){const o=getComputedStyle(e).overflowX;if(o==='auto'||o==='scroll')return true}}return false}
 function swipeInit(){if(swipeInit.done)return;swipeInit.done=true;
@@ -3925,7 +3900,7 @@ route=async function(){
 if(typeof login==='function'){const _login=login;login=function(){document.body.classList.remove('v3on','v3old');return _login.apply(this,arguments)}}
 if(typeof cdRefresh==='function'){const _cdr=cdRefresh;cdRefresh=function(){const r=_cdr.apply(this,arguments);if(booted&&document.body.classList.contains('v3on')&&!document.body.classList.contains('v3old')&&(S.tab==='home'||S.tab==='tools'))softRender();return r}}
 window.v3BackNew=()=>{document.body.classList.remove('x3ins');A.backNew()};
-window.v3Enable=function(){lsSet('cbt_v3',true);return;if(typeof AUTH==='undefined'||!AUTH)return;boot();document.body.classList.add('v3on');toNew();S.tab='';if(!isNewHash(location.hash||'#/'))location.hash='#/';else route();setTimeout(()=>toast3('Welcome to the new design. Switch back any time from the menu.'),600)};
+window.v3Enable=function(){lsSet('cbt_v3',true)};
 window.v3Disable=function(){lsSet('cbt_v3',true)};
 /* already signed in and the new design chosen: take over the first screen */
 if(v3On()&&typeof AUTH!=='undefined'&&AUTH&&!INTEST){boot();document.body.classList.add('v3on');route()}

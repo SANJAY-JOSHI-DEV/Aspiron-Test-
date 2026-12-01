@@ -45,7 +45,6 @@ const ACT = {
   'cbt_admin_team:sessions_revoke': 'Signed out sessions', 'cbt_admin_team:owner_password': 'Changed the owner password', 'cbt_admin_team:self_password': 'Changed own password', 'cbt_admin_team:self_revoke': 'Signed out own session'
 };
 const actName = a => ACT[a.fn + ':' + a.act] || (a.fn.replace(/^cbt_admin_?/, '') || 'admin') + ' · ' + a.act.replace(/_/g, ' ');
-const permText = p => { const k = Object.keys(p || {}); if (!k.length) return 'No access yet'; return k.map(m => (AX.MOD_INFO[m] || { t: m }).t + (p[m] === 'manage' ? '' : ' (view)')).join(' · '); };
 const devIcon = d => /iphone|android|ipad/i.test(d || '') ? 'smartphone' : 'monitor';
 const isOnline = s => s.active && Date.now() - Date.parse(s.last_seen) < 180000;
 

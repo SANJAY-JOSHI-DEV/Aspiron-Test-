@@ -89,6 +89,13 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   → `new_key` sirf apne paas rakho (password manager), kisi ko mat bhejo. `page_prefix` (4 akshar) Claude ko do: wo `cp-dt764twzf54s5m.html` me `var H` badal dega. Naya link: `…/cp-dt764twzf54s5m.html#k=<new_key>`.
   Dhyan do: SQL chalane se le kar Claude ka change merge hone tak admin page "404" dikhayega (kuch minute). Isliye SQL tabhi chalao jab merge kar sako.
   *Check:* naya link se login hota hai; purana link "404" dikhata hai.
+- [ ] **1.31 🔴 SABSE PEHLE: students ka test start na hona (v107 ka bug, scan 2026-12-01):** Supabase → SQL Editor: `supabase_v110_open_test_fix.sql` (nothing after it).
+  Bug: v107 ke baad ek student ka purana attempt (time khatam, ek bhi answer server par save nahi hua: app band, net gaya, phone off) hamesha "open" rehta tha,
+  aur us student ka **koi bhi naya test start nahi hota tha** (database error; app "No connection" dikhata tha). Same phone par doosra test kholne par bhi yahi hota tha.
+  Fix: time khatam wale attempts pehle band (answers save the to grade), aur doosra test chal raha ho to app batata hai kaunsa test pehle submit karna hai.
+  *Check:* `supabase_check_installed.sql` row 51 says ok.
+- [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
+  SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):
   `curl -s -X POST https://klvvhbqkhbdzysgpykpr.supabase.co/rest/v1/rpc/cbt_admin_login -H "apikey: <config.js wali SUPABASE_KEY>" -H "Content-Type: application/json" -H "X-Forwarded-For: 203.0.113.99" -H "X-Real-IP: 203.0.113.99" -d '{"p_user":"","p_pw":"x"}'`
   → answer `gate`. Phir Admin → Team & access → Security me "Sign-in without the admin key" event dekho: IP `203.0.113.99` dikhe = header fake ho sakta hai (Claude ko batao, fix chahiye); aapka asli IP dikhe = safe, tick kar do.
@@ -194,7 +201,12 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 ## Phase 5: Safai aur speed
 - [x] **5.1 Purana admin panel hatana (ho gaya, 10 Nov):** 👤 confirm karo ki naya admin console poori tarah use ho raha hai, phir 🤖 purana panel hatayega
   (`cp-dt764twzf54s5m-old.html` aur `admin1.js`–`admin19.js`). Isse security finding R9 bhi kam hoti hai.
-- [ ] **5.2 🤖 Band kiya hua "New look" design** (`design-v2.css`) hatana ya rakhna (👤 aapka faisla). README ka purana section bhi theek hoga.
+- [x] **5.2 "New look" design (`design-v2.css`):** file pehle hi hat chuki hai (scan 2026-12-01 me confirm).
+- [ ] **5.4 🤖 Student app CSP (`index.html`):** abhi `script-src 'unsafe-inline'` hai (inline `onclick` bahut jagah). Dheere-dheere inline handlers hata kar
+  `unsafe-inline` band karna, taaki koi XSS galti se bach bhi jaye to script na chale. Bada kaam, ek-ek page karke.
+- [ ] **5.5 👤 Website par sirf zaruri files (scan 2026-12-01):** `_config.yml` ab `*.md`, `*.sql`, `tests/`, `scripts/`, `supabase/`, `security-audit/` ko website par publish nahi karta
+  (repo me rehte hain). *Check (merge ke 5 minute baad):* `https://aspironeducation.com/PENDING.md` aur `https://aspironeducation.com/supabase_v35_admin_team.sql` dono "404" dikhayein,
+  aur homepage, store, admin page normal khulein.
 - [ ] **5.3 🤖 Speed:** fonts 5 se 2, posters aur banners WebP me. pagespeed.web.dev ki report pehle aur baad me.
 
 ## Phase 6: Launch se pehle

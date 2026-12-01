@@ -189,5 +189,9 @@ select 50, 'supabase_v109_resource_edit.sql', case when to_regprocedure('cbt_pri
   and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_files__core(text,text,jsonb)')) like '%''v109''%' then 'ok'
   when pg_get_functiondef(to_regprocedure('public.cbt_admin_files(text,text,jsonb)')) like '%''v109''%' then 'run supabase_v35_admin_team.sql again'
   else 'MISSING — run this file (after v107 folder cards), then v35 again' end
+union all
+-- v110: 'ok' when an attempt whose time is over can no longer block the next test (fix for v107)
+select 51, 'supabase_v110_open_test_fix.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_start(text,text,text,uuid)')) like '%other_open%' then 'ok'
+  else 'MISSING — run this file (after v107 one device)' end
 ) x
 order by n;

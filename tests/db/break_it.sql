@@ -2738,6 +2738,34 @@ select pg_temp.chk('63c the owner password was not changed by the refused call',
                         (select value from cbt_private.settings where key = 'admin_hash'), 'OwnerPass2026x'));
 delete from cbt_private.settings where key = 'admin_gate'; delete from cbt_private.admin_fails;
 
+-- ===== 64. v110: an attempt whose time ran out (never saved) does not lock the student out of every test =====
+reset role;
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000002';
+select pg_temp.close_open('9000000002');
+set role anon;
+select public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'ok' as s64a \gset
+reset role;
+update cbt_private.sessions s set answers = null, started_at = s.started_at - 36000000, ends_at = s.ends_at - 36000000
+  from cbt_private.students st where st.id = s.student_id and st.mobile = '9000000002' and not s.submitted;
+set role anon;
+select pg_temp.chk('64a time over, nothing saved: the next test starts (no database error) and the old attempt is closed',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000959')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('64b the expired attempt is closed, the new one is the only open attempt',
+  (select bool_and(s.submitted) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+    where st.mobile = '9000000002' and s.test_id = 'aaaaaaaa-0000-0000-0000-000000000958')
+  and (select count(*) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+    where st.mobile = '9000000002' and not s.submitted) = 1);
+set role anon;
+select pg_temp.chk('64c same phone, another test while one is running: "other_open" with the running test, not a database error',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'error' = 'other_open'
+  and public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'title' = 'Device test B');
+select pg_temp.chk('64d the running test still resumes on its own phone, and another phone is still refused',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000959')->>'ok' = 'true'
+  and public.cbt_start('9000000002',:'tkb58','dev-phoneb','aaaaaaaa-0000-0000-0000-000000000958')->>'error' = 'running_elsewhere');
+reset role;
+select pg_temp.close_open('9000000002');
+
 -- ===== report =====
 \t off
 \a
