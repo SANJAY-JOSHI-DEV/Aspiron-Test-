@@ -69,19 +69,19 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **1.22 "Paid via" on the receipt:** Supabase → SQL Editor: `supabase_v105_receipt_payment.sql` (after v103, nothing after it).
   The receipt then says "Paid via UPI ··4821" (only the last 4 of the transaction id), "Wallet", "Free" or "Online". Until it is run that line is left out.
   *Check:* `supabase_check_installed.sql` row 45 says ok.
-- [ ] **1.23 Series page extras (video, other details, FAQs, study material):** Supabase → SQL Editor: `supabase_v104_series_extra.sql` (after v64) → `supabase_v35_admin_team.sql`.
+- [x] **1.23 Series page extras (video, other details, FAQs, study material):** Supabase → SQL Editor: `supabase_v104_series_extra.sql` (after v64) → `supabase_v35_admin_team.sql`.
   *Check:* `supabase_check_installed.sql` row 44 says ok.
-- [ ] **1.24 Flash cards (decks you write):** Supabase → SQL Editor: `supabase_v106_flash_cards.sql` (after v91 and v104) → `supabase_v35_admin_team.sql`.
+- [x] **1.24 Flash cards (decks you write):** Supabase → SQL Editor: `supabase_v106_flash_cards.sql` (after v91 and v104) → `supabase_v35_admin_team.sql`.
   *Check:* row 46 says ok; Admin → Academic Management → Flashcards opens without "setup".
-- [ ] **1.25 One open test per account, on one device:** Supabase → SQL Editor: `supabase_v107_one_device.sql` (after v106, nothing after it).
+- [x] **1.25 One open test per account, on one device:** Supabase → SQL Editor: `supabase_v107_one_device.sql` (after v106, nothing after it).
   A second phone is refused on start, save and submit while a test is open on the first one.
   *Check:* row 47 says ok.
-- [ ] **1.26 Question of the Day: write a question, or take one from a test series:** Supabase → SQL Editor: `supabase_v108_qotd_sources.sql` (after v107) → `supabase_v35_admin_team.sql`.
+- [x] **1.26 Question of the Day: write a question, or take one from a test series:** Supabase → SQL Editor: `supabase_v108_qotd_sources.sql` (after v107) → `supabase_v35_admin_team.sql`.
   *Check:* row 48 says ok; Admin → Question of the Day → Add questions asks how (write / from a test / from the Question bank).
-- [ ] **1.27 Drive resources inside test folders (one or two PDFs per card):** Supabase → SQL Editor: `supabase_v107_folder_cards.sql` (after v106) → `supabase_v35_admin_team.sql`.
+- [x] **1.27 Drive resources inside test folders (one or two PDFs per card):** Supabase → SQL Editor: `supabase_v107_folder_cards.sql` (after v106) → `supabase_v35_admin_team.sql`.
   Without it, a folder's **Resource** button says "Run supabase_v107_folder_cards.sql first". Not sure it was ever run on the live database: row 49 tells.
   *Check:* row 49 says ok.
-- [ ] **1.28 Edit and preview a Drive resource:** Supabase → SQL Editor: `supabase_v109_resource_edit.sql` (after 1.27) → `supabase_v35_admin_team.sql`.
+- [x] **1.28 Edit and preview a Drive resource:** Supabase → SQL Editor: `supabase_v109_resource_edit.sql` (after 1.27) → `supabase_v35_admin_team.sql`.
   *Check:* row 50 says ok; Test studio → a folder → a resource ⋮ → Preview link opens the PDF, Edit name or link saves.
 - [ ] **1.9** Backup password aur 2FA recovery codes kagaz par likh kar offline rakho.
 
