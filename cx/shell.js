@@ -181,21 +181,26 @@ const nb = n => n ? h`<span class="nb">${n > 99 ? '99+' : n}</span>` : '';
 const firstOf = id => { for (const d of DEPTS) for (const it of d[2]) if (modOf(it[1]) === id) return it; return null; };
 const itemBadge = it => { const id = modOf(it[1]); return id && firstOf(id) === it ? ATT.filter(a => a.badge && a.mod === id).reduce((s, a) => s + (a.count || 0), 0) : 0; };
 const deptBadge = d => d.L.reduce((s, it) => s + itemBadge(it), 0);
+const liveFirst = L => L.filter(it => it[1]).concat(L.filter(it => !it[1]));   // pages that work first, "Soon" ones at the bottom
 const itemHtml = (it, cur, cls) => it[1] ? h`<a class="${cls} ${cur && cur.go === it[1] ? 'on' : ''}" href="${it[1][0] === '!' ? '#' : it[1]}" ${it[1][0] === '!' ? raw(`data-run="${it[1].slice(1)}"`) : ''}><span class="st">${it[0]}</span>${nb(itemBadge(it))}</a>` : h`<span class="${cls} soon" aria-disabled="true"><span class="st">${it[0]}</span><em>Soon</em></span>`;
 // side menu (computers): one row per department; open departments list their pages (Soon ones greyed)
 function railHtml() {
   const cur = curItem(), mini = matchMedia('(max-width:1100px)').matches || document.documentElement.classList.contains('side-mini');
   return join(depts(), d => { const on = cur && cur.di === d.i, open = OPEN.has(d.name) || on, first = d.L.find(x => x[1] && x[1][0] === '#');
     return h`<div class="ax-sec ${on ? 'on' : ''} ${open ? 'open' : ''}"><button type="button" class="ax-sh" data-dept="${d.name}" data-go="${first ? first[1] : ''}" ${mini ? raw(`data-tip="${AX.esc(d.name)}"`) : ''} aria-expanded="${open ? 'true' : 'false'}"><span class="si">${icon(d.ic)}</span><span class="st">${d.name}</span>${open ? '' : nb(deptBadge(d))}${icon(open ? 'chevD' : 'chevR', 15)}</button>
-      ${open ? h`<div class="ax-sp">${join(d.L, it => itemHtml(it, cur, ''))}</div>` : ''}</div>`; });
+      ${open ? h`<div class="ax-sp">${join(liveFirst(d.L), it => itemHtml(it, cur, ''))}</div>` : ''}</div>`; });
 }
-// full menu (phones, More): every department with its pages; q filters by page or department name
+// full menu (phones, More): every department with its pages; tap a department to open or close it (remembered on this device).
+// q filters by page or department name; while searching, every match is shown open
+let MDOPEN = null;
+const mdOpen = () => { if (!MDOPEN) { const sv = AX.ls.get('cx_md_open', null), cur = curItem(); MDOPEN = new Set(Array.isArray(sv) ? sv : cur && depts()[cur.di] ? [depts().find(x => x.i === cur.di).name] : []); } return MDOPEN; };
 function menuHtml(q) {
-  const cur = curItem(), s = String(q || '').trim().toLowerCase();
-  const L = depts().map(d => ({ d, items: !s || d.name.toLowerCase().includes(s) ? d.L : d.L.filter(it => it[0].toLowerCase().includes(s)) })).filter(x => x.items.length);
+  const cur = curItem(), s = String(q || '').trim().toLowerCase(), O = mdOpen();
+  const L = depts().map(d => ({ d, items: liveFirst(!s || d.name.toLowerCase().includes(s) ? d.L : d.L.filter(it => it[0].toLowerCase().includes(s))) })).filter(x => x.items.length);
   if (!L.length) return h`<div class="empty" style="padding:28px 8px">${icon('search', 22)}<span class="sm">No page called “${q}”</span></div>`;
-  return join(L, ({ d, items }) => { const n = deptBadge(d);
-    return h`<div class="md-g"><span class="md-gi">${icon(d.ic, 15)}</span><span class="grow"><b>${d.name}</b><small>${DSUB[d.name] || ''}</small></span>${n ? nb(n) : ''}</div>${join(items, it => itemHtml(it, cur, 'md-i'))}`; });
+  return join(L, ({ d, items }) => { const n = deptBadge(d), open = !!s || O.has(d.name);
+    return h`<section class="md-s ${open ? 'open' : ''}"><button type="button" class="md-g" data-mdg="${d.name}" aria-expanded="${open ? 'true' : 'false'}"><span class="md-gi">${icon(d.ic, 15)}</span><span class="grow"><b>${d.name}</b><small>${DSUB[d.name] || ''}</small></span>${n && !open ? nb(n) : ''}<span class="md-chev">${icon('chevD', 16)}</span></button>
+      ${open ? h`<div class="md-l">${join(items, it => itemHtml(it, cur, 'md-i'))}</div>` : ''}</section>`; });
 }
 // strip under the top bar (phones / tablets): the working pages of the open department
 function subHtml() {
@@ -318,7 +323,12 @@ function navSheet() {
       const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
       q.addEventListener('input', () => AX.set(nav, menuHtml(q.value)));
       q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = nav.querySelector('a.md-i'); if (a) { e.preventDefault(); a.click(); } } });
-      nav.addEventListener('click', e => { if (e.target.closest('a.md-i')) close(); });
+      nav.addEventListener('click', e => { if (e.target.closest('a.md-i')) return close();
+        const g = e.target.closest('[data-mdg]'); if (!g || q.value.trim()) return;
+        const O = mdOpen(), n = g.dataset.mdg; if (O.has(n)) O.delete(n); else O.add(n);
+        AX.ls.set('cx_md_open', [...O]);
+        const y = el.querySelector('.m-b') || nav.parentElement, top = y ? y.scrollTop : 0;
+        AX.set(nav, menuHtml('')); if (y) y.scrollTop = top; const nb2 = nav.querySelector('[data-mdg="' + CSS.escape(n) + '"]'); if (nb2) nb2.focus({ preventScroll: true }); });
       if (!UI.isPhone()) setTimeout(() => q.focus(), 60);
     } });
 }

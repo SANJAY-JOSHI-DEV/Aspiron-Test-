@@ -315,3 +315,15 @@ button.kpi:active,a.kpi:active,.li[data-act]:active,.ts-tr:active,.ts-fx:active{
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* ---------- "All departments" menu: a department opens / closes; "Soon" pages are faint and last ---------- */
+.ax-md .md-s{border-bottom:1px solid var(--line)}
+.ax-md .md-s:last-child{border-bottom:0}
+html[data-ui="v2"] .ax-md .md-g{width:100%;border:0;background:none;text-align:left;cursor:pointer;color:var(--tx);border-radius:12px;padding:12px 4px;-webkit-appearance:none;appearance:none}
+html[data-ui="v2"] .ax-md .md-g:active{background:var(--hover)}
+.ax-md .md-g .md-chev{margin-left:auto;display:grid;place-items:center;color:var(--mut);transition:transform .2s var(--ease);flex:none}
+.ax-md .md-g .nb{margin-left:auto}.ax-md .md-g .nb+.md-chev{margin-left:8px}
+.ax-md .md-s:not(.open) .md-chev{transform:rotate(-90deg)}
+.ax-md .md-l{padding-bottom:8px}
+html[data-ui="v2"] .ax-md .md-i.soon{opacity:.45;color:var(--mut)}
+html[data-ui="v2"] .ax-md .md-i.soon em{opacity:1}
