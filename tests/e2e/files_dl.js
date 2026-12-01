@@ -134,13 +134,13 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(await pa.locator('.rs3.lk', { hasText: 'Cumulative Test' }).count() === 1, 'non-buyer: the folder with only paid files is locked');
   ok(await pa.locator('.rs3:not(.lk)', { hasText: 'Free pack' }).count() === 1, 'non-buyer: the folder with free files is open');
   await pa.locator('[data-a="resOpen"]', { hasText: 'Free pack' }).first().click(); await pa.waitForTimeout(900);
-  ok(await pa.locator('[data-a="fileOpen"]').count() === 2 && await pa.locator('[data-a="resLocked"]').count() === 0, 'non-buyer: both free files are open rows, not "Buy this series to open it"');
+  ok(await pa.locator('[data-a="fileOpen"]').count() === 1 && await pa.locator('[data-a="rsGo"]').count() === 1 && await pa.locator('[data-a="resLocked"]').count() === 0, 'non-buyer: both free files are open cards, not "Buy this series to open it"');
   await pa.locator('[data-a="fileOpen"][data-link="0"]').first().click(); await pa.waitForTimeout(2500);
   ok(await pa.locator('.sheet a.btn', { hasText: 'View' }).count() >= 1, 'non-buyer: a free uploaded syllabus opens (View)');
   await pa.keyboard.press('Escape'); await pa.waitForTimeout(500);
-  await pa.locator('[data-a="fileOpen"][data-link="1"]').first().click(); await pa.waitForTimeout(1500);
-  const fv = await pa.locator('.sheet a', { hasText: 'View' }).first().getAttribute('href');
-  ok(/^https:\/\/drive\.google\.com\/file\/d\/1FreeNotesAbCdEfGh/.test(fv || ''), 'non-buyer: a free Drive-link file opens (View goes to Google Drive)');
+  await pa.locator('[data-a="rsGo"]').first().click(); await pa.waitForTimeout(1800);
+  const fv = await pa.locator('.sheet a', { hasText: 'Open PDF' }).first().getAttribute('href');
+  ok(/^https:\/\/drive\.google\.com\/file\/d\/1FreeNotesAbCdEfGh/.test(fv || ''), 'non-buyer: a free Drive-link file opens (Open PDF goes to Google Drive)');
   ok(!(await pa.evaluate(() => JSON.stringify(CAT.series.map(x => x.files)))).includes('drive.google'), 'non-buyer: no Drive link in the catalog the app holds');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await q(`delete from cbt_private.file_parts where file_id in ('eeeeeeee-0000-0000-0000-0000000000f1','eeeeeeee-0000-0000-0000-0000000000f2','eeeeeeee-0000-0000-0000-0000000000f4')`);
