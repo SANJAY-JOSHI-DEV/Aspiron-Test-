@@ -824,3 +824,14 @@ Never put the admin password or a secret / service_role key in `config.js` or an
   (owner only). Paste a Google Drive / Docs link shared as "Anyone with the link → Viewer". Students see a **PDF** button next to the
   test and the file in Library → Notes & PDFs. Only `https://drive.google.com/…` and `https://docs.google.com/…` links are accepted
   (checked on the server and in the app), and a student only gets links of tests they can open.
+
+## Test studio, one series (v110 layout)
+Open a series in Test studio: four tabs, each thing in one place only.
+- **Tests:** folders and tests (new test, new folder, reorder, edit, share). Nothing about PDFs here.
+- **Resources:** everything students see under *Resources* of that series: folders, entries with one or more PDFs (Google Drive links or an uploaded PDF),
+  free / buyers-only per entry, move, order, edit, delete, and the **answer-key PDFs of tests** (Edit / Add PDF, owner only). *Add resource* asks for the
+  name, the folder (existing or new) and the PDFs; *Arrange folders* sets the order students see.
+- **Messages:** approval message, announcements, notice, phone notification.
+- **Settings:** name / price / visibility, cover photo, medium, delete series.
+Students: Resources → folder → a card per entry (PDF • date, full name, number of PDFs) → a sheet with every PDF and *Open PDF*. The PDF button of a test
+in the Tests tab opens the same sheet. No new SQL for this layout (uses v107, v108, v109).

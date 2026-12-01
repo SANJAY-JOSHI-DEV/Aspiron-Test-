@@ -16,13 +16,17 @@ let CUR = null, C = null, offT = null;
 /* Drive links kept inside a test folder: they are series files (Google Drive link) whose Resources folder has the same name as the test folder.
    LK[seriesId] = { ok, lay } (lay = file id → {folder, sort, free, link}); loaded when a series opens, needs supabase_v89_file_access.sql */
 const LK = {};
-const linksOf = (sid, f) => { const d = LK[sid]; if (!d || !d.ok) return []; const nm = (f.title || '').trim().toLowerCase();
-  return ((S_(sid) || {}).files || []).filter(x => d.lay[x.id] && d.lay[x.id].link && (d.lay[x.id].folder || '').trim().toLowerCase() === nm)
-    .sort((a, b) => (d.lay[a.id].sort || 0) - (d.lay[b.id].sort || 0)); };
-/* entries of a folder: files with the same grp are one entry (one or two PDFs) */
-const entriesOf = (sid, f) => { const M = new Map(); linksOf(sid, f).forEach(x => { const g = (LK[sid].lay[x.id] || {}).grp || x.id; if (!M.has(g)) M.set(g, []); M.get(g).push(x); }); return [...M.values()]; };
+const flay = (sid, x) => (LK[sid] && LK[sid].lay[x.id]) || {};
+const folderKey = (sid, x) => String(flay(sid, x).folder || RES_KIND[x.kind || 'notes'] || 'Notes and PDFs').trim();   // same rule as the student app
+const filesIn = (sid, f) => { const d = LK[sid]; if (!d || !d.ok) return []; const nm = (f.title || '').trim().toLowerCase();
+  return ((S_(sid) || {}).files || []).filter(x => d.lay[x.id] && folderKey(sid, x).toLowerCase() === nm).sort((a, b) => (d.lay[a.id].sort || 0) - (d.lay[b.id].sort || 0)); };
+/* entries of a folder: files with the same grp are one entry (one or more PDFs) */
+const entriesOf = (sid, f) => { const M = new Map(); filesIn(sid, f).forEach(x => { const g = flay(sid, x).grp || x.id; if (!M.has(g)) M.set(g, []); M.get(g).push(x); }); return [...M.values()]; };
 async function loadLinks(sid, redraw) {
-  try { const r = await AX.api.call('cbt_admin_files', 'get', { series_id: sid }); LK[sid] = { ok: !!(r && r.ok && r.v89), v107: !!(r && r.v107), v109: !!(r && r.v109), lay: (r && r.layout) || {} }; } catch (e) { LK[sid] = { ok: false, lay: {} }; }
+  try {
+    const [r, g] = await Promise.all([AX.api.call('cbt_admin_files', 'get', { series_id: sid }), AX.isOwner() ? AX.api.call('cbt_admin_test_pdf', 'get') : Promise.resolve(null)]);
+    LK[sid] = { ok: !!(r && r.ok && r.v89), v107: !!(r && r.v107), v108: !!(g && g.v108), v109: !!(r && r.v109), lay: (r && r.layout) || {}, order: (r && r.order) || [], pdfs: (g && g.ok && g.items) || {}, pdfOk: !!(g && g.ok) };
+  } catch (e) { LK[sid] = { ok: false, lay: {}, order: [], pdfs: {} }; }
   if (redraw && CUR && CUR.ctx.alive()) redraw();
 }
 const canM = () => AX.can('content', 'manage');
@@ -252,9 +256,8 @@ function sActs(s) {
   const todo = T.filter(t => t.active !== false && AX.lang.state(t.id) !== 'ready').length;
   return [
     m && { g: 'settings', act: 'editS', icon: 'edit', label: 'Name, price & visibility', val: [s.is_free ? 'Free' : 'Paid · ' + (s.price_label || 'unlock per student'), s.active === false ? 'hidden from students' : 'visible to students', 'order ' + (s.sort_order || 0)].join(' · ') },
-    m && { g: 'settings', act: 'media', icon: 'image', label: 'Cover photo & files', val: (s.has_cover ? 'Cover photo set' : 'No cover photo') + ' · ' + (nf ? fmt.plural(nf, 'file') + ' (' + s.files.map(f => f.title).slice(0, 3).join(', ') + (nf > 3 ? '…' : '') + ')' : 'no schedule / syllabus files') },
+    m && { g: 'settings', act: 'cover', icon: 'image', label: 'Cover photo', val: s.has_cover ? 'Cover photo set' : 'No cover photo yet · shown on the series card and in the store' },
     m && { g: 'settings', act: 'sMedium', icon: 'globe', label: 'Medium (English / हिंदी)', val: !L.ok ? (L.error === 'missing' ? 'Run supabase_v41_medium.sql in Supabase to turn it on' : 'Could not load') : (bi ? 'English + हिंदी' : 'English only') + ' · ' + ready + ' of ' + fmt.plural(T.length, 'test') + ' ready in Hindi' + (bi && todo ? ' · ' + todo + ' still English only (Hindi students get them in English)' : ''), off: !L.ok },
-    m && { g: 'settings', act: 'arrangeRes', icon: 'sort', label: 'Order of Resources folders', val: 'Schedule, syllabus, notes and answer keys in the student app' },
     { g: 'messages', act: 'amsg', icon: 'msg', label: 'Approval message & Telegram link', val: 'Sent to the student when you approve an order for this series' },
     { g: 'messages', act: 'ann', icon: 'bell', label: 'Announcements (buyers only)', val: 'Inside the series, seen only by students who have it' },
     msg && { g: 'messages', act: 'sNotice', icon: 'bell', label: 'Notice to this series', val: 'Shown on the Home screen of students who have it' },
@@ -274,11 +277,12 @@ function vSeries(ctx) {
   const s = C.series.find(x => x.id === CUR.sid), m = canM();
   if (!s) { ctx.head({ title: 'Series not found', crumb: 'Not found' }); return AX.set(ctx.el, h`<div class="card">${UI.empty({ icon: 'layers', title: 'This series is not here any more', text: 'It may have been deleted.', action: h`<a class="btn" href="#/tests">${icon('arrowL', 15)} Back to the library</a>` })}</div>`); }
   const F = C.folders.filter(f => f.series_id === s.id).sort(bySort), T = testsOf(s.id), root = T.filter(t => !t.folder_id || !F.some(f => f.id === t.folder_id));
-  if (!LK[s.id] && canM()) { LK[s.id] = { ok: false, lay: {}, loading: true }; loadLinks(s.id, () => vSeries(ctx)); }
+  if (!LK[s.id]) { LK[s.id] = { ok: false, lay: {}, loading: true }; loadLinks(s.id, () => vSeries(ctx)); }
   const A = sActs(s), base = '#/tests/s/' + s.id;
   const TABS = [{ id: 'tests', title: 'Tests', icon: 'fileText', href: base },
-    A.some(x => x.g === 'settings') && { id: 'settings', title: 'Settings', icon: 'settings', href: base + '/settings' },
-    { id: 'messages', title: 'Messages', icon: 'msg', href: base + '/messages' }].filter(Boolean);
+    { id: 'resources', title: 'Resources', icon: 'layers', href: base + '/resources' },
+    { id: 'messages', title: 'Messages', icon: 'msg', href: base + '/messages' },
+    A.some(x => x.g === 'settings') && { id: 'settings', title: 'Settings', icon: 'settings', href: base + '/settings' }].filter(Boolean);
   const tab = TABS.some(t => t.id === CUR.tab) ? CUR.tab : 'tests';
   ctx.head({ title: s.title, crumb: s.title, sub: s.description || (s.is_free ? 'Free series' : 'Paid series · ' + (s.price_label || '')), tabs: TABS, tab, crumbTab: false,   // the trail stays “Test studio › series”; the tab strip shows the tab
     actions: h`<button class="btn" data-act="shareS" data-id="${s.id}">${icon('link', 16)} Share</button>${m ? h`<button class="btn" data-act="editS" data-id="${s.id}">${icon('edit', 16)} Edit</button><button class="btn pri" data-act="newTestIn" data-sid="${s.id}">${icon('plus', 16)} New test</button>` : ''}` });
@@ -286,6 +290,7 @@ function vSeries(ctx) {
   const top = h`<div class="card ts-top">${cover(s, 'ts-thumb')}<div class="ts-tb">
       <div class="row wrap gap6">${s.is_free ? UI.pill('Free for everyone', 'ok') : UI.pill('Paid · ' + (s.price_label || 'unlock per student'), 'gold')}${s.active === false ? UI.pill('Hidden from students', 'warn') : UI.pill('Visible to students', 'pri')}${nLive ? h`<span class="pill ok"><span class="live-dot"></span> ${nLive} live now</span>` : ''}${nSch ? UI.pill(nSch + ' scheduled', 'info') : ''}</div>
       <div class="ts-nums"><span><b>${T.length}</b> tests</span><span><b>${F.length}</b> folders</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0))}</b> questions</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.results || 0), 0))}</b> attempts</span></div></div></div>`;
+  if (tab === 'resources') return vResources(ctx, s);
   if (tab === 'settings') return AX.set(ctx.el, actCards(A, s.id, ['settings', 'danger']));
   if (tab === 'messages') return AX.set(ctx.el, h`${actCards(A, s.id, ['messages'])}${AX.can('messaging', 'manage') ? '' : h`<div class="xs mut mt12">Notices and phone notifications need the Messages · manage permission.</div>`}`);
   const q = CUR.q, fT = list => q ? list.filter(t => t.title.toLowerCase().includes(q)) : list;
@@ -293,12 +298,12 @@ function vSeries(ctx) {
     <div class="ts-tool">${T.length > 3 ? h`<div class="inp-wrap search">${icon('search', 16)}<input class="inp sm" id="ts-q" type="search" placeholder="Find a test in this series…" value="${CUR.q}" autocomplete="off" aria-label="Find a test"></div>` : h`<span class="grow"></span>`}
       ${m ? h`<button class="btn sm" data-act="newFolder" data-sid="${s.id}">${icon('folder', 15)} New folder</button>${F.length > 1 ? h`<button class="btn sm ghost" data-act="reorderF" data-sid="${s.id}">${icon('sort', 15)} Reorder folders</button>` : ''}` : ''}</div>
     ${!T.length && !F.length ? h`<div class="card">${UI.empty({ icon: 'fileText', title: 'Nothing here yet', text: 'Add a folder (for example “Phase 1” or “Day 1”) or create the first test.', action: m ? h`<div class="row wrap" style="justify-content:center"><button class="btn pri" data-act="newTestIn" data-sid="${s.id}">${icon('plus', 16)} New test</button><button class="btn" data-act="newFolder" data-sid="${s.id}">${icon('folder', 16)} New folder</button></div>` : '' })}</div>` : ''}
-    ${join(F, f => { const all = testsOf(s.id, f.id), ft = fT(all); if (q && !ft.length) return ''; const nr = entriesOf(s.id, f).length, shut = !q && foldShut(f.id);
-      return h`<section class="card pad0 ts-fold ${all.length || nr ? '' : 'empty'} ${shut ? 'shut' : ''}"><div class="ts-fh">
+    ${join(F, f => { const all = testsOf(s.id, f.id), ft = fT(all); if (q && !ft.length) return ''; const shut = !q && foldShut(f.id);
+      return h`<section class="card pad0 ts-fold ${all.length ? '' : 'empty'} ${shut ? 'shut' : ''}"><div class="ts-fh">
         <button class="ts-fx" data-act="fToggle" data-id="${f.id}" aria-expanded="${shut ? 'false' : 'true'}" aria-label="${shut ? 'Open' : 'Close'} folder ${f.title}"><span class="ts-chev">${icon('chevD', 16)}</span><span class="fi">${icon('folder', 17)}</span>
-          <span class="ts-fn"><b>${f.title}</b>${f.active === false ? UI.pill('Hidden', 'warn') : ''}<span class="xs mut">${all.length ? fmt.plural(all.length, 'test') : 'No tests yet'}${nr ? ' · ' + fmt.plural(nr, 'resource') : ''}</span></span></button>
-        <span class="ts-fa">${m ? h`<button class="btn xs soft" data-act="newTestIn" data-sid="${s.id}" data-fid="${f.id}" aria-label="New test in ${f.title}" title="New test">${icon('plus', 13)}<span class="lbx">Test</span></button><button class="btn xs soft" data-act="fLink" data-id="${f.id}" aria-label="Add a resource (Google Drive PDF) to ${f.title}" title="Add a resource">${icon('link', 13)}<span class="lbx">Resource</span></button>` : ''}<button class="ibtn sm" data-act="fMenu" data-id="${f.id}" aria-label="More for folder ${f.title}">${icon('moreV', 16)}</button></span></div>
-      ${shut ? '' : h`${linkRows(s.id, f, m)}${ft.length ? h`<div class="list">${join(ft, t => testRow(t))}</div>` : all.length || nr ? '' : h`<div class="ts-none">Empty folder. Add a test or a resource.</div>`}`}</section>`; })}
+          <span class="ts-fn"><b>${f.title}</b>${f.active === false ? UI.pill('Hidden', 'warn') : ''}<span class="xs mut">${all.length ? fmt.plural(all.length, 'test') : 'No tests yet'}</span></span></button>
+        <span class="ts-fa">${m ? h`<button class="btn xs soft" data-act="newTestIn" data-sid="${s.id}" data-fid="${f.id}" aria-label="New test in ${f.title}" title="New test">${icon('plus', 13)}<span class="lbx">Test</span></button>` : ''}<button class="ibtn sm" data-act="fMenu" data-id="${f.id}" aria-label="More for folder ${f.title}">${icon('moreV', 16)}</button></span></div>
+      ${shut ? '' : h`${ft.length ? h`<div class="list">${join(ft, t => testRow(t))}</div>` : all.length ? '' : h`<div class="ts-none">Empty folder. Add a test to it.</div>`}`}</section>`; })}
     ${root.length && fT(root).length ? h`<section class="card pad0 ts-fold"><div class="ts-fh"><span class="fi" style="background:var(--pri-soft);color:var(--pri)">${icon('fileText', 17)}</span><div class="grow"><b>${F.length ? 'Not in a folder' : 'Tests'}</b><div class="xs mut">${fmt.plural(root.length, 'test')}</div></div>${m && root.length > 1 ? h`<button class="btn xs ghost" data-act="reorderT" data-sid="${s.id}" data-fid="">${icon('sort', 13)} Reorder</button>` : ''}</div>
       <div class="list">${join(fT(root), t => testRow(t))}</div></section>` : ''}`);
 }
@@ -390,14 +395,15 @@ const ACTS = {
   amsgAll: () => AX.amsg.manage(),
   sNotice: el => AX.newNotice({ series: [el.dataset.id] }),
   sPush: el => AX.pushTo({ series: [el.dataset.id] }),
-  media: el => mediaDrawer(el.dataset.id),
+  cover: el => coverModal(el.dataset.id),
+  resAdd: el => resAdd(el.dataset.sid, el.dataset.fn || ''),
+  akEdit: el => { const t = T_(el.dataset.id); if (t) pdfLink(t); },
   ann: el => annDrawer(S_(el.dataset.id)),
   delS: el => delSeries(S_(el.dataset.id)),
-  arrangeRes: el => arrangeRes(el.dataset.id),
+  arrangeRes: el => arrangeRes(el.dataset.sid || el.dataset.id),
   newFolder: el => folderModal(el.dataset.sid, null),
-  fLink: el => { const f = F_(el.dataset.id); if (f) linkModal(f); },
   fToggle(el) { foldToggle(el.dataset.id); if (CUR && CUR.ctx) vSeries(CUR.ctx); const n = document.querySelector('[data-act=fToggle][data-id="' + el.dataset.id + '"]'); if (n) n.focus(); },
-  resMenu(el) { resMenu(el, el.dataset.sid, el.dataset.ids.split(','), el.dataset.fid); },
+  resMenu(el) { resMenu(el, el.dataset.sid, el.dataset.ids.split(','), el.dataset.fn); },
   delLink: el => delLink(el.dataset.sid, el.dataset.ids),
   reorderS: () => reorder('Reorder series', C.series.slice().sort(bySort).map(s => ({ id: s.id, t: s.title, s: s.sort_order })), (x, n) => AX.api.admin('series_save', { id: x.id, sort_order: n })),
   reorderF: el => reorder('Reorder folders', C.folders.filter(f => f.series_id === el.dataset.sid).sort(bySort).map(f => ({ id: f.id, t: f.title, s: f.sort_order })), (x, n) => AX.api.admin('folder_save', { id: x.id, sort_order: n })),
@@ -424,24 +430,15 @@ function sMenu(el, s) {
     A.some(x => x.g === 'danger') && { sep: true }, ...A.filter(x => x.g === 'danger').map(go)
   ]);
 }
-function linkRows(sid, f, m) {
-  const L = entriesOf(sid, f); if (!L.length) return '';
-  const lay = x => LK[sid].lay[x.id] || {}, files = (S_(sid) || {}).files || [], at = x => { const y = files.find(z => z.id === x.id); return y && y.at ? fmt.date(y.at) : ''; };
-  return h`<div class="ts-links">${join(L, E => { const x = E[0], free = E.every(y => lay(y).free), d = at(x);
-    return h`<div class="ts-res"><span class="ts-ic drive" title="Google Drive link">${icon('link', 16)}</span><div class="grow"><b>${x.title}</b>
-      <div class="ts-rm"><span class="ts-tag drive">Google Drive</span><span>${E.length > 1 ? E.length + ' PDFs: ' + E.map(y => lay(y).plabel || 'PDF').join(' + ') : '1 PDF'}</span>${d ? h`<span>Added ${d}</span>` : ''}</div></div>
-      <span class="ts-acc ${free ? 'ok' : ''}" title="Who can open it">${icon(free ? 'globe' : 'lock', 13)}<span>${free ? 'Free for everyone' : 'Series students'}</span></span>
-      ${m ? h`<button class="ibtn sm" data-act="resMenu" data-sid="${sid}" data-fid="${f.id}" data-ids="${E.map(y => y.id).join(',')}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button>` : ''}</div>`; })}</div>`;
-}
 /* one resource (a Drive entry of one or two PDFs) inside a test folder: preview, edit, who can open it, folder, order, delete */
-function resMenu(el, sid, ids, fid) {
-  const f = F_(fid); if (!f || !LK[sid]) return;
-  const L = entriesOf(sid, f), k = L.findIndex(E => E[0].id === ids[0]), E = L[k] || [], lay = id => LK[sid].lay[id] || {}, free = ids.every(id => lay(id).free);
+function resMenu(el, sid, ids, fn) {
+  const f = { title: fn, series_id: sid }; if (!LK[sid]) return;
+  const L = entriesOf(sid, f), k = L.findIndex(E => E[0].id === ids[0]), E = L[k] || [], lay = id => (LK[sid].lay[id] || {}), free = ids.every(id => lay(id).free), link = lay(ids[0]).link;
   const v109 = !!LK[sid].v109, need = () => UI.toast('Run supabase_v109_resource_edit.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn', ms: 6000 });
-  const others = C.folders.filter(x => x.series_id === sid && x.id !== fid).sort(bySort);
+  const others = resNamesFor(sid).filter(n => n.toLowerCase() !== fn.toLowerCase());
   UI.menu(el, [{ head: (E[0] || {}).title || 'Resource' },
-    ...ids.map((id, j) => ({ label: ids.length > 1 ? 'Preview: ' + (lay(id).plabel || 'PDF ' + (j + 1)) : 'Preview link', icon: 'eye', fn: () => v109 ? resPreview(id) : need() })),
-    { label: 'Edit name or link…', icon: 'edit', fn: () => v109 ? resEdit(sid, f, E) : need() },
+    ...(link ? ids.map((id, j) => ({ label: ids.length > 1 ? 'Preview: ' + (lay(id).plabel || 'PDF ' + (j + 1)) : 'Preview link', icon: 'eye', fn: () => v109 ? resPreview(id) : need() })) : []),
+    link && { label: 'Edit name or link…', icon: 'edit', fn: () => v109 ? resEdit(sid, f, E) : need() },
     { label: free ? 'Only students with the series' : 'Free for everyone', icon: free ? 'lock' : 'globe', fn: () => resFree(sid, ids, !free) },
     { head: 'Organise' },
     others.length && { label: 'Move to folder…', icon: 'folder', fn: () => resMove(sid, f, ids, others) },
@@ -473,9 +470,9 @@ async function resOrder(sid, f, k, d) {
 }
 function resMove(sid, f, ids, others) {
   UI.modal({ title: 'Move to another folder', sub: f.title, size: 'narrow',
-    body: h`<div class="fld"><label for="rm-f">Folder</label><select class="inp" id="rm-f">${join(others, x => h`<option value="${x.id}">${x.title}</option>`)}</select></div>`,
+    body: h`<div class="fld"><label for="rm-f">Folder</label><select class="inp" id="rm-f">${join(others, x => h`<option value="${x}">${x}</option>`)}</select></div>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="ok">${icon('folder', 16)} Move</button>`,
-    onOpen(el, close) { AX.act(el, { async ok(b) { const to = F_(el.querySelector('#rm-f').value); if (!to) return;
+    onOpen(el, close) { AX.act(el, { async ok(b) { const to = { title: el.querySelector('#rm-f').value, series_id: sid }; if (!to.title) return;
       await UI.busy(b, async () => { const n = entriesOf(sid, to).length;
         const r = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items: ids.map((id, i) => ({ id, folder: to.title, sort: (n + 1) * 10 + i })) });
         if (!r.ok) return UI.err(r); close(true); resAfter(sid, 'Moved to “' + to.title + '”'); }); } }); } });
@@ -500,61 +497,115 @@ function resEdit(sid, f, E) {
         close(true); resAfter(sid, 'Resource saved');
       } finally { busy = false; } }); } }); } });
 }
-function linkModal(f) {
-  const sid = f.series_id;
-  if (LK[sid] && LK[sid].loading) return UI.toast('Please wait a moment and try again.', { tone: 'warn' });
-  if (LK[sid] && !LK[sid].ok) return UI.toast('Run supabase_v89_file_access.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn' });
-  if (LK[sid] && !LK[sid].v107) return UI.toast('Run supabase_v107_folder_cards.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn' });
-  let free = false, two = false;
-  const URL_RE = /^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/;
-  const seg = (id, items, cur) => h`<div class="seg" id="${id}">${join(items, ([v, l]) => h`<button type="button" class="${cur === v ? 'on' : ''}" data-v="${v}">${l}</button>`)}</div>`;
-  const body = () => h`<form class="col gap12" id="lk-f" autocomplete="off" novalidate>
-      <div class="fld"><label for="lk-t">Name students will see</label><input class="inp" id="lk-t" maxlength="80" placeholder="e.g. AITS Test 02: Test Syllabus (01-11-2026)"></div>
-      <div class="fld"><label>How many PDFs?</label>${seg('lk-n', [[0, 'One PDF'], [1, 'Two PDFs']], two ? 1 : 0)}
-        <div class="xs mut mt4">${two ? 'Two buttons on the card, for example “Question paper” and “Answer key & solution” (for big tests).' : 'One “View PDF” button (for small tests, notes, syllabus, notices).'}</div></div>
-      ${two ? h`<div class="fld"><label for="lk-l1">Button 1 name</label><input class="inp" id="lk-l1" maxlength="40" value="Question paper"></div>` : ''}
-      <div class="fld"><label for="lk-u">${two ? 'Google Drive link 1' : 'Google Drive link'}</label><input class="inp" id="lk-u" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view"></div>
-      ${two ? h`<div class="fld"><label for="lk-l2">Button 2 name</label><input class="inp" id="lk-l2" maxlength="40" value="Answer key & solution"></div>
-        <div class="fld"><label for="lk-u2">Google Drive link 2</label><input class="inp" id="lk-u2" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view"></div>` : ''}
-      <div class="fld"><label>Who can open it</label>${seg('lk-a', [[0, 'Students with the series'], [1, 'Everyone (free)']], free ? 1 : 0)}</div>
-      <div class="xs mut">Share each file as "Anyone with the link". Only links are saved here. The card shows the date it was added. Students see it inside the folder “${f.title}”.</div>
-      <div class="err sm" id="lk-e"></div></form>`;
+const resNamesFor = sid => { const d = LK[sid] || {}; return sortByOrder(resNames(sid, d.lay || {}, d.pdfs || {}), d.order || []); };
+const ansFolder = (sid, t) => { const p = ((LK[sid] || {}).pdfs || {})[String(t.id)] || {}, pf = String(p.folder || '').trim(); if (pf) return pf;
+  const tf = C.folders.find(f => f.id === t.folder_id); return tf ? tf.title : (C.folders.some(f => f.series_id === sid) ? 'Other tests' : 'Test answer keys'); };
+let PEND_ADD = null;
+/* the Resources tab of a series: every folder students see under Resources, with its PDFs, answer keys and all the ways to change them */
+function vResources(ctx, s) {
+  const m = canM(), d = LK[s.id], sid = s.id;
+  if (!d || d.loading) return AX.set(ctx.el, h`<div class="card"><div class="ts-none">Loading resources…</div></div>`);
+  if (!d.ok) return AX.set(ctx.el, h`<div class="card">${UI.empty({ icon: 'alert', title: 'One setup step is missing', text: 'Run supabase_v89_file_access.sql in Supabase (then supabase_v35_admin_team.sql again) to manage Resources here.' })}</div>`);
+  const T = testsOf(sid), names = resNamesFor(sid), keys = T.filter(t => d.pdfs[String(t.id)]), none = T.filter(t => !d.pdfs[String(t.id)]), own = AX.isOwner();
+  const nAll = names.reduce((a, n) => a + entriesOf(sid, { title: n }).length + keys.filter(t => ansFolder(sid, t).toLowerCase() === n.toLowerCase()).length, 0);
+  const rowE = (E, n) => { const x = E[0], lay = d.lay[x.id] || {}, free = E.every(y => (d.lay[y.id] || {}).free), up = !lay.link, at = x.at ? fmt.date(x.at) : '';
+    return h`<div class="ts-res"><span class="ts-ic ${up ? '' : 'drive'}" title="${up ? 'Uploaded file' : 'Google Drive link'}">${icon(up ? 'fileText' : 'link', 16)}</span><div class="grow"><b>${x.title}</b>
+      <div class="ts-rm"><span class="ts-tag ${up ? '' : 'drive'}">${up ? 'Uploaded' : 'Google Drive'}</span><span>${E.length > 1 ? E.length + ' PDFs: ' + E.map(y => (d.lay[y.id] || {}).plabel || 'PDF').join(' + ') : '1 PDF'}</span>${at ? h`<span>Added ${at}</span>` : ''}</div></div>
+      <span class="ts-acc ${free ? 'ok' : ''}" title="Who can open it">${icon(free ? 'globe' : 'lock', 13)}<span>${free ? 'Free for everyone' : 'Series students'}</span></span>
+      ${m ? h`<button class="ibtn sm" data-act="resMenu" data-sid="${sid}" data-fn="${n}" data-ids="${E.map(y => y.id).join(',')}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button>` : ''}</div>`; };
+  const rowK = t => { const p = d.pdfs[String(t.id)], n = 1 + ((p.extra || []).length);
+    return h`<div class="ts-res"><span class="ts-ic ok" title="Result and answer key PDF of a test">${icon('checkCircle', 16)}</span><div class="grow"><b>${t.title}</b>
+      <div class="ts-rm"><span class="ts-tag">Answer key</span><span>${n > 1 ? n + ' PDFs: ' + [p.label || 'PDF 1'].concat((p.extra || []).map((e, i) => e.label || 'PDF ' + (i + 2))).join(' + ') : '1 PDF'}</span><span>After the result time</span></div></div>
+      ${own ? h`<button class="btn xs soft" data-act="akEdit" data-id="${t.id}">${icon('edit', 13)} Edit</button>` : ''}</div>`; };
+  const sec = n => { const E = entriesOf(sid, { title: n }), K = keys.filter(t => ansFolder(sid, t).toLowerCase() === n.toLowerCase()), c = E.length + K.length;
+    return h`<section class="card pad0 ts-fold"><div class="ts-fh"><span class="fi">${icon('folder', 17)}</span><div class="grow"><b class="ell">${n}</b><div class="xs mut">${fmt.plural(c, 'item')}</div></div>
+      ${m ? h`<button class="btn xs soft" data-act="resAdd" data-sid="${sid}" data-fn="${n}">${icon('plus', 13)} Add</button>` : ''}</div>
+      <div class="ts-links">${join(E, e => rowE(e, n))}${join(K, rowK)}</div></section>`; };
+  AX.set(ctx.el, h`<div class="ts-tool"><span class="grow xs mut">Everything students see under Resources of this series: folders, PDFs and answer keys.</span>
+      ${m ? h`<button class="btn sm pri" data-act="resAdd" data-sid="${sid}" data-fn="">${icon('plus', 15)} Add resource</button>${names.length > 1 ? h`<button class="btn sm ghost" data-act="arrangeRes" data-sid="${sid}">${icon('sort', 15)} Arrange folders</button>` : ''}` : ''}</div>
+    ${nAll || names.length ? join(names, sec) : h`<div class="card">${UI.empty({ icon: 'folder', title: 'No resources yet', text: 'Add a folder with PDFs: syllabus, notices, notes, question papers. Use Google Drive links, or upload a PDF.', action: m ? h`<button class="btn pri" data-act="resAdd" data-sid="${sid}" data-fn="">${icon('plus', 16)} Add resource</button>` : '' })}</div>`}
+    ${own && none.length ? h`<section class="card pad0 ts-fold"><div class="ts-fh"><span class="fi">${icon('fileText', 17)}</span><div class="grow"><b>Tests without an answer key PDF</b><div class="xs mut">${fmt.plural(none.length, 'test')} · add Google Drive links of the question paper, answer key or solutions</div></div></div>
+      <div class="list">${join(none.slice(0, 60), t => h`<div class="li"><span class="grow ell">${t.title}</span><button class="btn xs soft" data-act="akEdit" data-id="${t.id}">${icon('plus', 13)} Add PDF</button></div>`)}${none.length > 60 ? h`<div class="ts-none">…and ${none.length - 60} more. Open a test to find it.</div>` : ''}</div></section>` : ''}`);
+  if (PEND_ADD === sid) { PEND_ADD = null; setTimeout(() => resAdd(sid, ''), 60); }
+}
+/* add to Resources: a Google Drive entry of one or more named PDFs, or an uploaded PDF, into an existing or a new folder */
+function resAdd(sid, fold0) {
+  const d = LK[sid]; if (!canM()) return;
+  if (!d || d.loading) return UI.toast('Please wait a moment and try again.', { tone: 'warn' });
+  if (!d.ok) return UI.toast('Run supabase_v89_file_access.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn' });
+  if (!d.v107) return UI.toast('Run supabase_v107_folder_cards.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn' });
+  const names = resNamesFor(sid), URL_RE = /^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/;
+  const st = { title: '', fold: fold0 || (names[0] || '__new'), nf: '', src: 'link', free: false, parts: [{ l: '', u: '' }], file: null };
+  const seg = (id, items, cur) => h`<div class="seg" id="${id}">${join(items, ([v, l]) => h`<button type="button" class="${String(cur) === String(v) ? 'on' : ''}" data-v="${v}">${l}</button>`)}</div>`;
+  const body = () => h`<form class="col gap12" id="ra-f" autocomplete="off" novalidate>
+    <div class="fld"><label for="ra-t">Name students will see</label><input class="inp" id="ra-t" maxlength="80" value="${st.title}" placeholder="e.g. Pro Test 01 : Cell unit of life"></div>
+    <div class="fld"><label for="ra-fd">Folder</label><select class="inp" id="ra-fd">${join(names, n => h`<option value="${n}" ${n === st.fold ? raw('selected') : ''}>${n}</option>`)}<option value="__new" ${st.fold === '__new' ? raw('selected') : ''}>+ New folder…</option></select>
+      ${st.fold === '__new' ? h`<input class="inp mt8" id="ra-nf" maxlength="60" value="${st.nf}" placeholder="New folder name, e.g. Pro Test">` : ''}</div>
+    <div class="fld"><label>Add it as</label>${seg('ra-s', [['link', 'Google Drive links'], ['up', 'Upload a PDF']], st.src)}</div>
+    ${st.src === 'link' ? h`<div class="fld"><label>PDF links</label><div class="col gap8">${join(st.parts, (x, i) => h`<div class="card flat tight ra-p"><div class="row gap8" style="align-items:center"><input class="inp sm grow ra-pl" maxlength="40" value="${x.l}" placeholder="${st.parts.length > 1 ? 'Name, e.g. Question paper' : 'Name, e.g. Syllabus (optional)'}" aria-label="PDF name">${st.parts.length > 1 ? h`<button type="button" class="btn xs danger" data-act="raDel" data-i="${i}" aria-label="Remove this link">${icon('trash', 13)}</button>` : ''}</div>
+        <input class="inp sm mt8 ra-pu" maxlength="500" inputmode="url" value="${x.u}" placeholder="https://drive.google.com/file/d/…/view" aria-label="Google Drive link"></div>`)}</div>
+      ${st.parts.length < 5 ? h`<button type="button" class="btn sm soft mt8" data-act="raAdd">${icon('plus', 15)} Add another link</button>` : ''}
+      <div class="xs mut mt4">One link for a small test; two or more (Syllabus, Question paper, Answer key & solution) for a big one. Share each file as "Anyone with the link".</div></div>`
+      : h`<div class="dropzone" data-act="raPick">${st.file ? h`${icon('fileText', 18)} <b>${st.file.name}</b> · ${fmt.bytes(st.file.size)} <span class="xs">(tap to change)</span>` : h`${icon('upload', 18)} <b>Choose a PDF or image</b> · up to 6 MB`}</div>`}
+    <div class="fld"><label>Who can open it</label>${seg('ra-a', [[0, 'Students with the series'], [1, 'Everyone (free)']], st.free ? 1 : 0)}</div>
+    <div id="ra-p" class="hide"><div class="progress"><i style="width:0%"></i></div><div class="xs mut mt8" id="ra-ps"></div></div>
+    <div class="err sm" id="ra-e"></div></form>`;
   UI.modal({
-    title: 'Add to “' + f.title + '”', sub: (S_(sid) || {}).title || '', size: 'narrow', body: body(),
-    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Close</button><button class="btn pri" data-act="lkSave">${icon('plus', 16)} Add</button>`,
+    title: 'Add resource', sub: (S_(sid) || {}).title || '', size: 'narrow', body: body(),
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Close</button><button class="btn pri" data-act="raSave">${icon('plus', 16)} Add</button>`,
     onOpen(el) {
-      const val = id => { const e = el.querySelector(id); return e ? e.value : ''; };
-      el.addEventListener('click', e => { const b = e.target.closest('#lk-n button, #lk-a button'); if (!b) return;
-        const keep = { t: val('#lk-t'), u: val('#lk-u'), l1: val('#lk-l1'), l2: val('#lk-l2'), u2: val('#lk-u2') };
-        if (b.closest('#lk-n')) two = b.dataset.v === '1'; else free = b.dataset.v === '1';
-        AX.set(el.querySelector('#lk-f'), body());
-        const nf = el.querySelector('#lk-f'); if (nf) { Object.entries({ '#lk-t': keep.t, '#lk-u': keep.u, '#lk-u2': keep.u2 }).forEach(([k, v]) => { const x = nf.querySelector(k); if (x) x.value = v; }); if (keep.l1 && nf.querySelector('#lk-l1')) nf.querySelector('#lk-l1').value = keep.l1; if (keep.l2 && nf.querySelector('#lk-l2')) nf.querySelector('#lk-l2').value = keep.l2; } });
+      const q = k => el.querySelector(k), grab = () => { const t = q('#ra-t'); if (t) st.title = t.value; const nf = q('#ra-nf'); if (nf) st.nf = nf.value;
+        const rs = [...el.querySelectorAll('.ra-p')]; if (rs.length) st.parts = rs.map(r => ({ l: r.querySelector('.ra-pl').value, u: r.querySelector('.ra-pu').value })); };
+      const redraw = () => { grab(); AX.set(q('#ra-f'), body()); };
+      el.addEventListener('change', e => { if (e.target.id === 'ra-fd') { grab(); st.fold = e.target.value; AX.set(q('#ra-f'), body()); if (st.fold === '__new') q('#ra-nf').focus(); } });
+      el.addEventListener('click', e => { const b = e.target.closest('#ra-s button, #ra-a button'); if (!b) return; grab(); if (b.closest('#ra-s')) st.src = b.dataset.v; else st.free = b.dataset.v === '1'; AX.set(q('#ra-f'), body()); });
       let busy = false;
       AX.act(el, {
-        async lkSave(b) {
-          if (busy) return;
-          const er = el.querySelector('#lk-e'), title = val('#lk-t').trim(), u1 = val('#lk-u').trim(), u2 = two ? val('#lk-u2').trim() : '';
-          const l1 = two ? (val('#lk-l1').trim() || 'Question paper') : '', l2 = two ? (val('#lk-l2').trim() || 'Answer key & solution') : '';
+        raAdd() { grab(); if (st.parts.length < 5) st.parts.push({ l: '', u: '' }); AX.set(q('#ra-f'), body()); const u = el.querySelectorAll('.ra-pu'); u[u.length - 1].focus(); },
+        raDel(b) { grab(); st.parts.splice(+b.dataset.i, 1); if (!st.parts.length) st.parts = [{ l: '', u: '' }]; AX.set(q('#ra-f'), body()); },
+        async raPick() { const f = await AX.u.pickFile('application/pdf,image/png,image/jpeg,image/webp'); if (!f) return; grab(); st.file = f; if (!st.title.trim()) st.title = f.name.replace(/\.[a-z0-9]+$/i, ''); AX.set(q('#ra-f'), body()); },
+        async raSave(b) {
+          if (busy) return; grab();
+          const er = q('#ra-e'), title = st.title.trim(), folder = (st.fold === '__new' ? st.nf : st.fold).replace(/[<>\\]/g, '').trim().slice(0, 60);
           er.textContent = '';
           if (!title) { er.textContent = 'Please type the name students will see.'; return; }
-          if (!URL_RE.test(u1) || u1.length > 500 || (two && (!URL_RE.test(u2) || u2.length > 500))) { er.textContent = 'Please paste ' + (two ? 'both' : 'a') + ' Google Drive link' + (two ? 's' : '') + ' (they start with https://drive.google.com/).'; return; }
+          if (!folder) { er.textContent = 'Please type the name of the new folder.'; return; }
+          const L = st.parts.map(x => ({ l: x.l.trim(), u: x.u.trim() })).filter(x => x.u || x.l);
+          if (st.src === 'link' && (!L.length || L.some(x => !URL_RE.test(x.u) || x.u.length > 500))) { er.textContent = 'Please paste a Google Drive link for every PDF (it starts with https://drive.google.com/).'; return; }
+          if (st.src === 'up') { if (!st.file) { er.textContent = 'Please choose a file.'; return; } if (st.file.size > 6 * 1024 * 1024) { er.textContent = 'This file is larger than 6 MB. Please compress it first.'; return; } }
           busy = true;
           await UI.busy(b, async () => {
             try {
-              const grp = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
-              const parts = two ? [[u1, l1], [u2, l2]] : [[u1, '']], ids = [];
-              for (const [url, plabel] of parts) {
-                const r = await AX.api.call('cbt_admin_files', 'link', { series_id: sid, title, kind: 'notes', url, free, grp, plabel });
-                if (!r.ok) { er.textContent = r.error === 'url' ? 'This link is not accepted. Use a drive.google.com or docs.google.com link.' : r.error === 'many' ? 'This series already has 200 files.' : AX.errText(r); break; }
-                ids.push(r.id);
+              const grp = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join(''), ids = [];
+              if (st.src === 'link') {
+                for (let k = 0; k < L.length; k++) {
+                  const r = await AX.api.call('cbt_admin_files', 'link', { series_id: sid, title, kind: 'notes', url: L[k].u, free: st.free, grp, plabel: L.length > 1 ? (L[k].l || 'PDF ' + (k + 1)) : L[k].l });
+                  if (!r.ok) { er.textContent = r.error === 'url' ? 'This link is not accepted. Use a drive.google.com or docs.google.com link.' : r.error === 'many' ? 'This series already has 200 files.' : AX.errText(r); break; }
+                  ids.push(r.id);
+                }
+              } else {
+                const f = st.file, mime = f.type === 'application/pdf' ? 'application/pdf' : /^image\/(jpeg|png|webp)$/.test(f.type) ? f.type : '';
+                if (!mime) { er.textContent = 'Only PDF, JPG, PNG or WebP files are allowed.'; return; }
+                const b64 = (await AX.u.fileToDataURL(f)).split(',')[1], CH = 300000, n = Math.ceil(b64.length / CH); let id = null;
+                for (let k = 0; k < n; k++) {
+                  const ps = q('#ra-p'); ps.classList.remove('hide'); ps.querySelector('i').style.width = Math.round(k * 100 / n) + '%'; q('#ra-ps').textContent = 'Uploading… ' + Math.round(k * 100 / n) + '%';
+                  const r = await AX.api.admin('file_put', { id, series_id: sid, title, kind: 'notes', name: f.name, mime, size: f.size, n: k, data: b64.slice(k * CH, (k + 1) * CH), last: k === n - 1 });
+                  if (!r.ok) { er.textContent = 'Upload failed: ' + (r.error === 'too_big' ? 'file too big' : r.error === 'type' ? 'this file type is not allowed' : AX.errText(r)); return; }
+                  id = r.id;
+                }
+                ids.push(id);
+                if (st.free) await AX.api.call('cbt_admin_files', 'free', { id, free: true });
               }
               if (ids.length) {
-                const n = entriesOf(sid, f).length;
-                const a = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items: ids.map((id, k) => ({ id, folder: f.title, sort: (n + 1) * 10 + k })) });
-                if (!a.ok) er.textContent = 'Saved, but it could not be put in this folder: ' + AX.errText(a);
-                AX.cache.drop('catalog'); const c = await AX.data.catalog(true); if (c && c.ok) C = c;
-                await loadLinks(sid, null); AX.emit('data:changed'); AX.emit('tests:changed');
-                if (a.ok && ids.length === parts.length) { ['#lk-t', '#lk-u', '#lk-u2'].forEach(k => { const x = el.querySelector(k); if (x) x.value = ''; }); UI.toast('Added. Add another one if you like.'); }
+                const top = Math.max(0, ...Object.values(d.lay).filter(x => String(x.folder || '').toLowerCase() === folder.toLowerCase()).map(x => +x.sort || 0));
+                const a = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items: ids.map((id, k) => ({ id, folder, sort: top + 1 + k })) });
+                if (!a.ok) er.textContent = 'Saved, but it could not be put in the folder: ' + AX.errText(a);
+                await resAfter(sid, null);
+                if (a.ok && (st.src === 'up' || ids.length === L.length)) {
+                  UI.toast('Added to “' + folder + '”. Add another one or close.');
+                  st.title = ''; st.parts = [{ l: '', u: '' }]; st.file = null; if (st.fold === '__new') { st.fold = folder; if (!names.includes(folder)) names.push(folder); }
+                  AX.set(q('#ra-f'), body());
+                }
               }
             } finally { busy = false; }
           });
@@ -562,6 +613,41 @@ function linkModal(f) {
       });
     }
   });
+}
+/* series cover photo (Settings) */
+function coverModal(sid) {
+  if (!canM()) return;
+  const s = S_(sid); if (!s) return;
+  const body = () => h`<div class="ts-cvbox">${cover(S_(sid))}</div>
+    <p class="xs mut mt8">Shown on the series card for students and in the store. Use a 16 : 9 photo (1280 × 720 px). Other shapes are fitted into 16 : 9 without cutting, and compressed automatically.</p>
+    <div class="row wrap mt12"><button class="btn soft" data-act="cvUp">${icon('upload', 16)} ${S_(sid).has_cover ? 'Change photo' : 'Upload photo'}</button>${S_(sid).has_cover ? h`<button class="btn ghost danger" data-act="cvRm">${icon('trash', 15)} Remove</button>` : ''}</div>`;
+  UI.modal({ title: 'Cover photo', sub: s.title, size: 'narrow', body: body(), foot: h`<span class="sp"></span><button class="btn pri" data-close>Done</button>`,
+    onOpen(el) {
+      if (s.has_cover && !COV.has(sid)) loadCovers().then(() => { if (el.isConnected) AX.set(el.querySelector('.ts-cvbox').parentElement, body()); });
+      const refresh = async () => { AX.cache.drop('catalog'); const c = await AX.data.catalog(true); if (c && c.ok) C = c; AX.emit('data:changed'); AX.emit('tests:changed'); };
+      const redraw = () => { const box = el.querySelector('.ts-cvbox'); if (box) AX.set(box.parentElement, body()); };
+      AX.act(el, {
+        async cvUp(b) {
+          const f = await AX.u.pickFile('image/*'); if (!f) return;
+          await UI.busy(b, async () => {
+            let dd = null; try { dd = await AX.u.poster(f); } catch (e) { dd = null; }
+            if (!dd) return UI.toast('Could not save the photo', { tone: 'bad' });
+            const r = await AX.api.admin('series_cover', { id: sid, cover: dd });
+            if (!r.ok) return r.error === 'image' ? UI.toast('This photo is too large. Try a smaller one.', { tone: 'bad' }) : UI.err(r);
+            AX.api.rpc('cbt_admin_series_cover', { p_series: sid, p_set: dd }).catch(() => {});
+            COV.set(sid, dd); UI.toast('Cover saved'); await refresh(); paintCover(sid); redraw();
+          });
+        },
+        async cvRm(b) {
+          if (!(await UI.confirm({ title: 'Remove the cover photo?', yes: 'Remove', tone: 'danger' }))) return;
+          await UI.busy(b, async () => {
+            const r = await AX.api.admin('series_cover', { id: sid, cover: '' }); if (!r.ok) return UI.err(r);
+            AX.api.rpc('cbt_admin_series_cover', { p_series: sid, p_set: '' }).catch(() => {});
+            COV.set(sid, ''); UI.toast('Cover removed'); await refresh(); paintCover(sid); redraw();
+          });
+        }
+      });
+    } });
 }
 async function delLink(sid, ids) {
   if (!(await UI.confirm({ title: 'Delete this entry?', text: 'Students will no longer see it.', yes: 'Delete', tone: 'danger' }))) return;
@@ -573,7 +659,6 @@ function fMenu(el, f) {
   if (!canM()) return UI.menu(el, [{ head: f.title }, { label: 'Share link', icon: 'link', fn: () => share(f.title, siteUrl() + '#/f/' + f.id, f.title + '\n' + ((S_(f.series_id) || {}).title || '') + '\n\nOpen: ' + siteUrl() + '#/f/' + f.id, '#/f/' + f.id) }]);
   UI.menu(el, [{ head: f.title },
     { label: 'New test in this folder', icon: 'plus', fn: () => AX.openTest(null, { seriesId: f.series_id, folderId: f.id }) },
-    { label: 'Add Google Drive link', icon: 'link', fn: () => linkModal(f) },
     { label: 'Edit folder', icon: 'edit', fn: () => folderModal(f.series_id, f) },
     testsOf(f.series_id, f.id).length > 1 && { label: 'Reorder tests', icon: 'sort', fn: () => reorderTests(f.series_id, f.id) },
     { label: f.active === false ? 'Show to students' : 'Hide from students', icon: f.active === false ? 'eye' : 'eyeOff', fn: async () => { const r = await AX.api.admin('folder_save', { id: f.id, series_id: f.series_id, active: f.active === false }); if (!r.ok) return UI.err(r); changed(f.active === false ? 'Folder is visible' : 'Folder hidden'); } },
@@ -595,7 +680,6 @@ function tMenu(el, t) {
     { head: 'Analytics & sharing' },
     AX.can('results') && { label: 'Analytics', icon: 'chart', fn: () => openAna(t.id) },
     { label: 'Share link', icon: 'link', fn: () => AX.shareTest(t.id) },
-    AX.isOwner() && { label: 'PDF notes link', icon: 'fileText', fn: () => pdfLink(t) },
     m && { head: 'Organise' },
     m && { label: p ? 'Turn practice mode off' : 'Turn practice mode on', icon: 'zap', fn: () => setPractice(t, !p) },
     m && { label: t.active === false ? 'Show to students' : 'Hide from students', icon: t.active === false ? 'eye' : 'eyeOff', fn: async () => { const r = await metaSave(t, { active: t.active === false }); if (!r.ok) return UI.err(r); changed(t.active === false ? 'Visible to students' : 'Hidden from students'); } },
@@ -952,191 +1036,19 @@ function annDrawer(s) {
   });
 }
 
-/* ---------- cover & files ---------- */
-// Create Centre: upload notes / a PDF or add a Drive link (video, notes) — choose the series, then the usual Resources form
+/* ---------- Resources: the one place ---------- */
+// Create Centre: upload a PDF or add a Drive link — choose the series, then it opens the Resources tab of that series with the Add form
 AX.uploadResource = async () => {
   if (!canM()) return UI.toast('You can view tests but not change them.', { tone: 'warn' });
   const c = await AX.data.catalog(); if (!c || !c.ok) return UI.err(c || {});
   C = c; if (!C.practice) C.practice = new Set();
   const L = C.series.slice().sort(bySort); if (!L.length) return UI.toast('Create a test series first', { tone: 'warn' });
-  if (L.length === 1) return mediaDrawer(L[0].id);
+  const go = sid => { PEND_ADD = sid; const h0 = '#/tests/s/' + sid + '/resources'; if (location.hash === h0) { if (CUR && CUR.ctx) vSeries(CUR.ctx); } else location.hash = h0; };
+  if (L.length === 1) return go(L[0].id);
   UI.modal({ title: 'Add to which series?', sub: 'Students find it in that series under Resources.', size: 'narrow', foot: null,
-    body: h`<div class="list">${join(L, s => h`<button type="button" class="li click" data-close data-sid="${s.id}" style="width:100%;border:0;background:none;text-align:left">${icon('layers', 16)}<span class="grow t">${s.title}</span>${icon('chevR', 15)}</button>`)}</div>`,
-    onOpen(el) { el.addEventListener('click', e => { const b = e.target.closest('[data-sid]'); if (b) setTimeout(() => mediaDrawer(b.dataset.sid), 80); }); } });
+    body: h`<div class="list">${join(L, s => h`<button type="button" class="li click" data-close data-sid="${s.id}" style="width:100%;border:0;background:none;text-align:left">${icon('layers', 16)}<span class="grow">${s.title}</span></button>`)}</div>`,
+    onOpen(el) { el.addEventListener('click', e => { const b = e.target.closest('[data-sid]'); if (b) setTimeout(() => go(b.dataset.sid), 80); }); } });
 };
-function mediaDrawer(sid) {
-  if (!canM()) return;
-  let kind = 'syllabus', file = null, busy = false, OPENS = {}, LAY = null, R89 = false, src = 'up', acc = 'paid';   // R89: supabase_v89_file_access.sql is run (free / paid per file, Drive links)
-  // v77: folders and order of the files (supabase_v77_free_vs_paid.sql); students see them in this order, grouped by folder
-  const ordered = () => { const L = (S_(sid) || {}).files || []; return L.map((f, i) => [f, i]).sort((a, b) => ((LAY && LAY[a[0].id] ? LAY[a[0].id].sort : 0) - (LAY && LAY[b[0].id] ? LAY[b[0].id].sort : 0)) || a[1] - b[1]).map(x => x[0]); };
-  const folderOf = f => (LAY && LAY[f.id] && LAY[f.id].folder) || '';
-  let NEWF = [];   // folders made here that have no file yet
-  // sections in the order students see them: [{name, files}] ('' = no folder: shown under Schedule / Syllabus / Notes)
-  const sections = () => { const M = new Map(); ordered().forEach(f => { const k = folderOf(f); if (!M.has(k)) M.set(k, []); M.get(k).push(f); });
-    NEWF = NEWF.filter(n => !M.has(n)); NEWF.forEach(n => M.set(n, [])); return [...M].map(([name, files]) => ({ name, files })); };
-  const kindName = k => ({ schedule: 'Schedule', syllabus: 'Syllabus', notes: 'Notes' })[k] || 'Notes';
-  const L89 = f => (LAY && LAY[f.id]) || {};   // v89: {free, link} of a file
-  const fileRow = (f, sec) => { const S = sec ? sections() : null, me = sec ? sec.files : null, i = me ? me.indexOf(f) : -1;
-    return h`<div class="ts-file"><span class="ts-ic ${L89(f).link ? 'drive' : f.kind === 'schedule' ? 'info' : f.kind === 'notes' ? 'vio' : 'gold'}">${icon(L89(f).link ? 'link' : /\.pdf$/i.test(f.name || '') ? 'pdf' : 'image', 18)}</span><div class="grow"><b class="ell" style="display:block">${f.title}</b><div class="ts-rm">${L89(f).link ? h`<span class="ts-tag drive">Google Drive</span>` : h`<span class="ts-tag up">Uploaded · ${(f.size || 0) >= 1048576 ? ((f.size || 0) / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((f.size || 0) / 1024)) + ' KB'}</span>`}<span>${kindName(f.kind)}${f.kind === 'schedule' ? ' · free for everyone' : ''}</span></div>${R89 && f.kind !== 'schedule' ? h`<div class="row gap6 mt4" style="align-items:center">${UI.pill(L89(f).free ? 'Free for everyone' : 'Students with the series', L89(f).free ? 'ok' : 'warn')}<button class="btn xs ghost" data-act="fFree" data-id="${f.id}" data-free="${L89(f).free ? 0 : 1}">${L89(f).free ? 'Make buyers only' : 'Make free'}</button></div>` : ''}${OPENS[f.id] ? h`<div class="xs mt4">${UI.pill((OPENS[f.id] > Date.now() ? 'Opens ' : 'Opened ') + fmt.dt(OPENS[f.id]), OPENS[f.id] > Date.now() ? 'warn' : 'ok')}</div>` : ''}
-      ${sec ? h`<div class="row gap6 mt8" style="flex-wrap:nowrap;align-items:center"><button class="btn xs ghost" data-act="mvU" data-id="${f.id}" ${i === 0 ? raw('disabled') : ''} title="Move up" aria-label="Move up">↑</button><button class="btn xs ghost" data-act="mvD" data-id="${f.id}" ${i === me.length - 1 ? raw('disabled') : ''} title="Move down" aria-label="Move down">↓</button>
-        <select class="inp xs fmv" data-id="${f.id}" aria-label="Move to folder" style="flex:1;min-width:0;height:30px;padding:0 8px"><option value="" disabled selected>Folder…</option>${join(S.filter(x => x.name !== sec.name), x => h`<option value="${x.name || '#none#'}">${x.name ? '📁 ' + x.name : 'No folder'}</option>`)}<option value="#new#">+ New folder…</option></select>
-        <button class="btn xs ghost" data-act="fOpen" data-id="${f.id}" title="Students can open it only from this time" aria-label="Opens at">${icon('clock', 14)}</button><button class="btn xs danger" data-act="fDel" data-id="${f.id}" aria-label="Delete">${icon('trash', 13)}</button></div>` : ''}</div>
-      ${sec ? '' : h`<button class="btn xs" data-act="fOpen" data-id="${f.id}" title="Students can open it only from this time">${icon('clock', 13)} ${OPENS[f.id] ? 'Change' : 'Opens at'}</button><button class="btn xs danger" data-act="fDel" data-id="${f.id}">${icon('trash', 13)}</button>`}</div>`; };
-  const folderBox = () => { const S = sections();
-    return h`<div class="callout info mb12">${icon('info')}<div class="sm">Students see the folders in this order, then the files inside in this order. Use <b>↑ ↓</b> to change the order and <b>Folder…</b> to put a file in a folder. Files with no folder are grouped by type. Students who have not bought the series can open only <b>Schedule</b> files.</div></div>
-      <div class="row wrap gap8 mb12"><button class="btn sm soft" data-act="fNew">${icon('folder', 15)} New folder</button></div>
-      <div class="col gap12">${join(S, (sec, k) => h`<div class="card flat tight fdsec"><div class="row" style="gap:8px;padding:4px 0 8px;border-bottom:1px solid var(--line)"><span class="ts-ic gold">${icon('folder', 18)}</span>
-          <div class="grow"><b>${sec.name || 'No folder'}</b><div class="xs mut">${sec.name ? sec.files.length + ' file' + (sec.files.length === 1 ? '' : 's') : 'Shown under Schedule / Syllabus / Notes'}</div></div>
-          <button class="btn xs ghost" data-act="sU" data-k="${k}" ${k === 0 ? raw('disabled') : ''} title="Move folder up">↑</button><button class="btn xs ghost" data-act="sD" data-k="${k}" ${k === S.length - 1 ? raw('disabled') : ''} title="Move folder down">↓</button>
-          ${sec.name ? h`<button class="btn xs" data-act="sRen" data-k="${k}">${icon('edit', 13)} Rename</button>` : ''}</div>
-        ${sec.files.length ? join(sec.files, f => fileRow(f, sec)) : h`<div class="xs mut" style="padding:10px 2px">Empty folder: use <b>Folder…</b> on a file to put it here. Students do not see empty folders.</div>`}</div>`)}</div>`; };
-  const body = () => {
-    const s = S_(sid); if (!s) return UI.empty({ icon: 'layers', title: 'Series not found' });
-    const cv = COV.get(sid);
-    return h`<div class="section-t" style="margin-top:0">Cover photo</div>
-      <div class="ts-cvbox">${cover(s)}</div>
-      <p class="xs mut mt8">Shown on the series card for students and in the store. Use a 16 : 9 photo (1280 × 720 px). Other shapes are fitted into 16 : 9 without cutting, and compressed automatically.</p>
-      <div class="row wrap mt12"><button class="btn soft" data-act="cvUp">${icon('upload', 16)} ${s.has_cover ? 'Change photo' : 'Upload photo'}</button>${s.has_cover ? h`<button class="btn ghost danger" data-act="cvRm">${icon('trash', 15)} Remove</button>${cv === undefined ? '' : UI.pill('Cover set', 'ok')}` : ''}</div>
-      <div class="section-t">Syllabus, schedule & notes</div>
-      ${(s.files || []).length ? (LAY ? folderBox() : h`<div class="card flat tight">${join(ordered(), f => fileRow(f, null))}</div>`) : h`<div class="card flat tight"><div class="xs mut">No files yet. Students can open these from the series page.</div></div>`}
-      <div class="card flat mt12"><div class="card-h">${icon('upload')}<h3>${R89 ? "Add a file" : "Upload a file"}</h3></div><div class="col gap16">
-        <div class="fld"><label for="mf-t">Name shown to students</label><input class="inp" id="mf-t" maxlength="80" placeholder="e.g. Full syllabus"></div>
-        ${R89 ? h`<div class="fld"><label>Add it as</label><div class="seg" id="mf-src">${join([['up', 'Upload a file'], ['link', 'Google Drive link']], ([v, l]) => h`<button type="button" class="${src === v ? 'on' : ''}" data-v="${v}">${l}</button>`)}</div></div>` : ''}
-        <div class="fld"><label>Type</label><div class="seg" id="mf-k">${join([['syllabus', 'Syllabus'], ['schedule', 'Schedule'], ['notes', 'Notes']], ([v, l]) => h`<button type="button" class="${kind === v ? 'on' : ''}" data-v="${v}">${l}</button>`)}</div></div>
-        ${R89 && kind !== 'schedule' ? h`<div class="fld"><label>Who can open it</label><div class="seg" id="mf-a">${join([['paid', 'Students with the series'], ['free', 'Everyone (free)']], ([v, l]) => h`<button type="button" class="${acc === v ? 'on' : ''}" data-v="${v}">${l}</button>`)}</div><div class="xs mut mt4">${acc === 'free' ? 'Every student can open this file, even without buying the series.' : 'Only students who have this series can open it.'}</div></div>` : ''}
-        ${R89 && src === 'link' ? h`<div class="fld"><label for="mf-u">Google Drive link</label><input class="inp" id="mf-u" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view"><div class="xs mut mt4">Share the file as "Anyone with the link". Only the link is saved here, not the file.</div></div>` : h`<div class="dropzone" data-act="fPick" id="mf-dz">${file ? h`${icon('fileText', 18)} <b>${file.name}</b> · ${fmt.bytes(file.size)} <span class="xs">(tap to change)</span>` : h`${icon('upload', 18)} <b>Choose a PDF or image</b> · up to 6 MB`}</div>`}
-        <div id="mf-p" class="hide"><div class="progress"><i style="width:0%"></i></div><div class="xs mut mt8" id="mf-s"></div></div>
-        <div class="err sm" id="mf-e"></div>
-        <button class="btn pri" data-act="fUp" ${file || (R89 && src === 'link') ? '' : raw('disabled')}>${icon('upload', 16)} ${R89 && src === 'link' ? 'Add link' : 'Upload file'}</button></div></div>`;
-  };
-  UI.drawer({
-    title: 'Cover & files', sub: (S_(sid) || {}).title || '', body: body(),
-    onOpen(el, close, api) {
-      const redraw = () => { api.set(body()); };
-      const refresh = async () => { AX.cache.drop('catalog'); const c = await AX.data.catalog(true); if (c && c.ok) C = c; redraw(); AX.emit('data:changed'); AX.emit('tests:changed'); };
-      if (S_(sid) && S_(sid).has_cover && !COV.has(sid)) loadCovers().then(() => { if (el.isConnected) redraw(); });
-      // v43: when each file opens for students (e.g. solutions only after the test)
-      const loadLay = () => AX.api.call('cbt_admin_files', 'get', { series_id: sid }).then(r => { if (r && r.ok) { OPENS = r.files || {}; if (r.layout) LAY = r.layout; R89 = !!r.v89; if (el.isConnected) redraw(); } });
-      loadLay();
-      const arrange = async (list) => {
-        const items = list.map((f, i) => ({ id: f.id, folder: folderOf(f), sort: i }));
-        const r = await AX.api.call('cbt_admin_files', 'arrange', { series_id: sid, items });
-        if (!r.ok) { UI.toast(r.error === 'action' ? 'Run supabase_v77_free_vs_paid.sql in Supabase first' : AX.errText(r), { tone: 'bad' }); return false; }
-        items.forEach(x => { LAY[x.id] = Object.assign({}, LAY[x.id], { folder: x.folder, sort: x.sort }); }); /* keep free / link */ redraw(); AX.cache.drop('catalog'); return true;
-      };
-      // save sections in order: every file gets its folder and a running number
-      const save = async (S) => { const L = []; S.forEach(sec => sec.files.forEach(f => { LAY[f.id] = Object.assign({}, LAY[f.id], { folder: sec.name, sort: 0 }); L.push(f); })); return arrange(L); };
-      const move = async (id, d) => { const S = sections(), sec = S.find(x => x.files.some(f => f.id === id)); if (!sec) return; const i = sec.files.findIndex(f => f.id === id), j = i + d; if (j < 0 || j >= sec.files.length) return; [sec.files[i], sec.files[j]] = [sec.files[j], sec.files[i]]; await save(S); };
-      const moveSec = async (k, d) => { const S = sections(), j = k + d; if (j < 0 || j >= S.length) return; [S[k], S[j]] = [S[j], S[k]];
-        NEWF = S.filter(x => !x.files.length).map(x => x.name); await save(S); };
-      const askName = async (title, value) => { const v = await UI.prompt({ title, label: 'Folder name', value: value || '', max: 60, placeholder: 'e.g. Premium notes' }); return v == null ? null : v.replace(/[<>\\]/g, '').trim().slice(0, 60) || null; };
-      const toFolder = async (id, name) => { const S = sections(); let src = null, f = null; S.forEach(x => { const i = x.files.findIndex(y => y.id === id); if (i >= 0) { src = x; f = x.files.splice(i, 1)[0]; } });
-        if (!f) return; let dst = S.find(x => x.name === name); if (!dst) { dst = { name, files: [] }; S.push(dst); } dst.files.push(f);
-        if (await save(S)) UI.toast(name ? 'Moved to ' + name : 'Removed from the folder'); };
-      el.addEventListener('change', async e => { const sel = e.target.closest('select.fmv'); if (!sel) return; let v = sel.value; if (v === '') return;
-        if (v === '#new#') { v = await askName('New folder'); if (!v) { sel.value = ''; return; } } else if (v === '#none#') v = '';
-        await toFolder(sel.dataset.id, v); });
-      el.addEventListener('click', e => { const b = e.target.closest('#mf-k button, #mf-src button, #mf-a button'); if (!b) return; const t = el.querySelector('#mf-t'), u = el.querySelector('#mf-u'), tv = t ? t.value : '', uv = u ? u.value : '';
-        if (b.closest('#mf-k')) kind = b.dataset.v; else if (b.closest('#mf-src')) src = b.dataset.v; else acc = b.dataset.v;
-        redraw(); const t2 = el.querySelector('#mf-t'), u2 = el.querySelector('#mf-u'); if (t2) t2.value = tv; if (u2) u2.value = uv; });
-      AX.act(el, {
-        mvU: b => move(b.dataset.id, -1),
-        mvD: b => move(b.dataset.id, 1),
-        sU: b => moveSec(+b.dataset.k, -1),
-        sD: b => moveSec(+b.dataset.k, 1),
-        async fNew() { const v = await askName('New folder'); if (!v) return; if (!sections().some(x => x.name === v)) NEWF.push(v); redraw(); UI.toast('Folder made. Use "Folder…" on a file to put it in.'); },
-        async sRen(b) { const S = sections(), sec = S[+b.dataset.k]; if (!sec || !sec.name) return; const v = await askName('Rename folder', sec.name); if (!v || v === sec.name) return;
-          if (!sec.files.length) { NEWF = NEWF.map(n => n === sec.name ? v : n); redraw(); return; } sec.name = v; if (await save(S)) UI.toast('Folder renamed'); },
-        async cvUp(b) {
-          const f = await AX.u.pickFile('image/*'); if (!f) return;
-          await UI.busy(b, async () => {
-            let d = null;
-            try { d = await AX.u.poster(f); } catch (e) { d = null; }
-            if (!d) return UI.toast('Could not save the photo', { tone: 'bad' });
-            const r = await AX.api.admin('series_cover', { id: sid, cover: d });
-            if (!r.ok) return r.error === 'image' ? UI.toast('This photo is too large. Try a smaller one.', { tone: 'bad' }) : UI.err(r);
-            AX.api.rpc('cbt_admin_series_cover', { p_series: sid, p_set: d }).catch(() => {});   // keep the store copy in step
-            COV.set(sid, d); UI.toast('Cover saved'); await refresh(); paintCover(sid);
-          });
-        },
-        async cvRm(b) {
-          if (!(await UI.confirm({ title: 'Remove the cover photo?', yes: 'Remove', tone: 'danger' }))) return;
-          await UI.busy(b, async () => {
-            const r = await AX.api.admin('series_cover', { id: sid, cover: '' });
-            if (!r.ok) return UI.err(r);
-            AX.api.rpc('cbt_admin_series_cover', { p_series: sid, p_set: '' }).catch(() => {});
-            COV.set(sid, ''); UI.toast('Cover removed'); await refresh(); paintCover(sid);
-          });
-        },
-        async fFree(b) {
-          await UI.busy(b, async () => {
-            const r = await AX.api.call('cbt_admin_files', 'free', { id: b.dataset.id, free: b.dataset.free === '1' });
-            if (!r.ok) return UI.err(r);
-            UI.toast(b.dataset.free === '1' ? 'Free for everyone' : 'Only students with the series'); await loadLay();
-          });
-        },
-        async fOpen(b) {
-          const v = await UI.pickDateTime({ value: OPENS[b.dataset.id] || null, title: 'Students can open this file from', clear: true });
-          if (v === undefined) return;
-          await UI.busy(b, async () => {
-            const r = await AX.api.call('cbt_admin_files', 'set', { id: b.dataset.id, at: v });
-            if (!r.ok) return r.error === 'missing' ? UI.toast('Run supabase_v43_test_rules.sql in Supabase first', { tone: 'bad' }) : UI.err(r);
-            if (v) OPENS[b.dataset.id] = v; else delete OPENS[b.dataset.id];
-            UI.toast(v ? 'Opens ' + fmt.dt(v) : 'Opens at once'); redraw();
-          });
-        },
-        async fDel(b) {
-          if (!(await UI.confirm({ title: 'Delete this file?', text: 'Students will no longer see it on the series page.', yes: 'Delete', tone: 'danger' }))) return;
-          await UI.busy(b, async () => { const r = await AX.api.admin('file_delete', { id: b.dataset.id }); if (!r.ok) return UI.err(r); UI.toast('File deleted'); await refresh(); });
-        },
-        async fPick() { const f = await AX.u.pickFile('application/pdf,image/png,image/jpeg,image/webp'); if (!f) return; const t = el.querySelector('#mf-t').value; file = f; redraw(); el.querySelector('#mf-t').value = t || f.name.replace(/\.[a-z0-9]+$/i, ''); },
-        async fUp(b) {
-          if (busy) return;
-          if (R89 && src === 'link') {   // v89: a Google Drive link instead of an upload
-            const er = el.querySelector('#mf-e'), url = (el.querySelector('#mf-u').value || '').trim(), title = el.querySelector('#mf-t').value.trim();
-            er.textContent = '';
-            if (!title) { er.textContent = 'Please type the name students will see.'; return; }
-            if (!/^https:\/\/(drive|docs)\.google\.com\//.test(url)) { er.textContent = 'Please paste a Google Drive link (it starts with https://drive.google.com/).'; return; }
-            busy = true;
-            await UI.busy(b, async () => {
-              try {
-                const r = await AX.api.call('cbt_admin_files', 'link', { series_id: sid, title, kind, url, free: kind === 'schedule' || acc === 'free' });
-                if (!r.ok) { er.textContent = r.error === 'url' ? 'This link is not accepted. Use a drive.google.com or docs.google.com link.' : r.error === 'many' ? 'This series already has 200 files.' : AX.errText(r); return; }
-                UI.toast('Link added'); el.querySelector('#mf-u').value = ''; el.querySelector('#mf-t').value = ''; await refresh(); await loadLay();
-              } finally { busy = false; }
-            });
-            return;
-          }
-          const er = el.querySelector('#mf-e'), set = (p, t) => { el.querySelector('#mf-p').classList.remove('hide'); el.querySelector('#mf-p i').style.width = p + '%'; el.querySelector('#mf-s').textContent = t; };
-          er.textContent = '';
-          if (!file) { er.textContent = 'Please choose a file.'; return; }
-          if (file.size > 6 * 1024 * 1024) { er.textContent = 'This file is larger than 6 MB. Please compress it first.'; return; }
-          const mime = file.type === 'application/pdf' ? 'application/pdf' : /^image\/(jpeg|png|webp)$/.test(file.type) ? file.type : '';
-          if (!mime) { er.textContent = 'Only PDF, JPG, PNG or WebP files are allowed.'; return; }
-          busy = true;
-          await UI.busy(b, async () => {
-            try {
-              const b64 = (await AX.u.fileToDataURL(file)).split(',')[1], CH = 300000, n = Math.ceil(b64.length / CH);
-              const title = el.querySelector('#mf-t').value.trim() || file.name.replace(/\.[a-z0-9]+$/i, '');
-              let id = null;
-              for (let k = 0; k < n; k++) {
-                set(Math.round(k * 100 / n), `Uploading… ${Math.round(k * 100 / n)}%`);
-                const r = await AX.api.admin('file_put', { id, series_id: sid, title, kind, name: file.name, mime, size: file.size, n: k, data: b64.slice(k * CH, (k + 1) * CH), last: k === n - 1 });
-                if (!r.ok) throw new Error(r.error === 'too_big' ? 'file too big' : r.error === 'type' ? 'this file type is not allowed' : AX.errText(r));
-                id = r.id;
-              }
-              set(100, 'Done');
-              let note = 'File uploaded';
-              if (R89 && acc === 'free' && kind !== 'schedule') { const fr = await AX.api.call('cbt_admin_files', 'free', { id, free: true }); if (!fr.ok) note = 'File uploaded, but it could not be made free. Use "Make free" on it.'; }
-              file = null; UI.toast(note); await refresh(); await loadLay();
-            } catch (e) { er.textContent = 'Upload failed: ' + e.message; }
-            finally { busy = false; }
-          });
-        }
-      });
-    }
-  });
-}
 /* v85 (supabase_v85_resource_folders.sql): the folders students see in Resources, in their order (before the saved order):
    file folders (Cover & files), test folders with an answer key, folders chosen for an answer key, then 'Other tests' */
 const RES_KIND = { schedule: 'Schedule', syllabus: 'Syllabus', notes: 'Notes and PDFs' };
@@ -1230,6 +1142,7 @@ async function pdfLink(t) {
           const r = await AX.api.call('cbt_admin_test_pdf', url ? 'set' : 'remove', url ? Object.assign({ id: String(t.id), url, label }, v85 ? { folder } : {}, g.v108 ? { extra } : {}) : { id: String(t.id) });
           if (!r || !r.ok) return UI.err(r);
           close(true); UI.toast(url ? (L.length > 1 ? L.length + ' PDF links saved' : 'PDF link saved') : 'PDF link removed');
+          resAfter(t.series_id, null);
         });
       } });
     }

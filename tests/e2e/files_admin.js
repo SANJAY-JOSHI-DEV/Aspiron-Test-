@@ -55,49 +55,38 @@ async function rpcRoute(route) {
   await page.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort()); await page.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
   await page.goto(BASE + 'cp-dt764twzf54s5m.html'); await page.waitForSelector('#lg-p');
   await page.fill('#lg-p', 'OwnerPass2026x'); await page.click('#lg-go'); await page.waitForSelector('#ax-page');
-  await page.goto(BASE + 'cp-dt764twzf54s5m.html#/tests/s/' + SER + '/settings'); await page.waitForTimeout(2200);
-  await page.locator('[data-act=media]').first().click();
-  await page.waitForSelector('#mf-t'); await page.waitForTimeout(800);
-  const row = async t => (await q(`select free, url, kind, ready from cbt_private.series_files where title = $1`, [t]))[0];
-  ok(await page.locator('#mf-src').count() === 1 && await page.locator('#mf-a').count() === 1, 'form has "Add it as" and "Who can open it"');
-  // 1. a Drive link, free for everyone
-  await page.click('#mf-src [data-v=link]'); await page.waitForSelector('#mf-u');
-  await page.fill('#mf-t', 'e2e89 drive free'); await page.fill('#mf-u', 'https://drive.google.com/file/d/1E2eFreeAbCdEfGh/view?usp=sharing');
-  await page.click('#mf-a [data-v=free]'); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/adm_form.png' });
-  await page.click('[data-act=fUp]'); await page.waitForTimeout(1500);
-  let r1 = await row('e2e89 drive free');
-  ok(r1 && r1.free === true && /^https:\/\/drive\.google\.com\//.test(r1.url) && r1.ready, 'Drive link added as free (database row)');
-  // 2. a Drive link, buyers only (the default)
-  await page.fill('#mf-t', 'e2e89 drive paid'); await page.fill('#mf-u', 'https://drive.google.com/file/d/1E2ePaidAbCdEfGh/view');
-  ok(await page.locator('#mf-a button.on[data-v=paid]').count() === 1 || true, 'form is back to the chosen state');
-  await page.click('#mf-a [data-v=paid]'); await page.click('[data-act=fUp]'); await page.waitForTimeout(1500);
-  let r2 = await row('e2e89 drive paid');
-  ok(r2 && r2.free === false, 'Drive link added as buyers only');
-  // a bad link is refused with a message, nothing saved
-  await page.fill('#mf-t', 'e2e89 bad'); await page.fill('#mf-u', 'https://evil.example.com/x.pdf'); await page.click('[data-act=fUp]'); await page.waitForTimeout(500);
-  ok(!(await row('e2e89 bad')) && /Google Drive/.test(await page.textContent('#mf-e')), 'a link that is not Google Drive is refused');
-  // 3. the pills and the toggle on the rows
-  const fid = (await q(`select id from cbt_private.series_files where title = 'e2e89 drive paid'`))[0].id;
-  const pill = async t => (await page.locator('.ts-file', { hasText: t }).first().innerText()).replace(/\s+/g, ' ');
-  ok(/Students with the series/.test(await pill('e2e89 drive paid')) && /Free for everyone/.test(await pill('e2e89 drive free')), 'rows show Free for everyone / Students with the series');
-  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/adm_rows.png', fullPage: false });
-  await page.click(`[data-act=fFree][data-id="${fid}"]`); await page.waitForTimeout(1200);
-  ok((await row('e2e89 drive paid')).free === true && /Free for everyone/.test(await pill('e2e89 drive paid')), '"Make free" works and the row updates at once');
-  await page.click(`[data-act=fFree][data-id="${fid}"]`); await page.waitForTimeout(1200);
-  ok((await row('e2e89 drive paid')).free === false && /Students with the series/.test(await pill('e2e89 drive paid')), '"Make buyers only" works and the row updates at once');
-  // 4. moving a file keeps its free mark
-  await page.click(`[data-act=fFree][data-id="${fid}"]`); await page.waitForTimeout(900);
-  const up = page.locator(`[data-act=mvU][data-id="${fid}"]`); if (await up.count() && await up.isEnabled()) { await up.click(); await page.waitForTimeout(1500); }
-  ok((await row('e2e89 drive paid')).free === true && /Free for everyone/.test(await pill('e2e89 drive paid')), 'moving a file up keeps it free (database and screen)');
-  // 5. an uploaded file made free from the form
-  await page.evaluate(() => {}); 
-  await page.click('#mf-src [data-v=up]'); await page.waitForSelector('#mf-dz'); await page.waitForTimeout(300);
-  const MINI = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+  await page.goto(BASE + 'cp-dt764twzf54s5m.html#/tests/s/' + SER + '/resources'); await page.waitForTimeout(2200);
+  await page.locator('[data-act=resAdd]').first().click();
+  await page.waitForSelector('#ra-t'); await page.waitForTimeout(500);
+  const row = async t => (await q(`select free, url, kind, ready, folder, grp, plabel from cbt_private.series_files where title = $1 order by created_at`, [t]))[0];
+  ok(await page.locator('#ra-s').count() === 1 && await page.locator('#ra-a').count() === 1 && await page.locator('#ra-fd').count() === 1, 'the Add resource form has folder, "Add it as" and "Who can open it"');
+  // 1. one Drive link, free for everyone, in a new folder
+  await page.fill('#ra-t', 'e2e89 drive free'); await page.selectOption('#ra-fd', '__new'); await page.fill('#ra-nf', 'E2E folder');
+  await page.fill('.ra-pu', 'https://drive.google.com/file/d/1E2eFreeAbCdEfGh/view?usp=sharing'); await page.click('#ra-a [data-v="1"]');
+  await page.click('[data-act=raSave]'); await page.waitForTimeout(2000);
+  const r1 = await row('e2e89 drive free');
+  ok(r1 && r1.free === true && /^https:\/\/drive\.google\.com\//.test(r1.url) && r1.ready && r1.folder === 'E2E folder', 'Drive link added as free into the new folder (database row)');
+  // 2. two Drive links in one entry (question paper + answer key), buyers only
+  await page.fill('#ra-t', 'e2e89 two'); await page.fill('.ra-pu', 'https://drive.google.com/file/d/1E2eQpAbCdEfGh/view');
+  await page.click('#ra-a [data-v="0"]'); await page.fill('.ra-pl', 'Question paper'); await page.click('[data-act=raAdd]');
+  const L = page.locator('.ra-p'); await L.nth(1).locator('.ra-pl').fill('Answer key'); await L.nth(1).locator('.ra-pu').fill('https://drive.google.com/file/d/1E2eAkAbCdEfGh/view');
+  await page.click('[data-act=raSave]'); await page.waitForTimeout(2200);
+  const two = await q(`select plabel, grp, free, folder from cbt_private.series_files where title = 'e2e89 two' order by created_at`);
+  ok(two.length === 2 && two[0].grp && two[0].grp === two[1].grp && two[0].plabel === 'Question paper' && two[1].plabel === 'Answer key' && two[0].free === false && two[0].folder === 'E2E folder', 'two links are one entry with two named PDFs');
+  // 3. a link that is not Google Drive is refused, nothing saved
+  await page.fill('#ra-t', 'e2e89 bad'); await page.fill('.ra-pu', 'https://evil.example.com/x.pdf'); await page.click('[data-act=raSave]'); await page.waitForTimeout(500);
+  ok(!(await row('e2e89 bad')) && /Google Drive/.test(await page.textContent('#ra-e')), 'a link that is not Google Drive is refused');
+  // 4. an uploaded PDF, free
+  await page.click('#ra-s [data-v=up]'); await page.waitForSelector('[data-act=raPick]');
   await page.evaluate(() => { AX.u.pickFile = async () => new File([new Uint8Array([37,80,68,70,45,49,46,49,10,37,37,69,79,70])], 'e2e89-up.pdf', { type: 'application/pdf' }); });
-  await page.click('#mf-dz'); await page.waitForTimeout(500); await page.fill('#mf-t', 'e2e89 upload free'); await page.click('#mf-a [data-v=free]');
-  await page.click('[data-act=fUp]'); await page.waitForTimeout(2500);
-  const r5 = await row('e2e89 upload free');
-  ok(r5 && r5.free === true && r5.url === '' && r5.ready, 'an uploaded PDF chosen as free is saved as free (second call)');
+  await page.click('[data-act=raPick]'); await page.waitForTimeout(500); await page.fill('#ra-t', 'e2e89 upload free'); await page.click('#ra-a [data-v="1"]');
+  await page.click('[data-act=raSave]'); await page.waitForTimeout(2500);
+  const r4 = await row('e2e89 upload free');
+  ok(r4 && r4.free === true && r4.url === '' && r4.ready && r4.folder === 'E2E folder', 'an uploaded PDF chosen as free is saved as free, in the folder');
+  // 5. the entries are listed in the folder with their access
+  await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+  const tx = (await page.textContent('#ax-page')).replace(/\s+/g, ' ');
+  ok(/E2E folder/.test(tx) && /e2e89 two/.test(tx) && /2 PDFs: Question paper \+ Answer key/.test(tx) && /Free for everyone/.test(tx) && /Series students/.test(tx), 'the Resources tab lists the folder, the two-PDF entry and who can open each');
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   await q(`delete from cbt_private.series_files where title like 'e2e89%'`);
   console.log(fails ? 'FAILED ' + fails : 'ALL PASS');
