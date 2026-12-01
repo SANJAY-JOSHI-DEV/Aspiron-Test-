@@ -193,5 +193,10 @@ union all
 -- v110: 'ok' when an attempt whose time is over can no longer block the next test (fix for v107)
 select 51, 'supabase_v110_open_test_fix.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_start(text,text,text,uuid)')) like '%other_open%' then 'ok'
   else 'MISSING — run this file (after v107 one device)' end
+union all
+-- v111: 'ok' when the admin can ask every student to rate their test series, and copy test feedback into series reviews
+select 52, 'supabase_v111_review_ask.sql', case when to_regprocedure('cbt_private.cbt_admin_review_ask__core(text,text,jsonb)') is not null then 'ok'
+  when to_regprocedure('public.cbt_admin_review_ask(text,text,jsonb)') is not null then 'run supabase_v35_admin_team.sql again'
+  else 'MISSING — run this file (after v110), then v35 again' end
 ) x
 order by n;

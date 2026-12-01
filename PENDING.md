@@ -96,6 +96,11 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Check:* `supabase_check_installed.sql` row 51 says ok.
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
+- [ ] **1.33 Test series rating request + test feedback → series reviews (v111):** Supabase → SQL Editor: `supabase_v111_review_ask.sql`, phir `supabase_v35_admin_team.sql` dobara.
+  Admin → Reviews → **Send rating request**: jab aap chaho (mahine me 1–2 baar) sab students ko app kholte hi ek baar "Rate your test series" popup dikhega
+  (stars + 15+ akshar comment). Ye reviews hamesha **Waiting** me aate hain — aap Show karo ya hidden rakho. "Not now" = agle din phir, max 3 baar. Stop button se band.
+  Admin → Test feedback → **Add to series reviews**: achha test comment series reviews me daalo (abhi dikhao ya Waiting). Koi naya paid service ya cron nahi.
+  *Check:* `supabase_check_installed.sql` row 52 says ok.
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):
   `curl -s -X POST https://klvvhbqkhbdzysgpykpr.supabase.co/rest/v1/rpc/cbt_admin_login -H "apikey: <config.js wali SUPABASE_KEY>" -H "Content-Type: application/json" -H "X-Forwarded-For: 203.0.113.99" -H "X-Real-IP: 203.0.113.99" -d '{"p_user":"","p_pw":"x"}'`
   → answer `gate`. Phir Admin → Team & access → Security me "Sign-in without the admin key" event dekho: IP `203.0.113.99` dikhe = header fake ho sakta hai (Claude ko batao, fix chahiye); aapka asli IP dikhe = safe, tick kar do.

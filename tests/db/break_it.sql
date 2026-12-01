@@ -1038,6 +1038,48 @@ select pg_temp.chk('32d test feedback: the owner can delete a rating',
   and jsonb_array_length(public.cbt_admin_test_reviews(:'ow5','get')->'items') = 0);
 reset role;
 
+-- v111: rating requests (the admin starts them; the popup asks every student once) and test feedback → series reviews
+set role anon;
+select pg_temp.chk('32e rating request: nothing is asked until the admin starts one; only Reviews = Full access can start it',
+  public.cbt_review_ask('9000000001','AAAA1111','dev-aaaaaaaa')->'ask' = 'null'::jsonb
+  and coalesce((public.cbt_admin_review_ask('wrong-password','start','{}')->>'ok')::boolean, false) = false
+  and public.cbt_admin_review_ask(:'lvt','start','{}')->>'error' = 'forbidden'
+  and public.cbt_review_ask_save('9000000001','AAAA1111','dev-aaaaaaaa','not-an-ask','x',5,'Very good test series')->>'error' = 'ask');
+select public.cbt_admin_review_ask(:'ow5','start','{"title":"Rate <b>us</b>","msg":"Two lines please","days":99}') as ra1 \gset
+select public.cbt_review_ask('9000000001','AAAA1111','dev-aaaaaaaa') as ra2 \gset
+select coalesce((select x->>'id' from jsonb_array_elements(public.cbt_catalog('9000000001','AAAA1111','dev-aaaaaaaa')::jsonb->'series') x
+ where not coalesce((x->>'unlocked')::boolean, false) limit 1), 'no-such-series') as ralock \gset
+select pg_temp.chk('32f rating request: a signed-in student gets it with only their unlocked series; signed out gets nothing',
+  (:'ra1'::jsonb->>'ok')::boolean and (:'ra1'::jsonb->>'ends_at')::timestamptz < now() + interval '31 days'
+  and :'ra2'::jsonb->'ask'->>'title' = 'Rate bus/b'
+  and jsonb_array_length(:'ra2'::jsonb->'ask'->'series') >= 1
+  and not exists (select 1 from jsonb_array_elements(:'ra2'::jsonb->'ask'->'series') x where x->>'id' = :'ralock')
+  and coalesce((public.cbt_review_ask('9000000001','WRONG','dev-aaaaaaaa')->>'ok')::boolean, false) = false);
+select pg_temp.chk('32g rating request: a locked series, a short comment or another student''s login are refused; the review waits for the admin',
+  public.cbt_review_ask_save('9000000001','AAAA1111','dev-aaaaaaaa',:'ra1'::jsonb->>'id',:'ralock',5,'Very good test series')->>'error' = 'not_unlocked'
+  and public.cbt_review_ask_save('9000000001','AAAA1111','dev-aaaaaaaa',:'ra1'::jsonb->>'id',:'ra2'::jsonb->'ask'->'series'->0->>'id',5,'short')->>'error' = 'short'
+  and public.cbt_review_ask_save('9000000001','AAAA1111','dev-aaaaaaaa',:'ra1'::jsonb->>'id',:'ra2'::jsonb->'ask'->'series'->0->>'id',5,'Very <script>good</script> series')->>'status' = 'pending'
+  and public.cbt_review_ask('9000000001','AAAA1111','dev-aaaaaaaa')->'ask' = 'null'::jsonb
+  and public.cbt_store_reviews()::text not like '%Very%');
+select pg_temp.chk('32h rating request: Not now waits a day; the admin sees the numbers and can stop it',
+  (public.cbt_review_ask_later('9000000002','BBBB2222','dev-bbbbbbbb',:'ra1'::jsonb->>'id')->>'ok')::boolean
+  and public.cbt_review_ask('9000000002','BBBB2222','dev-bbbbbbbb')->'ask' = 'null'::jsonb
+  and (public.cbt_admin_review_ask(:'ow5','get')->'asks'->0->>'reviews')::int = 1
+  and (public.cbt_admin_review_ask(:'ow5','get')->'asks'->0->>'later')::int = 1
+  and public.cbt_admin_review_ask(:'lvt','get')->>'error' = 'forbidden'
+  and (public.cbt_admin_review_ask(:'ow5','stop', jsonb_build_object('id', :'ra1'::jsonb->>'id'))->>'ok')::boolean
+  and public.cbt_admin_review_ask(:'ow5','get')->'on' = 'null'::jsonb
+  and public.cbt_review_ask_save('9000000002','BBBB2222','dev-bbbbbbbb',:'ra1'::jsonb->>'id','11111111-1111-1111-1111-111111111111',5,'Very good test series')->>'error' = 'ended');
+select public.cbt_test_review_save('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',5,'Best mock I have taken so far') as tr2 \gset
+reset role;
+select id::text as tr2id from cbt_private.test_reviews limit 1 \gset
+set role anon;
+select pg_temp.chk('32i test feedback → series reviews: only the admin; an existing review is replaced only when asked',
+  public.cbt_admin_review_ask(:'lvt','promote', jsonb_build_object('id', :'tr2id'))->>'error' = 'forbidden'
+  and public.cbt_admin_review_ask(:'ow5','promote', jsonb_build_object('id', :'tr2id', 'status', 'shown'))->>'error' in ('exists', 'no_series')
+  and coalesce((public.cbt_admin_review_ask(:'ow5','promote', jsonb_build_object('id', 'x'))->>'ok')::boolean, false) = false);
+reset role;
+
 -- ===== 33. v68: re-attempt after "Live ends" only, too-fast full marks, answer-key PDF after the result =====
 insert into cbt_private.tests (id, series_id, title, duration, data, question_count, closes_at)
 select 'aaaaaaaa-0000-0000-0000-000000000068', series_id, 'Ended live', 60, data, question_count, cbt_private.now_ms() - 60000

@@ -3941,26 +3941,32 @@ textarea:focus{border-color:var(--acc)}
 .ln{display:block;width:100%;margin-top:10px;height:44px;border:0;background:none;font-size:14.5px;font-weight:500;color:var(--mut);cursor:pointer}
 .er{margin-top:10px;font-size:13.5px;color:#c0453e;text-align:center;min-height:0}
 .ty{text-align:center;padding:18px 0 8px}.ty .ic{margin:0 auto 14px}.ty h2{padding:0}
+.sp{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.sp button{border:1.5px solid var(--line);background:var(--s2);border-radius:999px;padding:8px 14px;font-size:13.5px;line-height:1.3;cursor:pointer;text-align:left}
+.sp button.on{border-color:var(--acc);background:var(--soft);color:var(--acc);font-weight:600}
 @media (prefers-reduced-motion: reduce){.c,.bg{transition:none}}`;
 const RVI={star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 2.3a.6.6 0 0 1 1 0l2.6 5.4 5.9.9a.6.6 0 0 1 .3 1l-4.3 4.2 1 5.9a.6.6 0 0 1-.8.6L12 17.6l-5.3 2.8a.6.6 0 0 1-.8-.6l1-5.9-4.3-4.2a.6.6 0 0 1 .3-1l5.9-.9z"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 5.6 5 5 0 0 1 21.2 11C19 15.6 12 20 12 20z"/></svg>'};
 const RVW=['','Poor','Could be better','Good','Very good','Excellent'];
-function rvClose(){if(!rvHost)return;const h=rvHost;rvHost=null;try{if(h._lock){document.documentElement.style.overflow=h._lock[0];document.body.style.overflow=h._lock[1]}}catch(e){}try{if(h._vvf){visualViewport.removeEventListener('resize',h._vvf);visualViewport.removeEventListener('scroll',h._vvf)}}catch(e){}const w=h.shadowRoot.querySelector('.w');w.classList.remove('on');setTimeout(()=>h.remove(),RM?0:420)}
-async function rvAsk(sid,title,manual,test){
+function rvClose(){if(!rvHost)return;const h=rvHost;rvHost=null;try{if(h._onClose)h._onClose()}catch(e){}try{if(h._lock){document.documentElement.style.overflow=h._lock[0];document.body.style.overflow=h._lock[1]}}catch(e){}try{if(h._vvf){visualViewport.removeEventListener('resize',h._vvf);visualViewport.removeEventListener('scroll',h._vvf)}}catch(e){}const w=h.shadowRoot.querySelector('.w');w.classList.remove('on');setTimeout(()=>h.remove(),RM?0:420)}
+async function rvAsk(sid,title,manual,test,ask){
+  if(ask){test=null;manual=false;if(!ask.series||!ask.series.length)return;sid=ask.series[0].id;title=ask.series[0].title}
   if(rvHost||(!sid&&!test)||typeof rpc!=='function')return;
   if(!manual&&document.body.classList.contains('intest'))return;
-  let mine=null;
+  let mine=null;if(!ask){
   /* one test (v66); if the server does not have it yet, the series as before */
   if(test&&test.id){try{const r=await rpc('cbt_test_review_mine',{p_test:test.id});if(r&&r.ok)mine=r.review;else if(r&&r.error==='server'&&r.status===404){test=null}else return}catch(e){return}
     if(!test&&!sid)return}
   if(!test){try{const r=await rpc('cbt_review_mine',{p_series:sid});if(!r||!r.ok){if(manual&&typeof toast==='function')toast('Could not open reviews. Please try again.');return}mine=r.review}catch(e){return}}
-  if(!manual&&mine&&String(mine.body||'').trim().length>=RVMIN)return;
+  if(!manual&&mine&&String(mine.body||'').trim().length>=RVMIN)return}
   if(rvHost||(!manual&&document.body.classList.contains('intest')))return;
   const d=rvDark(),T=d?{s:'#1e1f22',s2:'#27282c',tx:'#ededee',mut:'#a3a5aa',line:'#34353a',line2:'#45464c',ink:'#ededee',on:'#161719',acc:'#d6b878',soft:'#2c271d'}
     :{s:'#ffffff',s2:'#f3f3f1',tx:'#17181b',mut:'#5e6066',line:'#e2e2de',line2:'#d4d4cf',ink:'#1d1e22',on:'#ffffff',acc:'#85672c',soft:'#f4ecdc'};
   rvHost=document.createElement('div');rvHost.id='rvAsk';document.body.appendChild(rvHost);const R=rvHost.attachShadow({mode:'open'});
-  let rating=mine?mine.rating:0,nudged=false;
+  let rating=mine?mine.rating:0,nudged=false,sentAsk=false;
+  /* a rating request from the admin (v111): closing without sending = "Not now" (asked again the next day, 3 times at most) */
+  if(ask)rvHost._onClose=()=>{if(!sentAsk)rpc('cbt_review_ask_later',{p_ask:ask.id}).catch(()=>{})};
+  const left=()=>ask?ask.series.filter(x=>x.id!==sid&&!x.done):[];
   R.innerHTML=`<style>${RVCSS}:host{--s:${T.s};--s2:${T.s2};--tx:${T.tx};--mut:${T.mut};--line:${T.line};--line2:${T.line2};--ink:${T.ink};--on:${T.on};--acc:${T.acc};--soft:${T.soft}}</style>
    <div class="w" role="dialog" aria-modal="true" aria-labelledby="rvT"><div class="bg"></div><div class="c"><button class="x" aria-label="Close">${RVI.x}</button><div class="body"></div></div></div>`;
   const W=R.querySelector('.w'),B=R.querySelector('.body');
@@ -3975,8 +3981,11 @@ async function rvAsk(sid,title,manual,test){
   const de=document.documentElement,bo=document.body;rvHost._lock=[de.style.overflow,bo.style.overflow];de.style.overflow='hidden';bo.style.overflow='hidden';
   W.addEventListener('touchmove',e=>{if(!C.contains(e.target)||C.scrollHeight<=C.clientHeight+1)e.preventDefault()},{passive:false});
   W.addEventListener('wheel',e=>{if(!C.contains(e.target))e.preventDefault()},{passive:false});
-  const form=()=>{B.innerHTML=`<div class="ic">${RVI.star}</div><h2 id="rvT">${manual?'Your review':'How was your test?'}</h2>
-    <p class="s">${test?`Rate <b>${esc3(test.title||'this test')}</b>. Tell us about the questions, the level and the time. It goes straight to our team.`:`Rate <b>${esc3(title||'this test series')}</b>. Your words help other students choose, and help us make every test better.`}</p>
+  const form=()=>{B.innerHTML=(ask?`<div class="ic">${RVI.star}</div><h2 id="rvT">${esc3(ask.title||'Rate your test series')}</h2>
+    <p class="s">${esc3(ask.msg||'Tell other students how our test series helped you. Two honest lines are enough.')}</p>
+    ${ask.series.filter(x=>!x.done).length>1?`<div class="sp" role="radiogroup" aria-label="Which test series">${ask.series.map((x,i)=>x.done?'':`<button role="radio" data-i="${i}" aria-checked="${x.id===sid}" class="${x.id===sid?'on':''}">${esc3(x.title||'Test series')}</button>`).join('')}</div>`:`<p class="s">For <b>${esc3(title||'your test series')}</b></p>`}`
+    :`<div class="ic">${RVI.star}</div><h2 id="rvT">${manual?'Your review':'How was your test?'}</h2>
+    <p class="s">${test?`Rate <b>${esc3(test.title||'this test')}</b>. Tell us about the questions, the level and the time. It goes straight to our team.`:`Rate <b>${esc3(title||'this test series')}</b>. Your words help other students choose, and help us make every test better.`}</p>`)+`
     <div class="st" role="radiogroup" aria-label="Your rating">${[1,2,3,4,5].map(n=>`<button role="radio" aria-checked="${rating===n}" aria-label="${n} star${n>1?'s':''}" data-n="${n}" class="${n<=rating?'on':''}">${RVI.star}</button>`).join('')}</div>
     <p class="lb">${rating?RVW[rating]:'Tap a star'}</p>
     <textarea maxlength="600" placeholder="What did you like? What can we do better? (at least ${RVMIN} letters)" aria-label="Your review">${esc3(mine&&mine.body||'')}</textarea>
@@ -3986,19 +3995,41 @@ async function rvAsk(sid,title,manual,test){
     const hn=B.querySelector('.hn');hn.className='hn'+(n>=RVMIN?' ok':'');hn.textContent=!rating?'Choose your stars':n>=RVMIN?'Ready to send':`${RVMIN-n} more letter${RVMIN-n===1?'':'s'} please`};
   const wire=()=>{B.querySelectorAll('.st button').forEach(b=>b.addEventListener('click',()=>{rating=+b.dataset.n;B.querySelectorAll('.st button').forEach(x=>{const on=+x.dataset.n<=rating;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(+x.dataset.n===rating))});
       b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),220);B.querySelector('.lb').textContent=RVW[rating];sync();const ta=B.querySelector('textarea');if(!ta.value.trim())ta.focus({preventScroll:true});setTimeout(fit,350)}));
+    B.querySelectorAll('.sp button').forEach(b=>b.addEventListener('click',()=>{const x=ask.series[+b.dataset.i];if(!x)return;sid=x.id;title=x.title;
+      B.querySelectorAll('.sp button').forEach(y=>{const on=y===b;y.classList.toggle('on',on);y.setAttribute('aria-checked',String(on))})}));
     B.querySelector('textarea').addEventListener('input',sync);B.querySelector('.go').addEventListener('click',send);sync()};
   const send=async()=>{const ta=B.querySelector('textarea'),go=B.querySelector('.go'),er=B.querySelector('.er'),body=ta.value.trim();if(!rating||body.length<RVMIN)return;
     go.disabled=true;go.textContent='Sending…';er.textContent='';let r=null;
-    try{r=test?await rpc('cbt_test_review_save',{p_test:test.id,p_rating:rating,p_body:body}):await rpc('cbt_review_save',{p_series:sid,p_rating:rating,p_body:body,p_photo:''})}catch(e){}
-    if(!r||!r.ok){go.textContent='Submit review';sync();er.textContent=r&&r.error==='busy'?'Please wait a few seconds and try again.':r&&r.error==='not_unlocked'?'Reviews open once this series is unlocked for you.':r&&r.error==='short'?`Please write at least ${RVMIN} letters.`:'Could not send. Please check your internet and try again.';return}
+    try{r=ask?await rpc('cbt_review_ask_save',{p_ask:ask.id,p_series:sid,p_rating:rating,p_body:body}):test?await rpc('cbt_test_review_save',{p_test:test.id,p_rating:rating,p_body:body}):await rpc('cbt_review_save',{p_series:sid,p_rating:rating,p_body:body,p_photo:''})}catch(e){}
+    if(!r||!r.ok){go.textContent='Submit review';sync();er.textContent=r&&r.error==='ended'?'This request has ended. Thank you!':r&&r.error==='busy'?'Please wait a few seconds and try again.':r&&r.error==='not_unlocked'?'Reviews open once this series is unlocked for you.':r&&r.error==='short'?`Please write at least ${RVMIN} letters.`:'Could not send. Please check your internet and try again.';return}
+    if(ask){sentAsk=true;const d=ask.series.find(x=>x.id===sid);if(d)d.done=true;const nx=left();
+      B.innerHTML=`<div class="ty"><div class="ic">${RVI.heart}</div><h2>Thank you!</h2><p class="s">Your review has reached our team. It will show on the series page after a quick check.</p></div>
+        ${nx.length?`<button class="go">Rate ${esc3(nx[0].title||'another test series')} too</button><button class="ln">Done</button>`:''}`;
+      if(!nx.length){setTimeout(rvClose,2200);return}
+      B.querySelector('.go').addEventListener('click',()=>{sid=nx[0].id;title=nx[0].title;rating=0;mine=null;form()});B.querySelector('.ln').addEventListener('click',rvClose);return}
     if(!test){try{SRV&&delete SRV[(itemOfSeries(sid)||{}).id];XD=null}catch(e){}}
     B.innerHTML=`<div class="ty"><div class="ic">${RVI.heart}</div><h2>Thank you!</h2><p class="s">${test?'Your feedback has reached our team. It helps us make every test better.':r.status==='pending'?'Your review will show after a quick check.':'Your review is live on the series page.'}</p></div>`;
     setTimeout(rvClose,1800);if(scrOpen()&&top()&&top().key==='sp')setTimeout(()=>{loadExtras();redraw()},400)};
-  const nudge=()=>{nudged=true;B.innerHTML=`<div class="ty"><div class="ic">${RVI.heart}</div><h2 id="rvT">Just 20 seconds?</h2><p class="s">${test?'Two lines from you tell us what to improve in the next test.':'Two lines from you help hundreds of students pick the right test series, and tell us what to improve next.'}</p></div>
+  const nudge=()=>{nudged=true;B.innerHTML=`<div class="ty"><div class="ic">${RVI.heart}</div><h2 id="rvT">Just 20 seconds?</h2><p class="s">${test&&!ask?'Two lines from you tell us what to improve in the next test.':'Two lines from you help hundreds of students pick the right test series, and tell us what to improve next.'}</p></div>
     <button class="go">Write my review</button><button class="ln">Not now</button>`;B.querySelector('.go').addEventListener('click',form);B.querySelector('.ln').addEventListener('click',rvClose)};
-  R.querySelector('.x').addEventListener('click',()=>{const ta=B.querySelector('textarea');if(!manual&&!nudged&&!(ta&&ta.value.trim().length>=RVMIN))nudge();else rvClose()});
+  R.querySelector('.x').addEventListener('click',()=>{const ta=B.querySelector('textarea');if(!manual&&!nudged&&!sentAsk&&!(ta&&ta.value.trim().length>=RVMIN))nudge();else rvClose()});
   R.querySelector('.bg').addEventListener('click',()=>{if(manual)rvClose()});
   form();requestAnimationFrame(()=>requestAnimationFrame(()=>W.classList.add('on')))}
+/* a rating request from the admin (v111, cbt_review_ask): checked when the app opens and when the student comes back to it
+   (at most every 10 minutes). The server says when to ask: only while the admin has a request on, once per student
+   (a day later again after "Not now", 3 times at most), and only for unlocked series without a written review.
+   Waits while a test, a sheet, a screen or the welcome tour is open. */
+const RQ={at:0,busy:false,n:0};
+async function rvRequest(){try{
+  if(RQ.busy||rvHost||typeof rpc!=='function'||typeof AUTH==='undefined'||!AUTH)return;
+  if(Date.now()-RQ.at<600000)return;
+  if(INTEST||document.body.classList.contains('intest')||OB.el||layer||scrOpen()||document.querySelector('.modal.on,#rvAsk')){if(++RQ.n<40)setTimeout(rvRequest,5000);return}
+  RQ.busy=true;RQ.at=Date.now();let r=null;try{r=await rpc('cbt_review_ask',{})}catch(e){}RQ.busy=false;
+  if(!r||!r.ok||!r.ask||!r.ask.series||!r.ask.series.length)return;
+  if(INTEST||document.body.classList.contains('intest')||rvHost){RQ.at=0;return}
+  rvAsk(null,null,false,null,r.ask)}catch(e){}}
+setTimeout(function w(){if(typeof AUTH!=='undefined'&&AUTH)rvRequest();else setTimeout(w,4000)},4500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){RQ.n=0;setTimeout(rvRequest,2500)}});
 /* after a test is submitted (result shown, or "result after …"): ask once the screen has settled */
 (function(){if(typeof sendPending!=='function')return;let just=null;
   const _sp=sendPending;sendPending=function(it){try{const L=(typeof CAT!=='undefined'&&CAT)||null,t=L&&(L.tests||[]).find(x=>x.id===(it&&it.tid)),s=t&&(L.series||[]).find(x=>x.id===t.series_id);

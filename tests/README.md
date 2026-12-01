@@ -23,3 +23,6 @@ CI: `.github/workflows/tests.yml` on every push and pull request.
 - `e2e/features.js`: one feature, one way to open (v3.js `FEAT`): Results from the Home quick button, the Home tile and the menu is the same page; the 3D Lab opens the same from the Library, Tools and a series page's Ultra Learning card. Run by hand (not in CI).
 - `e2e/one_open.js`: v110, one open test per account. An attempt whose time ran out with nothing saved does not stop the next test,
   and a second test on the same phone says which test is still running (with a button back to it). Run by hand (not in CI).
+- `e2e/review_ask.js`: v111, a rating request from the admin. The student sees "Rate your test series" by itself after opening the app
+  (after the setup sheet), picks one of their unlocked series, sends stars and a comment; it is saved as Waiting, tagged with the
+  request, and not asked again. Run by hand (not in CI).
