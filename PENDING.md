@@ -94,6 +94,9 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   aur us student ka **koi bhi naya test start nahi hota tha** (database error; app "No connection" dikhata tha). Same phone par doosra test kholne par bhi yahi hota tha.
   Fix: time khatam wale attempts pehle band (answers save the to grade), aur doosra test chal raha ho to app batata hai kaunsa test pehle submit karna hai.
   *Check:* `supabase_check_installed.sql` row 51 says ok.
+- [ ] **1.32 Student ke reviews delete/block ke baad bhi rahein:** Supabase → SQL Editor: `supabase_v111_keep_reviews.sql` (after v110) → `supabase_v35_admin_team.sql`.
+  Pehle student delete karne par uska series review (Store reviews) aur test review (Test feedback) bhi ud jaata tha. Ab review, stars, text aur reply wahi rehte hain, naam ke saath ("Riya S."); sirf phone number hata diya jaata hai. Block karne se kuch nahi badalta.
+  *Check:* row 52 says ok.
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):

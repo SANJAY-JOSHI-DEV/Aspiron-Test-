@@ -193,5 +193,11 @@ union all
 -- v110: 'ok' when an attempt whose time is over can no longer block the next test (fix for v107)
 select 51, 'supabase_v110_open_test_fix.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_start(text,text,text,uuid)')) like '%other_open%' then 'ok'
   else 'MISSING — run this file (after v107 one device)' end
+union all
+-- v111: 'ok' when a student's reviews stay after the student is deleted (run v35 again after it)
+select 52, 'supabase_v111_keep_reviews.sql', case when exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'test_reviews' and column_name = 'name')
+  and not exists (select 1 from pg_constraint where conrelid = 'cbt_private.test_reviews'::regclass and contype = 'f' and confrelid = 'cbt_private.students'::regclass)
+  and pg_get_functiondef(to_regprocedure('cbt_private.student_wipe()')) like '%v111%' then 'ok'
+  else 'MISSING — run this file (after v67 and v47), then v35 again' end
 ) x
 order by n;

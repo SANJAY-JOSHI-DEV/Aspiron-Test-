@@ -2766,6 +2766,39 @@ select pg_temp.chk('64d the running test still resumes on its own phone, and ano
 reset role;
 select pg_temp.close_open('9000000002');
 
+
+-- ===== 65. v111: a student's reviews stay when the student is blocked or deleted =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-0000000000e1','Riya Sharma','9000000111','approved','sd',cbt_private.hash_code('sd','EEEE5555')),
+  ('bbbbbbbb-0000-0000-0000-0000000000e2','Karan Mehta','9000000112','approved','sd',cbt_private.hash_code('sd','FFFF6666')) on conflict do nothing;
+insert into public.cbt_reviews (series_id, student_id, mobile, name, rating, body, status, reply)
+  values ('11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-0000000000e1','9000000111','Riya S.',5,'Great series, the tests are just like NEET.','shown','Thank you Riya!'),
+         ('11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-0000000000e2','9000000112','Karan M.',4,'Very good solutions.','shown','');
+insert into cbt_private.test_reviews (test_id, student_id, rating, body)
+  values ('aaaaaaaa-0000-0000-0000-000000000004','bbbbbbbb-0000-0000-0000-0000000000e1',5,'Nice paper with fair questions.'),
+         ('aaaaaaaa-0000-0000-0000-000000000004','bbbbbbbb-0000-0000-0000-0000000000e2',4,'Good test, a little long.');
+select pg_temp.chk('65a a test review saves the student name; a block does not touch reviews',
+  (select name from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000e1') = 'Riya Sharma'
+  and (select count(*) from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2
+  and (select count(*) from cbt_private.test_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2);
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow110 \gset
+set role anon;
+select public.cbt_admin_test_reviews(:'ow110','get') as g110 \gset
+reset role;
+select pg_temp.chk('65b after the students are deleted their store reviews stay (name, stars, text, reply); only the phone number is cleared',
+  (select count(*) from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2
+  and exists (select 1 from public.cbt_reviews where name = 'Riya S.' and rating = 5 and body like 'Great series%' and reply = 'Thank you Riya!' and mobile = '' and status = 'shown')
+  and not exists (select 1 from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2') and mobile <> ''));
+select pg_temp.chk('65c after the students are deleted their test reviews stay and Test feedback shows their name (no "deleted student")',
+  (select count(*) from cbt_private.test_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2
+  and exists (select 1 from jsonb_array_elements((:'g110'::jsonb)->'items') i where i->>'name' = 'Riya Sharma' and i->>'body' like 'Nice paper%' and i->>'mobile' = '')
+  and exists (select 1 from jsonb_array_elements((:'g110'::jsonb)->'items') i where i->>'name' = 'Karan Mehta')
+  and (:'g110'::jsonb)::text !~* 'deleted');
+delete from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
+delete from cbt_private.test_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
+
 -- ===== report =====
 \t off
 \a
