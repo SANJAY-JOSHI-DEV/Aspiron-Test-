@@ -21,6 +21,7 @@ html[data-theme="dark"] .ax-acad{
 /* ---- fixes for everyone ---- */
 /* a menu heading and an empty date field use the class "ph", which is also the page header: undo its margins */
 .pop .ph,.dtf .v.ph{display:block;margin:0;gap:0}
+.st-thumb.ph{margin:0;gap:0}   /* Store item: the empty photo box */
 .pop .ph:first-child{padding-top:6px}
 /* option groups inside forms (Free / Paid, Show for …) wrap instead of hiding options off-screen */
 .fld [data-seg]{display:flex;flex-wrap:wrap;overflow:visible;width:100%}
