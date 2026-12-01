@@ -2799,6 +2799,44 @@ select pg_temp.chk('65c after the students are deleted their test reviews stay a
 delete from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
 delete from cbt_private.test_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
 
+
+-- ===== 66. v112: a review is a snapshot: a changed name or number never rewrites an old review =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-0000000000f1','Raman Kumar','9000000121','approved','sd',cbt_private.hash_code('sd','GGGG7777')) on conflict do nothing;
+insert into public.cbt_reviews (series_id, student_id, mobile, name, rating, body, status, created_at, updated_at)
+  values ('11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-0000000000f1','9000000121','Raman K.',5,'Raman wrote this one.','shown', now() - interval '5 days', now() - interval '5 days');
+insert into cbt_private.test_reviews (test_id, student_id, rating, body) values ('aaaaaaaa-0000-0000-0000-000000000004','bbbbbbbb-0000-0000-0000-0000000000f1',5,'Raman rated this test.');
+update cbt_private.students set name = 'Aman Kumar' where id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-0000000000f1', '9000000122', 'test', true) as mv112 \gset
+select pg_temp.chk('66a the student renames and changes the number: the old store review and the old test review keep the old name, number and date',
+  (select mobile from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-0000000000f1') = '9000000122'
+  and exists (select 1 from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Raman K.' and mobile = '9000000121'
+              and created_at < now() - interval '4 days' and updated_at < now() - interval '4 days')
+  and exists (select 1 from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Raman Kumar' and mobile = '9000000121'));
+insert into cbt_private.test_reviews (test_id, student_id, rating, body) values ('aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-0000000000f1',4,'Aman rated this test.');
+update public.cbt_reviews set rating = 4, body = 'Aman edited it.', name = 'Aman K.', mobile = '9000000122', updated_at = now() where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select pg_temp.chk('66b a NEW test review has the new name and number; a review the student re-posts takes the new name and number',
+  exists (select 1 from cbt_private.test_reviews where body = 'Aman rated this test.' and name = 'Aman Kumar' and mobile = '9000000122')
+  and exists (select 1 from cbt_private.test_reviews where body = 'Raman rated this test.' and name = 'Raman Kumar' and mobile = '9000000121')
+  and exists (select 1 from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Aman K.' and mobile = '9000000122' and body = 'Aman edited it.'));
+update public.cbt_reviews set status = 'shown', pinned = true, reply = 'Thanks!' where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+update public.cbt_reviews set name = 'Hacked', mobile = '9999999999' where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select pg_temp.chk('66c a reply, pin or hide by the admin, or any other update, does not rewrite the name or the number',
+  exists (select 1 from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Aman K.' and mobile = '9000000122' and pinned and reply = 'Thanks!'));
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow112 \gset
+set role anon;
+select public.cbt_admin_test_reviews(:'ow112','get') as g112 \gset
+reset role;
+select pg_temp.chk('66d after the student is deleted: every review stays with the name it was written under; the phone is cleared; Test feedback lists them',
+  (select count(*) from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and mobile = '') = 1
+  and (select count(*) from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and mobile = '') = 2
+  and exists (select 1 from jsonb_array_elements((:'g112'::jsonb)->'items') i where i->>'name' = 'Raman Kumar' and i->>'body' like 'Raman rated%' and i->>'mobile' = '')
+  and exists (select 1 from jsonb_array_elements((:'g112'::jsonb)->'items') i where i->>'name' = 'Aman Kumar' and i->>'body' like 'Aman rated%'));
+delete from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+delete from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+
 -- ===== report =====
 \t off
 \a

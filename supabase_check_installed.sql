@@ -199,5 +199,10 @@ select 52, 'supabase_v111_keep_reviews.sql', case when exists (select 1 from inf
   and not exists (select 1 from pg_constraint where conrelid = 'cbt_private.test_reviews'::regclass and contype = 'f' and confrelid = 'cbt_private.students'::regclass)
   and pg_get_functiondef(to_regprocedure('cbt_private.student_wipe()')) like '%v111%' then 'ok'
   else 'MISSING — run this file (after v67 and v47), then v35 again' end
+union all
+-- v112: 'ok' when old reviews keep their name and number (a review is a snapshot); run v35 again after it
+select 53, 'supabase_v112_freeze_reviews.sql', case when to_regprocedure('public.cbt_review_freeze()') is not null
+  and exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'test_reviews' and column_name = 'mobile') then 'ok'
+  else 'MISSING — run this file (after v111), then v35 again' end
 ) x
 order by n;
