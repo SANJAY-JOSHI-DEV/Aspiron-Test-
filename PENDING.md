@@ -89,15 +89,15 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   → `new_key` sirf apne paas rakho (password manager), kisi ko mat bhejo. `page_prefix` (4 akshar) Claude ko do: wo `cp-dt764twzf54s5m.html` me `var H` badal dega. Naya link: `…/cp-dt764twzf54s5m.html#k=<new_key>`.
   Dhyan do: SQL chalane se le kar Claude ka change merge hone tak admin page "404" dikhayega (kuch minute). Isliye SQL tabhi chalao jab merge kar sako.
   *Check:* naya link se login hota hai; purana link "404" dikhata hai.
-- [ ] **1.31 🔴 SABSE PEHLE: students ka test start na hona (v107 ka bug, scan 2026-12-01):** Supabase → SQL Editor: `supabase_v110_open_test_fix.sql` (nothing after it).
+- [x] **1.31 🔴 SABSE PEHLE: students ka test start na hona (v107 ka bug, scan 2026-12-01):** Supabase → SQL Editor: `supabase_v110_open_test_fix.sql` (nothing after it).
   Bug: v107 ke baad ek student ka purana attempt (time khatam, ek bhi answer server par save nahi hua: app band, net gaya, phone off) hamesha "open" rehta tha,
   aur us student ka **koi bhi naya test start nahi hota tha** (database error; app "No connection" dikhata tha). Same phone par doosra test kholne par bhi yahi hota tha.
   Fix: time khatam wale attempts pehle band (answers save the to grade), aur doosra test chal raha ho to app batata hai kaunsa test pehle submit karna hai.
   *Check:* `supabase_check_installed.sql` row 51 says ok.
-- [ ] **1.32 Student ke reviews delete/block ke baad bhi rahein:** Supabase → SQL Editor: `supabase_v111_keep_reviews.sql` (after v110) → `supabase_v35_admin_team.sql`.
+- [x] **1.32 Student ke reviews delete/block ke baad bhi rahein:** Supabase → SQL Editor: `supabase_v111_keep_reviews.sql` (after v110) → `supabase_v35_admin_team.sql`.
   Pehle student delete karne par uska series review (Store reviews) aur test review (Test feedback) bhi ud jaata tha. Ab review, stars, text aur reply wahi rehte hain, naam ke saath ("Riya S."); sirf phone number hata diya jaata hai. Block karne se kuch nahi badalta.
   *Check:* row 52 says ok.
-- [ ] **1.33 Purane review kabhi nahi badalte (naam/number badalne par bhi):** Supabase → SQL Editor: `supabase_v112_freeze_reviews.sql` (after v111) → `supabase_v35_admin_team.sql`.
+- [x] **1.33 Purane review kabhi nahi badalte (naam/number badalne par bhi):** Supabase → SQL Editor: `supabase_v112_freeze_reviews.sql` (after v111) → `supabase_v35_admin_team.sql`.
   Student naam Raman se Aman kare ya number badle: purana review Raman + purane number ke saath hi rehta hai; naya review Aman ke naam se. Date bhi nahi badalti. Student apna review khud dobara likhe (stars/text badle) to wo naye naam se hota hai. Account delete: baaki data jaata hai, review rehta hai (number hat jaata hai).
   *Check:* row 53 says ok.
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
