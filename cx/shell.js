@@ -272,6 +272,10 @@ function drawNav() {
   const nav = document.getElementById('ax-nav'); if (!nav) return;
   AX.set(nav, railHtml());
   const sub = document.getElementById('ax-sub'), sh = subHtml(); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
+  { // the open page is always in view in the sliding page row (phones), without moving the page itself
+    const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
+    if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
+  }
   // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every department
   const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && DEPTS[ci.di][0] === 'Academic Management');
   document.body.classList.toggle('ax-acad', inAcad);   // navy + green look of Academic Management (cx/acad.css)

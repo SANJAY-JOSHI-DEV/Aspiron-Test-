@@ -285,3 +285,33 @@ a.ov-c:hover{border-color:var(--pri-line)}
   html[data-ui="v2"] .ph.dup .ph-tip-m{display:inline-grid;margin-right:auto}
   html[data-ui="v2"] .ptabs.dup{display:none}
 }
+
+/* ---------- smooth feel (motion and touch) ----------
+   Short, calm motion; quick tap feedback on phones; no heavy blur behind sheets on phones (it stutters on
+   low-end Android). Everything is switched off for people who ask their device for reduced motion. */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+a,button,[role=button],.chip,.seg button,label.sw,summary{touch-action:manipulation}
+/* a page opens with a short fade and rise (shell.js adds .enter on every route) */
+/* (was a slow .5 s rise of 14 px, which made every page feel late) */
+html[data-ui="v2"] .ax-page.enter>.ph,html[data-ui="v2"] .ax-page.enter>#ax-body{animation:ax-in .22s var(--ease) both}
+html[data-ui="v2"] .ax-page.enter>#ax-body{animation-delay:.03s}
+@keyframes ax-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* lists, cards and tabs answer every hover and tap */
+.chip,.ax-sub a,.ptabs a,.li,.kpi,.card a,.ibtn,.btn,.seg button,.ax-bottom a,.ax-bottom button,.pop button,.pop a{transition:background-color .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease),box-shadow .16s var(--ease),transform .12s var(--ease),opacity .16s var(--ease)}
+.ibtn:active,.chip:active,.ax-sub a:active,.seg button:active,.pop button:active,.ax-bottom a:active,.ax-bottom button:active{transform:scale(.96)}
+button.kpi:active,a.kpi:active,.li[data-act]:active,.ts-tr:active,.ts-fx:active{transform:scale(.99)}
+/* sheets and dialogs: slide out the way they came in */
+.ov.out .modal,.ov.out .drawer{animation:ax-pop-out .16s ease forwards}
+@keyframes ax-pop-out{to{opacity:0;transform:translateY(8px) scale(.985)}}
+.modal .m-b,.drawer .d-b,.ws-main,.ws-rail{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (max-width:759px){
+  .ov{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .ov.sheetable .modal{animation:ax-sheet .26s cubic-bezier(.22,1,.36,1)}
+  .ov.sheetable.out .modal{animation:ax-sheet-out .16s cubic-bezier(.4,0,1,1) forwards}
+  .ax-sub .sub-l,.ptabs,.chips{scroll-behavior:smooth;scroll-snap-type:x proximity}
+  .ax-sub .sub-l a,.ptabs a{scroll-snap-align:start}
+}
+@keyframes ax-sheet-out{to{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
