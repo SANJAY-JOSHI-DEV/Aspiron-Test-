@@ -55,3 +55,11 @@ a custom domain (no change possible on GitHub Pages; frame-buster + CSP meta sta
 
 Accepted / by design: account sharing by copying a whole phone's browser data; function names visible in the public repo
 and the Supabase API listing (security never depends on hiding them).
+
+## 3. Admin panel attack, 2026-12-01 (A27)
+| # | Sev | Finding | Status |
+|---|---|---|---|
+| A27-01 | **High** (with owner 2FA off) | The bare owner password, sent straight to any `cbt_admin…` function (not `cbt_admin_login`), was accepted: the page key, "sign out everywhere" and the 12-hour re-check were skipped. [T] | ✅ fixed in `admin_ok` (v35, v34, v49_v50): `need_session`. Tests `break_it.sql` 63a–63c. Owner re-runs v35. |
+| A27-02 | Medium | The full SHA-256 of the admin key was in the public page (`cp-dt764twzf54s5m.html`): the key can be guessed offline (one SHA-256 per guess, no salt). [C] | ✅ page keeps only 4 hex characters; 🔧 owner makes a new long key (PENDING 1.29), because the old hash stays in git history. |
+| A27-03 | Medium (needs an XSS) | Student app (`index.html`, CSP `'unsafe-inline'`) shares the origin and `localStorage` with the admin console: an XSS there could read a remembered admin token (`cx_tok`). [C] | ✅ partly: "Keep me signed in" is now off by default (token in this tab's `sessionStorage`, which other tabs cannot read). Full fix: admin on its own subdomain (Phase 7, Cloudflare). |
+| A26-05 | Medium (if headers can be faked) | `adm_raw_ip` trusts `cf-connecting-ip` / `x-real-ip` / first `x-forwarded-for`; in the test DB a new fake `x-forwarded-for` each time skips the per-address locks. [T] | ⏸ live check needed (PENDING 1.30); with A27-01 fixed, password guessing needs the page key first. |
