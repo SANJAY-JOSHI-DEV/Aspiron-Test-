@@ -192,8 +192,10 @@ async function rpcRoute(route) {
       ok(JSON.stringify(tabsTxt) === '["Tests","Settings","Messages"]' && firstOk, tag + ' series page: tabs Tests / Settings / Messages, and the first test is on the first screen ' + JSON.stringify(tabsTxt) + ' ' + firstOk);
       ok((await page.$$eval('.ts-fold', a => a.length)) === 5 && (await page.$$eval('.ts-tr', a => a.length)) === 7 && (await page.$$('[data-act=newFolder]')).length === 1, tag + ' series page: every folder and test, New folder next to them');
       await sh('series_tests');
-      const cb = await page.$eval('#ax-crumb', e => ({ t: e.textContent, r: Math.max(...[...e.children].map(c => c.getBoundingClientRect().right)) }));
-      const sx = await page.$eval('#ax-search', e => e.getBoundingClientRect().left);
+      const cb = await page.$eval('#ax-crumb', e => ({ t: e.textContent, r: Math.max(...[...e.children].map(c => c.getBoundingClientRect().right)), top: e.getBoundingClientRect().top, vw: innerWidth }));
+      const sb = await page.$eval('#ax-search', e => e.getBoundingClientRect()), sx0 = sb.left;
+      // phones: the trail has its own row under the search button (owner's layout), so it only has to fit the screen
+      const sx = cb.top >= sb.bottom - 1 ? cb.vw : sx0;
       ok(/BIOLOGY PRO/.test(cb.t) && !(await page.$('#ax-crumb .cb-tab')) && cb.r <= sx + 1, tag + ' series page: the top trail names the series and stays clear of the search button ' + JSON.stringify(cb.t) + ' ' + Math.round(cb.r) + '/' + Math.round(sx));
       ok(!(await page.$('#ax-tabs a em')), tag + ' series page: no red number on the Tests tab');
       ok((await page.$$('#ax-ph [data-act=editS]')).length === 1, tag + ' series page: Edit is still in the header');

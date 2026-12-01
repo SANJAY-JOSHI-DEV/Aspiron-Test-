@@ -253,3 +253,35 @@ a.ov-c:hover{border-color:var(--pri-line)}
   html[data-ui="v2"] .ax-sub .sub-h b{font-weight:650;color:var(--tx-2)}
   html[data-ui="v2"] .ax-sub .sub-h .ax-ic{color:var(--pri)}
 }
+
+/* ---------- phones: a calm, three-part top (owner's layout) ----------
+   1. top bar: ☰ · logo … search · bell · profile
+   2. under it, still in the top bar: a plain ← and the trail (Students › Directory)
+   3. the department's name, then its pages in one sliding row (not sticky, so nothing overlaps while scrolling)
+   A page title or a tab row that only repeats the department strip is hidden (shell.js marks it .dup). */
+.ph-tip-m{display:none}
+.ax-sub .sub-l{display:contents}
+@media (max-width:759px){
+  html[data-ui="v2"]{--stick:77px}
+  html[data-ui="v2"] .ax-top{flex-wrap:wrap;row-gap:0;height:auto;min-height:52px;padding-top:6px;padding-bottom:4px;background:var(--canvas)}
+  html[data-ui="v2"] .ax-top .ax-sbtn{margin-left:auto}
+  html[data-ui="v2"] .ax-top .crumb{order:20;flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:4px;height:30px;font-size:13px;color:var(--mut)}
+  html[data-ui="v2"] .ax-top .crumb .cb-back{width:30px;height:30px;border:0;background:none;box-shadow:none;margin-left:-6px;color:var(--tx)}
+  html[data-ui="v2"] .ax-top .crumb .cb-back:hover{background:var(--hover)}
+  html[data-ui="v2"] .ax-top .crumb b{color:var(--tx);font-weight:650}
+  html[data-ui="v2"] .ax-sub{position:static;display:block;padding:10px 12px 4px;background:none}
+  html[data-ui="v2"] .ax-sub .sub-h{display:flex;align-items:center;gap:8px;padding:0 2px 8px;font-size:17px}
+  html[data-ui="v2"] .ax-sub .sub-h b{font-weight:750;color:var(--tx)}
+  html[data-ui="v2"] .ax-sub .sub-l{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px}
+  html[data-ui="v2"] .ax-sub .sub-l::-webkit-scrollbar{display:none}
+  html[data-ui="v2"] .ax-sub a{flex:none;height:34px;padding:0 14px;border:0;border-radius:999px;background:var(--solid-3);color:var(--tx-2);font-weight:550}
+  html[data-ui="v2"] .ax-sub a.on{background:var(--pri);color:var(--pri-ink);font-weight:650}
+  html[data-ui="v2"] .ax-sub a.on .ax-ic{color:var(--pri-ink)}
+  html[data-ui="v2"] .ax-sub+.ax-page .ptabs{top:var(--stick)}
+  html[data-ui="v2"] .ph.dup .ph-ic,html[data-ui="v2"] .ph.dup .pt{display:none}
+  html[data-ui="v2"] .ph.dup{margin-bottom:12px}
+  html[data-ui="v2"] .ph.dup .pa{width:100%;justify-content:flex-start;flex-wrap:nowrap;gap:6px}
+  html[data-ui="v2"] .ph.dup .pa .btn{height:36px;padding:0 11px;font-size:13px;gap:6px;min-width:0;white-space:nowrap}
+  html[data-ui="v2"] .ph.dup .ph-tip-m{display:inline-grid;margin-right:auto}
+  html[data-ui="v2"] .ptabs.dup{display:none}
+}
