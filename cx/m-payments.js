@@ -118,6 +118,39 @@ AX.css('payments', `
 @media (max-width:900px){.mm-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.mm .card-h .sub{display:none}.mm .mon-nav{width:100%;justify-content:space-between}.mm-grid{grid-template-columns:minmax(0,1fr)}.mm-st{padding:10px 12px}.mm-st b{font-size:19px}.mm-st.hero b{font-size:22px}}
 
+.px-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px 28px;padding:24px 26px;border-radius:var(--r-lg);color:#fff;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--pri) 78%,#0b1020) 0%,color-mix(in srgb,var(--pri) 48%,#0b1020) 100%);box-shadow:0 14px 34px -16px color-mix(in srgb,var(--pri) 70%,transparent)}
+.px-hero::before,.px-hero::after{content:"";position:absolute;z-index:-1;border-radius:50%;background:rgba(255,255,255,.08)}
+.px-hero::before{width:320px;height:320px;right:-90px;top:-150px}
+.px-hero::after{width:200px;height:200px;left:38%;bottom:-130px;background:rgba(255,255,255,.06)}
+.px-h-main{display:flex;flex-direction:column;gap:6px;min-width:0}
+.px-h-l{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;letter-spacing:.02em;opacity:.85}
+.px-h-v{font-family:var(--font-display);font-size:46px;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.px-h-f{font-size:12.5px;opacity:.8}
+.px-h-spark{display:flex;flex-direction:column;gap:6px;min-width:0;justify-self:end;width:100%}
+.px-h-spark svg{width:100%;height:70px;display:block}
+.px-h-stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.px-h-s{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:var(--r-md);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;text-align:left;font:inherit;min-width:0;backdrop-filter:blur(6px)}
+.px-h-s span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;opacity:.85}
+.px-h-s b{font-family:var(--font-display);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+.px-h-s small{font-size:11.5px;opacity:.85}
+.px-h-s em{font-style:normal;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.2)}
+.px-h-s em.up{background:rgba(16,185,129,.45)}.px-h-s em.down{background:rgba(244,63,94,.5)}
+button.px-h-warn{cursor:pointer;transition:transform .15s,background .15s}
+button.px-h-warn:hover{transform:translateY(-2px);background:rgba(255,255,255,.2)}
+button.px-h-warn:not(.zero){background:rgba(251,191,36,.22);border-color:rgba(251,191,36,.55)}
+button.px-h-warn.on{outline:2px solid #fde68a;outline-offset:1px}
+button.px-h-warn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (max-width:760px){.px-hero{grid-template-columns:minmax(0,1fr);padding:18px 16px;gap:14px}.px-h-v{font-size:36px}.px-h-spark{justify-self:stretch}.px-h-spark svg{height:54px}
+  .px-h-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.px-h-warn{grid-column:1/-1}.px-h-s{padding:10px 12px}.px-h-s b{font-size:20px}}
+.mm-st span svg{flex:none;opacity:.8}
+.mm-st span{display:flex;align-items:center;gap:6px}
+.px-row.t-store{box-shadow:inset 3px 0 0 var(--info)}
+.px-row.t-man{box-shadow:inset 3px 0 0 var(--gold)}
+.px-row.t-free{box-shadow:inset 3px 0 0 var(--vio)}
+.px-row:not(.hd):hover{background:var(--hover)}
+.px-row .amt{color:var(--tx)}
+.px-row.t-man .amt{color:color-mix(in srgb,var(--gold) 70%,var(--tx))}
 .px-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:start}
 .px-g2b{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 @media (max-width:1000px){.px-g2,.px-g2b{grid-template-columns:minmax(0,1fr)}}
@@ -138,9 +171,6 @@ AX.css('payments', `
 .px-more{display:flex;justify-content:center;padding:14px;border-top:1px solid var(--line)}
 .px-note{margin:14px 16px}
 .px-empty{padding:18px}
-.px-kpis .kpi.btnk{cursor:pointer;border:1px solid var(--glass-brd);font:inherit}
-.px-kpis .kpi.btnk:hover{transform:translateY(-2px);border-color:var(--pri-line)}
-.px-kpis .kpi.btnk.on{border-color:var(--warn)}
 .px-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .px-tools .chips{flex:1 1 auto;min-width:0}
 .px-tools .search{flex:0 1 340px;min-width:240px;margin-left:auto}
@@ -287,15 +317,15 @@ async function monthCard(box, ctx) {
   const inr = fmt.inr;
   const row = (l, v, cls, note) => h`<div class="mm-r ${cls || ''}"><span>${l}${note ? h`<small>${note}</small>` : ''}</span><b>${v}</b></div>`;
   const E = r.entries || [];
-  const st = (l, v, cls, note) => h`<div class="mm-st ${cls || ''}"><span>${l}</span><b>${v}</b>${note ? h`<small>${note}</small>` : ''}</div>`;
+  const st = (l, v, cls, note, ic) => h`<div class="mm-st ${cls || ''}"><span>${ic ? icon(ic, 14) : ''}${l}</span><b>${v}</b>${note ? h`<small>${note}</small>` : ''}</div>`;
   AX.set(box, h`<div class="card mm">
     <div class="card-h">${icon('wallet')}<div class="grow" style="min-width:0"><h3>Money this month</h3><div class="sub">Profit after discounts, returns and rewards</div></div>
       <div class="mon-nav"><button class="ibtn sm line" data-act="mmPrev" aria-label="Previous month" title="Previous month">${icon('chevL', 16)}</button><b>${label}</b><button class="ibtn sm line" data-act="mmNext" aria-label="Next month" title="Next month" ${V.mmo === 0 ? raw('disabled') : ''}>${icon('chevR', 16)}</button></div></div>
     <div class="mm-strip">
-      ${st('Profit', inr(r.profit), 'hero' + (r.profit < 0 ? ' bad' : ''), fmt.plural(r.orders || 0, 'order') + ' approved')}
-      ${st('Net sales', inr(r.net_sales), '', 'after ' + inr(r.discount) + ' discount')}
-      ${st('Cash received by UPI', inr(r.upi), 'info', inr(r.wallet_used) + ' paid from wallets')}
-      ${st('Earnings after returns', inr(r.after_returns), '', inr(r.rewards + r.promo) + ' rewards + commission')}
+      ${st('Profit', inr(r.profit), 'hero' + (r.profit < 0 ? ' bad' : ''), fmt.plural(r.orders || 0, 'order') + ' approved', 'chart')}
+      ${st('Net sales', inr(r.net_sales), '', 'after ' + inr(r.discount) + ' discount', 'bars')}
+      ${st('Cash received by UPI', inr(r.upi), 'info', inr(r.wallet_used) + ' paid from wallets', 'wallet')}
+      ${st('Earnings after returns', inr(r.after_returns), '', inr(r.rewards + r.promo) + ' rewards + commission', 'checkCircle')}
     </div>
     <details class="mm-more" ${V.mmOpen ? raw('open') : ''}><summary>${icon('chevR', 15)}<span>Full breakdown</span><span class="xs mut">· ${fmt.plural(E.length, 'wallet entry', 'wallet entries')}</span></summary>
     <div class="mm-grid">
@@ -350,12 +380,20 @@ function draw() {
   const sa = V.sp === 'all' ? 0 : T.days[0].t, sb = V.sp === 'all' ? Infinity : T.days[T.days.length - 1].e;
   const SG = {}; T.R.forEach(x => { const k = serOf(x); if (!k || !x.amount || !(x.at >= sa && x.at < sb)) return; const g = SG[k] = SG[k] || { k, v: 0, n: 0, sto: 0, man: 0 }; g.v += x.amount; g.n++; if (x.k === 'store') g.sto += x.amount; else g.man += x.amount; });
   const ser = Object.values(SG).sort((a, b) => b.v - a.v), serTot = ser.reduce((s, g) => s + g.v, 0);
-  AX.set('#px-kpis', h`<div class="kpis px-kpis">
-      ${UI.kpi({ label: 'Total collected', value: fmt.inr(T.total), icon: 'wallet', hero: true, foot: fmt.plural(T.R.length, 'payment') })}
-      ${UI.kpi({ label: 'This month', value: fmt.inr(T.month), icon: 'calendar', tone: 'gold', delta, deltaUnit: '%', foot: delta == null ? new Date().toLocaleDateString('en-IN', { month: 'long' }) : 'vs ' + fmt.inr(T.last) + ' last month' })}
-      ${UI.kpi({ label: 'Today', value: fmt.inr(today.value), icon: 'clock', tone: 'info', foot: fmt.plural(today.count, 'payment') + ' · ' + fmt.num(T.paying) + ' paying students' })}
-      <button type="button" class="kpi glass warn btnk ${V.seg === 'none' ? 'on' : ''}" data-act="none"><div class="k-l">${icon('alert', 16)}<span>Not recorded</span></div><div class="k-v">${fmt.num(T.none.length)}</div><div class="k-f"><span>${T.none.length ? 'Add their old payments →' : 'Everyone has a payment'}</span></div></button>
-    </div>`);
+  const up = delta != null && delta >= 0;
+  AX.set('#px-kpis', h`<section class="px-hero" aria-label="Payments summary">
+      <div class="px-h-main">
+        <span class="px-h-l">${icon('wallet', 16)} Total collected</span>
+        <b class="px-h-v">${fmt.inr(T.total)}</b>
+        <span class="px-h-f">${fmt.plural(T.R.length, 'payment')} · ${fmt.plural(T.paying, 'paying student')}</span>
+      </div>
+      <div class="px-h-spark"><span class="px-h-l">Last 12 months</span>${UI.chart.spark(bars.map(b => b.value), { w: 280, h: 70, color: '#fff', fill: 'rgba(255,255,255,.16)' })}<span class="px-h-f">${best && best.value ? 'Best month · ' + best.short : 'No payments yet'}</span></div>
+      <div class="px-h-stats">
+        <div class="px-h-s"><span>${icon('calendar', 14)} This month</span><b>${fmt.inr(T.month)}</b><small>${delta == null ? new Date().toLocaleDateString('en-IN', { month: 'long' }) : h`<em class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(delta)}%</em> vs ${fmt.inr(T.last)} last month`}</small></div>
+        <div class="px-h-s"><span>${icon('clock', 14)} Today</span><b>${fmt.inr(today.value)}</b><small>${fmt.plural(today.count, 'payment')}</small></div>
+        <button type="button" class="px-h-s px-h-warn ${V.seg === 'none' ? 'on' : ''} ${T.none.length ? '' : 'zero'}" data-act="none"><span>${icon('alert', 14)} Not recorded</span><b>${fmt.num(T.none.length)}</b><small>${T.none.length ? 'Add their old payments →' : 'Everyone has a payment'}</small></button>
+      </div>
+    </section>`);
   AX.set('#px-top', h`<div class="px-g2">
     <div class="card" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="grow"></span>
         <div class="mon-nav"><button type="button" class="ibtn sm line" data-act="mon" data-d="1" ${V.mon >= MONTHS_BACK ? 'disabled' : ''} aria-label="Previous month" title="Previous month">${icon('chevL', 16)}</button><b>${T.days.name}</b><button type="button" class="ibtn sm line" data-act="mon" data-d="-1" ${V.mon === 0 ? 'disabled' : ''} aria-label="Next month" title="Next month">${icon('chevR', 16)}</button></div></div>
@@ -403,7 +441,7 @@ function drawList() {
   const MG = {}; L.forEach(x => { const k = mk(x), g = MG[k] = MG[k] || { v: 0, n: 0 }; g.v += x.amount; g.n++; });
   const mName = k => k === '—' ? 'No date' : new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   let last = null;
-  const row = x => { const k = mk(x), head = k !== last; last = k; return h`${head ? h`<div class="px-mh"><b>${mName(k)}</b><span>${fmt.plural(MG[k].n, 'payment')}</span><b class="num">${fmt.inr(MG[k].v)}</b></div>` : ''}<div class="px-row ${x.k !== 'store' && can ? 'edit' : ''}">
+  const row = x => { const k = mk(x), head = k !== last; last = k; return h`${head ? h`<div class="px-mh"><b>${mName(k)}</b><span>${fmt.plural(MG[k].n, 'payment')}</span><b class="num">${fmt.inr(MG[k].v)}</b></div>` : ''}<div class="px-row t-${x.k} ${x.k !== 'store' && can ? 'edit' : ''}">
         <span class="pav">${UI.avatar(x.name, x.sid || x.mobile, 'sm')}</span>
         <div class="who" style="min-width:0">${x.sid ? h`<button class="nm" data-act="open" data-sid="${x.sid}">${x.name}</button>` : h`<div class="nm">${x.name}</div>`}<div class="xs mut ell">${x.mobile ? fmt.mobile(x.mobile) : 'Account deleted'}<span class="px-mdt"> · ${x.at ? fmt.date(x.at) : '—'}</span></div></div>
         <div class="det">${chip(x)}<span class="ell">${x.what}</span>${x.code ? h`<button class="btn xs ghost mono" data-act="order" data-code="${x.code}" title="Open order">${x.code}</button>` : ''}${x.note ? h`<span class="xs mut ell" title="${x.note}">· ${x.note}</span>` : ''}</div>
