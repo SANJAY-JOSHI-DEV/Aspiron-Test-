@@ -97,6 +97,9 @@ AX.css('payments', `
 .mm-st.hero.bad{border-color:color-mix(in srgb,var(--bad) 35%,var(--line));background:color-mix(in srgb,var(--bad) 8%,var(--solid-2))}
 .mm-st.hero.bad b{color:var(--bad)}
 .mm-st.info b{color:var(--pri)}
+.mm-scope{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:12.5px;color:var(--mut);line-height:1.45}
+.mm-scope svg{flex:none;margin-top:2px}
+.mm-scope b{color:var(--tx)}
 .mm-more{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .mm-more>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:13.5px;font-weight:700;color:var(--pri);padding:4px 0;width:max-content;max-width:100%}
 .mm-more>summary::-webkit-details-marker{display:none}
@@ -116,7 +119,7 @@ AX.css('payments', `
 .mm-e small{display:block;color:var(--mut);font-size:12px}
 .mm-e b.ok{color:var(--ok)}.mm-e b.bad{color:var(--bad)}
 @media (max-width:900px){.mm-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.mm .card-h .sub{display:none}.mm .mon-nav{width:100%;justify-content:space-between}.mm-grid{grid-template-columns:minmax(0,1fr)}.mm-st{padding:10px 12px}.mm-st b{font-size:19px}.mm-st.hero b{font-size:22px}}
+@media (max-width:640px){#px-days .card-h .sub{display:none}.mm .card-h .sub{display:none}.mm .mon-nav{width:100%;justify-content:space-between}.mm-grid{grid-template-columns:minmax(0,1fr)}.mm-st{padding:10px 12px}.mm-st b{font-size:19px}.mm-st.hero b{font-size:22px}}
 
 .px-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px 28px;padding:24px 26px;border-radius:var(--r-lg);color:#fff;
   background:linear-gradient(135deg,color-mix(in srgb,var(--pri) 78%,#0b1020) 0%,color-mix(in srgb,var(--pri) 48%,#0b1020) 100%);box-shadow:0 14px 34px -16px color-mix(in srgb,var(--pri) 70%,transparent)}
@@ -317,6 +320,10 @@ async function monthCard(box, ctx) {
   const inr = fmt.inr;
   const row = (l, v, cls, note) => h`<div class="mm-r ${cls || ''}"><span>${l}${note ? h`<small>${note}</small>` : ''}</span><b>${v}</b></div>`;
   const E = r.entries || [];
+  // payments added by hand in this month are NOT in the server's month numbers (store orders only): say so, with the amount
+  const m0 = +a, m1 = +new Date(a.getFullYear(), a.getMonth() + 1, 1);
+  const hand = (V.D ? V.D.M.rows() : []).filter(x => x.k !== 'store' && x.amount > 0 && x.at >= m0 && x.at < m1);
+  const handSum = hand.reduce((t, x) => t + x.amount, 0);
   const st = (l, v, cls, note, ic) => h`<div class="mm-st ${cls || ''}"><span>${ic ? icon(ic, 14) : ''}${l}</span><b>${v}</b>${note ? h`<small>${note}</small>` : ''}</div>`;
   AX.set(box, h`<div class="card mm">
     <div class="card-h">${icon('wallet')}<div class="grow" style="min-width:0"><h3>Money this month</h3><div class="sub">Profit after discounts, returns and rewards</div></div>
@@ -327,6 +334,7 @@ async function monthCard(box, ctx) {
       ${st('Cash received by UPI', inr(r.upi), 'info', inr(r.wallet_used) + ' paid from wallets', 'wallet')}
       ${st('Earnings after returns', inr(r.after_returns), '', inr(r.rewards + r.promo) + ' rewards + commission', 'checkCircle')}
     </div>
+    <p class="mm-scope">${icon('info', 14)}<span>Only <b>store orders</b> approved in ${label}.${hand.length ? h` Payments you added by hand (<b>${inr(handSum)}</b> · ${fmt.plural(hand.length, 'payment')}) are not counted here — they show in Day by day and the list below.` : ' Payments you add by hand are shown in Day by day and the list below.'}</span></p>
     <details class="mm-more" ${V.mmOpen ? raw('open') : ''}><summary>${icon('chevR', 15)}<span>Full breakdown</span><span class="xs mut">· ${fmt.plural(E.length, 'wallet entry', 'wallet entries')}</span></summary>
     <div class="mm-grid">
       <div class="mm-col"><div class="mm-h">Sales</div>
@@ -395,7 +403,7 @@ function draw() {
       </div>
     </section>`);
   AX.set('#px-top', h`<div class="px-g2">
-    <div class="card" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="grow"></span>
+    <div class="card" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="sub">store + added by you</span><span class="grow"></span>
         <div class="mon-nav"><button type="button" class="ibtn sm line" data-act="mon" data-d="1" ${V.mon >= MONTHS_BACK ? 'disabled' : ''} aria-label="Previous month" title="Previous month">${icon('chevL', 16)}</button><b>${T.days.name}</b><button type="button" class="ibtn sm line" data-act="mon" data-d="-1" ${V.mon === 0 ? 'disabled' : ''} aria-label="Next month" title="Next month">${icon('chevR', 16)}</button></div></div>
       <div class="day-read">${sd ? h`<span class="mut sm">${sd.full}</span><b>${fmt.inr(sd.value)}</b><span class="mut sm">${fmt.plural(sd.count, 'payment')}</span>` : h`<span class="mut sm">${T.days.name} total</span><b>${fmt.inr(T.days.total)}</b><span class="mut sm">${fmt.plural(T.days.count, 'payment')} · tap a day</span>`}${V.day != null ? h`<button class="btn xs ghost" data-act="dayAll">${icon('x', 13)} Show all days</button>` : ''}</div>
       ${UI.chart.bars(T.days, { money: true, height: 160, pick: true, sel: si, label: 'Money received per day, ' + T.days.name })}</div>
