@@ -675,6 +675,17 @@ select pg_temp.chk('24c a wrong month is refused', public.cbt_admin_money(:'ow5'
 select pg_temp.chk('24d returned to wallet is taken off the earnings',
   (public.cbt_admin_money(:'ow5','month','{"month":"2026-11"}')->>'returned')::int >= 0);
 
+-- v113: an order approved at 02:00 India time on the 1st belongs to THAT month, not the month before
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, paid_at, created_at, list_price) values
+  ('ASP-TZ113', 'tz check', 1234, 'Tz Check', '9000011300', 'paid', '2031-02-28 20:30:00+00', '2031-02-28 20:30:00+00', 1234),
+  ('ASP-TZ114', 'tz check', 777,  'Tz Check', '9000011300', 'paid', '2031-03-31 18:00:00+00', '2031-03-31 18:00:00+00', 777);
+select pg_temp.chk('24e v113 02:00 IST on the 1st and 23:30 IST on the last day both count in March',
+  (public.cbt_admin_money(:'ow5','month','{"month":"2031-03"}')->>'upi')::int = 2011);
+select pg_temp.chk('24f v113 ...nothing of March leaks into February',
+  (public.cbt_admin_money(:'ow5','month','{"month":"2031-02"}')->>'upi')::int = 0);
+select pg_temp.chk('24g v113 ...nor into April',
+  (public.cbt_admin_money(:'ow5','month','{"month":"2031-04"}')->>'upi')::int = 0);
+
 -- ===== 25. v60 many codes, limits, scratch card =====
 select public.cbt_admin_coupons(:'ow5','bulk',jsonb_build_object('code','TWOA','ends_at', floor(extract(epoch from now() + interval '4 days') * 1000)::bigint,
   'items', jsonb_build_array(jsonb_build_object('item_id','cccccccc-0000-0000-0000-000000000001','kind','pct','value',5))))->>'ok' as tw \gset

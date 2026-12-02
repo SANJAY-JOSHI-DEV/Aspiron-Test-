@@ -100,6 +100,9 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **1.33 Purane review kabhi nahi badalte (naam/number badalne par bhi):** Supabase → SQL Editor: `supabase_v112_freeze_reviews.sql` (after v111) → `supabase_v35_admin_team.sql`.
   Student naam Raman se Aman kare ya number badle: purana review Raman + purane number ke saath hi rehta hai; naya review Aman ke naam se. Date bhi nahi badalti. Student apna review khud dobara likhe (stars/text badle) to wo naye naam se hota hai. Account delete: baaki data jaata hai, review rehta hai (number hat jaata hai).
   *Check:* row 53 says ok.
+- [ ] **1.34 👤 Payments: "Money this month" ka mahina sahi time se shuru ho (v113):** Supabase → SQL Editor: `supabase_v113_money_month_tz.sql` (after v112) → `supabase_v35_admin_team.sql`.
+  Pehle mahina 1 tareekh ko **subah 11:00 baje** se shuru hota tha (00:00 se nahi), isliye 1 tareekh ko raat 12 se subah 11 ke beech approve hue orders pichhle mahine mein ginte the aur "Money this month" tile "Day by day" / list se alag dikhta tha. Ab dono same. Sirf ginti ka time badla hai, aur kuch nahi.
+  *Check:* `supabase_check_installed.sql` row 54 says ok; Payments → "Money this month" aur "Day by day" ka store-order total barabar.
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):
