@@ -86,11 +86,22 @@ const PAGE = 60;
 
 AX.css('payments', `
 .mb16{margin-bottom:16px}
-.mm .mm-hero{margin:14px 0 6px;padding:16px;border-radius:var(--r-md);background:var(--solid-2);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-.mm-hero span{font-size:12px;font-weight:700;color:var(--mut)}
-.mm-hero b{font-family:var(--font-display);font-size:34px;font-weight:600;color:var(--ok)}
-.mm-hero b.bad{color:var(--bad)}
-.mm-hero small{color:var(--mut)}
+.mm .card-h{flex-wrap:wrap}
+.mm-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mm-st{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:var(--r-md);background:var(--solid-2);border:1px solid var(--line);min-width:0}
+.mm-st span{font-size:12px;font-weight:700;color:var(--mut)}
+.mm-st b{font-family:var(--font-display);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+.mm-st small{font-size:11.5px;color:var(--mut);overflow-wrap:anywhere}
+.mm-st.hero{border-color:color-mix(in srgb,var(--ok) 35%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--solid-2))}
+.mm-st.hero b{color:var(--ok);font-size:26px}
+.mm-st.hero.bad{border-color:color-mix(in srgb,var(--bad) 35%,var(--line));background:color-mix(in srgb,var(--bad) 8%,var(--solid-2))}
+.mm-st.hero.bad b{color:var(--bad)}
+.mm-st.info b{color:var(--pri)}
+.mm-more{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.mm-more>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:13.5px;font-weight:700;color:var(--pri);padding:4px 0;width:max-content;max-width:100%}
+.mm-more>summary::-webkit-details-marker{display:none}
+.mm-more>summary svg{transition:transform .2s}
+.mm-more[open]>summary svg{transform:rotate(90deg)}
 .mm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}
 .mm-h{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
 .mm-r{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
@@ -104,17 +115,37 @@ AX.css('payments', `
 .mm-e{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .mm-e small{display:block;color:var(--mut);font-size:12px}
 .mm-e b.ok{color:var(--ok)}.mm-e b.bad{color:var(--bad)}
-@media (max-width:640px){.mm-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.mm-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.mm .card-h .sub{display:none}.mm .mon-nav{width:100%;justify-content:space-between}.mm-grid{grid-template-columns:minmax(0,1fr)}.mm-st{padding:10px 12px}.mm-st b{font-size:19px}.mm-st.hero b{font-size:22px}}
 
-.px-top{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;margin-top:14px}
-@media (max-width:900px){.px-top{grid-template-columns:minmax(0,1fr)}}
+.px-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:start}
+.px-g2b{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+@media (max-width:1000px){.px-g2,.px-g2b{grid-template-columns:minmax(0,1fr)}}
+.px-src{display:flex;align-items:center;gap:20px}
+.px-donut{width:132px;flex:none}
+.px-legend small{display:block;font-size:11.5px;color:var(--mut);font-weight:500}
+.px-legend .r{padding:6px 0;border-bottom:1px solid var(--line)}
+.px-legend .r:last-child{border-bottom:0}
+@media (max-width:420px){.px-src{flex-direction:column;align-items:stretch}.px-donut{align-self:center}}
+.px-led{margin-top:16px}
+.px-lh{padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+.px-lh .card-h{margin-bottom:10px}
+.px-mh{display:flex;align-items:center;gap:10px;padding:9px 16px;background:var(--solid-2);border-top:1px solid var(--line);font-size:13px}
+.px-mh span{color:var(--mut);font-size:12px}
+.px-mh b.num{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ok)}
+.px-mh+.px-row{border-top:1px solid var(--line)}
+@media (min-width:760px){.px-mh b.num{margin-right:54px}}
+.px-more{display:flex;justify-content:center;padding:14px;border-top:1px solid var(--line)}
+.px-note{margin:14px 16px}
+.px-empty{padding:18px}
 .px-kpis .kpi.btnk{cursor:pointer;border:1px solid var(--glass-brd);font:inherit}
 .px-kpis .kpi.btnk:hover{transform:translateY(-2px);border-color:var(--pri-line)}
 .px-kpis .kpi.btnk.on{border-color:var(--warn)}
-.px-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:22px 0 14px}
-.px-tools .search{flex:1;min-width:260px;max-width:380px}
+.px-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.px-tools .chips{flex:1 1 auto;min-width:0}
+.px-tools .search{flex:0 1 340px;min-width:240px;margin-left:auto}
 .px-row{display:grid;grid-template-columns:38px minmax(0,1.4fr) minmax(0,1.6fr) 120px 110px 40px;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
-.px-row:first-child{border-top:0}
+.px-row.hd{border-top:0}
 .px-row.hd{background:var(--solid-2);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:10px 16px}
 .px-row .nm{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .px-row button.nm{border:0;background:none;padding:0;text-align:left;color:var(--tx);cursor:pointer;font:inherit;font-weight:700;max-width:100%}
@@ -130,7 +161,7 @@ AX.css('payments', `
 .px-un button.nm{border:0;background:none;padding:0;text-align:left;color:var(--tx);cursor:pointer;font:inherit;font-weight:700}
 .px-un button.nm:hover{color:var(--pri)}
 .px-un{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
-.px-un:first-child{border-top:0}
+.px-note+.px-un{border-top:1px solid var(--line)}
 .px-un .acts{display:flex;gap:6px;margin-left:auto}
 .px-legend{display:flex;flex-direction:column;gap:10px;font-size:13px}
 .px-ser{display:flex;flex-direction:column;gap:6px}
@@ -161,7 +192,12 @@ AX.css('payments', `
   .px-mdt{display:inline!important}
   .px-un .acts{margin-left:0;width:100%}
   .px-un .acts .btn{flex:1}
-  .px-tools .search{max-width:none;min-width:0;flex-basis:100%}
+  .px-tools .search{max-width:none;min-width:0;flex-basis:100%;margin-left:0}
+  .px-tools .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex-basis:100%}
+  .px-tools .chips::-webkit-scrollbar{display:none}
+  .px-tools .chips .chip{flex:none}
+  .px-lh{padding:14px 14px 12px}
+  .px-mh{padding:8px 14px}
 }`);
 
 AX.mod({
@@ -183,11 +219,14 @@ AX.mod({
     if (!D.P.ok && D.P.error !== 'missing') { AX.set(ctx.el, UI.errorBox(D.P, 'supabase_v29_payments.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     V.D = D;
     AX.set(ctx.el, h`${D.P.error === 'missing' ? h`<div class="callout warn" style="margin-bottom:14px">${icon('db')}<div><b>One-time setup needed to add payments</b><div class="sm mt4">Open Supabase → SQL Editor, paste <b>supabase_v29_payments.sql</b> and press Run once. Then refresh this page.</div></div></div>` : ''}
-      <div id="px-month" class="mb16"></div>
+      <div id="px-kpis"></div>
+      <div id="px-month" class="mt16"></div>
       <div id="px-top"></div>
-      <div class="px-tools"><div class="chips" id="px-seg"></div><span class="grow"></span>
-        <div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="px-q" type="search" placeholder="Search name or mobile…" value="${V.q}" autocomplete="off" aria-label="Search payments"></div></div>
-      <div id="px-list"></div>`);
+      <div class="card pad0 px-led">
+        <div class="px-lh"><div class="card-h">${icon('list')}<h3>All payments</h3><span class="grow"></span><span class="sub" id="px-cnt"></span></div>
+          <div class="px-tools"><div class="chips" id="px-seg"></div>
+            <div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="px-q" type="search" placeholder="Search name, mobile or order code…" value="${V.q}" autocomplete="off" aria-label="Search payments"></div></div></div>
+        <div id="px-list"></div></div>`);
     AX.act(ctx.el, {
       seg: el => { V.seg = el.dataset.v; V.more = 0; draw(); },
       pick: el => { const d = V.T && V.T.days[+el.dataset.pick]; if (!d) return; V.day = d.t; if (V.seg === 'none') V.seg = 'all'; V.more = 0; draw(); },
@@ -236,9 +275,8 @@ const mKey = a => a.getFullYear() + '-' + z2(a.getMonth() + 1);
 async function monthCard(box, ctx) {
   if (!box || !AX.can('payments')) return;
   const a = MTH(V.mmo || 0), label = a.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  AX.set(box, h`<div class="card"><div class="row between wrap gap8"><b>${label}</b><div class="row gap6">
-    <button class="ibtn sm line" data-act="mmPrev" aria-label="Previous month">${icon('chevL', 16)}</button>
-    <button class="ibtn sm line" data-act="mmNext" aria-label="Next month" ${V.mmo === 0 ? raw('disabled') : ''}>${icon('chevR', 16)}</button></div></div>${UI.skeleton(2, 'kpi')}</div>`);
+  AX.set(box, h`<div class="card mm"><div class="card-h">${icon('wallet')}<h3 class="grow">Money this month</h3><div class="mon-nav"><button class="ibtn sm line" data-act="mmPrev" aria-label="Previous month">${icon('chevL', 16)}</button><b>${label}</b>
+    <button class="ibtn sm line" data-act="mmNext" aria-label="Next month" ${V.mmo === 0 ? raw('disabled') : ''}>${icon('chevR', 16)}</button></div></div>${UI.skeleton(1, 'kpi')}</div>`);
   if (!box.__mm) { box.__mm = 1; AX.act(box, {
     mmPrev: () => { V.mmo = Math.min(MONTHS_BACK, (V.mmo || 0) + 1); monthCard(box, ctx); },
     mmNext: () => { V.mmo = Math.max(0, (V.mmo || 0) - 1); monthCard(box, ctx); }
@@ -249,12 +287,17 @@ async function monthCard(box, ctx) {
   const inr = fmt.inr;
   const row = (l, v, cls, note) => h`<div class="mm-r ${cls || ''}"><span>${l}${note ? h`<small>${note}</small>` : ''}</span><b>${v}</b></div>`;
   const E = r.entries || [];
+  const st = (l, v, cls, note) => h`<div class="mm-st ${cls || ''}"><span>${l}</span><b>${v}</b>${note ? h`<small>${note}</small>` : ''}</div>`;
   AX.set(box, h`<div class="card mm">
-    <div class="row between wrap gap8"><div><div class="eyebrow">${label}</div><h3 class="mt4">Money this month</h3></div>
-      <div class="row gap6">
-        <button class="ibtn sm line" data-act="mmPrev" aria-label="Previous month">${icon('chevL', 16)}</button>
-        <button class="ibtn sm line" data-act="mmNext" aria-label="Next month" ${V.mmo === 0 ? raw('disabled') : ''}>${icon('chevR', 16)}</button></div></div>
-    <div class="mm-hero"><span>Profit</span><b class="${r.profit < 0 ? 'bad' : ''}">${inr(r.profit)}</b><small>${fmt.plural(r.orders || 0, 'order')} approved this month</small></div>
+    <div class="card-h">${icon('wallet')}<div class="grow" style="min-width:0"><h3>Money this month</h3><div class="sub">Profit after discounts, returns and rewards</div></div>
+      <div class="mon-nav"><button class="ibtn sm line" data-act="mmPrev" aria-label="Previous month" title="Previous month">${icon('chevL', 16)}</button><b>${label}</b><button class="ibtn sm line" data-act="mmNext" aria-label="Next month" title="Next month" ${V.mmo === 0 ? raw('disabled') : ''}>${icon('chevR', 16)}</button></div></div>
+    <div class="mm-strip">
+      ${st('Profit', inr(r.profit), 'hero' + (r.profit < 0 ? ' bad' : ''), fmt.plural(r.orders || 0, 'order') + ' approved')}
+      ${st('Net sales', inr(r.net_sales), '', 'after ' + inr(r.discount) + ' discount')}
+      ${st('Cash received by UPI', inr(r.upi), 'info', inr(r.wallet_used) + ' paid from wallets')}
+      ${st('Earnings after returns', inr(r.after_returns), '', inr(r.rewards + r.promo) + ' rewards + commission')}
+    </div>
+    <details class="mm-more" ${V.mmOpen ? raw('open') : ''}><summary>${icon('chevR', 15)}<span>Full breakdown</span><span class="xs mut">· ${fmt.plural(E.length, 'wallet entry', 'wallet entries')}</span></summary>
     <div class="mm-grid">
       <div class="mm-col"><div class="mm-h">Sales</div>
         ${row('Sales at full price', inr(r.sales), '', 'list price of approved orders')}
@@ -275,7 +318,9 @@ async function monthCard(box, ctx) {
     ${E.length ? h`<div class="mm-list">${join(E.slice(0, 30), x => h`<div class="mm-e"><span class="grow"><b>${x.name || 'Student'}</b> <span class="mono xs mut">${fmt.mobile(x.mobile)}</span><small>${x.kind === 'refer' ? 'Referral reward' : (x.public_note || x.note || 'Added by us')}${x.order_code ? ' · ' + x.order_code : ''} · ${fmt.dt(x.at)}</small></span><b class="${x.amount > 0 ? 'ok' : 'bad'}">${x.amount > 0 ? '+' : '−'}${inr(Math.abs(x.amount))}</b></div>`)}</div>`
       : h`<p class="sm mut">No wallet entries in ${label}.</p>`}
     <p class="xs mut mt12">Profit = earnings after returns − referral rewards − promotion commission. Wallet money is used when the student buys, so it counts as sales then.</p>
+    </details>
   </div>`);
+  const dt = box.querySelector('details.mm-more'); if (dt) dt.addEventListener('toggle', () => { V.mmOpen = dt.open; });
 }
 
 /* ---------- page ---------- */
@@ -305,29 +350,31 @@ function draw() {
   const sa = V.sp === 'all' ? 0 : T.days[0].t, sb = V.sp === 'all' ? Infinity : T.days[T.days.length - 1].e;
   const SG = {}; T.R.forEach(x => { const k = serOf(x); if (!k || !x.amount || !(x.at >= sa && x.at < sb)) return; const g = SG[k] = SG[k] || { k, v: 0, n: 0, sto: 0, man: 0 }; g.v += x.amount; g.n++; if (x.k === 'store') g.sto += x.amount; else g.man += x.amount; });
   const ser = Object.values(SG).sort((a, b) => b.v - a.v), serTot = ser.reduce((s, g) => s + g.v, 0);
-  AX.set('#px-top', h`<div class="kpis px-kpis">
+  AX.set('#px-kpis', h`<div class="kpis px-kpis">
       ${UI.kpi({ label: 'Total collected', value: fmt.inr(T.total), icon: 'wallet', hero: true, foot: fmt.plural(T.R.length, 'payment') })}
       ${UI.kpi({ label: 'This month', value: fmt.inr(T.month), icon: 'calendar', tone: 'gold', delta, deltaUnit: '%', foot: delta == null ? new Date().toLocaleDateString('en-IN', { month: 'long' }) : 'vs ' + fmt.inr(T.last) + ' last month' })}
       ${UI.kpi({ label: 'Today', value: fmt.inr(today.value), icon: 'clock', tone: 'info', foot: fmt.plural(today.count, 'payment') + ' · ' + fmt.num(T.paying) + ' paying students' })}
       <button type="button" class="kpi glass warn btnk ${V.seg === 'none' ? 'on' : ''}" data-act="none"><div class="k-l">${icon('alert', 16)}<span>Not recorded</span></div><div class="k-v">${fmt.num(T.none.length)}</div><div class="k-f"><span>${T.none.length ? 'Add their old payments →' : 'Everyone has a payment'}</span></div></button>
-    </div>
-    <div class="card mt16" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="grow"></span>
+    </div>`);
+  AX.set('#px-top', h`<div class="px-g2">
+    <div class="card" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="grow"></span>
         <div class="mon-nav"><button type="button" class="ibtn sm line" data-act="mon" data-d="1" ${V.mon >= MONTHS_BACK ? 'disabled' : ''} aria-label="Previous month" title="Previous month">${icon('chevL', 16)}</button><b>${T.days.name}</b><button type="button" class="ibtn sm line" data-act="mon" data-d="-1" ${V.mon === 0 ? 'disabled' : ''} aria-label="Next month" title="Next month">${icon('chevR', 16)}</button></div></div>
       <div class="day-read">${sd ? h`<span class="mut sm">${sd.full}</span><b>${fmt.inr(sd.value)}</b><span class="mut sm">${fmt.plural(sd.count, 'payment')}</span>` : h`<span class="mut sm">${T.days.name} total</span><b>${fmt.inr(T.days.total)}</b><span class="mut sm">${fmt.plural(T.days.count, 'payment')} · tap a day</span>`}${V.day != null ? h`<button class="btn xs ghost" data-act="dayAll">${icon('x', 13)} Show all days</button>` : ''}</div>
-      ${UI.chart.bars(T.days, { money: true, height: 150, pick: true, sel: si, label: 'Money received per day, ' + T.days.name })}</div>
-    <div class="px-top">
+      ${UI.chart.bars(T.days, { money: true, height: 160, pick: true, sel: si, label: 'Money received per day, ' + T.days.name })}</div>
       <div class="card"><div class="card-h">${icon('bars')}<h3>Revenue by month</h3><span class="grow"></span><span class="sub">${best && best.value ? 'Best · ' + best.short : 'Last 12 months'}</span></div>${UI.chart.bars(bars, { money: true, height: 160, pick: true, act: 'pickMon', sel: 11 - V.mon, label: 'Revenue by month — tap a month to see its days' })}</div>
-      <div class="card"><div class="card-h">${icon('chart')}<h3>Where it came from</h3></div>
-        <div class="row gap16" style="align-items:center"><div style="width:120px;flex:none">${UI.chart.donut([{ label: 'Store', value: T.store, color: 'var(--info)' }, { label: 'Added by you', value: T.man, color: 'var(--gold)' }], { size: 120, center: fmt.short(T.total), sub: 'total ₹', label: 'Store vs added by you' })}</div>
-        <div class="px-legend grow"><div class="r"><i style="background:var(--info)"></i>Store orders<b>${fmt.inr(T.store)}</b></div><div class="r"><i style="background:var(--gold)"></i>Added by you<b>${fmt.inr(T.man)}</b></div><div class="r xs mut"><i style="background:var(--vio)"></i>Free<b>${fmt.plural(T.cnt.free, 'student')}</b></div></div></div></div>
     </div>
-    <div class="card mt16" id="px-ser"><div class="card-h">${icon('layers')}<h3>By test series</h3><span class="grow"></span>
+    <div class="px-g2 px-g2b">
+      <div class="card"><div class="card-h">${icon('chart')}<h3>Where it came from</h3><span class="grow"></span><span class="sub">All time</span></div>
+        <div class="px-src"><div class="px-donut">${UI.chart.donut([{ label: 'Store', value: T.store, color: 'var(--info)' }, { label: 'Added by you', value: T.man, color: 'var(--gold)' }], { size: 132, center: fmt.short(T.total), sub: 'total ₹', label: 'Store vs added by you' })}</div>
+        <div class="px-legend grow"><div class="r"><i style="background:var(--info)"></i><span>Store orders<small>${fmt.plural(T.cnt.store, 'order')}</small></span><b>${fmt.inr(T.store)}</b></div><div class="r"><i style="background:var(--gold)"></i><span>Added by you<small>${fmt.plural(T.cnt.man, 'payment')}</small></span><b>${fmt.inr(T.man)}</b></div><div class="r"><i style="background:var(--vio)"></i><span>Free<small>no money taken</small></span><b>${fmt.plural(T.cnt.free, 'student')}</b></div></div></div></div>
+    <div class="card" id="px-ser"><div class="card-h">${icon('layers')}<h3>By test series</h3><span class="grow"></span>
         <div class="seg" data-act="sp">${join([['month', T.days.name], ['all', 'All time']], ([v, l]) => h`<button type="button" data-v="${v}" class="${V.sp === v ? 'on' : ''}">${l}</button>`)}</div></div>
       <div class="day-read"><span class="mut sm">Total</span><b>${fmt.inr(serTot)}</b><span class="mut sm">${fmt.plural(ser.reduce((s, g) => s + g.n, 0), 'payment')} · tap a series to see its payments</span>${V.sv ? h`<button class="btn xs ghost" data-act="serAll">${icon('x', 13)} Show all series</button>` : ''}</div>
       ${ser.length ? h`<div class="px-ser">${join(ser, g => { const pc = serTot ? Math.round(g.v * 100 / serTot) : 0; return h`<button type="button" class="px-sr ${V.sv === g.k ? 'on' : ''}" data-act="ser" data-k="${g.k}" aria-pressed="${V.sv === g.k ? 'true' : 'false'}">
           <span class="t">${g.k}</span><b class="num">${fmt.inr(g.v)}</b>
           <span class="m"><i class="${g.sto ? '' : 'gold'}" style="width:${Math.max(2, pc)}%"></i></span><span class="xs mut">${pc}% · ${fmt.plural(g.n, 'payment')}</span>${g.sto && g.man ? h`<span class="xs mut" style="grid-column:1/-1">Store ${fmt.inr(g.sto)} · added by you ${fmt.inr(g.man)}</span>` : g.man && g.k !== NOSER ? h`<span class="xs mut" style="grid-column:1/-1">Added by you · by the student’s series access</span>` : ''}</button>`; })}</div>`
-        : UI.empty({ icon: 'layers', title: 'No payments in ' + (V.sp === 'all' ? 'this list' : T.days.name), text: 'Pick another month with ‹ › above, or choose All time.' })}</div>`);
+        : UI.empty({ icon: 'layers', title: 'No payments in ' + (V.sp === 'all' ? 'this list' : T.days.name), text: 'Pick another month with ‹ › above, or choose All time.' })}</div>
+    </div>`);
   AX.set('#px-seg', join(SEGS, ([k, l]) => h`<button type="button" class="chip ${V.seg === k ? 'on' : ''} ${k === 'none' && T.cnt.none ? 'alert' : ''}" data-act="seg" data-v="${k}">${l}<em>${T.cnt[k]}</em></button>`));
   drawList();
 }
@@ -335,28 +382,38 @@ function drawList() {
   const D = V.D, T = V.T, el = document.getElementById('px-list'); if (!D || !el) return;
   const q = V.q.trim().toLowerCase(), can = AX.can('payments', 'manage');
   const hit = (n, m) => !q || (String(n || '') + ' ' + String(m || '')).toLowerCase().includes(q);
+  const cnt = document.getElementById('px-cnt');
+  const more = n => n > 0 ? h`<div class="px-more"><button class="btn sm" data-act="more">Show more (${n})</button></div>` : '';
   if (V.seg === 'none') {
     const L = T.none.filter(s => hit(s.name, s.mobile)).sort((a, b) => (a.created || 0) - (b.created || 0));
     const shown = L.slice(0, PAGE * (V.more + 1));
-    return AX.set(el, L.length ? h`<div class="callout info" style="margin-bottom:12px">${icon('info')}<div class="sm">These students have no payment recorded yet — mostly students from before the store. ${can ? h`Tap an amount to add it. The date is the day their account was made; change it with <b>Other…</b>` : 'Ask someone with full Payments access to add them.'}</div></div>
-      <div class="card pad0">${join(shown, s => h`<div class="px-un">${UI.avatar(s.name, s.id || s.mobile)}<div class="grow" style="min-width:150px"><button class="nm" data-act="open" data-sid="${s.id}">${s.name}</button><div class="xs mut">${fmt.mobile(s.mobile)}${s.created ? ' · joined ' + fmt.date(s.created) : ''}${s.status === 'blocked' ? ' · blocked' : ''}</div></div>
-          ${can ? h`<div class="acts"><button class="btn sm soft" data-act="quick" data-sid="${s.id}" data-amt="250" data-busy="">₹250</button><button class="btn sm" data-act="quick" data-sid="${s.id}" data-amt="0" data-busy="">Free</button><button class="btn sm ghost" data-act="other" data-sid="${s.id}">Other…</button></div>` : ''}</div>`)}</div>
-      ${L.length > shown.length ? h`<div class="row mt12" style="justify-content:center"><button class="btn sm" data-act="more">Show more (${L.length - shown.length})</button></div>` : ''}`
-      : h`<div class="card">${UI.empty({ icon: 'checkCircle', title: q ? 'No student matches' : 'Every student has a payment recorded', text: q ? 'Try another name or number.' : 'Nice — nothing to add here.' })}</div>`);
+    if (cnt) cnt.textContent = fmt.plural(L.length, 'student');
+    return AX.set(el, L.length ? h`<div class="callout info px-note">${icon('info')}<div class="sm">These students have no payment recorded yet — mostly students from before the store. ${can ? h`Tap an amount to add it. The date is the day their account was made; change it with <b>Other…</b>` : 'Ask someone with full Payments access to add them.'}</div></div>
+      ${join(shown, s => h`<div class="px-un">${UI.avatar(s.name, s.id || s.mobile)}<div class="grow" style="min-width:150px"><button class="nm" data-act="open" data-sid="${s.id}">${s.name}</button><div class="xs mut">${fmt.mobile(s.mobile)}${s.created ? ' · joined ' + fmt.date(s.created) : ''}${s.status === 'blocked' ? ' · blocked' : ''}</div></div>
+          ${can ? h`<div class="acts"><button class="btn sm soft" data-act="quick" data-sid="${s.id}" data-amt="250" data-busy="">₹250</button><button class="btn sm" data-act="quick" data-sid="${s.id}" data-amt="0" data-busy="">Free</button><button class="btn sm ghost" data-act="other" data-sid="${s.id}">Other…</button></div>` : ''}</div>`)}
+      ${more(L.length - shown.length)}`
+      : h`<div class="px-empty">${UI.empty({ icon: 'checkCircle', title: q ? 'No student matches' : 'Every student has a payment recorded', text: q ? 'Try another name or number.' : 'Nice — nothing to add here.' })}</div>`);
   }
   const dayE = V.day != null ? V.day + 864e5 : null;
   const L = T.R.filter(x => (V.seg === 'all' || x.k === V.seg) && hit(x.name, x.mobile + ' ' + (x.code || '')) && (V.day == null || (x.at >= V.day && x.at < dayE)) && (V.sv == null || serOf(x) === V.sv));
   const shown = L.slice(0, PAGE * (V.more + 1));
-  AX.set(el, L.length ? h`<div class="card pad0"><div class="px-row hd"><span></span><span>Student</span><span>Details</span><span>Date</span><span style="text-align:right">Amount</span><span></span></div>
-      ${join(shown, x => h`<div class="px-row ${x.k !== 'store' && can ? 'edit' : ''}">
+  if (cnt) cnt.textContent = fmt.plural(L.length, 'payment') + (L.length ? ' · ' + fmt.inr(L.reduce((s, x) => s + x.amount, 0)) : '');
+  // month groups: the heading shows that month's total over every matching payment (not only the ones shown)
+  const mk = x => { if (!x.at) return '—'; const d = new Date(x.at); return d.getFullYear() + '-' + z2(d.getMonth() + 1); };
+  const MG = {}; L.forEach(x => { const k = mk(x), g = MG[k] = MG[k] || { v: 0, n: 0 }; g.v += x.amount; g.n++; });
+  const mName = k => k === '—' ? 'No date' : new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  let last = null;
+  const row = x => { const k = mk(x), head = k !== last; last = k; return h`${head ? h`<div class="px-mh"><b>${mName(k)}</b><span>${fmt.plural(MG[k].n, 'payment')}</span><b class="num">${fmt.inr(MG[k].v)}</b></div>` : ''}<div class="px-row ${x.k !== 'store' && can ? 'edit' : ''}">
         <span class="pav">${UI.avatar(x.name, x.sid || x.mobile, 'sm')}</span>
         <div class="who" style="min-width:0">${x.sid ? h`<button class="nm" data-act="open" data-sid="${x.sid}">${x.name}</button>` : h`<div class="nm">${x.name}</div>`}<div class="xs mut ell">${x.mobile ? fmt.mobile(x.mobile) : 'Account deleted'}<span class="px-mdt"> · ${x.at ? fmt.date(x.at) : '—'}</span></div></div>
         <div class="det">${chip(x)}<span class="ell">${x.what}</span>${x.code ? h`<button class="btn xs ghost mono" data-act="order" data-code="${x.code}" title="Open order">${x.code}</button>` : ''}${x.note ? h`<span class="xs mut ell" title="${x.note}">· ${x.note}</span>` : ''}</div>
         <span class="dt">${x.at ? fmt.date(x.at) : '—'}</span>
         <span class="amt ${x.amount ? '' : 'free'}">${x.amount ? fmt.inr(x.amount) : 'Free'}</span>
-        <span class="ed">${x.k !== 'store' && can ? h`<button class="ibtn sm" data-act="edit" data-id="${x.id}" aria-label="Edit payment">${icon('edit', 16)}</button>` : ''}</span></div>`)}</div>
-      ${L.length > shown.length ? h`<div class="row mt12" style="justify-content:center"><button class="btn sm" data-act="more">Show more (${L.length - shown.length})</button></div>` : ''}`
-    : h`<div class="card">${UI.empty({ icon: 'wallet', title: q ? 'No payment matches your search' : 'No payments here yet', text: q ? 'Try another name, number or order code.' : V.seg === 'store' ? 'Store orders appear here as soon as you approve them in Orders.' : 'Add payments for students who paid you directly.', action: !q && can && V.seg !== 'store' ? h`<button class="btn pri sm" data-act="add">${icon('plus', 15)} Add payment</button>` : '' })}</div>`);
+        <span class="ed">${x.k !== 'store' && can ? h`<button class="ibtn sm" data-act="edit" data-id="${x.id}" aria-label="Edit payment">${icon('edit', 16)}</button>` : ''}</span></div>`; };
+  AX.set(el, L.length ? h`<div class="px-row hd"><span></span><span>Student</span><span>Details</span><span>Date</span><span style="text-align:right">Amount</span><span></span></div>
+      ${join(shown, row)}
+      ${more(L.length - shown.length)}`
+    : h`<div class="px-empty">${UI.empty({ icon: 'wallet', title: q ? 'No payment matches your search' : 'No payments here yet', text: q ? 'Try another name, number or order code.' : V.seg === 'store' ? 'Store orders appear here as soon as you approve them in Orders.' : 'Add payments for students who paid you directly.', action: !q && can && V.seg !== 'store' ? h`<button class="btn pri sm" data-act="add">${icon('plus', 15)} Add payment</button>` : '' })}</div>`);
 }
 
 async function quick(btn) {
