@@ -36,12 +36,12 @@ Each phase: `admin_tour.js` (every page × phone/computer × light/dark) must pa
 ## Round 2 (owner's list, Dec 2026) — still UI only, no SQL, no data risk
 | # | Work | Files |
 |---|---|---|
-| 5 | Phone + desktop polish: no logo in the phone top bar, new back/breadcrumb bar, every page fits 390 px and 1440 px | `cx/shell.js`, `cx/cx.css` |
-| 6 | Test upload by copy-paste: paste → live preview side by side → fix in place → answer key → save. OCR/PDF move behind "More sources" | `cx/m-import.js`, `parser.js` |
-| 7 | Payments: one ledger, status pipeline, search by name/mobile/UTR, filters, day/month totals, per-student history, CSV | `cx/m-payments.js`, `cx/m-orders.js` |
-| 8 | Student profile: one page with Overview · Series & access · Tests & results · Payments · Devices · Activity, all actions in one place | `cx/m-students.js` |
-| 9 | Google Drive links in folders: paste any Drive link → checked, file/folder detected, preview/open/copy, clear errors | `cx/m-tests.js` (resources) |
-| 10 | Security + full test run, review, PR | Opus |
+| 5 ✓ | Phone + desktop polish: no logo in the phone top bar, new back/breadcrumb bar, every page fits 390 px and 1440 px | `cx/shell.js`, `cx/cx.css` |
+| 6 ✓ | Test upload by copy-paste: paste → live preview side by side → fix in place → answer key → save. OCR/PDF move behind "More sources" | `cx/m-import.js`, `parser.js` |
+| 7 ✓ | Payments: one ledger, status pipeline, search by name/mobile/UTR, filters, day/month totals, per-student history, CSV | `cx/m-payments.js`, `cx/m-orders.js` |
+| 8 ✓ | Student profile: one page with Overview · Series & access · Tests & results · Payments · Devices · Activity, all actions in one place | `cx/m-students.js` |
+| 9 ✓ | Google Drive links in folders: paste any Drive link → checked, file/folder detected, preview/open/copy, clear errors | `cx/m-tests.js` (resources) |
+| 10 ✓ | Security + full test run, review, PR | Opus |
 
 Module styles go through `AX.css(id, …)` inside the module; only phase 5 edits `cx/cx.css`.
 Admin key gate: CSP hash now matches the gate script (the gate runs before the CSP meta, so it already worked; this keeps them in step).
