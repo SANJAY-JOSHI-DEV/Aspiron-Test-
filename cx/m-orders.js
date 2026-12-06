@@ -27,7 +27,7 @@ const SEGS = [
   { id: 'rej', t: 'Rejected', d: 'Payment could not be matched', icon: 'ban' },
   { id: 'all', t: 'All', d: 'Every order', icon: 'list' }
 ];
-const SEG_PILL = { verify: ['To verify', 'gold'], unpaid: ['Not paid', ''], done: ['Approved', 'ok'], rej: ['Rejected', 'bad'] };
+const SEG_PILL = { verify: ['To verify', 'vio'], unpaid: ['Not paid', 'gold'], done: ['Approved', 'ok'], rej: ['Rejected', 'bad'] };
 
 /* ---------- shared store kit (AX.sto) ---------- */
 const S = AX.sto = {};
@@ -268,29 +268,29 @@ function orderCard(o, D, full) {
   const sg = S.seg(o), P = SEG_PILL[sg], man = AX.can('store', 'manage'), apv = S.canApprove();
   const dup = S.dupUtr(o, D.orders), twin = sg !== 'done' && S.paidTwin(o, D.orders), msg = S.ordMsg(o);
   const it = D.items.find(x => x.id === o.item_id);
-  const acts = !man ? '' : sg === 'verify' ? h`<button class="btn sm ghost" data-act="reject" data-code="${o.code}">${icon('x', 15)} Reject</button><button class="btn sm pri" data-act="approve" data-code="${o.code}" data-busy="Approving…" ${apv ? '' : raw('disabled title="Needs full access to Students"')}>${icon('unlock', 15)} Approve & unlock</button>`
-    : sg === 'unpaid' ? h`<button class="btn sm ghost" data-act="remove" data-code="${o.code}">${icon('trash', 15)} Remove</button><button class="btn sm" data-act="anyway" data-code="${o.code}" data-busy="Approving…" title="Use only if the payment reached you another way" ${apv ? '' : raw('disabled')}>${icon('unlock', 15)} Approve anyway</button>`
-    : sg === 'done' ? h`<button class="btn sm ghost" data-act="undo" data-code="${o.code}">${icon('undo', 15)} Undo</button><button class="btn sm" data-act="login" data-code="${o.code}">${icon('copy', 15)} Login message</button><button class="btn sm" data-act="student" data-m="${o.mobile}">${icon('user', 15)} Student</button>`
-    : h`<button class="btn sm ghost" data-act="undo" data-code="${o.code}">${icon('undo', 15)} Undo</button>`;
+  const acts = !man ? '' : sg === 'verify' ? h`<button class="btn sm oc-b bad" data-act="reject" data-code="${o.code}">${icon('x', 15)} Reject</button><button class="btn sm pri oc-b main" data-act="approve" data-code="${o.code}" data-busy="Approving…" ${apv ? '' : raw('disabled title="Needs full access to Students"')}>${icon('unlock', 15)} Approve & unlock</button>`
+    : sg === 'unpaid' ? h`<button class="btn sm oc-b bad" data-act="remove" data-code="${o.code}">${icon('trash', 15)} Remove</button><button class="btn sm oc-b main" data-act="anyway" data-code="${o.code}" data-busy="Approving…" title="Use only if the payment reached you another way" ${apv ? '' : raw('disabled')}>${icon('unlock', 15)} Approve anyway</button>`
+    : sg === 'done' ? h`<button class="btn sm oc-b" data-act="undo" data-code="${o.code}">${icon('undo', 15)} Undo</button><button class="btn sm oc-b" data-act="login" data-code="${o.code}">${icon('copy', 15)} Login message</button><button class="btn sm oc-b main" data-act="student" data-m="${o.mobile}">${icon('user', 15)} Student</button>`
+    : h`<button class="btn sm oc-b" data-act="undo" data-code="${o.code}">${icon('undo', 15)} Undo</button>`;
   return h`<article class="card oc s-${sg}" data-code="${o.code}">
     <header class="row top">${UI.avatar(o.name, o.mobile || o.code)}<div class="grow"><button class="oc-name ell" data-act="open" data-code="${o.code}">${o.name || 'Student'}</button><div class="xs mut ell">${fmt.mobile(m10(o.mobile))} · ${fmt.ago(o.created_at)}</div></div>${UI.pill(P[0], P[1], true)}</header>
-    <div class="oc-item"><div class="grow"><div class="xs mut">${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}</div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'हिंदी medium' : 'English medium'}</span>` : ''}</div><div class="oc-amt">${fmt.inr(o.amount)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}${man ? h`<button class="btn xs ghost" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs ghost" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button>` : ''}</div></div>
+    <div class="oc-item"><div class="grow"><div class="oc-ih"><span class="xs mut">${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}</span><span class="oc-code mono">${o.code}</span></div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'हिंदी medium' : 'English medium'}</span>` : ''}</div><div class="oc-pr"><div class="oc-amt">${fmt.inr(o.amount)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}</div>${man ? h`<div class="oc-ab"><button class="btn xs oc-mini" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs oc-mini" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button></div>` : ''}</div></div>
     ${o.payer || o.utr ? h`<div class="oc-pay"><div><div class="k">Paid from</div><div class="v">${o.payer || '—'}</div></div><div><div class="k">UTR</div><div class="v row gap4"><span class="mono ell">${o.utr || '—'}</span>${o.utr ? UI.copyBtn(o.utr) : ''}</div></div></div>` : ''}
-    <div class="xs mut row wrap gap6"><span class="mono">${o.code}</span>${o.paid_at ? h`<span>· details sent ${fmt.ago(o.paid_at)}</span>` : ''}${full ? h`<span>· ordered ${fmt.dt(o.created_at)}</span>` : ''}</div>
+    ${o.paid_at || full ? h`<div class="xs mut row wrap gap6">${o.paid_at ? h`<span>Details sent ${fmt.ago(o.paid_at)}</span>` : ''}${full ? h`<span>${o.paid_at ? '· ' : ''}Ordered ${fmt.dt(o.created_at)}</span>` : ''}</div>` : ''}
     ${(+o.coupon_off || +o.wallet_used) ? h`<div class="callout ${+o.wallet_used ? 'gold' : 'info'} sm">${icon(+o.wallet_used ? 'wallet' : 'tag', 16)}<div>Price ${fmt.inr(o.list_price || (+o.amount + (+o.coupon_off || 0) + (+o.wallet_used || 0)))}${+o.coupon_off ? h` · coupon <b class="mono">${o.coupon_code}</b> −${fmt.inr(o.coupon_off)}` : ''}${+o.wallet_used ? h` · <b>wallet −${fmt.inr(o.wallet_used)}</b>` : ''} · UPI ${fmt.inr(o.amount)}${+o.wallet_used ? h`<div class="xs mut">Wallet money comes from Refer &amp; earn. Approve only if the student is the owner of ${fmt.mobile(m10(o.mobile))} (e.g. they message you from that number).</div>` : ''}</div></div>` : ''}
     ${dup ? h`<div class="callout bad sm">${icon('alert', 16)}<div>This UTR is also in another order — check carefully: ${join(S.dupOrders(o, D.orders), x => h`<a href="#" data-act="open" data-code="${x.code}" class="mono">${x.code}</a> <span class="xs">(${x.name || 'student'} · ${fmt.inr(x.amount)} · ${SEG_PILL[S.seg(x)] ? SEG_PILL[S.seg(x)][0] : ''})</span> `)}</div></div>` : ''}
     ${(() => { const t = sg !== 'done' && S.offerTwin(o, D.orders); return t ? h`<div class="callout warn sm">${icon('tag', 16)}<div>This order is at the full price. The same student also has order <b class="mono">${t.code}</b> at <b>${fmt.inr(t.amount)}</b>${+t.coupon_off ? h` with coupon <b class="mono">${t.coupon_code}</b>` : ''}${+t.wallet_used ? h` · wallet ${fmt.inr(t.wallet_used)}` : ''}. If they paid ${fmt.inr(t.amount)}, tap <b>Amount</b> and set ${fmt.inr(t.amount)}, or approve that order instead.</div></div>` : ''; })()}
     ${twin ? h`<div class="callout warn sm">${icon('info', 16)}<div>Already approved for this series in order <b class="mono">${twin.code}</b>. Approving again counts the money twice.</div></div>` : ''}
     ${o.contact_n || o.note ? h`<div class="oc-fol">${o.contact_n ? h`<div class="row gap6">${icon('phone', 14)}<span>Contacted ${o.contact_n}× · last ${fmt.ago(o.contacted_at)}</span></div>` : ''}${o.note ? h`<div class="row top gap6">${icon('edit', 14)}<span class="oc-note">${o.note}</span></div>` : ''}</div>` : ''}
-    <footer class="oc-f"><div class="oc-con">${S.contactBar(o.mobile, msg, o.code)}${man ? h`<button class="ibtn line" data-act="note" data-code="${o.code}" title="Note" aria-label="Note">${icon('edit', 17)}</button><button class="ibtn line" data-act="odel" data-code="${o.code}" title="Delete this order" aria-label="Delete this order" style="color:var(--bad)">${icon('trash', 17)}</button>` : ''}</div><div class="oc-act">${acts}</div></footer>
+    <footer class="oc-f"><div class="oc-con">${S.contactBar(o.mobile, msg, o.code)}${man ? h`<span class="oc-sp"></span><button class="ibtn line" data-act="note" data-code="${o.code}" title="Note" aria-label="Note">${icon('edit', 17)}</button><button class="ibtn line oc-del" data-act="odel" data-code="${o.code}" title="Delete this order" aria-label="Delete this order" style="color:var(--bad)">${icon('trash', 17)}</button>` : ''}</div><div class="oc-act">${acts}</div></footer>
   </article>`;
 }
 function reqCard(s, D) {
   const o = D.orders.find(x => m10(x.mobile) === m10(s.mobile) && x.status !== 'rejected'), man = AX.can('students', 'manage');
   return h`<article class="card oc s-req">
-    <header class="row top">${UI.avatar(s.name, s.mobile)}<div class="grow"><b class="ell" style="display:block;font-size:15px">${s.name || 'Student'}</b><div class="xs mut">${fmt.mobile(m10(s.mobile))} · asked ${fmt.ago(s.created)}</div></div>${UI.pill('Access request', 'info', true)}</header>
+    <header class="row top">${UI.avatar(s.name, s.mobile)}<div class="grow"><b class="oc-name ell">${s.name || 'Student'}</b><div class="xs mut">${fmt.mobile(m10(s.mobile))} · asked ${fmt.ago(s.created)}</div></div>${UI.pill('Access request', 'info', true)}</header>
     ${o ? h`<div class="callout info sm">${icon('cart', 16)}<div>Also has a store order: <b>${o.item_title}</b> · ${fmt.inr(o.amount)} · ${o.status === 'paid' ? 'approved' : (o.payer || o.utr) ? 'payment done' : 'not paid'} <a href="#" data-act="open" data-code="${o.code}">Open</a></div></div>` : h`<p class="sm mut">New student from the website. Approve to make their access code, then give the paid series from an order or their page.</p>`}
-    <footer class="oc-f"><div class="oc-con">${S.contactBar(s.mobile, S.reqMsg(s), '')}</div><div class="oc-act">${man ? h`<button class="btn sm ghost" data-act="rdel" data-id="${s.id}" title="Remove the request (they can ask again)">${icon('trash', 15)} Delete</button><button class="btn sm ghost" data-act="rreject" data-id="${s.id}" title="Remove and stop this number from asking again">${icon('ban', 15)} Reject</button><button class="btn sm pri" data-act="rapprove" data-id="${s.id}" data-busy="Approving…">${icon('key', 15)} Approve & get code</button>` : ''}</div></footer>
+    <footer class="oc-f"><div class="oc-con">${S.contactBar(s.mobile, S.reqMsg(s), '')}</div><div class="oc-act">${man ? h`<button class="btn sm oc-b" data-act="rdel" data-id="${s.id}" title="Remove the request (they can ask again)">${icon('trash', 15)} Delete</button><button class="btn sm oc-b bad" data-act="rreject" data-id="${s.id}" title="Remove and stop this number from asking again">${icon('ban', 15)} Reject</button><button class="btn sm pri oc-b main" data-act="rapprove" data-id="${s.id}" data-busy="Approving…">${icon('key', 15)} Approve & get code</button>` : ''}</div></footer>
   </article>`;
 }
 // actions shared by the list and the order drawer
@@ -570,5 +570,50 @@ AX.css('orders', `
   .oc-act .btn{flex:1;--h:40px}
   .oc-amt{font-size:22px}
 }
+/* owner's card design (all tabs): soft white card, grey item box with the order code pill, round contact buttons, pastel / black pill actions */
+.oc{border-radius:26px;padding:18px 18px 16px;gap:14px;background:var(--solid);border:1px solid var(--line);box-shadow:0 10px 30px -18px rgba(20,20,40,.22),0 1px 2px rgba(20,20,40,.04)}
+.oc::before{display:none}
+.oc>header{gap:12px;align-items:center}
+.oc>header .av{width:48px;height:48px;font-size:16px}
+.oc-name{font-size:17px;font-weight:700;letter-spacing:-.01em;color:var(--tx)}
+.oc>header .pill{height:30px;padding:0 12px;font-size:13px;font-weight:650;border-radius:999px}
+.oc-item{flex-direction:column;align-items:stretch;gap:10px;padding:16px;border-radius:20px;background:var(--solid-3);border:0}
+.oc-item>.grow{flex:none}
+.oc-item .pill:not(.vio):not(.gold){background:rgba(16,16,24,.07);color:var(--tx-2)}
+html[data-theme="dark"] .oc-item .pill:not(.vio):not(.gold){background:rgba(255,255,255,.08)}
+.oc-ih{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.oc-ih .xs{font-size:13px}
+.oc-code{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(16,16,24,.07);color:var(--tx-2);white-space:nowrap}
+.oc-t{font-size:16px;font-weight:700;letter-spacing:-.005em;margin:0 0 8px}
+.oc-item .pill{height:28px;padding:0 12px;font-size:13px;border-radius:999px}
+.oc-pr{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px dashed var(--line-2)}
+.oc-amt{font-size:30px;font-weight:700;margin:0;display:block}
+.oc-ab{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.oc-mini{--h:38px;padding:0 14px;border-radius:999px;background:var(--solid);border:1px solid var(--line-2);box-shadow:0 1px 2px rgba(16,16,24,.05);font-size:13.5px;font-weight:600;color:var(--tx)}
+.oc-f{border-top:0;padding-top:2px;flex-direction:column;align-items:stretch;gap:14px}
+.oc-con{display:flex;gap:10px;align-items:center;width:100%}
+.oc-con .ibtn,.oc-con a.ibtn{width:44px;height:44px;flex:none;border-radius:50%;background:var(--solid);border:1px solid var(--line-2);box-shadow:0 1px 2px rgba(16,16,24,.05)}
+.oc-sp{flex:1}
+.oc-del{color:var(--bad)}
+.oc-act{display:flex;gap:10px;width:100%;margin:0}
+.oc-b{--h:50px;flex:1;border-radius:999px;font-size:15px;font-weight:650;justify-content:center;border:1px solid var(--line-2);background:var(--solid);color:var(--tx);box-shadow:0 1px 2px rgba(16,16,24,.05)}
+.oc-b.bad{background:var(--p-pink);border-color:transparent;color:var(--p-pink-i)}
+.oc-b.main{flex:1.7;background:var(--ink);color:var(--on-ink);border-color:transparent;box-shadow:0 10px 22px -12px rgba(16,16,24,.55)}
+.oc-b[disabled]{opacity:.45}
+.oc-act{flex-wrap:wrap}
+.oc-b{min-width:0;white-space:nowrap}
+.oc.s-done .oc-act .oc-b.main{flex:1 1 100%}
+.oc.s-req .oc-act .oc-b.main{flex:1 1 100%}
+.oc-pay{padding:0 4px}
+.s-req>.callout,.s-req>p{margin:0}
+html[data-theme="dark"] .oc{background:var(--solid);border-color:var(--line);box-shadow:0 10px 30px -18px rgba(0,0,0,.6)}
+html[data-theme="dark"] .oc-code{background:rgba(255,255,255,.08)}
+@media (max-width:560px){
+  .oc{padding:16px 14px 14px;border-radius:24px}
+  .oc-con .ibtn,.oc-con a.ibtn{flex:none;width:44px;height:44px}
+  .oc-amt{font-size:28px}
+  .oc-b{--h:48px}
+}
+@media (max-width:360px){.oc-con{gap:6px}.oc-con .ibtn,.oc-con a.ibtn{width:40px;height:40px}}
 `);
 })();
