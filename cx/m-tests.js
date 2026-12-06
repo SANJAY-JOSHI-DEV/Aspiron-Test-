@@ -54,9 +54,9 @@ AX.css('tests', `
 .ts-sc{display:flex;flex-direction:column;cursor:pointer;transition:transform var(--std) var(--ease),border-color var(--std)}
 .ts-sc:hover{transform:translateY(-3px);border-color:var(--pri-line)}
 .ts-sc.off .ts-cv{filter:saturate(.35)}
-.ts-cv{--c:#14b8a6;position:relative;aspect-ratio:16/9;overflow:hidden;display:grid;place-items:center;background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--c) 90%,#fff) 0%,var(--c) 45%,color-mix(in srgb,var(--c) 45%,#020617) 100%)}
+.ts-cv{--c:#14b8a6;position:relative;aspect-ratio:16/9;overflow:hidden;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,var(--solid));color:var(--c)}
 .ts-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ts-mono{font-family:var(--font-display);font-size:38px;font-weight:600;color:rgba(255,255,255,.94);letter-spacing:-.02em;text-shadow:0 4px 18px rgba(0,0,0,.25)}
+.ts-mono{font-family:var(--font-display);font-size:38px;font-weight:600;color:var(--c);letter-spacing:-.02em}
 .ts-cvp{position:absolute;left:10px;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:1}
 .ts-cvp .pill{background:rgba(6,10,20,.6);color:#fff;border-color:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .ts-sb{padding:14px 16px 10px;flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -167,7 +167,7 @@ const testsOf = (sid, fid) => C.tests.filter(t => t.series_id === sid && (fid ==
 /* ---------- library ---------- */
 function vLib(ctx) {
   const m = canM();
-  ctx.head({ title: 'Academic Management', sub: 'Create, organize and maintain Aspiron’s learning and assessment content. Series → folders → tests; changes are live for students at once.', tabs: tabs(), tab: 'library',
+  ctx.head({ title: 'Test studio', sub: 'Create, organize and maintain Aspiron’s learning and assessment content. Series → folders → tests; changes are live for students at once.', tabs: tabs(), tab: 'library',
     actions: m ? h`<button class="btn" data-act="newSeries">${icon('plus', 16)} New series</button><button class="btn pri" data-act="newTest">${icon('fileText', 16)} New test</button>` : '' });
   const T = C.tests, st = T.map(t => status(t, C.practice));
   const live = st.filter(s => s.k === 'live').length, sched = st.filter(s => s.k === 'sched').length, att = T.filter(t => (t.problems || 0) > 0).length;
@@ -339,7 +339,7 @@ function calEvents() {
   return E.sort((a, b) => a.at - b.at);
 }
 function vCal(ctx) {
-  ctx.head({ title: 'Academic Calendar', sub: 'When tests open, close and publish results — taken from each test’s own dates.', tabs: tabs(), tab: 'calendar',
+  ctx.head({ title: 'Calendar', sub: 'When tests open, close and publish results — taken from each test’s own dates.', tabs: tabs(), tab: 'calendar',
     actions: canM() ? h`<button class="btn pri" data-act="newTest">${icon('fileText', 16)} New test</button>` : '' });
   if (CAL.m == null) { const d = new Date(); CAL.m = new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
   const m0 = new Date(CAL.m), y = m0.getFullYear(), mo = m0.getMonth(), m1 = new Date(y, mo + 1, 1).getTime();

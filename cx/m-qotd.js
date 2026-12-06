@@ -28,7 +28,7 @@ let CUR = null;
 const changed = msg => { AX.cache.drop('qotd'); if (msg) UI.toast(msg); if (CUR && CUR.ctx.alive()) CUR.ctx.reload(); };
 
 AX.mod({
-  id: 'qotd', title: 'Question of the Day', short: 'QOTD', icon: 'target', group: 'Tests & questions', order: 45, perm: 'content',
+  id: 'qotd', title: 'Question of the day', short: 'QOTD', icon: 'target', group: 'Tests & questions', order: 45, perm: 'content',
   sub: 'Stories on the student Home: write questions, or pick them from a test series or the Question bank, for a day.',
   async render(ctx) {
     CUR = { ctx };
@@ -36,7 +36,7 @@ AX.mod({
     try { await syl(); } catch (e) { /* names fall back to the stored ids */ }
     const r = await load(true);
     if (!ctx.alive()) return;
-    ctx.head({ title: 'Question of the Day', sub: 'Students see one story circle per subject on Home. Pick 3 to 5 questions per subject for each day.',
+    ctx.head({ title: 'Question of the day', sub: 'Students see one story circle per subject on Home. Pick 3 to 5 questions per subject for each day.',
       actions: can() ? h`<button class="btn pri" data-act="add" data-day="${(r && r.today) || ''}">${icon('plus', 16)} Add questions</button>` : '' });
     if (missing(r)) return AX.set(ctx.el, setupBox());
     if (!r || !r.ok) { AX.set(ctx.el, UI.errorBox(r || {})); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }

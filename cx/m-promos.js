@@ -515,7 +515,7 @@ td.pr-ok{color:var(--ok);font-weight:700}td.pr-warn{color:var(--warn);font-weigh
 .pr-all{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;border-radius:var(--r-md);background:var(--solid-2);border:1px solid var(--line)}
 .pr-all .pr-ri{width:110px}
 .pr-rep{border-radius:var(--r-lg);border:1px solid var(--line);overflow:hidden;background:var(--solid)}
-.pr-rh{display:flex;flex-direction:column;gap:2px;padding:18px 18px 14px;background:linear-gradient(135deg,color-mix(in srgb,var(--pri) 14%,var(--solid)),var(--solid))}
+.pr-rh{display:flex;flex-direction:column;gap:2px;padding:18px 18px 14px;background:color-mix(in srgb,var(--pri) 8%,var(--solid))}
 .pr-rh b{font-family:var(--font-display);font-size:20px}
 .pr-rh span{font-weight:700}
 .pr-rh small{color:var(--mut);font-size:12px}

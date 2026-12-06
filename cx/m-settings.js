@@ -9,7 +9,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 
 AX.mod({
   id: 'settings', title: 'Settings', icon: 'settings', group: 'Team & security', order: 20, perm: 'any',
-  sub: 'Appearance (light / dark and colours), this device and the database.',
+  sub: 'Appearance (light, dark or system), this device and the database.',
   async render(ctx) {
     ctx.head({ title: 'Settings', sub: 'Appearance, this device and the database.' });
     const me = AX.session.me || {};
@@ -17,9 +17,9 @@ AX.mod({
     AX.set(ctx.el, h`<div class="grid g2" style="align-items:start">
       <div class="col gap16">
         <div class="card"><div class="card-h">${icon('sun')}<h3>Appearance</h3></div>
-          <div class="seg" style="width:100%" data-act="theme">${join([['dark', 'Dark', 'moon'], ['light', 'Light', 'sun']], ([v, l, i]) => h`<button type="button" data-v="${v}" class="${AX.theme.get() === v ? 'on' : ''}" style="flex:1">${icon(i, 15)} ${l}</button>`)}</div>
-          <div class="pal-pick mt12" data-act="pal" role="radiogroup" aria-label="Colours">${join(AX.PALETTES, p => h`<button type="button" data-v="${p.id}" class="${AX.theme.pal() === p.id ? 'on' : ''}" role="radio" aria-checked="${AX.theme.pal() === p.id ? 'true' : 'false'}"><span class="sw" style="--sw:${p.color}"></span>${p.name}</button>`)}</div>
-          <p class="xs mut mt8">Saved on this device only.</p></div>
+          <div class="seg" style="width:100%" data-act="theme" role="radiogroup" aria-label="Theme">${join([['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'device']], ([v, l, i]) => h`<button type="button" data-v="${v}" role="radio" aria-checked="${AX.theme.mode() === v ? 'true' : 'false'}" class="${AX.theme.mode() === v ? 'on' : ''}" style="flex:1">${icon(i, 15)} ${l}</button>`)}</div>
+          <div class="xs mut mt8">System follows your phone or computer. Saved on this device only.</div>
+        </div>
         <div class="card"><div class="card-h">${icon('smartphone')}<h3>This device</h3></div>
           <dl class="kv"><dt>Signed in as</dt><dd>${me.name || 'Owner'}${me.owner ? ' (owner)' : ' (@' + me.username + ')'}</dd><dt>Device</dt><dd>${AX.u.device()}</dd><dt>Sign-in</dt><dd>${AX.session.legacy ? 'Password, this tab only' : AX.ls.get('cx_tok', null) ? 'Kept on this device' : 'Until this tab closes'}</dd></dl>
           <div class="mt16">${AX.f.switch({ name: 'lock', value: AX.autoLock && AX.autoLock.get(), label: 'Sign out after 15 minutes without use', hint: 'Recommended on a shared or office computer.' })}</div>
@@ -35,8 +35,7 @@ AX.mod({
           <a class="btn sm ghost" style="justify-content:flex-start" href="store.html" target="_blank" rel="noopener">${icon('store', 15)} Store</a></div></div>
       </div></div>`);
     AX.act(ctx.el, {
-      theme(el, e) { const b = e.target.closest('button'); if (!b) return; AX.theme.set(b.dataset.v); el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); AX.redrawNav(); },
-      pal(el, e) { const b = e.target.closest('button'); if (!b) return; AX.theme.setPal(b.dataset.v); el.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); },
+      theme(el, e) { const b = e.target.closest('button'); if (!b) return; AX.theme.set(b.dataset.v); el.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); AX.redrawNav(); },
       async install() {
         if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === 'accepted') UI.toast('Installed'); return; }
         UI.modal({ title: 'Install as an app', size: 'narrow', body: h`<ol class="sm tx2" style="line-height:1.9;padding-left:18px;margin:0"><li>Android (Chrome): menu <b>⋮</b> → <b>Add to Home screen</b> / <b>Install app</b>.</li><li>Phone says <b>“Could not open app”</b>? Remove the old icon (long-press → <b>Uninstall</b>), refresh this page and install again. Still failing? Use <b>⋮</b> → <b>Add to Home screen</b> → <b>Create shortcut</b>: it opens in Chrome and always works.</li><li>iPhone (Safari): <b>Share</b> → <b>Add to Home Screen</b>.</li><li>Computer (Chrome / Edge): the install icon in the address bar.</li></ol>` });

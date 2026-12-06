@@ -87,7 +87,7 @@ AX.mod({
   sub: 'Notices, home banners and phone notifications for students.',
   async render(ctx) {
     const tab = ctx.parts[0] || 'notices';
-    ctx.head({ title: tab === 'notices' ? 'Communication Centre' : 'Broadcasts', sub: 'Talk to your students: notices in the app, banners on their Home, and notifications on their phone — to everyone or to one test series.',
+    ctx.head({ title: tab === 'push' ? 'Push' : 'Broadcasts', sub: 'Talk to your students: notices in the app, banners on their Home, and notifications on their phone — to everyone or to one test series.',
       tabs: [{ id: 'notices', title: 'Notices', icon: 'bell' }, { id: 'banners', title: 'Home banners', icon: 'image' }, { id: 'push', title: 'Phone notification', icon: 'smartphone' }], tab,
       actions: can() ? (tab === 'notices' ? h`<button class="btn pri" data-act="newN">${icon('plus', 16)} New notice</button>` : tab === 'banners' ? h`<button class="btn pri" data-act="newB">${icon('plus', 16)} New banner</button>` : '') : '' });
     AX.act(document.getElementById('ax-ph'), { newN: () => notice(null, ctx), newB: () => banner(null, ctx) });

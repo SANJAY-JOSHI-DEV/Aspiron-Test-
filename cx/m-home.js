@@ -25,13 +25,13 @@ const pctCh = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
 const delta = d => d == null ? '' : h`<span class="hm-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
 // Pending actions: fixed rows (link prefix → counts from the attention centre), then anything else that waits
 const PEND = [['Pending Student Verification', 'Payments sent — check the UTR and approve', '#/orders/verify', 'checkCircle', 'orders'], ['Unresolved Doubts', 'Students waiting for an answer', '#/doubts', 'msg', 'doubts'],
-  ['Pending Refund Requests', 'Refunds are not set up yet', null, 'undo'], ['Question Reports', 'Problems students found in questions', '#/reports', 'flag', 'reports'],
+  ['Question Reports', 'Problems students found in questions', '#/reports', 'flag', 'reports'],
   ['Access Requests', 'New students waiting for an access code', '#/students/requests', 'userPlus', 'students'], ['Pending Test Reviews', 'Reviews to show or hide on the store', '#/reviews', 'star', 'reviews']];
 const goPath = g => String(g || '').split('?')[0];
 let PH = null;
 
 AX.mod({
-  id: 'home', title: 'Command Centre', short: 'Home', icon: 'home', group: '', order: 1, perm: 'any',
+  id: 'home', title: 'Command centre', short: 'Home', icon: 'home', group: '', order: 1, perm: 'any',
   async render(ctx) {
     const me = AX.session.me || {};
     const first = String(me.name || 'Owner').split(' ')[0];
@@ -43,7 +43,7 @@ AX.mod({
         <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>
         <span class="hm-qa">${AX.can('content', 'manage') ? h`<button class="btn" data-act="newTest">${icon('plus', 16)} New test</button>` : ''}${AX.can('store') ? h`<a class="btn pri" href="#/orders/verify">${icon('checkCircle', 16)} Verify payments</a>` : ''}</span>` });
     head();
-    AX.set(ctx.el, h`<div id="hm-live"></div>${UI.skeleton(6, 'kpi')}<div class="hm-g mt16"><div class="card span2">${UI.skeleton(5)}</div><div class="card">${UI.skeleton(5)}</div></div>`);
+    AX.set(ctx.el, h`<div id="hm-live"></div>${UI.skeleton(6, 'kpi')}<div class="hm-g mt16"><div class="card">${UI.skeleton(5)}</div><div class="card">${UI.skeleton(5)}</div></div>`);
 
     const canStore = AX.can('store'), canRes = AX.can('results'), canStu = AX.can('students');
     const canPay = AX.can('payments') && AX.money;
@@ -142,14 +142,20 @@ AX.mod({
         ${liveBox}
         ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
         <div class="hm-g mt16">
-          ${canStore || canPay ? card('hm-rev', 'Revenue', 'chart', revCard(), h`<div class="seg sm" role="radiogroup" aria-label="Group by">${join(GRAN, ([v, l]) => h`<button type="button" data-act="gran" data-v="${v}" class="${V.g === v ? 'on' : ''}" role="radio" aria-checked="${V.g === v ? 'true' : 'false'}">${l}</button>`)}</div>`, 'span2 hm-revc') : ''}
-          ${card('hm-pend', 'Pending actions', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [])}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`, canStore || canPay ? '' : 'span2')}
+          <div class="hm-col">
+          ${canStore || canPay ? card('hm-rev', 'Revenue', 'chart', revCard(), h`<div class="seg sm" role="radiogroup" aria-label="Group by">${join(GRAN, ([v, l]) => h`<button type="button" data-act="gran" data-v="${v}" class="${V.g === v ? 'on' : ''}" role="radio" aria-checked="${V.g === v ? 'true' : 'false'}">${l}</button>`)}</div>`, 'hm-revc') : ''}
+            <div class="hm-pair">
           ${canStu ? card('hm-gr', 'Student growth', 'users', grCard(), h`<div class="seg sm">${join([['new', 'New'], ['total', 'Total']], ([v, l]) => h`<button type="button" data-act="gm" data-v="${v}" class="${V.gm === v ? 'on' : ''}">${l}</button>`)}</div>`) : ''}
           ${canStore ? card('hm-ord', 'Orders overview', 'cart', ordCard(), h`<a class="btn xs ghost" href="#/orders/all">View all ${icon('chevR', 13)}</a>`) : ''}
-          ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : '') : ''}
-          ${a || orders.length ? card('hm-act', 'Recent activity', 'activity', actCard(), '', 'span2') : ''}
+            </div>
+          ${a || orders.length ? card('hm-act', 'Recent activity', 'activity', actCard(), '') : ''}
           ${o && (o.top || []).length ? card('hm-top', 'Most attempted tests', 'trophy', h`<div class="list">${join(o.top.slice(0, 5), (t, i) => h`<div class="li ${canRes ? 'click' : ''}" data-act="ana" data-id="${t.id}"><span class="av sm" style="--c:${['#6366f1', '#94a3b8', '#b45309', '#14b8a6', '#8b5cf6'][i]}">${i + 1}</span><div class="grow"><div class="t ell">${t.title}</div><div class="s">${fmt.num(t.students)} students · ${fmt.num(t.attempts)} attempts</div></div><div style="width:90px"><div class="bar-meter"><i style="width:${Math.round(t.avg_pct || 0)}%"></i></div><div class="xs mut mt4" style="text-align:right">${t.avg_pct == null ? '—' : Math.round(t.avg_pct) + '% avg'}</div></div></div>`)}</div>`) : ''}
-          ${o ? card('hm-att7', 'Test attempts · last 7 days', 'bars', h`<div class="day-read" id="hm-ar"><span class="mut sm">${(o.days || []).length ? o.days[o.days.length - 1].d : ''}</span><b>${fmt.num(((o.days || [])[(o.days || []).length - 1] || {}).n || 0)}</b><span class="mut sm">attempts · tap a day</span></div>${UI.chart.bars((o.days || []).map(d => ({ label: d.d, value: d.n })), { pick: true, sel: (o.days || []).length - 1, label: 'Attempts per day' })}`, h`<b class="num">${fmt.num((o.days || []).reduce((s, d) => s + (d.n || 0), 0))}</b>`, 'span2') : ''}
+          ${o ? card('hm-att7', 'Test attempts · last 7 days', 'bars', h`<div class="day-read" id="hm-ar"><span class="mut sm">${(o.days || []).length ? o.days[o.days.length - 1].d : ''}</span><b>${fmt.num(((o.days || [])[(o.days || []).length - 1] || {}).n || 0)}</b><span class="mut sm">attempts · tap a day</span></div>${UI.chart.bars((o.days || []).map(d => ({ label: d.d, value: d.n })), { pick: true, sel: (o.days || []).length - 1, label: 'Attempts per day' })}`, h`<b class="num">${fmt.num((o.days || []).reduce((s, d) => s + (d.n || 0), 0))}</b>`) : ''}
+          </div>
+          <div class="hm-col">
+          ${card('hm-pend', 'Pending actions', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [])}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`)}
+          ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : '') : ''}
+          </div>
         </div>
         ${!o && !a && !K.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
       loadLive(false, liveNow);
@@ -191,7 +197,6 @@ AX.mod({
 function pendHtml(att) {
   att = att || []; const used = new Set();
   const rows = PEND.filter(p => !p[4] || (AX.mods[p[4]] && AX.allowed(AX.mods[p[4]]))).map(([t, sub, go, ic]) => {
-    if (!go) return h`<div class="li hm-pr soon"><span class="av sm" style="--c:#94a3b8">${icon(ic, 15)}</span><div class="grow"><div class="t">${t}</div><div class="s">${sub}</div></div><span class="pill">Soon</span></div>`;
     const M = att.filter(a => goPath(a.go) === go || goPath(a.go).startsWith(go + '/') || (go === '#/orders/verify' && goPath(a.go) === '#/orders/verify')); M.forEach(a => used.add(a));
     const n = M.reduce((s, a) => s + (a.count || 0), 0);
     return h`<a class="li click hm-pr" href="${go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${n ? '#d97706' : '#10b981'}">${icon(ic, 15)}</span><div class="grow"><div class="t">${t}</div><div class="s">${n ? sub : 'All clear'}</div></div>${n ? h`<span class="pill gold">${n}</span>` : ''}${icon('chevR', 16)}</a>`;
@@ -208,13 +213,15 @@ AX.css('home-live', `
 .ph-lead{margin-top:4px;font-size:13.5px;color:var(--mut);font-weight:450}
 .hm-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-bottom:14px;font-size:13px}
 .hm-strip .btn{margin-left:auto}
-.hm-k{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media (max-width:1280px){.hm-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:759px){.hm-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.hm-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
-.hm-g .span2{grid-column:span 2}
-@media (max-width:1100px){.hm-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:759px){.hm-g{grid-template-columns:minmax(0,1fr)}.hm-g .span2{grid-column:auto}.hm-qa{display:none}}
+.hm-k{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+@media (max-width:759px){.hm-k{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-k>:last-child:nth-child(odd){grid-column:1/-1}}
+.hm-g{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.hm-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.hm-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.hm-pair>.hm-c{height:100%}
+.hm-pair>:only-child{grid-column:1/-1}
+@media (max-width:1100px){.hm-g,.hm-pair{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:759px){.hm-qa{display:none}}
 .hm-c{min-width:0}
 .hm-c .list .li{padding-left:0;padding-right:0}
 .hm-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:2px 0 10px}
@@ -226,7 +233,6 @@ AX.css('home-live', `
 .hm-stats b{font-size:20px;font-weight:650}.hm-stats b.ok{color:var(--ok)}.hm-stats b.warn{color:var(--warn)}.hm-stats b.bad{color:var(--bad)}.hm-stats b.info{color:var(--info)}
 .hm-stats span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-ol .li{width:100%;border:0;background:none;text-align:left;gap:10px}
-.hm-pr.soon{opacity:.6}
 .hm-rng button{min-width:0}
 .ph .pa{flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:759px){.ph .pa .hm-rng{flex:1}}
