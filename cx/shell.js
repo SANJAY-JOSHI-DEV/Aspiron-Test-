@@ -283,7 +283,8 @@ function applyDup(title) {
 function drawNav() {
   const nav = document.getElementById('ax-nav'); if (!nav) return;
   AX.set(nav, railHtml());
-  const sub = document.getElementById('ax-sub'), sh = subHtml(); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
+  const sub = document.getElementById('ax-sub'), sh = subHtml(), sx = (sub.querySelector('.sub-l') || sub).scrollLeft;
+  AX.set(sub, sh); sub.classList.toggle('hide', !sh); (sub.querySelector('.sub-l') || sub).scrollLeft = sx;   // no swoosh back from the start
   { // the open page is always in view in the sliding page row (phones), without moving the page itself
     const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
     if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
@@ -435,19 +436,23 @@ function route(opt) {
   UI.closeAll();
   const n = ++ROUTE_N;
   const PREV = CUR;
+  const viaTab = TABS.some(t => t.includes(location.hash));   // opened from the page's own tab strip (it may be another module, e.g. Orders ↔ Payments)
   CUR = { mod: m.id, parts: p.parts, q: p.q }; TABS = [];
   drawNav();
   const hs = location.hash, wentBack = NAV[NAV.length - 2] === hs; if (wentBack) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
   // which way the page slides in: deeper = from the right, back = from the left, another section = by its place in the menu
   const secOf = id => depts().findIndex(d => d.L.some(it => it[1] && (it[1] === '#/' + id || it[1].startsWith('#/' + id + '/') || it[1].startsWith('#/' + id + '?'))));
-  const dir = !PREV ? '' : wentBack ? 'back' : PREV.mod === m.id ? (p.parts.length > PREV.parts.length ? 'fwd' : p.parts.length < PREV.parts.length ? 'back' : 'tab')
+  const dir = !PREV ? '' : viaTab ? 'tab' : wentBack ? 'back' : PREV.mod === m.id ? (p.parts.length > PREV.parts.length ? 'fwd' : p.parts.length < PREV.parts.length ? 'back' : 'tab')
     : (() => { const a = secOf(PREV.mod), b = secOf(m.id); return a < 0 || b < 0 || a === b ? 'tab' : b > a ? 'right' : 'left'; })();
   setCrumb(crumb(m));
   const page = document.getElementById('ax-page');
+  const same = !!(PREV && (PREV.mod === m.id || viaTab)), oldTabs = document.getElementById('ax-tabs'), tx = same && oldTabs ? oldTabs.scrollLeft : 0;
+  const oldBody = document.getElementById('ax-body'), holdH = oldBody ? Math.min(oldBody.offsetHeight, innerHeight) : 0;
   if (!keep || !document.getElementById('ax-body')) {
     page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
-    window.scrollTo(0, 0); page.classList.remove('enter'); page.dataset.dir = dir; void page.offsetWidth; page.classList.add('enter');
-    clearTimeout(ENTER_T); ENTER_T = setTimeout(() => { if (n === ROUTE_N) page.classList.remove('enter'); }, 2600);
+    window.scrollTo(0, 0); page.classList.remove('enter'); page.dataset.dir = dir; page.toggleAttribute('data-same', same); void page.offsetWidth; page.classList.add('enter');
+    if (holdH) document.getElementById('ax-body').style.minHeight = holdH + 'px';   // the page below does not jump up while this one loads
+    clearTimeout(ENTER_T); ENTER_T = setTimeout(() => { if (n === ROUTE_N) { page.classList.remove('enter'); const b = document.getElementById('ax-body'); if (b) b.style.minHeight = ''; } }, 2600);
   } else page.classList.remove('enter');
   const body = document.getElementById('ax-body');
   const ctx = {
@@ -459,6 +464,8 @@ function route(opt) {
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
+      if (tx) tb.scrollLeft = tx;   // same section: the tab strip stays where it was
+      { const on = tb.querySelector('a.on'); if (on && tb.scrollWidth > tb.clientWidth) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), c = tb.getBoundingClientRect(); if (r.left < c.left || r.right > c.right) tb.scrollTo({ left: Math.max(0, tb.scrollLeft + r.left - c.left - (tb.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' }); }); }
       TABS = (o.tabs || []).filter(t => !t.perm || AX.can(...[].concat(t.perm))).map((t, i) => [t.href || '#/' + m.id + '/' + t.id].concat(i ? [] : '#/' + m.id));
       applyDup(o.title || m.title);
       const ot = o.crumbTab !== false && o.tabs && o.tab != null && o.tabs.find(t => t.id === o.tab), tab = ot ? { title: ot.title, href: ot.href || '#/' + m.id + '/' + ot.id } : null;
@@ -471,8 +478,9 @@ function route(opt) {
   if (!AX.allowed(m)) { ctx.head({ title: m.title }); AX.set(body, UI.noAccess(m.title)); return; }
   ctx.head({ title: m.title, sub: m.sub });
   if (!keep) AX.set(body, UI.skeleton(5));
-  Promise.resolve().then(() => m.render(ctx)).then(() => { if (keep && n === ROUTE_N) scrollTo(0, y0); }).catch(err => {
-    console.error(err);
+  const unhold = () => { if (n === ROUTE_N) requestAnimationFrame(() => { body.style.minHeight = ''; }); };
+  Promise.resolve().then(() => m.render(ctx)).then(() => { unhold(); if (keep && n === ROUTE_N) scrollTo(0, y0); }).catch(err => {
+    console.error(err); unhold();
     if (n === ROUTE_N) AX.set(body, h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: 'This page hit a problem', text: String(err && err.message || err), action: h`<button class="btn sm" data-reload>${icon('refresh', 15)} Reload</button>` })}</div>`);
   });
 }
