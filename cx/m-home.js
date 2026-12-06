@@ -90,7 +90,7 @@ AX.mod({
       // B — six KPIs (only those this user may see; no made-up numbers)
       const K = [];
       if (canStu || o) { const tot = students ? students.length : o ? o.students : null, nw = students ? regs.filter(r => r.at >= from).length : null, nwP = students ? regs.filter(r => r.at >= prevFrom && r.at < from).length : null;
-        K.push(UI.kpi({ label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
+        K.push(UI.kpi({ hero: true, label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
       if (o) K.push(UI.kpi({ label: 'Active Students', value: fmt.num(o.active7), icon: 'activity', tone: 'info', go: canStu ? '#/students' : null, foot: 'last 7 days · ' + AX.fmt.pct(o.active7, o.students) + ' of all' }));
       if (canStore || canPay) K.push(UI.kpi({ label: 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
       if (canStore) K.push(UI.kpi({ label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
@@ -138,7 +138,7 @@ AX.mod({
       const liveBox = liveNow.length ? h`<div class="hm-livebox"><div class="hm-lhead"><span class="live-dot"></span><b class="hm-ln">Live now</b><span class="mut sm hm-lc2">${fmt.plural(liveNow.length, 'test')}<span class="hm-lsr"> · ${fmt.plural(new Set(liveNow.map(t => t.series_id)).size, 'series', 'series')}</span></span><span class="grow"></span>${canRes ? h`<button class="btn xs ghost" data-act="lvref" title="Refresh the numbers" aria-label="Refresh the live numbers">${icon('refresh', 13)}</button><a class="btn xs ghost" href="#/live">Live monitor ${icon('chevR', 13)}</a>` : ''}</div><div class="hm-lg" data-c="${liveNow.length}">${join(liveNow.slice(0, 6), liveCard)}</div>${liveNow.length > 6 ? h`<div class="row center mt8"><a class="btn xs" href="#/live">+${liveNow.length - 6} more in Live monitor ${icon('chevR', 13)}</a></div>` : ''}</div>` : '';
 
       AX.set(ctx.el, h`
-        ${a ? h`<div class="hm-strip"><span class="row gap6"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="row gap6"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
+        ${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
         ${liveBox}
         ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
         <div class="hm-g mt16">
@@ -211,7 +211,19 @@ function attHtml(att) {
 
 AX.css('home-live', `
 .ph-lead{margin-top:4px;font-size:13.5px;color:var(--mut);font-weight:450}
-.hm-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-bottom:14px;font-size:13px}
+.hm-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px;font-size:13px}
+.hm-sc{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-brd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-sm)}
+.hm-sc b{font-variant-numeric:tabular-nums}
+/* KPI row: the first card is the black hero, the rest are soft pastels */
+.hm-k .kpi{border:0}
+.hm-k .kpi:nth-child(2){background:var(--p-lav)}.hm-k .kpi:nth-child(3){background:var(--p-yel)}.hm-k .kpi:nth-child(4){background:var(--p-pink)}.hm-k .kpi:nth-child(5){background:var(--p-blue)}.hm-k .kpi:nth-child(6){background:var(--p-grn)}
+.hm-k .kpi:not(.hero) .k-l .ax-ic{background:#fff;box-shadow:var(--shadow-tile)}
+html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,255,255,.08)}
+.hm-g .card{border-radius:var(--r-2)}
+.hm-stats>div{border-radius:14px;padding:12px}
+.hm-stats>div:nth-child(2){background:var(--p-grn)}.hm-stats>div:nth-child(3){background:var(--p-yel)}.hm-stats>div:nth-child(4){background:var(--p-pink)}
+.hm-lc{border-radius:var(--r-2)}
+.hm-lbar{height:8px;border:0;background:var(--solid-3)}
 .hm-strip .btn{margin-left:auto}
 .hm-k{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 @media (max-width:759px){.hm-k{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-k>:last-child:nth-child(odd){grid-column:1/-1}}
@@ -225,7 +237,7 @@ AX.css('home-live', `
 .hm-c{min-width:0}
 .hm-c .list .li{padding-left:0;padding-right:0}
 .hm-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:2px 0 10px}
-.hm-big b{font-size:26px;font-weight:650;letter-spacing:-.02em}
+.hm-big b{font-size:32px;font-weight:600;letter-spacing:-.04em}
 .hm-d{font-size:12px;font-weight:650;padding:2px 7px;border-radius:999px}
 .hm-d.up{color:var(--ok);background:var(--ok-soft)}.hm-d.down{color:var(--bad);background:var(--bad-soft)}
 .hm-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
