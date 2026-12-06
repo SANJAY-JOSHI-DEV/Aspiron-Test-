@@ -184,12 +184,13 @@ function railHtml() {
 // q filters by page or section name; while searching, every match is shown open
 let MDOPEN = null;
 const mdOpen = () => { if (!MDOPEN) { const sv = AX.ls.get('cx_md_open', null), cur = curItem(); MDOPEN = new Set(Array.isArray(sv) ? sv : cur && depts()[cur.di] ? [depts().find(x => x.i === cur.di).name] : []); } return MDOPEN; };
+const TONES = ['lav', 'blue', 'vio', 'pink', 'yel', 'grn', 'lav'];
 function menuHtml(q) {
   const cur = curItem(), s = String(q || '').trim().toLowerCase(), O = mdOpen();
   const L = depts().map(d => ({ d, items: !s || d.name.toLowerCase().includes(s) ? d.L : d.L.filter(it => it[0].toLowerCase().includes(s)) })).filter(x => x.items.length);
   if (!L.length) return h`<div class="empty" style="padding:28px 8px">${icon('search', 22)}<span class="sm">No page called “${q}”</span></div>`;
   return join(L, ({ d, items }) => { const n = deptBadge(d), open = !!s || O.has(d.name);
-    return h`<section class="md-s ${open ? 'open' : ''}"><button type="button" class="md-g" data-mdg="${d.name}" aria-expanded="${open ? 'true' : 'false'}"><span class="md-gi">${icon(d.ic, 15)}</span><span class="grow"><b>${d.name}</b><small>${DSUB[d.name] || ''}</small></span>${n && !open ? nb(n) : ''}<span class="md-chev">${icon('chevD', 16)}</span></button>
+    return h`<section class="md-s t-${TONES[d.i % TONES.length]} ${open ? 'open' : ''} ${cur && cur.di === d.i ? 'cur' : ''}"><button type="button" class="md-g" data-mdg="${d.name}" aria-expanded="${open ? 'true' : 'false'}"><span class="md-gi">${icon(d.ic, 15)}</span><span class="grow"><b>${d.name}</b><small>${DSUB[d.name] || ''}</small></span>${n && !open ? nb(n) : ''}<span class="md-chev">${icon('chevD', 16)}</span></button>
       ${open ? h`<div class="md-l">${join(items, it => itemHtml(it, cur, 'md-i'))}</div>` : ''}</section>`; });
 }
 // strip under the top bar (phones / tablets): the working pages of the open section
@@ -323,10 +324,17 @@ const priv = on => { if (S.token && document.getElementById('ax-page')) document
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
 function navSheet() {
-  UI.drawer({ title: 'All sections', size: 'side left',
-    body: h`<div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>`,
+  const me = S.me || {}, th = AX.theme.mode();
+  UI.drawer({ title: 'Menu', size: 'side left md-drawer',
+    body: h`<div class="md-hero"><button type="button" class="md-me" id="md-me">${UI.avatar(me.name || 'Owner', me.username || 'owner')}<span class="grow" style="min-width:0"><b class="ell">${me.name || 'Owner'}</b><small class="ell">${me.owner ? 'Owner · full access' : 'Team · @' + (me.username || '')}</small></span>${icon('chevR', 16)}</button>
+        <div class="seg md-th" role="radiogroup" aria-label="Theme">${join([['light', 'sun', 'Light'], ['dark', 'moon', 'Dark'], ['system', 'monitor', 'Auto']], ([v, ic, l]) => h`<button type="button" data-th="${v}" class="${th === v ? 'on' : ''}" role="radio" aria-checked="${th === v ? 'true' : 'false'}">${icon(ic, 14)} ${l}</button>`)}</div></div>
+      <div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>
+      <div class="md-ft"><a class="btn" href="#/settings" data-close>${icon('settings', 16)} Settings</a><button type="button" class="btn" id="md-help">${icon('info', 16)} Help</button></div>`,
     onOpen(el, close) {
       const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
+      el.querySelector('.md-th').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; AX.theme.set(b.dataset.th); el.querySelectorAll('.md-th [data-th]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+      el.querySelector('#md-me').addEventListener('click', () => { close(); setTimeout(profile, 80); });
+      el.querySelector('#md-help').addEventListener('click', () => { close(); setTimeout(help, 80); });
       q.addEventListener('input', () => AX.set(nav, menuHtml(q.value)));
       q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = nav.querySelector('a.md-i'); if (a) { e.preventDefault(); a.click(); } } });
       nav.addEventListener('click', e => { if (e.target.closest('a.md-i')) return close();
@@ -426,14 +434,19 @@ function route(opt) {
   if (!m) { history.replaceState(null, '', '#/home'); m = AX.mods.home; p.mod = 'home'; p.parts = []; }
   UI.closeAll();
   const n = ++ROUTE_N;
+  const PREV = CUR;
   CUR = { mod: m.id, parts: p.parts, q: p.q }; TABS = [];
   drawNav();
-  const hs = location.hash; if (NAV[NAV.length - 2] === hs) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
+  const hs = location.hash, wentBack = NAV[NAV.length - 2] === hs; if (wentBack) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
+  // which way the page slides in: deeper = from the right, back = from the left, another section = by its place in the menu
+  const secOf = id => depts().findIndex(d => d.L.some(it => it[1] && (it[1] === '#/' + id || it[1].startsWith('#/' + id + '/') || it[1].startsWith('#/' + id + '?'))));
+  const dir = !PREV ? '' : wentBack ? 'back' : PREV.mod === m.id ? (p.parts.length > PREV.parts.length ? 'fwd' : p.parts.length < PREV.parts.length ? 'back' : 'tab')
+    : (() => { const a = secOf(PREV.mod), b = secOf(m.id); return a < 0 || b < 0 || a === b ? 'tab' : b > a ? 'right' : 'left'; })();
   setCrumb(crumb(m));
   const page = document.getElementById('ax-page');
   if (!keep || !document.getElementById('ax-body')) {
     page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
-    window.scrollTo(0, 0); page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter');
+    window.scrollTo(0, 0); page.classList.remove('enter'); page.dataset.dir = dir; void page.offsetWidth; page.classList.add('enter');
     clearTimeout(ENTER_T); ENTER_T = setTimeout(() => { if (n === ROUTE_N) page.classList.remove('enter'); }, 2600);
   } else page.classList.remove('enter');
   const body = document.getElementById('ax-body');
@@ -595,10 +608,10 @@ function createSheet() {
     if (!M.length) return h`<div class="empty" style="padding:24px 8px">${icon('search', 22)}<span class="sm">No action matches “${q}”</span></div>`;
     const rec = s ? [] : ccRecent().map(t => L.find(x => x.t === t && x.run)).filter(Boolean).slice(0, 3);
     const groups = [...new Set(M.map(x => x.g))].map(g => [g, M.filter(x => x.g === g)]);
-    const row = x => h`<button type="button" class="cc-r" data-t="${x.t}"><span class="si">${icon(x.ic, 17)}</span><span class="grow"><b>${x.t}</b>${x.d ? h`<small>${x.d}</small>` : ''}</span>${icon('chevR', 15)}</button>`;
-    return h`${rec.length ? h`<div class="cc-g">Recently used</div>${join(rec, row)}` : ''}${join(groups, ([g, X]) => h`<div class="cc-g">${g}</div>${join(X, row)}`)}`;
+    const row = (x, tn) => h`<button type="button" class="cc-r t-${tn}" data-t="${x.t}"><span class="si">${icon(x.ic, 18)}</span><span class="grow"><b>${x.t}</b>${x.d ? h`<small>${x.d}</small>` : ''}</span></button>`;
+    return h`${rec.length ? h`<div class="cc-g">Recently used</div><div class="cc-rec">${join(rec, x => h`<button type="button" class="cc-r cc-chip" data-t="${x.t}">${icon(x.ic, 15)}<b>${x.t}</b></button>`)}</div>` : ''}${join(groups, ([g, X], gi) => h`<div class="cc-g">${g}</div><div class="cc-grid">${join(X, x => row(x, TONES[gi % TONES.length]))}</div>`)}`;
   };
-  UI.modal({ title: 'Create new', sub: 'Pick what to make — it opens the usual form.', size: 'narrow cc-modal', foot: null,
+  UI.modal({ title: 'Create new', sub: 'Pick what to make — it opens the usual form.', size: 'cc-modal', foot: null,
     body: h`<div class="inp-wrap search cc-q">${icon('search', 16)}<input class="inp" id="cc-q" type="search" placeholder="Search actions…" autocomplete="off" aria-label="Search actions"></div><div class="cc-list" id="cc-list" role="list">${rows('')}</div>`,
     onOpen(el, close) {
       const q = el.querySelector('#cc-q'), box = el.querySelector('#cc-list');

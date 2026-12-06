@@ -124,6 +124,59 @@ const pillOf = x => x.seg === 'done' && x.k === 'man' ? ['Recorded', 'ok'] : LPI
 const filtersOn = () => V.q || V.src !== 'all' || V.sv != null || V.meth !== 'all' || V.from != null || V.to != null;
 
 AX.css('payments', `
+/* insights */
+.px-ins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.px-i{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px;border-radius:var(--r-2);background:var(--solid);border:1px solid var(--line);transition:transform var(--std) var(--ease),box-shadow var(--std) var(--ease)}
+.px-i:hover{transform:translateY(-2px);box-shadow:var(--shadow-pop)}
+.px-ih{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;color:var(--tx-2)}
+.px-ii{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--p-vio);color:var(--p-vio-i);flex:none}
+.px-tg{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.px-tg .px-ih{color:color-mix(in srgb,var(--on-ink) 70%,transparent)}
+.px-tg .px-ii{background:color-mix(in srgb,var(--on-ink) 14%,transparent);color:var(--on-ink)}
+.px-tg .btn.ghost{color:var(--on-ink)}.px-tg .btn.ghost:hover{background:color-mix(in srgb,var(--on-ink) 12%,transparent)}
+.px-tg .px-is{color:color-mix(in srgb,var(--on-ink) 70%,transparent)}
+.px-tg .progress{background:color-mix(in srgb,var(--on-ink) 16%,transparent)}
+.px-tg .progress i{background:linear-gradient(90deg,#A99BEF,#7BE39A)}
+.px-iv{font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1;font-variant-numeric:tabular-nums}
+.px-iv small{font-size:13px;font-weight:500;letter-spacing:0;opacity:.7}
+.px-is{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.px-tbar{height:10px}
+.px-conv{font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--tx)}
+.px-fun{display:flex;gap:3px;height:12px;border-radius:999px;overflow:hidden}
+.px-fun i{min-width:6px;transform-origin:left;animation:ax-fill 900ms var(--ease) 150ms backwards}
+.px-fun i.ok,.px-fc i.ok{background:var(--ok)}.px-fun i.warn,.px-fc i.warn{background:#E2B33C}.px-fun i.info,.px-fc i.info{background:var(--info)}.px-fun i.bad,.px-fc i.bad{background:var(--bad)}
+.px-fl2{display:flex;flex-wrap:wrap;gap:6px}
+.px-fc{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:999px;background:var(--solid-3);color:var(--tx-2);font:500 12.5px/1 var(--font);cursor:pointer;transition:transform var(--fast) var(--ease),background-color var(--fast) var(--ease)}
+.px-fc:hover{transform:translateY(-1px);background:var(--line-2)}
+.px-fc i{width:8px;height:8px;border-radius:50%}
+.px-fc b{font-weight:600;color:var(--tx)}
+.px-wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:84px}
+.px-wd>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%}
+.px-wd i{display:block;width:100%;max-width:26px;height:calc(var(--v) * .62px);border-radius:8px 8px 4px 4px;background:var(--p-lav-d);transform-origin:bottom;animation:ax-grow 700ms var(--ease) 120ms backwards}
+.px-wd .on i{background:var(--ink)}
+.px-wd span{font-size:11px;color:var(--faint)}
+.px-wd .on span{color:var(--tx);font-weight:600}
+.px-mt{display:flex;flex-direction:column;gap:10px}
+.px-mt>div{display:grid;grid-template-columns:70px minmax(0,1fr) 40px;align-items:center;gap:10px;font-size:13px}
+.px-mt b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.px-mt .m{height:8px;border-radius:999px;background:var(--solid-3);overflow:hidden}
+.px-mt .m i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--pri),color-mix(in srgb,var(--pri) 45%,#fff));transform-origin:left;animation:ax-fill 900ms var(--ease) 200ms backwards}
+.px-tp{display:flex;flex-direction:column;gap:2px}
+.px-tr{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 6px;border:0;border-radius:12px;background:none;color:var(--tx);font:inherit;font-size:13.5px;text-align:left;min-width:0}
+button.px-tr{cursor:pointer}button.px-tr:hover{background:var(--solid-2)}
+.px-tr b{font-weight:600;font-variant-numeric:tabular-nums}
+.px-rk{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--solid-3);font-size:12px;font-weight:600}
+.px-tr:first-child .px-rk{background:var(--ink);color:var(--on-ink)}
+.px-fu{grid-column:span 3;background:var(--p-yel);border-color:transparent}
+.px-fu .px-ih{color:var(--p-yel-i)}.px-fu .px-ii{background:#fff;color:var(--p-yel-i);box-shadow:var(--shadow-tile)}
+html[data-theme="dark"] .px-fu .px-ii{background:rgba(255,255,255,.08)}
+.px-fu .px-tp{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.px-fu .px-tr{background:var(--solid);padding:8px 10px}
+.px-ins>*{animation:ax-rise var(--slow) var(--ease) backwards}
+.px-ins>:nth-child(2){animation-delay:45ms}.px-ins>:nth-child(3){animation-delay:90ms}.px-ins>:nth-child(4){animation-delay:135ms}.px-ins>:nth-child(5){animation-delay:180ms}.px-ins>:nth-child(n+6){animation-delay:225ms}
+@media (max-width:1100px){.px-ins{grid-template-columns:repeat(2,minmax(0,1fr))}.px-fu{grid-column:1/-1}}
+@media (max-width:759px){.px-ins{grid-template-columns:minmax(0,1fr);gap:10px}.px-i{padding:14px 16px}.px-iv{font-size:24px}.px-fu .px-tp{grid-template-columns:minmax(0,1fr)}}
+
 .mb16{margin-bottom:16px}
 .mm .card-h{flex-wrap:wrap}
 .mm-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -160,14 +213,16 @@ AX.css('payments', `
 @media (max-width:900px){.mm-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){#px-days .card-h .sub{display:none}.mm .card-h .sub{display:none}.mm .mon-nav{width:100%;justify-content:space-between}.mm-grid{grid-template-columns:minmax(0,1fr)}.mm-st{padding:10px 12px}.mm-st b{font-size:19px}.mm-st.hero b{font-size:22px}}
 
-.px-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px 28px;padding:24px 26px;border-radius:var(--r-lg);color:#fff;
-  background:color-mix(in srgb,var(--pri) 70%,#0b1020)}
-.px-hero::before,.px-hero::after{content:"";position:absolute;z-index:-1;border-radius:50%;background:rgba(255,255,255,.08)}
+.px-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px 28px;padding:24px 26px;border-radius:var(--r-3);color:var(--p-lav-i);
+  background:radial-gradient(60% 120% at 100% 0%,rgba(255,255,255,.55),transparent 60%),radial-gradient(50% 100% at 0% 100%,var(--p-pink),transparent 70%),var(--p-lav)}
+html[data-theme="dark"] .px-hero::before,html[data-theme="dark"] .px-hero::after{background:rgba(255,255,255,.04)}
+html[data-theme="dark"] .px-hero{color:var(--tx);background:radial-gradient(60% 120% at 100% 0%,rgba(120,90,255,.28),transparent 60%),radial-gradient(50% 100% at 0% 100%,rgba(40,150,255,.14),transparent 70%),var(--solid)}
+.px-hero::before,.px-hero::after{content:"";position:absolute;z-index:-1;border-radius:50%;background:rgba(255,255,255,.25)}
 .px-hero::before{width:320px;height:320px;right:-90px;top:-150px}
 .px-hero::after{width:200px;height:200px;left:38%;bottom:-130px;background:rgba(255,255,255,.06)}
 .px-h-main{display:flex;flex-direction:column;gap:6px;min-width:0}
 .px-h-l{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;letter-spacing:.02em;opacity:.85}
-.px-h-v{font-family:var(--font-display);font-size:46px;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.px-h-v{font-size:48px;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .px-h-f{font-size:12.5px;opacity:.8}
 .px-h-spark{display:flex;flex-direction:column;gap:6px;min-width:0;justify-self:end;width:100%}
 .px-h-spark svg{width:100%;height:70px;display:block}
@@ -312,6 +367,7 @@ AX.mod({
     AX.set(ctx.el, h`${D.P.error === 'missing' ? h`<div class="callout warn" style="margin-bottom:14px">${icon('db')}<div><b>One-time setup needed to add payments</b><div class="sm mt4">Open Supabase → SQL Editor, paste <b>supabase_v29_payments.sql</b> and press Run once. Then refresh this page.</div></div></div>` : ''}
       <div id="px-kpis"></div>
       <div id="px-kp" class="mt16"></div>
+      <div id="px-ins" class="mt16"></div>
       <div class="card pad0 px-led">
         <div class="px-lh"><div class="card-h">${icon('list')}<h3>Ledger</h3><span class="grow"></span><span class="sub" id="px-cnt"></span></div>
           <div class="px-tools"><div class="chips" id="px-seg"></div></div>
@@ -344,6 +400,8 @@ AX.mod({
       quick: (el) => quick(el),
       other: el => AX.addPayment({ studentId: el.dataset.sid }),
       more: () => { V.more++; drawList(); },
+      async tgt() { const v = await UI.prompt({ title: 'Monthly target', label: 'Money you want to collect each month (₹)', type: 'number', value: AX.ls.get('cx_pay_target', '') || '', hint: 'Kept on this device only. Leave empty to remove.' }); if (v == null) return; const n = Math.max(0, Math.round(Number(v) || 0)); AX.ls.set('cx_pay_target', n || ''); draw(); },
+      fu: el => { V.seg = el.dataset.seg; V.more = 0; draw(); lscroll(); },
       add: () => AX.addPayment({})
     });
     ctx.el.querySelector('#px-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.more = 0; draw(); }, 160));
@@ -468,7 +526,7 @@ function draw() {
         <b class="px-h-v">${fmt.inr(T.total)}</b>
         <span class="px-h-f">${fmt.plural(T.R.length, 'payment')} · ${fmt.plural(T.paying, 'paying student')}</span>
       </div>
-      <div class="px-h-spark"><span class="px-h-l">Last 12 months</span>${UI.chart.spark(bars.map(b => b.value), { w: 280, h: 70, color: '#fff', fill: 'rgba(255,255,255,.16)' })}<span class="px-h-f">${best && best.value ? 'Best month · ' + best.short : 'No payments yet'}</span></div>
+      <div class="px-h-spark"><span class="px-h-l">Last 12 months</span>${UI.chart.spark(bars.map(b => b.value), { w: 280, h: 70 })}<span class="px-h-f">${best && best.value ? 'Best month · ' + best.short : 'No payments yet'}</span></div>
     </section>`);
   { const L = V.L, sm = l => l.reduce((t, x) => t + x.amount, 0), ver = L.filter(x => x.seg === 'verify'), rej = L.filter(x => x.seg === 'rej'), paidS = L.filter(x => x.k === 'store' && (x.seg === 'done' || x.seg === 'free')), hs = L.hasStore;
     const wal = paidS.reduce((t, x) => t + x.wallet, 0), off = paidS.reduce((t, x) => t + x.off, 0);
@@ -506,6 +564,7 @@ function draw() {
     AX.set('#px-fl', V.seg === 'none' ? '' : h`${btn('fsrc', 'layers', V.src === 'all' ? 'Source' : V.src === 'store' ? 'Store' : 'Added by you', V.src !== 'all')}${btn('fser', 'book', V.sv == null ? 'Series' : V.sv, V.sv != null)}${btn('fmeth', 'wallet', V.meth === 'all' ? 'Method' : MLAB[V.meth], V.meth !== 'all')}
       ${btn('ffrom', 'calendar', V.from == null ? 'From' : 'From ' + dl(V.from), V.from != null)}${btn('fto', 'calendar', V.to == null ? 'To' : 'To ' + dl(V.to - DAY), V.to != null)}${btn('fsort', 'sort', SORTS[V.sort], V.sort !== 'new')}
       ${filtersOn() ? h`<button type="button" class="btn sm ghost" data-act="fclear">${icon('x', 14)} Clear</button>` : ''}`); }
+  AX.set('#px-ins', insights());
   drawList();
 }
 function drawList() {
@@ -544,6 +603,51 @@ function drawList() {
       ${join(shown, row)}
       ${more(F.length - shown.length)}`
     : h`<div class="px-empty">${UI.empty({ icon: 'wallet', title: filtersOn() || V.seg !== 'all' ? 'Nothing matches these filters' : 'No payments here yet', text: filtersOn() || V.seg !== 'all' ? 'Try another status or clear the filters.' : 'Store orders and payments you add show up here.', action: filtersOn() ? h`<button class="btn sm" data-act="fclear">${icon('x', 15)} Clear filters</button>` : !filtersOn() && can ? h`<button class="btn pri sm" data-act="add">${icon('plus', 15)} Add payment</button>` : '' })}</div>`);
+}
+
+/* ---------- insights: target + forecast, funnel, order value, best weekdays, methods, top payers, follow-ups (from the ledger already loaded) ---------- */
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function insights() {
+  const L = V.L, T = V.T, now = Date.now(); if (!L || !T) return '';
+  const paid = L.filter(x => x.seg === 'done' && x.amount > 0), sum = l => l.reduce((t, x) => t + x.amount, 0);
+  const aov = paid.length ? Math.round(sum(paid) / paid.length) : 0;
+  const byP = new Map(); paid.forEach(x => { const k = x.sid || md10(x.mobile) || x.name; const g = byP.get(k) || { name: x.name, sid: x.sid, v: 0, n: 0 }; g.v += x.amount; g.n++; byP.set(k, g); });
+  const P = [...byP.values()], top = P.sort((a, b) => b.v - a.v).slice(0, 5), rep = P.filter(g => g.n > 1).length;
+  const st = L.filter(x => x.k === 'store'), c = k => st.filter(x => x.seg === k).length;
+  const F = [['done', 'Paid', 'ok', c('done') + c('free')], ['verify', 'To verify', 'warn', c('verify')], ['unpaid', 'Not paid yet', 'info', c('unpaid')], ['rej', 'Rejected', 'bad', c('rej')]].filter(f => f[3]);
+  const conv = st.length ? Math.round((c('done') + c('free')) * 100 / st.length) : null;
+  const wd = Array(7).fill(0); T.R.forEach(x => { if (x.amount && x.at) wd[new Date(x.at).getDay()] += x.amount; });
+  const wmax = Math.max(...wd), wbest = wmax ? wd.indexOf(wmax) : -1;
+  const mm = {}; paid.forEach(x => { const k = MLAB[x.method] || 'Other'; mm[k] = (mm[k] || 0) + x.amount; });
+  const M = Object.entries(mm).sort((a, b) => b[1] - a[1]), mtot = M.reduce((t, m) => t + m[1], 0);
+  const d = new Date(), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), fc = d.getDate() ? Math.round(T.month / d.getDate() * dim) : 0;
+  const tgt = +AX.ls.get('cx_pay_target', 0) || 0, tp = tgt ? Math.min(100, Math.round(T.month * 100 / tgt)) : 0, onTrack = tgt && fc >= tgt;
+  const fu = L.filter(x => (x.seg === 'verify' || x.seg === 'unpaid') && x.at && now - x.at > DAY).sort((a, b) => a.at - b.at);
+  const can = AX.can('payments', 'manage');
+  return h`<section class="px-ins" aria-label="Payment insights">
+    <div class="px-i px-tg"><div class="px-ih"><span class="px-ii">${icon('target', 16)}</span><span>Monthly target</span><span class="grow"></span><button class="btn xs ghost" data-act="tgt">${tgt ? 'Change' : 'Set target'}</button></div>
+      ${tgt ? h`<div class="px-iv">${fmt.inr(T.month)}<small> of ${fmt.inr(tgt)}</small></div><div class="progress px-tbar"><i style="width:${tp}%"></i></div>
+        <div class="px-is"><span class="pill ${onTrack ? 'ok' : 'warn'}">${onTrack ? 'On track' : 'Behind'}</span><span>Forecast ${fmt.inr(fc)} by month end · ${tp}% done</span></div>`
+      : h`<div class="px-iv">${fmt.inr(fc)}<small> forecast</small></div><div class="px-is"><span>At this pace, ${d.toLocaleDateString('en-IN', { month: 'long' })} ends at ${fmt.inr(fc)}. Set a target to track it.</span></div>`}</div>
+    <div class="px-i"><div class="px-ih"><span class="px-ii">${icon('filter', 16)}</span><span>Store order funnel</span><span class="grow"></span>${conv != null ? h`<b class="px-conv">${conv}%</b>` : ''}</div>
+      ${st.length ? h`<div class="px-fun">${join(F, f => h`<i class="${f[2]}" style="flex:${f[3]}" title="${f[1]}: ${f[3]}"></i>`)}</div>
+        <div class="px-fl2">${join(F, f => h`<button type="button" class="px-fc" data-act="fu" data-seg="${f[0]}"><i class="${f[2]}"></i>${f[1]}<b>${f[3]}</b></button>`)}</div><div class="px-is"><span>${conv}% of ${fmt.plural(st.length, 'order')} are paid</span></div>`
+      : h`<div class="px-is"><span>No store orders yet.</span></div>`}</div>
+    <div class="px-i"><div class="px-ih"><span class="px-ii">${icon('rupee', 16)}</span><span>Average payment</span></div><div class="px-iv">${fmt.inr(aov)}</div>
+      <div class="px-is"><span>${fmt.plural(P.length, 'paying student')} · ${fmt.plural(rep, 'repeat buyer')}</span></div></div>
+    <div class="px-i"><div class="px-ih"><span class="px-ii">${icon('calendar', 16)}</span><span>Best days</span><span class="grow"></span>${wbest >= 0 ? h`<span class="xs mut">${WD[wbest]} leads</span>` : ''}</div>
+      <div class="px-wd">${join(wd, (v, i) => h`<div class="${i === wbest ? 'on' : ''}" title="${WD[i]}: ${fmt.inr(v)}"><i style="--v:${wmax ? Math.max(4, Math.round(v * 100 / wmax)) : 4}"></i><span>${WD[i][0]}</span></div>`)}</div></div>
+    <div class="px-i"><div class="px-ih"><span class="px-ii">${icon('wallet', 16)}</span><span>How they paid</span></div>
+      ${M.length ? h`<div class="px-mt">${join(M.slice(0, 4), ([k, v]) => { const pc = mtot ? Math.round(v * 100 / mtot) : 0; return h`<div><span>${k}</span><span class="m"><i style="width:${Math.max(3, pc)}%"></i></span><b>${pc}%</b></div>`; })}</div>` : h`<div class="px-is"><span>No paid entries yet.</span></div>`}</div>
+    <div class="px-i"><div class="px-ih"><span class="px-ii">${icon('trophy', 16)}</span><span>Top payers</span></div>
+      ${top.length ? h`<div class="px-tp">${join(top, (g, i) => h`<button type="button" class="px-tr" ${g.sid ? raw('data-act="open" data-sid="' + AX.esc(g.sid) + '"') : raw('data-act="noop"')}><span class="px-rk">${i + 1}</span><span class="ell grow">${g.name}</span><span class="xs mut">${g.n}×</span><b>${fmt.inr(g.v)}</b></button>`)}</div>` : h`<div class="px-is"><span>No paid entries yet.</span></div>`}</div>
+    ${fu.length ? h`<div class="px-i px-fu"><div class="px-ih"><span class="px-ii">${icon('bell', 16)}</span><span>Follow up · waiting over a day</span><span class="grow"></span><span class="nb">${fu.length}</span></div>
+      <div class="px-tp">${join(fu.slice(0, 5), x => h`<div class="px-tr"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${x.name}</b><span class="xs mut ell" style="display:block">${x.what} · ${fmt.inr(x.amount)} · ${fmt.ago(x.at)}</span></span>
+        ${UI.pill(x.seg === 'verify' ? 'To verify' : 'Not paid', x.seg === 'verify' ? 'warn' : 'info')}
+        ${x.mobile && !/•/.test(x.mobile) ? h`<a class="ibtn sm" href="${AX.u.wa(x.mobile, 'Hi ' + String(x.name || '').split(' ')[0] + ', about your order ' + (x.code || '') + ' (' + x.what + '): ')}" target="_blank" rel="noopener" data-act="noop" aria-label="WhatsApp ${x.name}" title="WhatsApp">${icon('whatsapp', 16)}</a>` : ''}
+        ${x.code ? h`<button class="ibtn sm" data-act="order" data-code="${x.code}" aria-label="Open order" title="Open order">${icon('chevR', 16)}</button>` : ''}</div>`)}</div>
+      ${fu.length > 5 ? h`<div class="px-is"><button class="btn xs ghost" data-act="fu" data-seg="verify">See all ${icon('arrowR', 13)}</button></div>` : ''}</div>` : ''}
+  </section>`;
 }
 
 async function quick(btn) {
