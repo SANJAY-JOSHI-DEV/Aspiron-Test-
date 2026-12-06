@@ -1113,8 +1113,12 @@ html[data-theme="dark"] .ax-sp a:hover{background:rgba(255,255,255,.05)}
   .ax-top{background:color-mix(in srgb,var(--canvas) 70%,transparent);border-bottom-color:transparent;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
   .ax-top .ibtn{border:0;background:transparent}
   .ax-top .cb-ttl{font-size:20px;letter-spacing:-.025em}
-  .ph h1{font-size:24px}
+  .ph h1{font-size:22px}
   .ph{margin-bottom:12px}
+  .ts-top{padding:12px 14px}
+  .ts-top .ts-thumb{display:none}
+  .ts-top .row.wrap{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .ts-top .pill{flex:none}
   .ax-page{padding-top:14px}
   .ptabs{margin-bottom:14px}
   .card{border-radius:var(--r-2);padding:18px}
