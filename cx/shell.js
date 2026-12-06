@@ -492,6 +492,7 @@ function thumbs() {
     const key = (c.id || c.classList[0]) + ':' + (CUR && CUR.mod), r = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
     const put = v => { t.style.setProperty('--x', v.x + 'px'); t.style.setProperty('--y', v.y + 'px'); t.style.setProperty('--w', v.w + 'px'); t.style.setProperty('--h', v.h + 'px'); };
     if (!t) {
+      if (getComputedStyle(c).position === 'static') c.style.position = 'relative';   // the pill is placed against its own strip
       t = document.createElement('span'); t.className = 'thumb'; t.setAttribute('aria-hidden', 'true'); c.prepend(t); c.classList.add('has-thumb');
       const was = THUMB[key]; t.style.transition = 'none'; put(was || r); void t.offsetWidth; t.style.transition = '';
     }
@@ -515,7 +516,14 @@ function countUp() {
     requestAnimationFrame(tick);
   });
 }
-const tidyLater = AX.u.debounce(() => { tidy(); thumbs(); countUp(); }, 40);
+// a count badge pops when its number changes
+function bumps() {
+  document.querySelectorAll('.nb, .ibtn .dot, .ax-bottom .bi .nb').forEach(b => {
+    const v = b.textContent; if (b.dataset.v !== undefined && b.dataset.v !== v && !RM.matches) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    b.dataset.v = v;
+  });
+}
+const tidyLater = AX.u.debounce(() => { tidy(); thumbs(); countUp(); bumps(); }, 40);
 addEventListener('resize', AX.u.debounce(thumbs, 120));
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.has-thumb')) requestAnimationFrame(() => requestAnimationFrame(thumbs)); });
 new MutationObserver(tidyLater).observe(document.documentElement, { childList: true, subtree: true });

@@ -107,9 +107,16 @@ AX.css('students', `
 .sx-k .kpi .k-l span,.sx-k .kpi .k-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sx-k .kpi{padding:14px 14px 12px}
 .sx-k .kpi .k-v{font-size:27px}
-.sx-k .kpi.btnk{cursor:pointer;font:inherit;border:1px solid var(--glass-brd)}
-.sx-k .kpi.btnk:hover{transform:translateY(-2px);border-color:var(--pri-line);text-decoration:none}
-.sx-k .kpi.btnk.on{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft),var(--shadow)}
+.sx-k .kpi{border:0;text-align:left}
+.sx-k>:nth-child(1){background:var(--p-lav)}.sx-k>:nth-child(2){background:var(--p-blue)}.sx-k>:nth-child(3){background:var(--p-vio)}.sx-k>:nth-child(4){background:var(--p-yel)}.sx-k>:nth-child(5){background:var(--p-pink)}
+.sx-k .kpi .k-l .ax-ic{background:#fff;box-shadow:var(--shadow-tile)}
+html[data-theme="dark"] .sx-k .kpi .k-l .ax-ic{background:rgba(255,255,255,.08)}
+.sx-k .kpi.btnk{cursor:pointer;font:inherit}
+.sx-k .kpi.btnk:hover,.sx-k a.kpi:hover{transform:translateY(-3px);box-shadow:var(--shadow-pop);text-decoration:none}
+.sx-k .kpi.btnk.on{background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-pop)}
+.sx-k .kpi.btnk.on .k-v{color:var(--on-ink)}
+.sx-k .kpi.btnk.on .k-l,.sx-k .kpi.btnk.on .k-f{color:color-mix(in srgb,var(--on-ink) 70%,transparent)}
+.sx-k .kpi.btnk.on .k-l .ax-ic{background:color-mix(in srgb,var(--on-ink) 14%,transparent);color:var(--on-ink);box-shadow:none}
 @media (max-width:1100px){.sx-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:759px){.sx-k{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sx-k .kpi.hero{grid-column:1/-1}.sx-k .kpi .k-v{font-size:24px}.sx-k .kpi .k-f{display:none}.sx-k .kpi.hero .k-f{display:flex}}
 .sx-req{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 16px;border-radius:var(--r-lg);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);background:var(--gold-soft);color:var(--tx);text-decoration:none!important}
@@ -265,7 +272,7 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 .sp-si{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 12px;border:0;background:transparent;border-radius:12px;color:var(--tx);font:inherit;font-weight:500;text-align:left;text-decoration:none!important;width:100%}
 .sp-si:hover,.sp-si:active{background:var(--hover)}
 .sp-si.danger{color:var(--bad)}
-.sp-page .s3-tabs{position:static;margin:0 0 20px;padding:4px;background:var(--solid-3);border:0;border-radius:999px;width:max-content;max-width:100%}
+.sp-page .s3-tabs{position:relative;margin:0 0 16px;padding:4px;background:var(--solid-3);border:0;border-radius:999px;width:max-content;max-width:100%}
 .sp-page.in-dr .sp-card{margin-bottom:16px}
 .sp-page.in-dr .sp-stats,.sp-page.in-dr .sp-two{grid-template-columns:minmax(0,1fr)}
 .sp-page.in-dr .sp-pcs{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -290,7 +297,7 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 }
 @media (max-width:759px){
   #ax-ph:has(+ #ax-tabs + #ax-body > .sp-page){display:none}
-  .sp-top{gap:14px;align-items:center}
+  .sp-top{gap:14px;align-items:flex-start}
   .sp-id{flex:1 1 0}
   .sp-top .av.lg{width:56px;height:56px;font-size:20px}
   .sp-nm h2{font-size:24px}
@@ -302,7 +309,10 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
   .sp-page .s3-tabs button{flex-direction:row;gap:6px;height:36px;min-width:0;padding:0 12px;font-size:13px}
   .sp-page .s3-tabs button em{display:grid}
   .sp-stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-  .sp-st{padding:14px 16px}
+  .sp-st{padding:14px}
+  .sp-st-h{font-size:12.5px;gap:8px}
+  .sp-st-i{width:28px;height:28px}
+  .sp-st-s{font-size:11.5px}
   .sp-st-v{font-size:26px;margin-top:12px}
   .sp-st.act .sp-st-v{font-size:20px}
   .sp-spark{margin:10px -16px -14px}
@@ -310,7 +320,6 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
   .pc .pc-b{padding:12px}
   .pc .pc-v{font-size:17px}
 }
-@media (max-width:420px){.sp-stats{grid-template-columns:minmax(0,1fr)}}
 `);
 
 /* ---------- module ---------- */

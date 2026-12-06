@@ -112,7 +112,8 @@ button{cursor:pointer}
 a,button,[role=button],.chip,summary,label.sw{touch-action:manipulation}
 img{max-width:100%}
 ::selection{background:var(--pri-soft)}
-:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:4px}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+:where(a:not([class])):focus-visible{border-radius:4px}
 h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.015em;line-height:1.25}
 p{margin:0}
 .ax-ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
@@ -903,8 +904,8 @@ a.ov-c:hover{border-color:var(--line-2)}
    Tablet: icon rail. Phone: lilac mist header, glass top bar, floating dock with a black active pill.
    One black primary pill, one violet accent, pastels for categories. Motion = transform/opacity only.
    ===================================================================== */
-html{background:var(--canvas)}
-body{background:var(--grad-side);background-attachment:fixed;font-feature-settings:"cv11","ss01";letter-spacing:-.003em}
+html{background-color:var(--canvas);background-image:var(--grad-side);background-attachment:fixed}
+body{background:transparent;font-feature-settings:"cv11","ss01";letter-spacing:-.003em}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);opacity:var(--grain-op);mix-blend-mode:multiply}
 html[data-theme="dark"] body::before{mix-blend-mode:screen}
 h1,h2,h3{letter-spacing:-.02em}
@@ -1105,7 +1106,7 @@ html[data-theme="dark"] .ax-sp a:hover{background:rgba(255,255,255,.05)}
 
 /* phone <760: mist header, glass bar, floating dock */
 @media (max-width:759px){
-  body{background:var(--canvas)}
+  html{background-image:none}
   .ax-main{background:transparent}
   body::after{content:"";position:fixed;z-index:-1;left:0;right:0;top:0;height:340px;background:linear-gradient(180deg,#EDEBF5 0%,rgba(247,247,246,0) 100%);pointer-events:none}
   html[data-theme="dark"] body::after{background:radial-gradient(80% 100% at 20% 0%,rgba(110,80,255,.22),transparent 70%)}
@@ -1151,6 +1152,28 @@ html[data-theme="dark"] .ax-sp a:hover{background:rgba(255,255,255,.05)}
 .kpi .k-f .up{background:var(--p-grn);color:var(--p-grn-i)}.kpi .k-f .down{background:var(--p-pink);color:var(--p-pink-i)}
 .kpi.hero .k-f .up{background:rgba(52,199,89,.2);color:#7BE39A}.kpi.hero .k-f .down{background:rgba(255,99,99,.2);color:#FF9A9A}
 html[data-theme="dark"] .kpi.hero .k-f .up{color:#1B7A48}html[data-theme="dark"] .kpi.hero .k-f .down{color:#C2362B}
+
+/* ambient light leaks: three soft blobs drift very slowly behind the frame (computer/tablet only) */
+@media (min-width:760px){
+  .ax-app::before,.ax-app::after{content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;filter:blur(60px);opacity:.55;will-change:transform}
+  .ax-app::before{width:460px;height:380px;left:-120px;top:-80px;background:rgba(255,214,190,.7);animation:ax-leak 26s ease-in-out infinite alternate}
+  .ax-app::after{width:420px;height:420px;left:-60px;bottom:-140px;background:rgba(200,236,218,.75);animation:ax-leak 32s ease-in-out -9s infinite alternate-reverse}
+  html[data-theme="dark"] .ax-app::before{background:rgba(110,80,255,.30)}
+  html[data-theme="dark"] .ax-app::after{background:rgba(30,150,200,.20)}
+}
+@keyframes ax-leak{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(60px,40px,0) scale(1.08)}100%{transform:translate3d(-20px,90px,0) scale(.96)}}
+/* long lists and tables fade into the panel at the bottom edge while they scroll */
+.list.scroll,.tbl-wrap.scroll{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 56px),transparent)}
+/* progress / meter fills: soft stagger by order */
+.ax-page.enter .li:nth-child(2) .bar-meter i,.ax-page.enter .li:nth-child(2) .progress i{animation-delay:280ms}
+.ax-page.enter .li:nth-child(3) .bar-meter i,.ax-page.enter .li:nth-child(3) .progress i{animation-delay:360ms}
+.ax-page.enter .li:nth-child(n+4) .bar-meter i,.ax-page.enter .li:nth-child(n+4) .progress i{animation-delay:440ms}
+.ax-page.enter .bars .bc:nth-child(2n) .bv{animation-delay:220ms}.ax-page.enter .bars .bc:nth-child(3n) .bv{animation-delay:280ms}
+/* rows: soft hover, pressed */
+.li.click:active,.tbl tbody tr.click:active{transform:scale(.995)}
+.li.click{transition:background-color var(--fast) var(--ease),transform var(--fast) var(--ease)}
+/* selected checkbox pops */
+input[type=checkbox]:checked{animation:ax-bump 360ms var(--spring)}
 
 /* ---------- motion: entrance stagger, hero blur-in, draw/fill/grow, count-up hooks ---------- */
 .ax-page.enter #ax-ph{animation:ax-blurin var(--hero) var(--ease) backwards}
