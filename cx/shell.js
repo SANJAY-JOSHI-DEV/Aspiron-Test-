@@ -495,14 +495,18 @@ function tidy() {
   });
 }
 let ENTER_T = 0;
+// phones: the page title is big at the top; once it scrolls away the bar shows it small, on frosted glass
+addEventListener('scroll', () => { document.documentElement.classList.toggle('scrolled', scrollY > 56); }, { passive: true });
 // motion (premium skill): a black pill that slides between tabs, and numbers that count up on a page's first paint
 const THUMB = {}, RM = matchMedia('(prefers-reduced-motion: reduce)');
 function thumbs() {
+  const seen = {};
   document.querySelectorAll('.ptabs:not(.hide), .seg, .s3-tabs').forEach(c => {
+    const base = (c.id || c.classList[0]) + ':' + (CUR && CUR.mod), nth = seen[base] = (seen[base] || 0) + 1;   // each switch on the page keeps its own place
     const on = c.querySelector(':scope>.on, :scope>[aria-selected="true"]');
     let t = c.querySelector(':scope>.thumb');
     if (!on || !on.offsetWidth) { if (t) t.style.opacity = '0'; return; }
-    const key = (c.id || c.classList[0]) + ':' + (CUR && CUR.mod), r = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+    const key = base + ':' + nth, r = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
     const put = v => { t.style.setProperty('--x', v.x + 'px'); t.style.setProperty('--y', v.y + 'px'); t.style.setProperty('--w', v.w + 'px'); t.style.setProperty('--h', v.h + 'px'); };
     if (!t) {
       if (getComputedStyle(c).position === 'static') c.style.position = 'relative';   // the pill is placed against its own strip
