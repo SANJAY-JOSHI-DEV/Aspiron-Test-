@@ -42,6 +42,7 @@ S.load = async (force) => {
   S.cur = D;
   return D;
 };
+S.dupOrders = (o, L) => { const u = String(o.utr || '').trim(); return u ? (L || []).filter(x => x.code !== o.code && String(x.utr || '').trim() === u) : []; };
 S.dupUtr = (o, L) => { const u = String(o.utr || '').trim(); return !!u && (L || []).some(x => x.code !== o.code && String(x.utr || '').trim() === u); };
 // v52: the same student + series has another order with a coupon / wallet (made in 2 days) — they may have paid that amount
 S.offerTwin = (o, L) => +o.coupon_off || +o.wallet_used ? null : (L || []).find(x => x.code !== o.code && (+x.coupon_off > 0 || +x.wallet_used > 0) && m10(x.mobile) === m10(o.mobile)
@@ -277,7 +278,7 @@ function orderCard(o, D, full) {
     ${o.payer || o.utr ? h`<div class="oc-pay"><div><div class="k">Paid from</div><div class="v">${o.payer || '—'}</div></div><div><div class="k">UTR</div><div class="v row gap4"><span class="mono ell">${o.utr || '—'}</span>${o.utr ? UI.copyBtn(o.utr) : ''}</div></div></div>` : ''}
     <div class="xs mut row wrap gap6"><span class="mono">${o.code}</span>${o.paid_at ? h`<span>· details sent ${fmt.ago(o.paid_at)}</span>` : ''}${full ? h`<span>· ordered ${fmt.dt(o.created_at)}</span>` : ''}</div>
     ${(+o.coupon_off || +o.wallet_used) ? h`<div class="callout ${+o.wallet_used ? 'gold' : 'info'} sm">${icon(+o.wallet_used ? 'wallet' : 'tag', 16)}<div>Price ${fmt.inr(o.list_price || (+o.amount + (+o.coupon_off || 0) + (+o.wallet_used || 0)))}${+o.coupon_off ? h` · coupon <b class="mono">${o.coupon_code}</b> −${fmt.inr(o.coupon_off)}` : ''}${+o.wallet_used ? h` · <b>wallet −${fmt.inr(o.wallet_used)}</b>` : ''} · UPI ${fmt.inr(o.amount)}${+o.wallet_used ? h`<div class="xs mut">Wallet money comes from Refer &amp; earn. Approve only if the student is the owner of ${fmt.mobile(m10(o.mobile))} (e.g. they message you from that number).</div>` : ''}</div></div>` : ''}
-    ${dup ? h`<div class="callout bad sm">${icon('alert', 16)}<div>This UTR is also in another order — check carefully.</div></div>` : ''}
+    ${dup ? h`<div class="callout bad sm">${icon('alert', 16)}<div>This UTR is also in another order — check carefully: ${join(S.dupOrders(o, D.orders), x => h`<a href="#" data-act="open" data-code="${x.code}" class="mono">${x.code}</a> <span class="xs">(${x.name || 'student'} · ${fmt.inr(x.amount)} · ${SEG_PILL[S.seg(x)] ? SEG_PILL[S.seg(x)][0] : ''})</span> `)}</div></div>` : ''}
     ${(() => { const t = sg !== 'done' && S.offerTwin(o, D.orders); return t ? h`<div class="callout warn sm">${icon('tag', 16)}<div>This order is at the full price. The same student also has order <b class="mono">${t.code}</b> at <b>${fmt.inr(t.amount)}</b>${+t.coupon_off ? h` with coupon <b class="mono">${t.coupon_code}</b>` : ''}${+t.wallet_used ? h` · wallet ${fmt.inr(t.wallet_used)}` : ''}. If they paid ${fmt.inr(t.amount)}, tap <b>Amount</b> and set ${fmt.inr(t.amount)}, or approve that order instead.</div></div>` : ''; })()}
     ${twin ? h`<div class="callout warn sm">${icon('info', 16)}<div>Already approved for this series in order <b class="mono">${twin.code}</b>. Approving again counts the money twice.</div></div>` : ''}
     ${o.contact_n || o.note ? h`<div class="oc-fol">${o.contact_n ? h`<div class="row gap6">${icon('phone', 14)}<span>Contacted ${o.contact_n}× · last ${fmt.ago(o.contacted_at)}</span></div>` : ''}${o.note ? h`<div class="row top gap6">${icon('edit', 14)}<span class="oc-note">${o.note}</span></div>` : ''}</div>` : ''}
@@ -298,13 +299,23 @@ function cardActs(root, after) {
   AX.act(root, {
     contact: el => S.onContact(el),
     open: el => S.openOrder(el.dataset.code),
-    approve: el => UI.busy(el, () => S.approve(el.dataset.code)).then(after),
+    async approve(el) {
+      const o = find(el.dataset.code); if (!o) return;
+      if (!(await UI.confirm({ title: 'Approve this payment?', yes: 'Approve & unlock',
+        text: h`<b>${o.name || 'Student'}</b> · <b>${fmt.inr(o.amount)}</b> for <b>${o.item_title || 'this series'}</b>${o.utr ? h` · UTR <b class="mono">${o.utr}</b>` : ''}. This creates the student if needed, makes the access code, unlocks the series and marks the order paid.` }))) return;
+      await UI.busy(el, () => S.approve(o.code)); if (after) after();
+    },
     async anyway(el) {
       const o = find(el.dataset.code); if (!o) return;
       if (!(await UI.confirm({ title: 'Approve without a payment?', text: h`Use this only if the money reached you another way (cash, bank…). <b>${o.name}</b> gets access and the order counts as paid.`, yes: 'Continue' }))) return;
       await UI.busy(el, () => S.approve(o.code)); if (after) after();
     },
-    reject: el => S.setStatus(el.dataset.code, 'rejected', { msg: 'Order rejected' }).then(after),
+    async reject(el) {
+      const o = find(el.dataset.code); if (!o) return;
+      if (!(await UI.confirm({ title: 'Reject this payment?', tone: 'danger', yes: 'Reject',
+        text: h`The payment of <b>${fmt.inr(o.amount)}</b> from <b>${o.name || 'the student'}</b> is marked as not matched. Nothing is unlocked. You can undo it from the order.` }))) return;
+      await S.setStatus(o.code, 'rejected', { msg: 'Order rejected' }); if (after) after();
+    },
     remove: el => S.setStatus(el.dataset.code, 'rejected', { msg: 'Removed from “Not paid yet”' }).then(after),
     async undo(el) {
       const o = find(el.dataset.code); if (!o) return;
@@ -334,13 +345,23 @@ S.openOrder = async (code) => {
   const paint = (api) => {
     const o = S.cur.orders.find(x => x.code === code); if (!o) return api.close();
     const sg = S.seg(o), others = S.cur.orders.filter(x => x.code !== o.code && m10(x.mobile) === m10(o.mobile));
+    const st = (S.cur.students || []).find(x => m10(x.mobile) === m10(o.mobile) && m10(o.mobile).length === 10), tg = String((S.cur.settings || {}).telegram || '').trim();
+    const paidSum = others.filter(x => x.status === 'paid').reduce((t, x) => t + (Number(x.amount) || 0), 0);
     api.set(h`${orderCard(o, S.cur, true)}
+      <div class="section-t">Student</div>
+      <div class="card"><div class="row gap10">${UI.avatar(st ? st.name : o.name, o.mobile || o.code)}<div class="grow"><b>${st ? st.name : o.name || 'Student'}</b><div class="xs mut">${fmt.mobile(m10(o.mobile))} · ${st ? 'has an account' : 'no account yet — approving makes one'}${others.length ? ' · ' + fmt.plural(others.length, 'other order') + (paidSum ? ' · ' + fmt.inr(paidSum) + ' paid before' : '') : ' · first order'}</div></div>${st ? h`<a class="btn sm" href="#/students/${st.id}" data-act="goStu">${icon('user', 15)} Open profile</a>` : ''}</div></div>
+      ${sg === 'verify' ? h`<div class="section-t">Check before you approve</div><div class="card"><ul class="oc-steps">
+        <li>${icon('check', 15)}<span>Amount in your bank / UPI app is <b>${fmt.inr(o.amount)}</b>${+o.coupon_off || +o.wallet_used ? ' (after the coupon / wallet shown above)' : ''}.</span></li>
+        <li>${icon('check', 15)}<span>The paid-from name is <b>${o.payer || '—'}</b> and the UTR is <b class="mono">${o.utr || '—'}</b>.</span></li>
+        <li class="${S.dupUtr(o, S.cur.orders) ? 'bad' : ''}">${icon(S.dupUtr(o, S.cur.orders) ? 'alert' : 'check', 15)}<span>${S.dupUtr(o, S.cur.orders) ? 'This UTR is also on another order — see the red box above.' : 'This UTR is not on any other order.'}</span></li>
+        <li>${icon('image', 15)}<span>The payment screenshot arrives on Telegram${tg ? h` (<b>${tg}</b>)` : ''} — match it by the order code <b class="mono">${o.code}</b>. It is not stored here.</span></li></ul></div>` : ''}
       <div class="section-t">Timeline</div>
       <div class="card"><div class="timeline">
-        <div class="tl-i mut"><b>Tapped Buy now</b><div class="xs mut">${fmt.dt(o.created_at)}</div></div>
-        ${o.paid_at ? h`<div class="tl-i gold"><b>Sent payment details</b><div class="xs mut">${fmt.dt(o.paid_at)}${o.utr ? ' · UTR ' + o.utr : ''}</div></div>` : ''}
+        <div class="tl-i mut"><b>Order created</b><div class="xs mut">${fmt.dt(o.created_at)}${o.coupon_code ? ' · coupon ' + o.coupon_code : ''}</div></div>
+        ${o.paid_at ? h`<div class="tl-i gold"><b>Student sent payment details</b><div class="xs mut">${fmt.dt(o.paid_at)}${o.payer ? ' · from ' + o.payer : ''}${o.utr ? ' · UTR ' + o.utr : ''}</div></div>` : ''}
         ${o.contact_n ? h`<div class="tl-i"><b>Contacted ${o.contact_n}×</b><div class="xs mut">last ${fmt.dt(o.contacted_at)}</div></div>` : ''}
-        ${sg === 'done' ? h`<div class="tl-i"><b>Approved & unlocked</b></div>` : sg === 'rej' ? h`<div class="tl-i bad"><b>Rejected</b></div>` : h`<div class="tl-i mut"><b class="mut">Waiting for you</b></div>`}
+        ${o.amount_was != null ? h`<div class="tl-i"><b>Amount corrected</b><div class="xs mut">${fmt.inr(o.amount_was)} → ${fmt.inr(o.amount)}${o.amount_note ? ' · ' + o.amount_note : ''}</div></div>` : ''}
+        ${sg === 'done' ? h`<div class="tl-i"><b>Approved & unlocked</b><div class="xs mut">The server does not record who approved it or when.</div></div>` : sg === 'rej' ? h`<div class="tl-i bad"><b>Rejected</b><div class="xs mut">The server does not record who rejected it or when.</div></div>` : h`<div class="tl-i mut"><b class="mut">Waiting for you</b></div>`}
       </div></div>
       ${others.length ? h`<div class="section-t">Other orders from this number</div><div class="card pad0 list">${join(others, x => h`<a class="li click" href="#" data-act="open" data-code="${x.code}" style="color:var(--tx);text-decoration:none"><div class="grow"><div class="t ell">${x.item_title}</div><div class="s">${x.code} · ${fmt.ago(x.created_at)}</div></div><b class="num">${fmt.inr(x.amount)}</b>${UI.pill(SEG_PILL[S.seg(x)][0], SEG_PILL[S.seg(x)][1])}</a>`)}</div>` : ''}`);
   };
@@ -350,6 +371,7 @@ S.openOrder = async (code) => {
     onOpen(el, close, api) {
       paint(api);
       cardActs(api.body, null);
+      AX.act(api.body, { goStu: () => close() });
       api.body.addEventListener('click', e => { const a = e.target.closest('[data-act=open]'); if (a && a.dataset.code !== code) close(); }, true);
       off = AX.on('orders:changed', async (x) => { if (!el.isConnected) return off(); if (!(x && x.soft)) await S.load(false); if (el.isConnected) paint(api); });
     } });
@@ -373,7 +395,7 @@ function listOf(D) {
   const q = V.q.trim().toLowerCase(), [a, b] = fromTo();
   let L = D.orders.filter(o => V.seg === 'all' || S.seg(o) === V.seg);
   L = L.filter(o => { const t = ms(o.created_at); return t >= a && t < b; });
-  if (q) L = L.filter(o => [o.code, o.mobile, o.name, o.payer, o.utr, o.item_title].join(' ').toLowerCase().includes(q));
+  if (q) L = L.filter(o => [o.code, o.mobile, o.name, o.payer, o.utr, o.item_title, o.coupon_code, o.note].join(' ').toLowerCase().includes(q));
   const key = o => V.seg === 'verify' ? ms(o.paid_at || o.created_at) : ms(o.created_at);
   if (V.sort.startsWith('amount')) { const r = V.sort.endsWith('-r') ? -1 : 1; return L.sort((x, y) => r * ((Number(y.amount) || 0) - (Number(x.amount) || 0))); }
   return L.sort((x, y) => (V.sort === 'date-r' ? -1 : 1) * (key(y) - key(x)));
@@ -391,7 +413,7 @@ AX.mod({
     const sg = SEGS.find(s => s.id === ctx.parts[0]); if (sg) V.seg = sg.id;
     if (ctx.q.q != null) V.q = ctx.q.q;
     V.limit = 40;
-    ctx.head({ title: 'Orders', sub: 'Everyone who tapped Buy now on the store. Verify payments, unlock series and follow up with students who did not pay.',
+    ctx.head({ title: 'Orders', sub: 'Everyone who tapped Buy now on the store. Verify payments, unlock series and follow up with students who did not pay.', tabs: AX.money ? AX.money.tabs() : [], tab: 'orders', crumbTab: false,
       actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Store</a><button class="btn" data-act="csv">${icon('download', 16)} CSV</button><button class="btn" data-act="refresh">${icon('refresh', 16)} Refresh</button>` });
     const ph = document.getElementById('ax-ph');
     if (ph) AX.act(ph, { refresh: b => UI.busy(b, async () => { await S.load(true); if (ctx.alive()) paint(); }), csv: () => csv() });
@@ -400,7 +422,7 @@ AX.mod({
     if (!ctx.alive()) return;
     if (!D0.ok) { AX.set(ctx.el, UI.errorBox(D0, 'supabase_v13_store.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     AX.set(ctx.el, h`<div id="oc-k"></div><div class="oc-segs mt16" id="oc-s" role="tablist" aria-label="Order status"></div>
-      <div class="oc-tools"><label class="inp-wrap search grow">${icon('search', 17)}<input class="inp" id="oc-q" type="search" placeholder="Search name, mobile, order code, UTR, paid-from…" value="${V.q}" autocomplete="off" aria-label="Search orders"></label>
+      <div class="oc-tools"><label class="inp-wrap search grow">${icon('search', 17)}<input class="inp" id="oc-q" type="search" placeholder="Search name, mobile, order code, UTR, coupon…" value="${V.q}" autocomplete="off" aria-label="Search orders"></label>
         <div class="seg oc-view" role="radiogroup" aria-label="View"><button type="button" data-act="view" data-v="table" class="${V.view === 'table' ? 'on' : ''}" aria-label="Table">${icon('list', 16)}</button><button type="button" data-act="view" data-v="cards" class="${V.view === 'cards' ? 'on' : ''}" aria-label="Cards">${icon('grid', 16)}</button></div>
         <button class="btn" data-act="when" id="oc-when">${icon('calendar', 16)} <span>${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}</span>${icon('chevD', 15)}</button></div>
       <div id="oc-sum"></div><div id="oc-h"></div><div id="oc-l"></div>`);
