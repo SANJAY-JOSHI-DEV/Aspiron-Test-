@@ -26,9 +26,9 @@ Routes (`#/…`) stay the same, so old links and bookmarks work.
 ## Phases
 | # | Work | Who |
 |---|---|---|
-| 1 | New menu, remove every "Soon" item/card, fix Live history (6 fails) | Sonnet |
-| 2 | One theme: merge 4 CSS files into `cx.css` (tokens, light + dark, one accent), smooth motion, reduce-motion | Sonnet |
-| 3 | Remove dead code, simplify, update `cx/README.md` + `ADMIN_REDESIGN.md` | Sonnet |
+| 1 ✓ | New menu, remove every "Soon" item/card, fix Live history (6 fails) | Sonnet |
+| 2 ✓ | One theme: merge 4 CSS files into `cx.css` (tokens, light + dark, one accent), smooth motion, reduce-motion | Sonnet |
+| 3 ✓ | Remove dead code, simplify, update `cx/README.md` + `ADMIN_REDESIGN.md` | Sonnet |
 | 4 | Security: `break_it.sql`, `admin.js`, `xss_admin_store.js`, `admin_tour.js` all pass; review of the diff | Opus |
 
 Each phase: `admin_tour.js` (every page × phone/computer × light/dark) must pass before the next.

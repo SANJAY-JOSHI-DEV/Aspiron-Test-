@@ -694,7 +694,7 @@ const SUB = {
   insights: 'How your students are doing — activity, scores, who needs a push and who is topping.'
 };
 AX.mod({
-  id: 'results', title: 'Results & analytics', short: 'Results', icon: 'chart', group: 'Analytics', order: 10, perm: 'results',
+  id: 'results', title: 'Results', short: 'Results', icon: 'chart', group: 'Analytics', order: 10, perm: 'results',
   sub: SUB.all,
   async render(ctx) {
     const p0 = ctx.parts[0] || 'all';
@@ -702,7 +702,7 @@ AX.mod({
     const tab = ['all', 'tests', 'insights', 'overview'].includes(p0) ? p0 : 'all';
     if (tab === 'all') { if (ctx.q.t != null) { S.f.t = ctx.q.t; S.show = 100; } if (ctx.q.q != null) { S.f.q = ctx.q.q; S.show = 100; } }
     const refresh = h`<button class="btn sm ghost" data-act="refresh">${icon('refresh', 15)} Refresh</button>`;
-    ctx.head({ title: 'Results & analytics', sub: SUB[tab], tab,
+    ctx.head({ title: tab === 'overview' ? 'Analytics' : 'Results', sub: SUB[tab], tab,
       tabs: [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'all', title: 'Results', icon: 'list', href: '#/results' }, { id: 'tests', title: 'Tests', icon: 'bars' }, { id: 'insights', title: 'Insights', icon: 'sparkle' }],
       actions: tab === 'all' ? h`${refresh}<button class="btn sm" data-act="csv">${icon('download', 15)} Export CSV</button><button class="btn sm pri" data-act="pub">${icon('download', 15)} Public list</button>` : tab === 'insights' ? h`${refresh}<button class="btn sm" data-act="incsv">${icon('download', 15)} Report CSV</button><button class="btn sm pri" data-act="pub">${icon('download', 15)} Public list</button>` : h`${refresh}<button class="btn sm pri" data-act="pub">${icon('download', 15)} Public list</button>` });
     const ph = document.getElementById('ax-ph');
@@ -811,15 +811,15 @@ AX.css('results', `
 .rs-bt i{display:block;width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:var(--grad-pri);transition:filter var(--fast)}
 .rs-bars.d90 .rs-bt i{border-radius:2px 2px 1px 1px}.rs-bars.d30 .rs-bt i{border-radius:4px 4px 2px 2px}
 .rs-bt i.z{background:var(--hover)}
-.rs-bt i.bad{background:linear-gradient(180deg,var(--bad),color-mix(in srgb,var(--bad) 70%,transparent))}
-.rs-bt i.warn{background:linear-gradient(180deg,var(--warn),color-mix(in srgb,var(--warn) 70%,transparent))}
-.rs-bt i.ok{background:linear-gradient(180deg,var(--ok),color-mix(in srgb,var(--ok) 70%,transparent))}
+.rs-bt i.bad{background:var(--bad)}
+.rs-bt i.warn{background:var(--warn)}
+.rs-bt i.ok{background:var(--ok)}
 .rs-bc:hover .rs-bt i{filter:brightness(1.15)}
 .rs-bars.cnt .rs-bt i{max-height:calc(100% - 15px)}
 .rs-bn{font-size:11px;font-weight:800;color:var(--tx-2);font-variant-numeric:tabular-nums;line-height:1}
 .rs-bl{height:14px;font-size:10.5px;color:var(--faint);text-align:center;white-space:nowrap;overflow:visible;display:flex;justify-content:center;font-variant-numeric:tabular-nums}
 .rs-rk{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;font-weight:800;font-size:12.5px;background:var(--hover);color:var(--tx-2);font-variant-numeric:tabular-nums}
-.rs-rk.r1{background:var(--grad-gold);color:#2a1d05}.rs-rk.r2{background:linear-gradient(135deg,#e5e9f0,#a9b4c4);color:#1d2532}.rs-rk.r3{background:linear-gradient(135deg,#e7b48a,#b07045);color:#2b1607}
+.rs-rk.r1{background:var(--grad-gold);color:#2a1d05}.rs-rk.r2{background:#c9d1dc;color:#1d2532}.rs-rk.r3{background:#d29a6c;color:#2b1607}
 .rs-rk.up{background:var(--ok-soft);color:var(--ok)}
 .rs-rk.bad{width:auto;min-width:44px;padding:0 6px;background:var(--bad-soft);color:var(--bad);font-size:12px}
 .rs-end{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:none;text-align:right;font-variant-numeric:tabular-nums}

@@ -157,7 +157,7 @@ AX.css('builder', `
 .bp-ck .ci{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none}
 .bp-ck .ci.ok{background:var(--ok-soft);color:var(--ok)}.bp-ck .ci.warn{background:var(--warn-soft);color:var(--warn)}.bp-ck .ci.bad{background:var(--bad-soft);color:var(--bad)}
 .bp-done{text-align:center;padding:30px 18px}
-.bp-done .big{width:68px;height:68px;border-radius:22px;margin:0 auto 14px;display:grid;place-items:center;background:var(--grad-pri);color:var(--pri-ink);box-shadow:0 14px 34px color-mix(in srgb,var(--pri-2) 40%,transparent)}
+.bp-done .big{width:68px;height:68px;border-radius:22px;margin:0 auto 14px;display:grid;place-items:center;background:var(--grad-pri);color:var(--pri-ink)}
 .bp-done .big .ax-ic{width:32px;height:32px;stroke-width:2.2}
 .kr.diff{border-color:color-mix(in srgb,var(--warn) 60%,transparent);background:var(--warn-soft)}
 .kr .kh{margin-left:auto;font-size:11px;font-weight:800;color:var(--warn);white-space:nowrap}

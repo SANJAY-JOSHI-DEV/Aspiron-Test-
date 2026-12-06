@@ -143,7 +143,7 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 .sx-ac .ax-ic{width:12px;height:12px;stroke-width:2.4}
 .sx-pay{justify-self:start}
 .sx-ops{display:flex;gap:2px;justify-content:flex-end}
-.sx-bulk{position:sticky;bottom:16px;z-index:20;margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:18px;background:var(--glass-2);border:1px solid var(--pri-line);box-shadow:var(--shadow-pop);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.sx-bulk{position:sticky;bottom:16px;z-index:20;margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 16px;border-radius:18px;background:var(--solid);border:1px solid var(--pri-line);box-shadow:var(--shadow)}
 .sx-bulk select.inp{width:auto;max-width:200px}
 .sx-rq{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
 .sx-rq:first-child{border-top:0}
@@ -266,7 +266,7 @@ function drawTab(keep) { if (V.tab === 'requests') drawRequests(); else if (V.ta
 function head(ctx) {
   const can = AX.can('students', 'manage'), D = V.D;
   const req = D ? pending().length : 0, ver = D ? verifyList().length : 0;
-  ctx.head({ title: 'Student Management', sub: 'Manage student records, enrolments, access and engagement.',
+  ctx.head({ title: 'Students', sub: 'Manage student records, enrolments, access and engagement.',
     tabs: [{ id: 'all', title: 'Directory', icon: 'users', href: '#/students' }, { id: 'verify', title: 'Verification', icon: 'checkCircle', count: ver, href: '#/students/verify' },
       { id: 'requests', title: 'Access requests', icon: 'userPlus', count: req, href: '#/students/requests' }, { id: 'enrol', title: 'Enrolments', icon: 'layers', href: '#/students/enrol' },
       { id: 'segments', title: 'Segments', icon: 'filter', href: '#/students/segments' }], tab: V.tab,

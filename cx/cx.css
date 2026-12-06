@@ -427,7 +427,8 @@ button.kpi:active,a.kpi:active{transform:scale(.99)}
 
 /* ---------- shell: sidebar ---------- */
 .ax-app{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100vh;min-height:100dvh}
-.ax-side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--solid);border-right:1px solid var(--line);overflow:hidden;z-index:30}
+.ax-side{background:var(--solid);border-right:1px solid var(--line);z-index:30;min-width:0}
+.ax-side-in{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ax-brandrow{display:flex;align-items:center;justify-content:space-between;padding:12px 8px 8px 16px}
 .ax-brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1;text-decoration:none!important;color:var(--tx)}
 .ax-brand .mk{width:32px;height:32px;border-radius:var(--r-1);display:grid;place-items:center;background:var(--pri);color:var(--pri-ink);flex:none}
@@ -448,6 +449,7 @@ button.kpi:active,a.kpi:active{transform:scale(.99)}
 .ax-sp a:hover{background:var(--hover);color:var(--tx)}
 .ax-sp a.on{background:var(--pri-soft);color:var(--pri);font-weight:600}
 .ax-sh:focus-visible,.ax-sp a:focus-visible{outline-offset:-2px}
+.ax-sp a.tabdup,.ax-sub a.tabdup,.ax-sp:not(:has(a:not(.tabdup))){display:none}
 .nb{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center;flex:none;line-height:1}
 .ax-foot{display:flex;gap:8px;padding:8px 8px 0}
 .ax-fb{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:var(--r-1);border:1px solid var(--line);background:var(--solid);color:var(--tx-2);font-size:12.5px;font-weight:500;text-decoration:none!important;cursor:pointer;transition:background-color var(--fast) var(--ease)}
@@ -607,7 +609,6 @@ a.ov-c:hover{border-color:var(--line-2)}
   .ph.dup .pa .btn{min-width:0;white-space:nowrap}
   .ph.dup .ph-tip-m{display:inline-grid;margin-right:auto}
   .ptabs{gap:16px;margin:0 -16px 12px;padding:0 16px;top:var(--top)}
-  .ptabs.dup{display:none}
   .ptabs a{height:44px}
   .btn{--h:40px}.btn.sm{--h:40px}.btn.xs{--h:34px}
   .ibtn.sm{width:40px;height:40px}

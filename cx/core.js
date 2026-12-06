@@ -24,7 +24,6 @@ AX.esc = esc;
 AX.raw = s => new Safe(String(s == null ? '' : s));
 AX.h = (strs, ...vals) => { let o = strs[0]; for (let i = 0; i < vals.length; i++) o += val(vals[i]) + strs[i + 1]; return new Safe(o); };
 AX.join = (arr, fn) => new Safe((arr || []).map((x, i) => val(fn ? fn(x, i) : x)).join(''));
-AX.isSafe = v => v instanceof Safe;
 AX.html = v => val(v);                               // to a string (for innerHTML)
 AX.$ = (s, r) => (r || document).querySelector(s);
 AX.$$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -478,7 +477,6 @@ const I = AX.ICONS = {
   rupee: '<path d="M6 3h12M6 8h12M14 21 6 13h3a5 5 0 0 0 0-10"/>',
   percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
-  qr: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h3v4h-3"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',

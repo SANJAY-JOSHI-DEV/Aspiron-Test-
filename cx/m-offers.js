@@ -34,12 +34,12 @@ let VIEW = null;
 const repaint = async () => { O.c = null; O.r = null; AX.cache.drop('store'); if (VIEW && VIEW.alive()) VIEW.reload(); };
 
 AX.mod({
-  id: 'offers', title: 'Coupons & Refer', short: 'Offers', icon: 'gift', group: 'Sales & billing', order: 25, perm: 'store',
+  id: 'offers', title: 'Coupons & refer', short: 'Offers', icon: 'gift', group: 'Sales & billing', order: 25, perm: 'store',
   sub: 'Coupon codes for the store and the Refer & earn wallet.',
   async render(ctx) {
     O.tab = ctx.parts[0] === 'refer' ? 'refer' : 'coupons';
     const m = can();
-    ctx.head({ title: 'Coupons & Refer', sub: 'As many coupon codes as you want, on any series, each with its own discount, limit and end date. Refer & earn: wallet money for every new student a student brings.',
+    ctx.head({ title: 'Coupons & refer', sub: 'As many coupon codes as you want, on any series, each with its own discount, limit and end date. Refer & earn: wallet money for every new student a student brings.',
       tabs: [{ id: 'coupons', title: 'Coupons', icon: 'tag', href: '#/offers/coupons' }, { id: 'refer', title: 'Refer & earn', icon: 'gift', href: '#/offers/refer' }], tab: O.tab,
       actions: m && O.tab === 'coupons' ? h`<button class="btn pri" data-act="new">${icon('plus', 16)} New coupon</button>` : '' });
     const ph = document.getElementById('ax-ph'); if (ph) AX.act(ph, { new: () => editCode(null) });

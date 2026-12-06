@@ -37,7 +37,7 @@ function curItem() {
   return best;
 }
 const OPEN = new Set(AX.ls.get('cx_open', []));
-let ATT = [], ATT_AT = 0, CUR = null, ROUTE_N = 0;
+let ATT = [], ATT_AT = 0, CUR = null, ROUTE_N = 0, TABS = [], TITLE = '';
 
 /* ---------- owner profile (supabase_v72_owner_profile.sql): name, mobile, e-mail the owner typed in ---------- */
 let PROF = null;
@@ -206,8 +206,8 @@ function meCard() {
 function start() {
   regroup();
   document.body.innerHTML = AX.html(h`<div class="ax-app">
-    <aside class="ax-side"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
-      <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></aside>
+    <aside class="ax-side"><div class="ax-side-in"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
+      <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></div></aside>
     <div class="ax-main">
       <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
         <div class="crumb" id="ax-crumb"></div>
@@ -263,6 +263,19 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); }
   else if (e.key === '/' && !typing && !UI.top()) { e.preventDefault(); palette(); }
 });
+// one navigation, not two: menu pages that are already tabs of the open page are hidden in the side menu and the phone strip
+const normH = x => String(x || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+function applyDup(title) {
+  if (title != null) TITLE = title;
+  const own = new Set(TABS.flat().map(normH));
+  document.querySelectorAll('.ax-sp a, .ax-sub .sub-l a').forEach(a => a.classList.toggle('tabdup', own.has(normH(a.getAttribute('href')))));
+  const sub = document.getElementById('ax-sub'), vis = sub ? [...sub.querySelectorAll('.sub-l a:not(.tabdup)')] : [];
+  if (sub && sub.querySelector('.sub-l')) sub.classList.toggle('hide', !vis.length);
+  // phones: the section strip already names this page; its title is then not repeated
+  const ci = curItem(), d = ci && depts().find(x => x.i === ci.di), ph = document.getElementById('ax-ph');
+  const names = d && vis.length ? [d.name].concat(vis.map(a => a.textContent)).map(x => x.trim().toLowerCase()) : [];
+  if (ph) ph.classList.toggle('dup', names.includes(String(TITLE).toLowerCase()));
+}
 function drawNav() {
   const nav = document.getElementById('ax-nav'); if (!nav) return;
   AX.set(nav, railHtml());
@@ -286,6 +299,7 @@ function drawNav() {
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
+  applyDup();
 }
 AX.redrawNav = drawNav;
 
@@ -392,7 +406,7 @@ function route(opt) {
   if (!m) { history.replaceState(null, '', '#/home'); m = AX.mods.home; p.mod = 'home'; p.parts = []; }
   UI.closeAll();
   const n = ++ROUTE_N;
-  CUR = { mod: m.id, parts: p.parts, q: p.q };
+  CUR = { mod: m.id, parts: p.parts, q: p.q }; TABS = [];
   drawNav();
   const hs = location.hash; if (NAV[NAV.length - 2] === hs) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
   AX.set('#ax-crumb', crumb(m));
@@ -411,13 +425,8 @@ function route(opt) {
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
-      { // phones: the section strip already names this page — hide a title or a tab row that only repeats it
-        const ci = curItem(), d = ci && depts().find(x => x.i === ci.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [], norm = x => String(x || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
-        const names = d && L.length > 1 ? [d.name].concat(L.map(it => it[0])).map(x => x.toLowerCase()) : [];
-        const ph = document.getElementById('ax-ph'); if (ph) ph.classList.toggle('dup', names.includes(String(o.title || m.title).toLowerCase()));
-        const links = [...tb.querySelectorAll('a')].map(a => norm(a.getAttribute('href'))), hrefs = L.map(it => norm(it[1]));
-        tb.classList.toggle('dup', !!names.length && links.length > 0 && links.every(x => hrefs.includes(x)));
-      }
+      TABS = (o.tabs || []).filter(t => !t.perm || AX.can(...[].concat(t.perm))).map((t, i) => [t.href || '#/' + m.id + '/' + t.id].concat(i ? [] : '#/' + m.id));
+      applyDup(o.title || m.title);
       const ot = o.crumbTab !== false && o.tabs && o.tab != null && o.tabs.find(t => t.id === o.tab), tab = ot ? { title: ot.title, href: ot.href || '#/' + m.id + '/' + ot.id } : null;
       if (o.crumb || tab) AX.set('#ax-crumb', crumb(m, o.crumb, tab));
       document.title = (o.title || m.title) + ' · Aspiron Control';

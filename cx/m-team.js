@@ -56,16 +56,16 @@ async function load(force) {
 }
 
 AX.mod({
-  id: 'team', title: 'Team & access', short: 'Team', icon: 'team', group: 'Team & security', order: 10, perm: 'any',
+  id: 'team', title: 'Team', short: 'Team', icon: 'team', group: 'Team & security', order: 10, perm: 'any',
   sub: 'Who can use the admin console, what each person may do, and where it is signed in.',
   async render(ctx) {
     if (AX.session.legacy) {
-      ctx.head({ title: 'Team & access' });
+      ctx.head({ title: 'Team' });
       return AX.set(ctx.el, h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time database update needed', text: 'Run supabase_v35_admin_team.sql once in Supabase → SQL Editor. Then sign out and sign in again to add team members, choose their permissions, see where the panel is signed in and sign out any device.' })}</div>`);
     }
     if (!AX.isOwner()) return renderSelf(ctx);
     const tab = ctx.parts[0] || 'members';
-    ctx.head({ title: 'Team & access', sub: 'Give each person only the access they need. Every change is checked by the database and written to the activity log.',
+    ctx.head({ title: ({ roles: 'Roles', activity: 'Activity log', alerts: 'Security' })[tab] || 'Team', sub: 'Give each person only the access they need. Every change is checked by the database and written to the activity log.',
       tabs: [{ id: 'members', title: 'Members', icon: 'users' }, { id: 'roles', title: 'Roles & permissions', icon: 'shieldCheck' }, { id: 'sessions', title: 'Where signed in', icon: 'device' }, { id: 'activity', title: 'Activity log', icon: 'history' }, { id: 'alerts', title: 'Security alerts', icon: 'shield' }, { id: 'security', title: 'Password', icon: 'key' }], tab,
       actions: tab === 'members' ? h`<button class="btn pri" data-act="add">${icon('userPlus', 17)} Add member</button>` : tab === 'sessions' ? h`<button class="btn danger" data-act="outAll">${icon('logout', 16)} Sign out everyone else</button>` : '' });
     const ph = document.getElementById('ax-ph');

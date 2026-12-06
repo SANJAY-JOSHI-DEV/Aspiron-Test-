@@ -122,7 +122,7 @@ AX.css('payments', `
 @media (max-width:640px){#px-days .card-h .sub{display:none}.mm .card-h .sub{display:none}.mm .mon-nav{width:100%;justify-content:space-between}.mm-grid{grid-template-columns:minmax(0,1fr)}.mm-st{padding:10px 12px}.mm-st b{font-size:19px}.mm-st.hero b{font-size:22px}}
 
 .px-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px 28px;padding:24px 26px;border-radius:var(--r-lg);color:#fff;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--pri) 78%,#0b1020) 0%,color-mix(in srgb,var(--pri) 48%,#0b1020) 100%);box-shadow:0 14px 34px -16px color-mix(in srgb,var(--pri) 70%,transparent)}
+  background:color-mix(in srgb,var(--pri) 70%,#0b1020)}
 .px-hero::before,.px-hero::after{content:"";position:absolute;z-index:-1;border-radius:50%;background:rgba(255,255,255,.08)}
 .px-hero::before{width:320px;height:320px;right:-90px;top:-150px}
 .px-hero::after{width:200px;height:200px;left:38%;bottom:-130px;background:rgba(255,255,255,.06)}
