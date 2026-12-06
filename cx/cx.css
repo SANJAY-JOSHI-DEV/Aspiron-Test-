@@ -1245,6 +1245,86 @@ html[data-theme="dark"] .cc-grid .cc-r .si{background:rgba(255,255,255,.08)}
   .ax-bottom .on .bi{animation:ax-bump var(--slow) var(--spring)}
 }
 
+/* =====================================================================
+   ROUND 5 — matte glass (owner's feedback): visible pill edges, frosted cards on phones,
+   large-title top bar, menu flush to the left edge
+   ===================================================================== */
+:root{--mglass:rgba(255,255,255,.62);--mglass-brd:rgba(255,255,255,.85);--mglass-line:rgba(16,16,24,.07);--blur:saturate(1.6) blur(22px)}
+html[data-theme="dark"]{--mglass:rgba(22,25,38,.55);--mglass-brd:rgba(255,255,255,.09);--mglass-line:rgba(255,255,255,.07)}
+
+/* every not-active pill shows its edge: hairline + a soft white body (no more grey-on-grey) */
+.seg{background:var(--solid-3);box-shadow:inset 0 0 0 1px var(--mglass-line)}
+.chip,.ptabs a,.ax-sub a,.px-fc{background:var(--solid);box-shadow:inset 0 0 0 1px var(--line-2),0 1px 2px rgba(16,16,24,.04)}
+.chip:hover,.ptabs a:hover,.ax-sub a:hover{background:var(--solid);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tx) 22%,transparent),0 2px 6px rgba(16,16,24,.06)}
+.chip.on,.ptabs a.on,.ax-sub a.on{box-shadow:var(--shadow-pill)}
+html[data-theme="dark"] .chip,html[data-theme="dark"] .ptabs a,html[data-theme="dark"] .ax-sub a{background:rgba(255,255,255,.04)}
+.has-thumb>a:not(.on),.has-thumb>button:not(.on){background:transparent;box-shadow:none}
+.ptabs.has-thumb{gap:4px}
+.ptabs.has-thumb>a:not(.on){background:transparent;box-shadow:inset 0 0 0 1px var(--line-2)}
+.s3-tabs{box-shadow:inset 0 0 0 1px var(--mglass-line)}
+
+/* phones: one mesh behind everything, cards and bars are matte glass over it */
+@media (max-width:759px){
+  html{background-color:var(--canvas);background-image:var(--grad-side);background-attachment:fixed}
+  body::after{height:100vh;opacity:.9}
+  .card,.kpi:not(.hero),.sp-st,.px-i:not(.px-tg):not(.px-fu),.hm-lc,.tbl-wrap,.list.card{background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--mglass-brd);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 10px 30px -18px rgba(30,30,60,.22)}
+  html[data-theme="dark"] .card,html[data-theme="dark"] .kpi:not(.hero),html[data-theme="dark"] .sp-st,html[data-theme="dark"] .px-i:not(.px-tg):not(.px-fu),html[data-theme="dark"] .hm-lc{box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 10px 30px -18px rgba(0,0,0,.6)}
+  .well,.sp-lt,.sp-ac,.hm-stats>div:first-child{background:color-mix(in srgb,var(--solid) 55%,transparent)}
+  .inp,.dtf{background:color-mix(in srgb,var(--solid) 80%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+
+  /* top bar: clear at the top (the big page title shows), frosted glass once you scroll */
+  .ax-top{background:transparent;border-bottom:1px solid transparent;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;transition:background-color var(--std) var(--ease),border-color var(--std) var(--ease)}
+  html.scrolled .ax-top{background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom-color:var(--mglass-line)}
+  .ax-top .cb-ttl{font-size:17px;opacity:0;transform:translateY(6px);transition:opacity var(--std) var(--ease),transform var(--std) var(--ease)}
+  html.scrolled .ax-top .cb-ttl,html.has-up .ax-top .cb-ttl{opacity:1;transform:none}
+  .ax-top .ibtn,.ax-prof,.ax-top .ax-sbtn{width:40px;height:40px;border-radius:50%;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 4px 14px -8px rgba(30,30,60,.25)}
+  .ax-top .ibtn .ax-ic{width:19px;height:19px}
+  .ax-top .ibtn .dot{top:-2px;right:-2px;min-width:8px;height:16px;font-size:9.5px;padding:0 4px;border-width:2px;border-color:var(--canvas)}
+  .ax-menu-btn .dot{top:-2px;right:-2px}
+  .ax-sub{padding-top:4px}
+  .ax-sub .sub-h{font-size:13px;color:var(--mut);padding-bottom:6px}
+  .ax-sub .sub-h b{font-weight:500}
+  .ax-sub a{height:34px;font-size:13px}
+  .ptabs{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html.scrolled .ptabs{background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+  .ph h1{font-size:26px;letter-spacing:-.035em}
+
+  /* dock: matte glass with a hairline, active = black circle */
+  .ax-bottom{background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+}
+
+/* menu: flush to the left edge, compact, glass */
+.drawer-ov:has(.md-drawer){padding:0!important;align-items:stretch;justify-content:flex-start}
+.drawer.side.left.md-drawer{width:min(316px,84vw);height:100%;margin:0;border-radius:0 26px 26px 0;border:0;border-right:1px solid var(--mglass-brd);background:color-mix(in srgb,var(--panel) 82%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:24px 0 60px -30px rgba(20,20,40,.35)}
+.md-drawer .m-h{padding:14px 14px 4px 18px}
+.md-drawer .m-h h2{font-size:17px}
+.md-drawer .m-b{padding:0 12px 16px}
+.md-hero{margin:0 -12px 8px;padding:4px 12px 12px;gap:10px;background:transparent}
+.md-me{padding:8px 10px;border-radius:16px}
+.md-me .av{width:36px;height:36px;font-size:13px}
+.md-me b{font-size:14px}.md-me small{font-size:11.5px}
+.md-th button{height:30px;font-size:12.5px}
+.md-q .inp{height:40px}
+.ax-md{gap:6px}
+.ax-md .md-s{border-radius:14px;background:transparent}
+.ax-md .md-g{min-height:46px;padding:6px 8px;border-radius:14px;gap:10px}
+.ax-md .md-g:hover{background:var(--solid-3)}
+.ax-md .md-gi{width:30px;height:30px;border-radius:10px}
+.ax-md .md-gi .ax-ic{width:16px;height:16px}
+.ax-md .md-g b{font-size:14px}
+.ax-md .md-g small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ax-md .md-s.open,.ax-md .md-s.cur{background:var(--b)}
+.ax-md .md-l{gap:5px;padding:0 8px 10px 48px}
+.ax-md .md-i{min-height:32px;padding:0 12px;font-size:13px}
+.md-ft{margin-top:10px;gap:6px}
+.md-ft .btn{--h:38px;font-size:13px}
+
+
+.md-drawer .md-q{background:transparent!important;padding:2px 0 8px}
+.md-drawer .md-q .inp{background:var(--solid);box-shadow:inset 0 0 0 1px var(--line-2)}
+.md-drawer .md-q>svg{z-index:1;position:absolute}
+@media (min-width:760px) and (max-width:1099px){.ax-top .ax-sbtn{width:40px;padding:0;background:var(--solid);border:1px solid var(--line-2);border-radius:12px;justify-content:center}}
+.ax-sbtn{box-shadow:inset 0 0 0 1px var(--mglass-line)}
 /* ---------- motion: entrance stagger, hero blur-in, draw/fill/grow, count-up hooks ---------- */
 .ax-page.enter #ax-ph{animation:ax-blurin var(--hero) var(--ease) backwards}
 .ax-page.enter #ax-tabs{animation:ax-rise var(--slow) var(--ease) 60ms backwards}

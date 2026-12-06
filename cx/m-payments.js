@@ -143,7 +143,8 @@ AX.css('payments', `
 .px-tbar{height:10px}
 .px-conv{font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--tx)}
 .px-fun{display:flex;gap:3px;height:12px;border-radius:999px;overflow:hidden}
-.px-fun i{min-width:6px;transform-origin:left;animation:ax-fill 900ms var(--ease) 150ms backwards}
+.px-fun i{min-width:6px;transform-origin:left}
+.ax-page.enter .px-fun i{animation:ax-fill 900ms var(--ease) 150ms backwards}
 .px-fun i.ok,.px-fc i.ok{background:var(--ok)}.px-fun i.warn,.px-fc i.warn{background:#E2B33C}.px-fun i.info,.px-fc i.info{background:var(--info)}.px-fun i.bad,.px-fc i.bad{background:var(--bad)}
 .px-fl2{display:flex;flex-wrap:wrap;gap:6px}
 .px-fc{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:999px;background:var(--solid-3);color:var(--tx-2);font:500 12.5px/1 var(--font);cursor:pointer;transition:transform var(--fast) var(--ease),background-color var(--fast) var(--ease)}
@@ -152,7 +153,8 @@ AX.css('payments', `
 .px-fc b{font-weight:600;color:var(--tx)}
 .px-wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:84px}
 .px-wd>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%}
-.px-wd i{display:block;width:100%;max-width:26px;height:calc(var(--v) * .62px);border-radius:8px 8px 4px 4px;background:var(--p-lav-d);transform-origin:bottom;animation:ax-grow 700ms var(--ease) 120ms backwards}
+.px-wd i{display:block;width:100%;max-width:26px;height:calc(var(--v) * .62px);border-radius:8px 8px 4px 4px;background:var(--p-lav-d);transform-origin:bottom}
+.ax-page.enter .px-wd i{animation:ax-grow 700ms var(--ease) 120ms backwards}
 .px-wd .on i{background:var(--ink)}
 .px-wd span{font-size:11px;color:var(--faint)}
 .px-wd .on span{color:var(--tx);font-weight:600}
@@ -160,7 +162,8 @@ AX.css('payments', `
 .px-mt>div{display:grid;grid-template-columns:70px minmax(0,1fr) 40px;align-items:center;gap:10px;font-size:13px}
 .px-mt b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .px-mt .m{height:8px;border-radius:999px;background:var(--solid-3);overflow:hidden}
-.px-mt .m i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--pri),color-mix(in srgb,var(--pri) 45%,#fff));transform-origin:left;animation:ax-fill 900ms var(--ease) 200ms backwards}
+.px-mt .m i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--pri),color-mix(in srgb,var(--pri) 45%,#fff));transform-origin:left}
+.ax-page.enter .px-mt .m i{animation:ax-fill 900ms var(--ease) 200ms backwards}
 .px-tp{display:flex;flex-direction:column;gap:2px}
 .px-tr{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 6px;border:0;border-radius:12px;background:none;color:var(--tx);font:inherit;font-size:13.5px;text-align:left;min-width:0}
 button.px-tr{cursor:pointer}button.px-tr:hover{background:var(--solid-2)}
@@ -172,8 +175,8 @@ button.px-tr{cursor:pointer}button.px-tr:hover{background:var(--solid-2)}
 html[data-theme="dark"] .px-fu .px-ii{background:rgba(255,255,255,.08)}
 .px-fu .px-tp{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
 .px-fu .px-tr{background:var(--solid);padding:8px 10px}
-.px-ins>*{animation:ax-rise var(--slow) var(--ease) backwards}
-.px-ins>:nth-child(2){animation-delay:45ms}.px-ins>:nth-child(3){animation-delay:90ms}.px-ins>:nth-child(4){animation-delay:135ms}.px-ins>:nth-child(5){animation-delay:180ms}.px-ins>:nth-child(n+6){animation-delay:225ms}
+.ax-page.enter .px-ins>*{animation:ax-rise var(--slow) var(--ease) backwards}
+.ax-page.enter .px-ins>:nth-child(2){animation-delay:45ms}.ax-page.enter .px-ins>:nth-child(3){animation-delay:90ms}.ax-page.enter .px-ins>:nth-child(4){animation-delay:135ms}.ax-page.enter .px-ins>:nth-child(5){animation-delay:180ms}.ax-page.enter .px-ins>:nth-child(n+6){animation-delay:225ms}
 @media (max-width:1100px){.px-ins{grid-template-columns:repeat(2,minmax(0,1fr))}.px-fu{grid-column:1/-1}}
 @media (max-width:759px){.px-ins{grid-template-columns:minmax(0,1fr);gap:10px}.px-i{padding:14px 16px}.px-iv{font-size:24px}.px-fu .px-tp{grid-template-columns:minmax(0,1fr)}}
 
