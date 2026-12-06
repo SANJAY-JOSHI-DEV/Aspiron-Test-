@@ -1348,12 +1348,37 @@ html[data-theme="dark"] .chip,html[data-theme="dark"] .ptabs a,html[data-theme="
 
 /* ---------- motion ---------- */
 /* one entrance per page: shell.js adds .enter when the address changes, not when a page redraws */
-.ax-page.enter{animation:ax-in .2s var(--ease) backwards}
+.ax-page.enter{animation:none}   /* the page itself stays still; only its parts fade in */
 @keyframes ax-in{from{opacity:0;transform:translateY(6px)}}
 @media print{.ax-side,.ax-top,.ax-bottom,#ax-toasts{display:none!important}.ax-app{display:block}}
 /* privacy screen when the app is in the background */
 body.privacy .ax-app,body.privacy .ax-bottom,body.privacy .ov,body.privacy .ws{filter:blur(18px)}
 body.privacy::after{content:"";position:fixed;inset:0;z-index:999;background:var(--scrim)}
+/* ---------- round 6: calm motion. No jolts: small distances, no overshoot, no blur filters, the header and tabs stay still inside one section ---------- */
+:root{--calm:cubic-bezier(.25,.8,.3,1);--calm-t:380ms}
+.thumb{transition:transform var(--calm-t) var(--calm),width var(--calm-t) var(--calm),height var(--calm-t) var(--calm),opacity var(--fast) var(--ease)}
+@keyframes ax-in-r{from{opacity:0;transform:translate3d(10px,0,0)}}
+@keyframes ax-in-l{from{opacity:0;transform:translate3d(-10px,0,0)}}
+@keyframes ax-in-up{from{opacity:0;transform:translate3d(0,6px,0)}}
+@keyframes ax-rise{from{opacity:0;transform:translate3d(0,8px,0)}}
+@keyframes ax-blurin{from{opacity:0;transform:translate3d(0,4px,0)}}
+@keyframes ax-soft{from{opacity:0}}
+.ax-page.enter #ax-ph{animation:ax-blurin var(--calm-t) var(--calm) backwards}
+.ax-page.enter #ax-tabs{animation:ax-soft var(--calm-t) var(--calm) backwards}
+.ax-page.enter #ax-body>*,.ax-page.enter .kpis>*,.ax-page.enter .pcs>*{animation-duration:var(--calm-t);animation-timing-function:var(--calm);animation-delay:calc(40ms + var(--i,0) * 30ms)}
+.ax-page.enter[data-dir] #ax-body>*{animation-duration:var(--calm-t);animation-timing-function:var(--calm)}
+.ax-page.enter[data-same] #ax-ph,.ax-page.enter[data-same] #ax-tabs{animation:none}
+.ax-page.enter[data-same][data-dir=tab] #ax-body>*,.ax-page.enter[data-same][data-dir=tab] .kpis>*,.ax-page.enter[data-same][data-dir=tab] .pcs>*{animation-name:ax-soft}
+.ax-page.enter #ax-body>.card:has(>.skel){animation:ax-soft 200ms linear backwards}
+@media (max-width:759px){
+  .ax-page.enter[data-dir] #ax-ph{animation:ax-soft var(--calm-t) var(--calm) backwards}
+  .ax-page.enter[data-same] #ax-ph{animation:none}
+  .ax-bottom .on .bi{animation:none}
+}
+#ax-page,#ax-body{overflow-anchor:none}
+.modal,.cmdk{animation-timing-function:var(--calm);animation-duration:var(--calm-t)}
+.pop{animation-timing-function:var(--calm)}
+@keyframes ax-spring{from{opacity:0;transform:translate3d(0,10px,0) scale(.98)}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
