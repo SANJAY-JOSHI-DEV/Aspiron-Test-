@@ -209,7 +209,7 @@ function start() {
     <aside class="ax-side"><div class="ax-side-in"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
       <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></div></aside>
     <div class="ax-main">
-      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
+      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button>
         <div class="crumb" id="ax-crumb"></div>
         <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests, coupons…</span><span class="kbd">Ctrl K</span></button>
         <button class="ibtn" id="ax-new" aria-label="Create">${icon('plus')}</button>
@@ -226,7 +226,7 @@ function start() {
   drawNav();
   const $ = id => document.getElementById(id);
   $('ax-search').onclick = palette;
-  $('ax-crumb').onclick = e => { if (e.target.closest('[data-act=back]')) goBack(); };
+  $('ax-crumb').onclick = e => { const b = e.target.closest('[data-act=back]'); if (b) { e.preventDefault(); goBack(b.dataset.href); } };
   $('ax-new').onclick = () => createSheet();
   $('ax-menu').onclick = () => navSheet(true);
   $('ax-prof').onclick = profile;
@@ -395,13 +395,30 @@ async function heartbeat() {
 const NAV = [];
 // tab = {title, href} of the open tab (shown when the page has tabs), sub = name of an opened item (student, test…)
 function crumb(m, sub, tab) {
-  const back = m.id !== 'home' || CUR.parts.length ? h`<button type="button" class="ibtn sm line cb-back" data-act="back" aria-label="Back" title="Back">${icon('chevL', 16)}</button>` : '';
-  const grp = m.group ? h`<a href="#/home" class="cb-grp">${m.group}</a>${icon('chevR', 14)}` : '';
-  const sep = icon('chevR', 14), last = sub || (tab && tab.title);
-  if (!last) return h`${back}${grp}<b class="ell">${m.title}</b>`;
-  return h`${back}${grp}<a href="#/${m.id}" class="cb-mod">${m.title}</a>${sep}${sub && tab ? h`<a href="${tab.href}" class="cb-tab">${tab.title}</a>${sep}` : ''}<b class="ell">${last}</b>`;
+  // the first tab (or a tab named like the module) is the module's own page: it is not a level of its own
+  if (!sub && tab && (tab.title === m.title || (TABS[0] && tab.href === TABS[0][0]))) tab = null;
+  const sep = icon('chevR', 14), last = sub || (tab && tab.title) || m.title;
+  // logical parent of this page: the opened item's tab or module, else the module, else Home
+  let up = null;
+  if (sub) up = tab ? { t: tab.title, href: tab.href } : { t: m.title, href: '#/' + m.id };
+  else if (tab && tab.href !== '#/' + m.id) up = { t: m.title, href: '#/' + m.id };
+  else if (CUR.parts.length && m.id !== 'home') up = { t: m.title, href: '#/' + m.id };
+  const real = !!up;                                       // a parent inside the module (phone shows it as a row)
+  if (!up && m.id !== 'home') up = { t: m.group || 'Home', href: '#/home' };
+  const back = up ? h`<button type="button" class="ibtn sm line cb-back" data-act="back" data-href="${up.href}" aria-label="${'Back to ' + up.t}" title="${'Back to ' + up.t}">${icon('chevL', 16)}</button>` : '';
+  const grp = m.group && m.id !== 'home' ? h`<a href="#/home" class="cb-grp">${m.group}</a>${sep}` : '';
+  const trail = !sub && !tab ? h`${grp}<b class="ell" aria-current="page">${m.title}</b>`
+    : h`${grp}<a href="#/${m.id}" class="cb-mod">${m.title}</a>${sep}${sub && tab ? h`<a href="${tab.href}" class="cb-tab">${tab.title}</a>${sep}` : ''}<b class="ell" aria-current="page">${last}</b>`;
+  const row = real ? h`<a class="cb-up" href="${up.href}" data-act="back" data-href="${up.href}" aria-label="${'Back to ' + up.t}">${icon('chevL', 20)}<span class="ell">${up.t}</span></a>` : '';
+  return h`${back}<nav class="cb-trail" aria-label="Breadcrumb">${trail}</nav><span class="cb-ttl ell">${last}</span>${row}`;
 }
-function goBack() { if (NAV.length > 1) history.back(); else AX.go(CUR.mod !== 'home' && CUR.parts.length ? CUR.mod : 'home'); }
+// the phone top bar grows a second row only when the page has a parent: tell the CSS so sticky tabs sit below it
+function setCrumb(x) { AX.set('#ax-crumb', x); document.documentElement.classList.toggle('has-up', !!document.querySelector('#ax-crumb .cb-up')); }
+// back goes to the logical parent: real history when the previous page is that parent, else straight to it
+function goBack(href) {
+  if (!href) href = CUR.mod !== 'home' && CUR.parts.length ? '#/' + CUR.mod : '#/home';
+  if (NAV.length > 1 && NAV[NAV.length - 2] === href) history.back(); else location.hash = href;
+}
 function route(opt) {
   const keep = !!(opt && opt.keep), y0 = keep ? scrollY : 0;   // keep = refresh the open page in place (after a change elsewhere)
   const p = AX.parseHash();
@@ -412,7 +429,7 @@ function route(opt) {
   CUR = { mod: m.id, parts: p.parts, q: p.q }; TABS = [];
   drawNav();
   const hs = location.hash; if (NAV[NAV.length - 2] === hs) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
-  AX.set('#ax-crumb', crumb(m));
+  setCrumb(crumb(m));
   const page = document.getElementById('ax-page');
   if (!keep || !document.getElementById('ax-body')) {
     page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
@@ -431,7 +448,7 @@ function route(opt) {
       TABS = (o.tabs || []).filter(t => !t.perm || AX.can(...[].concat(t.perm))).map((t, i) => [t.href || '#/' + m.id + '/' + t.id].concat(i ? [] : '#/' + m.id));
       applyDup(o.title || m.title);
       const ot = o.crumbTab !== false && o.tabs && o.tab != null && o.tabs.find(t => t.id === o.tab), tab = ot ? { title: ot.title, href: ot.href || '#/' + m.id + '/' + ot.id } : null;
-      if (o.crumb || tab) AX.set('#ax-crumb', crumb(m, o.crumb, tab));
+      if (o.crumb || tab) setCrumb(crumb(m, o.crumb, tab));
       document.title = (o.title || m.title) + ' · Aspiron Control';
     },
     reload: () => route(),
