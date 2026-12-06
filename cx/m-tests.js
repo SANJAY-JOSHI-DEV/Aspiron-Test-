@@ -32,6 +32,34 @@ const foldShut = id => SHUT.has(String(id));
 function foldToggle(id) { id = String(id); if (SHUT.has(id)) SHUT.delete(id); else SHUT.add(id); AX.ls.set('cx_fold_shut', [...SHUT].slice(-300)); }
 const bySort = (a, b) => (+a.sort_order || 0) - (+b.sort_order || 0);
 
+/* Google Drive link parser (pure). Any common form in, the SAME canonical link the student app already expects out:
+   file → https://drive.google.com/file/d/<id>/view · Docs/Sheets/Slides → https://docs.google.com/<type>/d/<id>/edit.
+   Only https on drive.google.com / docs.google.com is accepted (http:// on those two hosts is upgraded); folders are recognised but refused. */
+function driveParse(raw) {
+  const bad = err => ({ ok: false, err, kind: '', id: '', url: '' }), t = String(raw == null ? '' : raw).trim();
+  if (!t) return bad('');
+  if (/\s/.test(t)) return bad('This looks like more than one link. Paste one link per box.');
+  let s = /^(drive|docs)\.google\.com\//i.test(t) ? 'https://' + t : t, u;
+  try { u = new URL(s); } catch (e) { return bad('This is not a Google Drive link. It should start with https://drive.google.com/'); }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || u.port) return bad('This is not a Google Drive link. It should start with https://drive.google.com/');
+  const host = u.hostname.toLowerCase();
+  if (host !== 'drive.google.com' && host !== 'docs.google.com') return bad('Only drive.google.com or docs.google.com links are accepted.');
+  const ID = '([A-Za-z0-9_-]{10,})', path = u.pathname.replace(/\/u\/\d+\//, '/');
+  let m;
+  if (host === 'docs.google.com') {
+    m = new RegExp('^/(document|spreadsheets|presentation)/d/' + ID).exec(path);
+    if (!m) return bad('This Google Docs link is not a document, sheet or slides link. Open the file and copy its Share link.');
+    return { ok: true, kind: 'doc', id: m[2], url: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/edit', err: '' };
+  }
+  if (new RegExp('^/drive/folders/' + ID).test(path) || /^\/drive\/folders\b/.test(path)) return bad('This is a folder link. Open the PDF inside the folder and copy that file’s link.');
+  if (/^\/folderview\b/.test(path)) return bad('This is a folder link. Open the PDF inside the folder and copy that file’s link.');
+  m = new RegExp('^/file/d/' + ID).exec(path) || (/^\/(open|uc)$/.test(path) && new RegExp('^' + ID + '$').exec(u.searchParams.get('id') || ''));
+  if (m) return { ok: true, kind: 'file', id: m[1], url: 'https://drive.google.com/file/d/' + m[1] + '/view', err: '' };
+  return bad('This Drive link has no file in it. Open the file in Google Drive and copy its Share link.');
+}
+AX.driveParse = driveParse;
+const PRIV = 'Make sure the file is shared as “Anyone with the link → Viewer”, or students cannot open it.';
+
 /* ---------- status of a test ---------- */
 function status(t, prac) {
   const now = Date.now(), o = ms(t.opens_at), c = ms(t.closes_at), r = ms(t.result_at), p = prac && prac.has(String(t.id));
@@ -317,6 +345,9 @@ async function mediumModal(s) {
     }
   });
 }
+AX.css('ts-res2', `.ts-ra{display:flex;gap:2px;flex:none;margin-left:auto}.lk-v{font-size:12px;line-height:1.4;margin-top:6px;color:var(--mut)}.lk-v:empty{display:none}.lk-v.ok{color:var(--ok)}.lk-v.bad{color:var(--bad)}
+.lk-p{font-size:12.5px;font-weight:600;color:var(--pri)}.lk-p.hide{display:none}
+@media(max-width:560px){.ts-res .ts-ra{order:4;margin-left:auto}.ts-res .ts-acc{order:3;flex-basis:auto;padding-left:48px}}`);
 AX.css('tests-medium', `.ts-mo{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--solid-2);cursor:pointer}
 .ts-mo.on{border-color:var(--pri);background:var(--pri-soft)}.ts-mo input{margin-top:3px;accent-color:var(--pri-2)}.ts-mo>span{display:flex;flex-direction:column;gap:2px}`);
 function testRow(t, wide) {
@@ -399,6 +430,9 @@ const ACTS = {
   fToggle(el) { foldToggle(el.dataset.id); if (CUR && CUR.ctx) vSeries(CUR.ctx); const n = document.querySelector('[data-act=fToggle][data-id="' + el.dataset.id + '"]'); if (n) n.focus(); },
   resMenu(el) { resMenu(el, el.dataset.sid, el.dataset.ids.split(','), el.dataset.fid); },
   delLink: el => delLink(el.dataset.sid, el.dataset.ids),
+  resPrev(el) { if (!LK[el.dataset.sid] || !LK[el.dataset.sid].v109) return needV109(); pickPart(el, el.dataset.sid, el.dataset.ids.split(','), 'Preview', resPreview); },
+  resCopy(el) { if (!LK[el.dataset.sid] || !LK[el.dataset.sid].v109) return needV109(); pickPart(el, el.dataset.sid, el.dataset.ids.split(','), 'Copy link', resCopy); },
+  resEditB(el) { const sid = el.dataset.sid, f = F_(el.dataset.fid); if (!f || !LK[sid]) return; if (!LK[sid].v109) return needV109(); const E = entriesOf(sid, f).find(E => E[0].id === el.dataset.ids.split(',')[0]); if (E) resEdit(sid, f, E); },
   reorderS: () => reorder('Reorder series', C.series.slice().sort(bySort).map(s => ({ id: s.id, t: s.title, s: s.sort_order })), (x, n) => AX.api.admin('series_save', { id: x.id, sort_order: n })),
   reorderF: el => reorder('Reorder folders', C.folders.filter(f => f.series_id === el.dataset.sid).sort(bySort).map(f => ({ id: f.id, t: f.title, s: f.sort_order })), (x, n) => AX.api.admin('folder_save', { id: x.id, sort_order: n })),
   reorderT: el => reorderTests(el.dataset.sid, el.dataset.fid || null),
@@ -427,11 +461,24 @@ function sMenu(el, s) {
 function linkRows(sid, f, m) {
   const L = entriesOf(sid, f); if (!L.length) return '';
   const lay = x => LK[sid].lay[x.id] || {}, files = (S_(sid) || {}).files || [], at = x => { const y = files.find(z => z.id === x.id); return y && y.at ? fmt.date(y.at) : ''; };
-  return h`<div class="ts-links">${join(L, E => { const x = E[0], free = E.every(y => lay(y).free), d = at(x);
-    return h`<div class="ts-res"><span class="ts-ic drive" title="Google Drive link">${icon('link', 16)}</span><div class="grow"><b>${x.title}</b>
+  return h`<div class="ts-links">${join(L, (E, k) => { const x = E[0], free = E.every(y => lay(y).free), d = at(x), ids = E.map(y => y.id).join(',');
+    return h`<div class="ts-res"><span class="ts-ic drive" title="Google Drive PDF">${icon(E.length > 1 ? 'copy' : 'pdf', 17)}</span><div class="grow"><b>${x.title}</b>
       <div class="ts-rm"><span class="ts-tag drive">Google Drive</span><span>${E.length > 1 ? E.length + ' PDFs: ' + E.map(y => lay(y).plabel || 'PDF').join(' + ') : '1 PDF'}</span>${d ? h`<span>Added ${d}</span>` : ''}</div></div>
       <span class="ts-acc ${free ? 'ok' : ''}" title="Who can open it">${icon(free ? 'globe' : 'lock', 13)}<span>${free ? 'Free for everyone' : 'Series students'}</span></span>
-      ${m ? h`<button class="ibtn sm" data-act="resMenu" data-sid="${sid}" data-fid="${f.id}" data-ids="${E.map(y => y.id).join(',')}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button>` : ''}</div>`; })}</div>`;
+      <span class="ts-ra"><button class="ibtn sm" data-act="resPrev" data-sid="${sid}" data-ids="${ids}" aria-label="Preview ${x.title}" title="Preview">${icon('eye', 16)}</button><button class="ibtn sm" data-act="resCopy" data-sid="${sid}" data-ids="${ids}" aria-label="Copy link of ${x.title}" title="Copy link">${icon('copy', 16)}</button>
+      ${m ? h`<button class="ibtn sm" data-act="resEditB" data-sid="${sid}" data-fid="${f.id}" data-ids="${ids}" aria-label="Edit ${x.title}" title="Edit">${icon('edit', 16)}</button><button class="ibtn sm" data-act="resMenu" data-sid="${sid}" data-fid="${f.id}" data-ids="${ids}" aria-label="More for ${x.title}" title="Move, order, delete">${icon('moreV', 16)}</button>` : ''}</span></div>`; })}</div>`;
+}
+/* Preview / Copy link: the stored link is read from the server (cbt_admin_files 'url', needs supabase_v109) and checked before use */
+const needV109 = () => UI.toast('Run supabase_v109_resource_edit.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn', ms: 6000 });
+function pickPart(el, sid, ids, label, fn) {
+  const f0 = id => (LK[sid].lay[id] || {}).plabel || '';
+  if (ids.length < 2) return fn(ids[0]);
+  UI.menu(el, ids.map((id, j) => ({ label: label + ': ' + (f0(id) || 'PDF ' + (j + 1)), icon: label === 'Preview' ? 'eye' : 'copy', fn: () => fn(id) })));
+}
+async function resCopy(id) {
+  const r = await AX.api.call('cbt_admin_files', 'url', { id });
+  if (!(r && r.ok && /^https:\/\/(drive|docs)\.google\.com\//.test(r.url || ''))) return UI.err(r && !r.ok ? r : { ok: false, error: 'This link could not be read.' });
+  if (await AX.u.copy(r.url)) UI.toast('Link copied');
 }
 /* one resource (a Drive entry of one or two PDFs) inside a test folder: preview, edit, who can open it, folder, order, delete */
 function resMenu(el, sid, ids, fid) {
@@ -441,6 +488,7 @@ function resMenu(el, sid, ids, fid) {
   const others = C.folders.filter(x => x.series_id === sid && x.id !== fid).sort(bySort);
   UI.menu(el, [{ head: (E[0] || {}).title || 'Resource' },
     ...ids.map((id, j) => ({ label: ids.length > 1 ? 'Preview: ' + (lay(id).plabel || 'PDF ' + (j + 1)) : 'Preview link', icon: 'eye', fn: () => v109 ? resPreview(id) : need() })),
+    ...ids.map((id, j) => ({ label: ids.length > 1 ? 'Copy link: ' + (lay(id).plabel || 'PDF ' + (j + 1)) : 'Copy link', icon: 'copy', fn: () => v109 ? resCopy(id) : need() })),
     { label: 'Edit name or link…', icon: 'edit', fn: () => v109 ? resEdit(sid, f, E) : need() },
     { label: free ? 'Only students with the series' : 'Free for everyone', icon: free ? 'lock' : 'globe', fn: () => resFree(sid, ids, !free) },
     { head: 'Organise' },
@@ -485,68 +533,113 @@ function resEdit(sid, f, E) {
   UI.modal({ title: 'Edit resource', sub: f.title, size: 'narrow',
     body: h`<form class="col gap12" id="re-f" autocomplete="off" novalidate><div class="fld"><label for="re-t">Name students will see</label><input class="inp" id="re-t" maxlength="80" value="${E[0].title}"></div>
       ${join(E, (x, j) => h`${E.length > 1 ? h`<div class="fld"><label for="re-l${j}">Button ${j + 1} name</label><input class="inp" id="re-l${j}" maxlength="40" value="${lay(x.id).plabel || ''}"></div>` : ''}
-        <div class="fld"><label for="re-u${j}">${E.length > 1 ? 'Google Drive link ' + (j + 1) : 'Google Drive link'}</label><input class="inp" id="re-u${j}" maxlength="500" inputmode="url" placeholder="Leave empty to keep the link"><div class="hint">Leave empty to keep the current link.</div></div>`)}
+        <div class="fld"><label for="re-u${j}">${E.length > 1 ? 'Google Drive link ' + (j + 1) : 'Google Drive link'}</label><input class="inp" id="re-u${j}" maxlength="500" inputmode="url" placeholder="Leave empty to keep the link"><div class="hint">Leave empty to keep the current link. Any Drive share link works.</div><div class="lk-v" id="re-v${j}" aria-live="polite"></div></div>`)}
       <div class="err sm" id="re-e"></div></form>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="ok">${icon('check', 16)} Save</button>`,
-    onOpen(el, close) { let busy = false; AX.act(el, { async ok(b) {
+    onOpen(el, close) { let busy = false; liveCheck(el, E.map((x, j) => ['#re-u' + j, '#re-v' + j]), true); AX.act(el, { async ok(b) {
       if (busy) return; const v = id => (el.querySelector(id) || {}).value || '', er = el.querySelector('#re-e'), title = v('#re-t').trim(); er.textContent = '';
       if (!title) { er.textContent = 'Please type the name students will see.'; return; }
-      const bad = E.some((x, j) => { const u = v('#re-u' + j).trim(); return u && !URL_RE.test(u); });
-      if (bad) { er.textContent = 'Use a Google Drive link (it starts with https://drive.google.com/ or https://docs.google.com/).'; return; }
+      const bad = E.map((x, j) => v('#re-u' + j).trim()).map(u => u && driveParse(u)).find(p => p && !p.ok);
+      if (bad) { er.textContent = bad.err; return; }
       busy = true;
       await UI.busy(b, async () => { try {
-        for (const [j, x] of E.entries()) { const d = { id: x.id, title }, u = v('#re-u' + j).trim(); if (u) d.url = u; if (E.length > 1) d.plabel = v('#re-l' + j).trim() || lay(x.id).plabel || '';
+        for (const [j, x] of E.entries()) { const d = { id: x.id, title }, u = v('#re-u' + j).trim(); if (u) d.url = driveParse(u).url; if (E.length > 1) d.plabel = v('#re-l' + j).trim() || lay(x.id).plabel || '';
           const r = await AX.api.call('cbt_admin_files', 'edit', d); if (!r.ok) { er.textContent = r.error === 'url' ? 'This link is not accepted. Use a drive.google.com or docs.google.com link.' : AX.errText(r); return; } }
         close(true); resAfter(sid, 'Resource saved');
       } finally { busy = false; } }); } }); } });
 }
+/* live check of Drive link boxes: pairs = [[input selector, message selector], …]; returns refresh() */
+function liveCheck(el, pairs) {
+  const refresh = () => pairs.forEach(([i, m]) => { const inp = el.querySelector(i), box = el.querySelector(m); if (!inp || !box) return;
+    const p = driveParse(inp.value), has = !!inp.value.trim();
+    box.className = 'lk-v ' + (!has ? '' : p.ok ? 'ok' : 'bad');
+    box.textContent = !has ? '' : p.ok ? (p.kind === 'doc' ? 'Google Docs file found. ' : 'Google Drive file found. ') + PRIV : p.err;
+    inp.setAttribute('aria-invalid', has && !p.ok ? 'true' : 'false'); });
+  const mine = t => t && t.matches && pairs.some(x => t.matches(x[0]));
+  el.addEventListener('input', e => { if (mine(e.target)) refresh(); });
+  el.addEventListener('change', e => { if (mine(e.target)) { const p = driveParse(e.target.value); if (p.ok) e.target.value = p.url; refresh(); } });   // tidy to the canonical link
+  el.addEventListener('paste', e => { const t = e.target; if (!mine(t)) return; setTimeout(() => { const p = driveParse(t.value); if (p.ok) t.value = p.url; refresh(); }, 0); });
+  refresh(); return refresh;
+}
+const NO_FILE = 'Nothing is added until every line is a valid file link.';
 function linkModal(f) {
   const sid = f.series_id;
   if (LK[sid] && LK[sid].loading) return UI.toast('Please wait a moment and try again.', { tone: 'warn' });
   if (LK[sid] && !LK[sid].ok) return UI.toast('Run supabase_v89_file_access.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn' });
   if (LK[sid] && !LK[sid].v107) return UI.toast('Run supabase_v107_folder_cards.sql in Supabase first, then supabase_v35_admin_team.sql again.', { tone: 'warn' });
-  let free = false, two = false;
-  const URL_RE = /^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/;
+  let free = false, mode = 0;   // mode 0 = one PDF, 1 = two PDFs, 2 = several links at once
+  const two = () => mode === 1, many = () => mode === 2;
   const seg = (id, items, cur) => h`<div class="seg" id="${id}">${join(items, ([v, l]) => h`<button type="button" class="${cur === v ? 'on' : ''}" data-v="${v}">${l}</button>`)}</div>`;
+  const nextName = () => f.title + ' · PDF ' + (entriesOf(sid, f).length + 1);
   const body = () => h`<form class="col gap12" id="lk-f" autocomplete="off" novalidate>
-      <div class="fld"><label for="lk-t">Name students will see</label><input class="inp" id="lk-t" maxlength="80" placeholder="e.g. AITS Test 02: Test Syllabus (01-11-2026)"></div>
-      <div class="fld"><label>How many PDFs?</label>${seg('lk-n', [[0, 'One PDF'], [1, 'Two PDFs']], two ? 1 : 0)}
-        <div class="xs mut mt4">${two ? 'Two buttons on the card, for example “Question paper” and “Answer key & solution” (for big tests).' : 'One “View PDF” button (for small tests, notes, syllabus, notices).'}</div></div>
-      ${two ? h`<div class="fld"><label for="lk-l1">Button 1 name</label><input class="inp" id="lk-l1" maxlength="40" value="Question paper"></div>` : ''}
-      <div class="fld"><label for="lk-u">${two ? 'Google Drive link 1' : 'Google Drive link'}</label><input class="inp" id="lk-u" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view"></div>
-      ${two ? h`<div class="fld"><label for="lk-l2">Button 2 name</label><input class="inp" id="lk-l2" maxlength="40" value="Answer key & solution"></div>
-        <div class="fld"><label for="lk-u2">Google Drive link 2</label><input class="inp" id="lk-u2" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view"></div>` : ''}
+      <div class="fld"><label>How many PDFs?</label>${seg('lk-n', [[0, 'One PDF'], [1, 'Two PDFs'], [2, 'Many at once']], mode)}
+        <div class="xs mut mt4">${many() ? 'Paste one link per line. Each line becomes its own resource with one PDF. To name it yourself write: Name | link' : two() ? 'Two buttons on the card, for example “Question paper” and “Answer key & solution” (for big tests).' : 'One “View PDF” button (for small tests, notes, syllabus, notices).'}</div></div>
+      ${many() ? h`<div class="fld"><label for="lk-m">Google Drive links (one per line)</label><textarea class="inp" id="lk-m" rows="6" maxlength="20000" placeholder="https://drive.google.com/file/d/…/view&#10;Syllabus | https://drive.google.com/open?id=…"></textarea><div class="lk-v" id="lk-mv" aria-live="polite"></div></div>` : h`
+      <div class="fld"><label for="lk-t">Name students will see</label><input class="inp" id="lk-t" maxlength="80" placeholder="${nextName()}"><button type="button" class="btn xs ghost mt4 hide" id="lk-sug" data-act="lkSug"></button></div>
+      ${two() ? h`<div class="fld"><label for="lk-l1">Button 1 name</label><input class="inp" id="lk-l1" maxlength="40" value="Question paper"></div>` : ''}
+      <div class="fld"><label for="lk-u">${two() ? 'Google Drive link 1' : 'Google Drive link'}</label><input class="inp" id="lk-u" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view"><div class="lk-v" id="lk-v1" aria-live="polite"></div></div>
+      ${two() ? h`<div class="fld"><label for="lk-l2">Button 2 name</label><input class="inp" id="lk-l2" maxlength="40" value="Answer key & solution"></div>
+        <div class="fld"><label for="lk-u2">Google Drive link 2</label><input class="inp" id="lk-u2" maxlength="500" inputmode="url" placeholder="https://drive.google.com/file/d/…/view"><div class="lk-v" id="lk-v2" aria-live="polite"></div></div>` : ''}`}
       <div class="fld"><label>Who can open it</label>${seg('lk-a', [[0, 'Students with the series'], [1, 'Everyone (free)']], free ? 1 : 0)}</div>
-      <div class="xs mut">Share each file as "Anyone with the link". Only links are saved here. The card shows the date it was added. Students see it inside the folder “${f.title}”.</div>
-      <div class="err sm" id="lk-e"></div></form>`;
+      <div class="xs mut">Paste any Google Drive share link; it is tidied up for you. Only links are saved here, not the files. Students see it inside the folder “${f.title}”.</div>
+      <div class="lk-p hide" id="lk-p" role="status"></div><div class="err sm" id="lk-e"></div></form>`;
   UI.modal({
     title: 'Add to “' + f.title + '”', sub: (S_(sid) || {}).title || '', size: 'narrow', body: body(),
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Close</button><button class="btn pri" data-act="lkSave">${icon('plus', 16)} Add</button>`,
     onOpen(el) {
       const val = id => { const e = el.querySelector(id); return e ? e.value : ''; };
+      const refresh = liveCheck(el, [['#lk-u', '#lk-v1'], ['#lk-u2', '#lk-v2']]);   // bound to the modal once; boxes are looked up on each refresh
+      const sug = () => { const b = el.querySelector('#lk-sug'); if (!b) return; const show = !val('#lk-t').trim() && driveParse(val('#lk-u')).ok; b.classList.toggle('hide', !show); if (show) b.textContent = 'Use “' + nextName() + '” as the name'; };
+      const parseLines = txt => { const rows = [], bad = [], seen = new Set();
+        String(txt).split(/\r?\n/).forEach((ln, i) => { ln = ln.trim(); if (!ln) return; let t = '', u = ln; const k = ln.indexOf('|'); if (k >= 0) { t = ln.slice(0, k).trim(); u = ln.slice(k + 1).trim(); }
+          const p = driveParse(u); if (!p.ok) return bad.push({ n: i + 1, err: p.err || 'This is not a Google Drive link.' });
+          if (seen.has(p.id)) return bad.push({ n: i + 1, err: 'This link is already in the list.' }); seen.add(p.id); rows.push({ t: t.slice(0, 80), url: p.url }); });
+        return { rows, bad }; };
+      const bulkMsg = () => { const box = el.querySelector('#lk-mv'); if (!box) return; const L = parseLines(val('#lk-m')), n = L.rows.length;
+        box.className = 'lk-v ' + (!n && !L.bad.length ? '' : L.bad.length ? 'bad' : 'ok');
+        box.textContent = !n && !L.bad.length ? '' : L.bad.length ? 'Line ' + L.bad[0].n + ': ' + L.bad[0].err + (L.bad.length > 1 ? ' (and ' + (L.bad.length - 1) + ' more to fix)' : '') + ' ' + NO_FILE : n + (n === 1 ? ' file link' : ' file links') + ' ready. ' + PRIV; };
+      el.addEventListener('input', e => { if (e.target.id === 'lk-m') bulkMsg(); if (e.target.id === 'lk-t' || e.target.id === 'lk-u') sug(); });
+      el.addEventListener('paste', () => setTimeout(() => { sug(); bulkMsg(); }, 0)); el.addEventListener('change', () => setTimeout(sug, 0));
       el.addEventListener('click', e => { const b = e.target.closest('#lk-n button, #lk-a button'); if (!b) return;
-        const keep = { t: val('#lk-t'), u: val('#lk-u'), l1: val('#lk-l1'), l2: val('#lk-l2'), u2: val('#lk-u2') };
-        if (b.closest('#lk-n')) two = b.dataset.v === '1'; else free = b.dataset.v === '1';
+        const keep = { t: val('#lk-t'), u: val('#lk-u'), l1: val('#lk-l1'), l2: val('#lk-l2'), u2: val('#lk-u2'), m: val('#lk-m') };
+        if (b.closest('#lk-n')) mode = +b.dataset.v; else free = b.dataset.v === '1';
         AX.set(el.querySelector('#lk-f'), body());
-        const nf = el.querySelector('#lk-f'); if (nf) { Object.entries({ '#lk-t': keep.t, '#lk-u': keep.u, '#lk-u2': keep.u2 }).forEach(([k, v]) => { const x = nf.querySelector(k); if (x) x.value = v; }); if (keep.l1 && nf.querySelector('#lk-l1')) nf.querySelector('#lk-l1').value = keep.l1; if (keep.l2 && nf.querySelector('#lk-l2')) nf.querySelector('#lk-l2').value = keep.l2; } });
+        const nf = el.querySelector('#lk-f'); if (nf) { Object.entries({ '#lk-t': keep.t, '#lk-u': keep.u, '#lk-u2': keep.u2, '#lk-m': keep.m }).forEach(([k, v]) => { const x = nf.querySelector(k); if (x) x.value = v; }); if (keep.l1 && nf.querySelector('#lk-l1')) nf.querySelector('#lk-l1').value = keep.l1; if (keep.l2 && nf.querySelector('#lk-l2')) nf.querySelector('#lk-l2').value = keep.l2; }
+        refresh(); sug(); bulkMsg(); });
       let busy = false;
+      const progress = txt => { const p = el.querySelector('#lk-p'); if (p) { p.textContent = txt; p.classList.toggle('hide', !txt); } };
       AX.act(el, {
+        lkSug() { const t = el.querySelector('#lk-t'); if (t) { t.value = nextName(); sug(); } },
         async lkSave(b) {
           if (busy) return;
-          const er = el.querySelector('#lk-e'), title = val('#lk-t').trim(), u1 = val('#lk-u').trim(), u2 = two ? val('#lk-u2').trim() : '';
-          const l1 = two ? (val('#lk-l1').trim() || 'Question paper') : '', l2 = two ? (val('#lk-l2').trim() || 'Answer key & solution') : '';
-          er.textContent = '';
-          if (!title) { er.textContent = 'Please type the name students will see.'; return; }
-          if (!URL_RE.test(u1) || u1.length > 500 || (two && (!URL_RE.test(u2) || u2.length > 500))) { er.textContent = 'Please paste ' + (two ? 'both' : 'a') + ' Google Drive link' + (two ? 's' : '') + ' (they start with https://drive.google.com/).'; return; }
+          const er = el.querySelector('#lk-e'); er.textContent = ''; progress('');
+          let items;   // one item = one resource: { title, parts: [[url, plabel], …] }
+          if (many()) {
+            const L = parseLines(val('#lk-m'));
+            if (!L.rows.length && !L.bad.length) { er.textContent = 'Paste at least one Google Drive link.'; return; }
+            if (L.bad.length) { er.textContent = 'Line ' + L.bad[0].n + ': ' + L.bad[0].err + ' ' + NO_FILE; return; }
+            if (L.rows.length > 50) { er.textContent = 'Add up to 50 links at a time.'; return; }
+            const n0 = entriesOf(sid, f).length; items = L.rows.map((r, i) => ({ title: r.t || f.title + ' · PDF ' + (n0 + i + 1), parts: [[r.url, '']] }));
+          } else {
+            const p1 = driveParse(val('#lk-u')), p2 = two() ? driveParse(val('#lk-u2')) : { ok: true };
+            const title = val('#lk-t').trim() || (p1.ok ? nextName() : '');
+            if (!p1.ok || !p2.ok) { er.textContent = (!p1.ok ? p1 : p2).err || 'Please paste ' + (two() ? 'both Google Drive links' : 'a Google Drive link') + '.'; return; }
+            const l1 = two() ? (val('#lk-l1').trim() || 'Question paper') : '', l2 = two() ? (val('#lk-l2').trim() || 'Answer key & solution') : '';
+            items = [{ title, parts: two() ? [[p1.url, l1], [p2.url, l2]] : [[p1.url, '']] }];
+          }
           busy = true;
           await UI.busy(b, async () => {
+            const ids = []; let done = 0, stopped = false;
             try {
-              const grp = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
-              const parts = two ? [[u1, l1], [u2, l2]] : [[u1, '']], ids = [];
-              for (const [url, plabel] of parts) {
-                const r = await AX.api.call('cbt_admin_files', 'link', { series_id: sid, title, kind: 'notes', url, free, grp, plabel });
-                if (!r.ok) { er.textContent = r.error === 'url' ? 'This link is not accepted. Use a drive.google.com or docs.google.com link.' : r.error === 'many' ? 'This series already has 200 files.' : AX.errText(r); break; }
-                ids.push(r.id);
+              for (const it of items) {
+                if (items.length > 1) progress('Adding ' + (done + 1) + ' of ' + items.length + '…');
+                const grp = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
+                for (const [url, plabel] of it.parts) {
+                  const r = await AX.api.call('cbt_admin_files', 'link', { series_id: sid, title: it.title, kind: 'notes', url, free, grp, plabel });
+                  if (!r.ok) { er.textContent = (items.length > 1 ? 'Stopped at ' + (done + 1) + ' of ' + items.length + ': ' : '') + (r.error === 'url' ? 'This link is not accepted. Use a drive.google.com or docs.google.com link.' : r.error === 'many' ? 'This series already has 200 files.' : AX.errText(r)); stopped = true; break; }
+                  ids.push(r.id);
+                }
+                if (stopped) break; done++;
               }
               if (ids.length) {
                 const n = entriesOf(sid, f).length;
@@ -554,7 +647,8 @@ function linkModal(f) {
                 if (!a.ok) er.textContent = 'Saved, but it could not be put in this folder: ' + AX.errText(a);
                 AX.cache.drop('catalog'); const c = await AX.data.catalog(true); if (c && c.ok) C = c;
                 await loadLinks(sid, null); AX.emit('data:changed'); AX.emit('tests:changed');
-                if (a.ok && ids.length === parts.length) { ['#lk-t', '#lk-u', '#lk-u2'].forEach(k => { const x = el.querySelector(k); if (x) x.value = ''; }); UI.toast('Added. Add another one if you like.'); }
+                if (a.ok && !stopped) { ['#lk-t', '#lk-u', '#lk-u2', '#lk-m'].forEach(k => { const x = el.querySelector(k); if (x) x.value = ''; }); refresh(); sug(); bulkMsg(); progress(''); UI.toast(items.length > 1 ? 'Added ' + items.length + ' resources.' : 'Added. Add another one if you like.'); }
+                else if (stopped && items.length > 1) { progress(done + ' added and saved. The lines left in the box were not added.'); const m = el.querySelector('#lk-m'); if (m) { m.value = String(m.value).split(/\r?\n/).filter(x => x.trim()).slice(done).join('\n'); bulkMsg(); } }
               }
             } finally { busy = false; }
           });

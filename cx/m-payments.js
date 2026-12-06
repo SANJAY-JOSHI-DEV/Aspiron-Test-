@@ -66,9 +66,11 @@ function monthDays(rows, off) {
   return out;
 }
 AX.money = { PMETH, PSHORT, isoDay, dayMs, build, load: money, err: payErr, chip, daily, monthDays };
+// Orders and Payments are two routes of one place: both pages show these tabs (only the ones this person may open)
+AX.money.tabs = (n) => { const T = [AX.can('store') && { id: 'orders', title: 'Orders', icon: 'cart', href: '#/orders', count: n || 0 }, AX.can('payments') && { id: 'payments', title: 'Payments', icon: 'wallet', href: '#/payments' }].filter(Boolean); return T.length > 1 ? T : []; };
 
 /* ---------- module state ---------- */
-const V = { seg: 'all', q: '', more: 0, ctx: null, D: null, day: null, mon: 0, sp: 'month', sv: null };
+const V = { seg: 'all', q: '', more: 0, ctx: null, D: null, day: null, mon: 0, sp: 'month', sv: null, src: 'all', meth: 'all', from: null, to: null, sort: 'new', L: [] };
 // which test series a payment belongs to: a store order by the series its item unlocks (else the item name);
 // a payment added by hand by the paid series the student has access to ("Biology + Chemistry" when several)
 const NOSER = 'Added by you · no paid series';
@@ -80,9 +82,46 @@ function serMaps(students, C, ST) {
   const item = new Map(); ((ST && ST.ok && ST.items) || []).forEach(it => { if (it.series_id && all.has(it.series_id) && it.title) item.set(it.title, all.get(it.series_id)); });
   return { stu, item };
 }
-const SEGS = [['all', 'All'], ['store', 'Store'], ['man', 'Added by you'], ['free', 'Free'], ['none', 'Not recorded']];
 const activeSt = L => L.filter(s => s.status !== 'pending');
 const PAGE = 60;
+const DAY = 864e5;
+
+/* ---------- the ledger: store orders (every status) + payments added by hand, one row per money event, de-duplicated by order code ---------- */
+const LSEG = [['all', 'All'], ['verify', 'To verify'], ['done', 'Approved'], ['rej', 'Rejected'], ['unpaid', 'Not paid'], ['free', 'Free'], ['none', 'Not recorded']];
+const LPILL = { verify: ['To verify', 'gold'], done: ['Approved', 'ok'], rej: ['Rejected', 'bad'], unpaid: ['Not paid', ''], free: ['Free', 'vio'] };
+const MLAB = { upi: 'UPI', wallet: 'Wallet', cash: 'Cash', bank: 'Bank', free: 'Free', other: 'Other', manual: 'Manual' };
+const SORTS = { new: 'Newest first', old: 'Oldest first', hi: 'Amount: high to low', lo: 'Amount: low to high' };
+const md10 = m => String(m || '').replace(/\D/g, '').slice(-10);
+// ST = AX.data.store() (all statuses, latest 300) when the person may open Store; payments.orders (approved only, all of them) fills the rest
+function ledger(D, ST) {
+  const so = ST && ST.ok ? (ST.orders || []) : null, rows = [], seen = new Set();
+  const byMob = new Map(); (D.students || []).forEach(s => { byMob.set(String(s.mobile), s); const k = md10(s.mobile); if (k.length === 10 && !byMob.has(k)) byMob.set(k, s); });
+  const stOf = mob => byMob.get(String(mob)) || byMob.get(md10(mob)) || null;
+  (so || []).forEach(o => {
+    seen.add(o.code);
+    const sg = AX.sto.seg(o), amt = Number(o.amount) || 0, w = Number(o.wallet_used) || 0, s = stOf(o.mobile);
+    const method = sg === 'unpaid' ? '' : w > 0 && amt === 0 ? 'wallet' : (o.utr || o.payer) ? 'upi' : sg === 'done' ? 'manual' : '';
+    rows.push({ k: 'store', id: o.code, code: o.code, seg: sg === 'done' && !amt ? 'free' : sg, amount: amt, at: AX.fmt.ms(o.paid_at || o.created_at) || 0, name: (s && s.name) || o.name || 'Buyer', mobile: o.mobile || '', sid: s && s.id, what: o.item_title || 'Store order',
+      method, utr: o.utr || '', payer: o.payer || '', coupon: o.coupon_code || '', off: Number(o.coupon_off) || 0, wallet: w, note: o.note || '' });
+  });
+  (D.M.orders || []).forEach(o => { if (seen.has(o.code)) return; const s = stOf(o.mobile), amt = Number(o.amount) || 0;
+    rows.push({ k: 'store', id: o.code, code: o.code, seg: amt ? 'done' : 'free', amount: amt, at: dayMs(o.at) || 0, name: (s && s.name) || o.name || 'Buyer', mobile: o.mobile || '', sid: s && s.id, what: o.item_title || 'Store order', method: 'manual', utr: '', payer: '', coupon: '', off: 0, wallet: 0, note: '' }); });
+  (D.M.list || []).forEach(p => { const s = D.students.find(x => x.id === p.student_id), amt = Number(p.amount) || 0, free = amt === 0 || p.method === 'free';
+    rows.push({ k: free ? 'free' : 'man', id: p.id, seg: free ? 'free' : 'done', amount: amt, at: dayMs(p.paid_on) || 0, name: p.name || (s && s.name) || 'Deleted student', mobile: p.mobile || (s && s.mobile) || '', sid: s ? s.id : null, what: PSHORT[p.method] || p.method || '',
+      method: p.method || 'other', utr: '', payer: '', coupon: '', off: 0, wallet: 0, note: p.note || '', p }); });
+  rows.hasStore = !!so;
+  return rows.sort((a, b) => b.at - a.at);
+}
+const hay = x => [x.name, x.mobile, x.code, x.utr, x.payer, x.coupon, x.what, x.note].join(' ').toLowerCase();
+// every filter except the status chip (so the chips can show how many each status has under the other filters)
+function filt(rows, skipSeg) {
+  const q = V.q.trim().toLowerCase();
+  return rows.filter(x => (skipSeg || V.seg === 'all' || x.seg === V.seg) && (V.src === 'all' || (V.src === 'store') === (x.k === 'store')) && (V.sv == null || serOf(x) === V.sv)
+    && (V.meth === 'all' || x.method === V.meth) && (V.from == null || x.at >= V.from) && (V.to == null || x.at < V.to) && (!q || hay(x).includes(q)));
+}
+const sortRows = L => L.slice().sort(V.sort === 'old' ? (a, b) => a.at - b.at : V.sort === 'hi' ? (a, b) => b.amount - a.amount : V.sort === 'lo' ? (a, b) => a.amount - b.amount : (a, b) => b.at - a.at);
+const pillOf = x => x.seg === 'done' && x.k === 'man' ? ['Recorded', 'ok'] : LPILL[x.seg] || ['', ''];
+const filtersOn = () => V.q || V.src !== 'all' || V.sv != null || V.meth !== 'all' || V.from != null || V.to != null;
 
 AX.css('payments', `
 .mb16{margin-bottom:16px}
@@ -191,6 +230,24 @@ button.px-h-warn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .px-row .det .mono{color:var(--mut);font-size:12px}
 .px-row .dt{font-size:13px;color:var(--mut)}
 .px-mdt{display:none}
+.px-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+.px-kpis .kpi{text-align:left;font:inherit;color:var(--tx);cursor:default;border-radius:var(--r-lg)}
+.px-kpis .kpi[data-act=kpi]{cursor:pointer;transition:transform .18s,border-color .18s}
+.px-kpis .kpi[data-act=kpi]:hover{transform:translateY(-2px)}
+.px-kpis .kpi.on{border-color:var(--pri-line);box-shadow:var(--shadow),0 0 0 1px var(--pri-line) inset}
+.px-kpis .k-f{font-size:11.5px}
+@media (max-width:1100px){.px-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.px-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.px-kpis .kpi[data-act=kpi]{transition:none}.px-kpis .kpi[data-act=kpi]:hover{transform:none}}
+.px-fl{margin-top:10px}
+.px-fb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0}
+.px-fb .btn span{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.px-fl .search{flex:0 1 300px;min-width:200px;margin-left:0}
+.px-row.click{cursor:pointer}
+.px-row .det{flex-wrap:wrap;row-gap:2px}
+.px-row .amt.dim{color:var(--mut);text-decoration:line-through;text-decoration-thickness:1px}
+.px-row.s-rej,.px-row.s-unpaid{opacity:.82}
+@media (max-width:759px){.px-fl .search{flex-basis:100%;max-width:none}.px-fb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex-basis:100%;padding-bottom:2px}.px-fb::-webkit-scrollbar{display:none}.px-fb .btn{flex:none}}
 .px-un button.nm{border:0;background:none;padding:0;text-align:left;color:var(--tx);cursor:pointer;font:inherit;font-weight:700}
 .px-un button.nm:hover{color:var(--pri)}
 .px-un{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
@@ -238,10 +295,11 @@ AX.mod({
   sub: 'Every payment: store orders you approved, and payments you add yourself.',
   async render(ctx) {
     V.ctx = ctx; V.more = 0;
-    if (ctx.q.seg && SEGS.some(s => s[0] === ctx.q.seg)) V.seg = ctx.q.seg;
+    if (ctx.q.seg && LSEG.some(s => s[0] === ctx.q.seg)) V.seg = ctx.q.seg;
+    else if (ctx.q.seg === 'store' || ctx.q.seg === 'man') V.src = ctx.q.seg;
     const can = AX.can('payments', 'manage');
-    ctx.head({ title: 'Payments', sub: 'Every payment: store orders you approved, and payments you add yourself — e.g. students who joined before the store.',
-      actions: h`<button class="btn" data-act="csv">${icon('download', 16)} CSV</button>${can ? h`<button class="btn pri" data-act="add">${icon('plus', 17)} Add payment</button>` : ''}` });
+    ctx.head({ title: 'Payments', sub: 'Every rupee in one ledger: store orders (to verify, approved, rejected) and payments you add yourself — e.g. students who joined before the store.', tabs: AX.money.tabs(), tab: 'payments', crumbTab: false,
+      actions: h`<button class="btn" data-act="csv" title="Download the list below exactly as filtered">${icon('download', 16)} Export CSV</button>${can ? h`<button class="btn pri" data-act="add">${icon('plus', 17)} Add payment</button>` : ''}` });
     const ph = document.getElementById('ax-ph');
     if (ph) AX.act(ph, { csv: () => csv(), add: () => AX.addPayment({}) });
     AX.set(ctx.el, h`${UI.skeleton(4, 'kpi')}<div class="mt16">${UI.skeleton(6)}</div>`);
@@ -250,37 +308,48 @@ AX.mod({
     V.SM = serMaps(D.students, C, ST);
     if (!D.S.ok) { AX.set(ctx.el, UI.errorBox(D.S)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     if (!D.P.ok && D.P.error !== 'missing') { AX.set(ctx.el, UI.errorBox(D.P, 'supabase_v29_payments.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
-    V.D = D;
+    V.D = D; V.ST = ST;
     AX.set(ctx.el, h`${D.P.error === 'missing' ? h`<div class="callout warn" style="margin-bottom:14px">${icon('db')}<div><b>One-time setup needed to add payments</b><div class="sm mt4">Open Supabase → SQL Editor, paste <b>supabase_v29_payments.sql</b> and press Run once. Then refresh this page.</div></div></div>` : ''}
       <div id="px-kpis"></div>
-      <div id="px-month" class="mt16"></div>
-      <div id="px-top"></div>
+      <div id="px-kp" class="mt16"></div>
       <div class="card pad0 px-led">
-        <div class="px-lh"><div class="card-h">${icon('list')}<h3>All payments</h3><span class="grow"></span><span class="sub" id="px-cnt"></span></div>
-          <div class="px-tools"><div class="chips" id="px-seg"></div>
-            <div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="px-q" type="search" placeholder="Search name, mobile or order code…" value="${V.q}" autocomplete="off" aria-label="Search payments"></div></div></div>
-        <div id="px-list"></div></div>`);
+        <div class="px-lh"><div class="card-h">${icon('list')}<h3>Ledger</h3><span class="grow"></span><span class="sub" id="px-cnt"></span></div>
+          <div class="px-tools"><div class="chips" id="px-seg"></div></div>
+          <div class="px-tools px-fl"><div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="px-q" type="search" placeholder="Search name, mobile, UTR, order code, coupon…" value="${V.q}" autocomplete="off" aria-label="Search the ledger"></div>
+            <div class="px-fb" id="px-fl"></div></div></div>
+        <div id="px-list"></div></div>
+      <div id="px-top"></div>
+      <div id="px-month" class="mt16"></div>`);
     AX.act(ctx.el, {
       seg: el => { V.seg = el.dataset.v; V.more = 0; draw(); },
-      pick: el => { const d = V.T && V.T.days[+el.dataset.pick]; if (!d) return; V.day = d.t; if (V.seg === 'none') V.seg = 'all'; V.more = 0; draw(); },
-      dayAll: () => { V.day = null; V.more = 0; draw(); },
+      pick: el => { const d = V.T && V.T.days[+el.dataset.pick]; if (!d) return; V.day = d.t; V.from = d.t; V.to = d.t + DAY; if (V.seg === 'none') V.seg = 'all'; V.more = 0; draw(); lscroll(); },
+      dayAll: () => { clearDay(true); V.more = 0; draw(); },
+      fsrc: el => UI.menu(el, [['all', 'All sources'], ['store', 'Store orders'], ['man', 'Added by you']].map(([k, l]) => ({ label: l, icon: V.src === k ? 'check' : '', fn: () => { V.src = k; V.more = 0; draw(); } }))),
+      fmeth: el => UI.menu(el, [['all', 'Any method'], ...Object.entries(MLAB)].map(([k, l]) => ({ label: l, icon: V.meth === k ? 'check' : '', fn: () => { V.meth = k; V.more = 0; draw(); } }))),
+      fser: el => { const names = [...new Set(V.L.map(serOf).filter(Boolean))].sort(); UI.menu(el, [{ label: 'All series', icon: V.sv == null ? 'check' : '', fn: () => { V.sv = null; V.more = 0; draw(); } }, ...names.map(n => ({ label: n, icon: V.sv === n ? 'check' : '', fn: () => { V.sv = n; V.more = 0; draw(); } }))]); },
+      fsort: el => UI.menu(el, Object.entries(SORTS).map(([k, l]) => ({ label: l, icon: V.sort === k ? 'check' : '', fn: () => { V.sort = k; V.more = 0; draw(); } }))),
+      async ffrom() { const v = await UI.pickDateTime({ value: V.from, time: false, title: 'Payments from' }); if (v === undefined) return; V.from = v == null ? null : new Date(v).setHours(0, 0, 0, 0); V.day = null; V.more = 0; draw(); },
+      async fto() { const v = await UI.pickDateTime({ value: V.to != null ? V.to - DAY : null, time: false, title: 'Payments up to' }); if (v === undefined) return; V.to = v == null ? null : new Date(v).setHours(0, 0, 0, 0) + DAY; V.day = null; V.more = 0; draw(); },
+      fclear: () => { V.q = ''; V.src = 'all'; V.sv = null; V.meth = 'all'; V.from = V.to = null; V.day = null; V.more = 0; const i = document.getElementById('px-q'); if (i) i.value = ''; draw(); },
+      seeS: el => AX.go('students/' + el.dataset.sid),
       sp: (el, e) => { const b = e.target.closest('button[data-v]'); if (!b) return; V.sp = b.dataset.v; draw(); },
-      ser: el => { V.sv = V.sv === el.dataset.k ? null : el.dataset.k; if (V.seg === 'none') V.seg = 'all'; V.more = 0; draw(); if (V.sv) { const l = document.getElementById('px-seg'); if (l) l.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
+      ser: el => { V.sv = V.sv === el.dataset.k ? null : el.dataset.k; if (V.seg === 'none') V.seg = 'all'; V.more = 0; draw(); if (V.sv) lscroll(); },
       serAll: () => { V.sv = null; V.more = 0; draw(); },
-      mon: el => { const m = V.mon + (+el.dataset.d); if (m < 0 || m > MONTHS_BACK) return; V.mon = m; V.day = null; V.more = 0; draw(); },
-      pickMon: el => { V.mon = 11 - (+el.dataset.pick); V.day = null; V.more = 0; draw(); const c = document.getElementById('px-days'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
-      none: () => { V.seg = 'none'; V.more = 0; draw(); document.getElementById('px-seg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
-      open: el => AX.openStudent ? AX.openStudent(el.dataset.sid) : AX.go('students/' + el.dataset.sid),
+      mon: el => { const m = V.mon + (+el.dataset.d); if (m < 0 || m > MONTHS_BACK) return; V.mon = m; clearDay(); V.more = 0; draw(); },
+      pickMon: el => { V.mon = 11 - (+el.dataset.pick); clearDay(); V.more = 0; draw(); const c = document.getElementById('px-days'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+            open: el => AX.openStudent ? AX.openStudent(el.dataset.sid) : AX.go('students/' + el.dataset.sid),
       order: el => AX.openOrder ? AX.openOrder(el.dataset.code) : AX.go('orders', { q: el.dataset.code }),
+      kpi: el => { V.seg = el.dataset.seg; V.more = 0; draw(); lscroll(); },
       edit: el => AX.addPayment({ paymentId: el.dataset.id }),
       quick: (el) => quick(el),
       other: el => AX.addPayment({ studentId: el.dataset.sid }),
       more: () => { V.more++; drawList(); },
       add: () => AX.addPayment({})
     });
-    ctx.el.querySelector('#px-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.more = 0; drawList(); }, 120));
+    ctx.el.querySelector('#px-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.more = 0; draw(); }, 160));
     draw();
     V.mmo = V.mmo || 0; monthCard(ctx.el.querySelector('#px-month'), ctx);
+    if (ctx.q.open) setTimeout(() => AX.openOrder && AX.openOrder(ctx.q.open), 0);
   },
   async search(q) {
     if (q.length < 3 || !AX.can('payments')) return [];
@@ -373,9 +442,13 @@ function stats(D) {
     store: sum(R.filter(x => x.k === 'store')), man: sum(R.filter(x => x.k !== 'store')) };
 }
 const MONTHS_BACK = 23;
+// a day picked on the chart is a one-day date range; leaving it (new month, "all days") removes that range
+function clearDay(force) { if (V.day != null || force) { if (V.day != null) { V.from = null; V.to = null; } V.day = null; } }
+const lscroll = () => { const l = document.getElementById('px-seg'); if (l) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 function draw() {
   const D = V.D; if (!D) return;
   const T = V.T = stats(D);
+  V.L = ledger(D, V.ST);
   T.days = monthDays(T.R, V.mon);
   const today = daily(T.R, 1)[0];
   const si = V.day != null ? T.days.findIndex(d => d.t === V.day) : V.mon === 0 ? T.days.length - 1 : -1, sd = T.days[si];
@@ -396,12 +469,17 @@ function draw() {
         <span class="px-h-f">${fmt.plural(T.R.length, 'payment')} · ${fmt.plural(T.paying, 'paying student')}</span>
       </div>
       <div class="px-h-spark"><span class="px-h-l">Last 12 months</span>${UI.chart.spark(bars.map(b => b.value), { w: 280, h: 70, color: '#fff', fill: 'rgba(255,255,255,.16)' })}<span class="px-h-f">${best && best.value ? 'Best month · ' + best.short : 'No payments yet'}</span></div>
-      <div class="px-h-stats">
-        <div class="px-h-s"><span>${icon('calendar', 14)} This month</span><b>${fmt.inr(T.month)}</b><small>${delta == null ? new Date().toLocaleDateString('en-IN', { month: 'long' }) : h`<em class="${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(delta)}%</em> vs ${fmt.inr(T.last)} last month`}</small></div>
-        <div class="px-h-s"><span>${icon('clock', 14)} Today</span><b>${fmt.inr(today.value)}</b><small>${fmt.plural(today.count, 'payment')}</small></div>
-        <button type="button" class="px-h-s px-h-warn ${V.seg === 'none' ? 'on' : ''} ${T.none.length ? '' : 'zero'}" data-act="none"><span>${icon('alert', 14)} Not recorded</span><b>${fmt.num(T.none.length)}</b><small>${T.none.length ? 'Add their old payments →' : 'Everyone has a payment'}</small></button>
-      </div>
     </section>`);
+  { const L = V.L, sm = l => l.reduce((t, x) => t + x.amount, 0), ver = L.filter(x => x.seg === 'verify'), rej = L.filter(x => x.seg === 'rej'), paidS = L.filter(x => x.k === 'store' && (x.seg === 'done' || x.seg === 'free')), hs = L.hasStore;
+    const wal = paidS.reduce((t, x) => t + x.wallet, 0), off = paidS.reduce((t, x) => t + x.off, 0);
+    const kp = (seg, cls, ic, label, value, foot) => h`<button type="button" class="kpi glass ${cls} ${seg && V.seg === seg ? 'on' : ''}" ${seg ? raw('data-act="kpi" data-seg="' + seg + '"') : raw('data-act="noop"')}><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
+    AX.set('#px-kp', h`<div class="kpis px-kpis">
+      ${kp('', '', 'clock', 'Collected today', fmt.inr(today.value), fmt.plural(today.count, 'payment'))}
+      ${kp('', 'vio', 'calendar', 'This month', fmt.inr(T.month), delta == null ? 'first month' : (up ? '▲ ' : '▼ ') + Math.abs(delta) + '% vs ' + fmt.inr(T.last) + ' last month')}
+      ${hs ? kp('verify', 'gold', 'wallet', 'To verify', fmt.inr(sm(ver)), fmt.plural(ver.length, 'payment') + (ver.length ? ' · tap to check' : ' · all checked')) : kp('', '', 'lock', 'To verify', '—', 'needs Store access')}
+      ${hs ? kp('rej', 'bad', 'ban', 'Rejected', fmt.num(rej.length), fmt.inr(sm(rej)) + ' not matched') : kp('', '', 'lock', 'Rejected', '—', 'needs Store access')}
+      ${kp('', 'info', 'tag', 'Wallet & coupons', fmt.inr(wal + off), fmt.inr(wal) + ' wallet · ' + fmt.inr(off) + ' coupons · refunds are not tracked')}
+    </div>`); }
   AX.set('#px-top', h`<div class="px-g2">
     <div class="card" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="sub">store + added by you</span><span class="grow"></span>
         <div class="mon-nav"><button type="button" class="ibtn sm line" data-act="mon" data-d="1" ${V.mon >= MONTHS_BACK ? 'disabled' : ''} aria-label="Previous month" title="Previous month">${icon('chevL', 16)}</button><b>${T.days.name}</b><button type="button" class="ibtn sm line" data-act="mon" data-d="-1" ${V.mon === 0 ? 'disabled' : ''} aria-label="Next month" title="Next month">${icon('chevR', 16)}</button></div></div>
@@ -421,7 +499,13 @@ function draw() {
           <span class="m"><i class="${g.sto ? '' : 'gold'}" style="width:${Math.max(2, pc)}%"></i></span><span class="xs mut">${pc}% · ${fmt.plural(g.n, 'payment')}</span>${g.sto && g.man ? h`<span class="xs mut" style="grid-column:1/-1">Store ${fmt.inr(g.sto)} · added by you ${fmt.inr(g.man)}</span>` : g.man && g.k !== NOSER ? h`<span class="xs mut" style="grid-column:1/-1">Added by you · by the student’s series access</span>` : ''}</button>`; })}</div>`
         : UI.empty({ icon: 'layers', title: 'No payments in ' + (V.sp === 'all' ? 'this list' : T.days.name), text: 'Pick another month with ‹ › above, or choose All time.' })}</div>
     </div>`);
-  AX.set('#px-seg', join(SEGS, ([k, l]) => h`<button type="button" class="chip ${V.seg === k ? 'on' : ''} ${k === 'none' && T.cnt.none ? 'alert' : ''}" data-act="seg" data-v="${k}">${l}<em>${T.cnt[k]}</em></button>`));
+  { const base = filt(V.L, true), n = { all: base.length, none: T.none.length }; base.forEach(x => { n[x.seg] = (n[x.seg] || 0) + 1; });
+    const segs = LSEG.filter(([k]) => V.L.hasStore || !['verify', 'rej', 'unpaid'].includes(k));
+    AX.set('#px-seg', join(segs, ([k, l]) => h`<button type="button" class="chip ${V.seg === k ? 'on' : ''} ${(k === 'none' || k === 'verify') && n[k] ? 'alert' : ''}" data-act="seg" data-v="${k}">${l}<em>${n[k] || 0}</em></button>`));
+    const btn = (act, ic, label, on) => h`<button type="button" class="btn sm ${on ? 'soft' : ''}" data-act="${act}">${icon(ic, 15)}<span>${label}</span></button>`, dl = t => fmt.date(t);
+    AX.set('#px-fl', V.seg === 'none' ? '' : h`${btn('fsrc', 'layers', V.src === 'all' ? 'Source' : V.src === 'store' ? 'Store' : 'Added by you', V.src !== 'all')}${btn('fser', 'book', V.sv == null ? 'Series' : V.sv, V.sv != null)}${btn('fmeth', 'wallet', V.meth === 'all' ? 'Method' : MLAB[V.meth], V.meth !== 'all')}
+      ${btn('ffrom', 'calendar', V.from == null ? 'From' : 'From ' + dl(V.from), V.from != null)}${btn('fto', 'calendar', V.to == null ? 'To' : 'To ' + dl(V.to - DAY), V.to != null)}${btn('fsort', 'sort', SORTS[V.sort], V.sort !== 'new')}
+      ${filtersOn() ? h`<button type="button" class="btn sm ghost" data-act="fclear">${icon('x', 14)} Clear</button>` : ''}`); }
   drawList();
 }
 function drawList() {
@@ -440,26 +524,26 @@ function drawList() {
       ${more(L.length - shown.length)}`
       : h`<div class="px-empty">${UI.empty({ icon: 'checkCircle', title: q ? 'No student matches' : 'Every student has a payment recorded', text: q ? 'Try another name or number.' : 'Nice — nothing to add here.' })}</div>`);
   }
-  const dayE = V.day != null ? V.day + 864e5 : null;
-  const L = T.R.filter(x => (V.seg === 'all' || x.k === V.seg) && hit(x.name, x.mobile + ' ' + (x.code || '')) && (V.day == null || (x.at >= V.day && x.at < dayE)) && (V.sv == null || serOf(x) === V.sv));
-  const shown = L.slice(0, PAGE * (V.more + 1));
-  if (cnt) cnt.textContent = fmt.plural(L.length, 'payment') + (L.length ? ' · ' + fmt.inr(L.reduce((s, x) => s + x.amount, 0)) : '');
-  // month groups: the heading shows that month's total over every matching payment (not only the ones shown)
+  const F = V.F = sortRows(filt(V.L)), shown = F.slice(0, PAGE * (V.more + 1));
+  if (cnt) cnt.textContent = fmt.plural(F.length, 'entry', 'entries') + (F.length ? ' · ' + fmt.inr(F.filter(x => x.seg === 'done' || x.seg === 'free').reduce((t, x) => t + x.amount, 0)) + ' collected' : '');
+  // month groups (newest/oldest sort only): the heading shows that month's total over every matching entry (not only the ones shown)
+  const grp = V.sort === 'new' || V.sort === 'old';
   const mk = x => { if (!x.at) return '—'; const d = new Date(x.at); return d.getFullYear() + '-' + z2(d.getMonth() + 1); };
-  const MG = {}; L.forEach(x => { const k = mk(x), g = MG[k] = MG[k] || { v: 0, n: 0 }; g.v += x.amount; g.n++; });
+  const MG = {}; F.forEach(x => { const k = mk(x), g = MG[k] = MG[k] || { v: 0, n: 0 }; g.n++; if (x.seg === 'done' || x.seg === 'free') g.v += x.amount; });
   const mName = k => k === '—' ? 'No date' : new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   let last = null;
-  const row = x => { const k = mk(x), head = k !== last; last = k; return h`${head ? h`<div class="px-mh"><b>${mName(k)}</b><span>${fmt.plural(MG[k].n, 'payment')}</span><b class="num">${fmt.inr(MG[k].v)}</b></div>` : ''}<div class="px-row t-${x.k} ${x.k !== 'store' && can ? 'edit' : ''}">
+  const row = x => { const k = mk(x), head = grp && k !== last; last = k; const P = pillOf(x), dim = x.seg === 'rej' || x.seg === 'unpaid';
+    return h`${head ? h`<div class="px-mh"><b>${mName(k)}</b><span>${fmt.plural(MG[k].n, 'entry', 'entries')}</span><b class="num">${fmt.inr(MG[k].v)}</b></div>` : ''}<div class="px-row t-${x.k} s-${x.seg} ${x.k === 'store' ? 'click' : ''} ${x.k !== 'store' && can ? 'edit' : ''}" ${x.k === 'store' ? raw('data-act="order" data-code="' + AX.esc(x.code) + '"') : ''}>
         <span class="pav">${UI.avatar(x.name, x.sid || x.mobile, 'sm')}</span>
         <div class="who" style="min-width:0">${x.sid ? h`<button class="nm" data-act="open" data-sid="${x.sid}">${x.name}</button>` : h`<div class="nm">${x.name}</div>`}<div class="xs mut ell">${x.mobile ? fmt.mobile(x.mobile) : 'Account deleted'}<span class="px-mdt"> · ${x.at ? fmt.date(x.at) : '—'}</span></div></div>
-        <div class="det">${chip(x)}<span class="ell">${x.what}</span>${x.code ? h`<button class="btn xs ghost mono" data-act="order" data-code="${x.code}" title="Open order">${x.code}</button>` : ''}${x.note ? h`<span class="xs mut ell" title="${x.note}">· ${x.note}</span>` : ''}</div>
+        <div class="det">${UI.pill(P[0], P[1])}<span class="ell">${x.what}</span>${x.code ? h`<span class="mono xs mut">${x.code}</span>` : ''}${x.utr ? h`<span class="mono xs mut ell" title="UTR">UTR ${x.utr}</span>` : ''}${x.method && MLAB[x.method] ? h`<span class="xs mut">· ${MLAB[x.method]}${x.wallet && x.amount ? ' + wallet' : ''}</span>` : ''}${x.coupon ? h`<span class="pill info xs">${x.coupon} −${fmt.inr(x.off)}</span>` : ''}${x.note ? h`<span class="xs mut ell" title="${x.note}">· ${x.note}</span>` : ''}</div>
         <span class="dt">${x.at ? fmt.date(x.at) : '—'}</span>
-        <span class="amt ${x.amount ? '' : 'free'}">${x.amount ? fmt.inr(x.amount) : 'Free'}</span>
-        <span class="ed">${x.k !== 'store' && can ? h`<button class="ibtn sm" data-act="edit" data-id="${x.id}" aria-label="Edit payment">${icon('edit', 16)}</button>` : ''}</span></div>`; };
-  AX.set(el, L.length ? h`<div class="px-row hd"><span></span><span>Student</span><span>Details</span><span>Date</span><span style="text-align:right">Amount</span><span></span></div>
+        <span class="amt ${dim ? 'dim' : ''} ${x.amount ? '' : 'free'}">${x.amount ? fmt.inr(x.amount) : 'Free'}</span>
+        <span class="ed">${x.k !== 'store' && can ? h`<button class="ibtn sm" data-act="edit" data-id="${x.id}" aria-label="Edit payment">${icon('edit', 16)}</button>` : x.k === 'store' ? h`<span class="ibtn sm" aria-hidden="true">${icon('chevR', 16)}</span>` : ''}</span></div>`; };
+  AX.set(el, F.length ? h`<div class="px-row hd"><span></span><span>Student</span><span>Details</span><span>Date</span><span style="text-align:right">Amount</span><span></span></div>
       ${join(shown, row)}
-      ${more(L.length - shown.length)}`
-    : h`<div class="px-empty">${UI.empty({ icon: 'wallet', title: q ? 'No payment matches your search' : 'No payments here yet', text: q ? 'Try another name, number or order code.' : V.seg === 'store' ? 'Store orders appear here as soon as you approve them in Orders.' : 'Add payments for students who paid you directly.', action: !q && can && V.seg !== 'store' ? h`<button class="btn pri sm" data-act="add">${icon('plus', 15)} Add payment</button>` : '' })}</div>`);
+      ${more(F.length - shown.length)}`
+    : h`<div class="px-empty">${UI.empty({ icon: 'wallet', title: filtersOn() || V.seg !== 'all' ? 'Nothing matches these filters' : 'No payments here yet', text: filtersOn() || V.seg !== 'all' ? 'Try another status or clear the filters.' : 'Store orders and payments you add show up here.', action: filtersOn() ? h`<button class="btn sm" data-act="fclear">${icon('x', 15)} Clear filters</button>` : !filtersOn() && can ? h`<button class="btn pri sm" data-act="add">${icon('plus', 15)} Add payment</button>` : '' })}</div>`);
 }
 
 async function quick(btn) {
@@ -474,13 +558,15 @@ async function quick(btn) {
 }
 function changed() { AX.cache.drop('payments'); AX.emit('data:changed', { what: 'payments' }); }
 
-/* ---------- CSV (all payments, current data) ---------- */
+/* ---------- CSV: exactly the list on the screen (filters, search, sort) — or every payment when called from another page ---------- */
+const csvRows = L => [['Date', 'Status', 'Source', 'Name', 'Mobile', 'Order', 'Series / details', 'Method', 'Amount', 'Coupon', 'Coupon off', 'Wallet used', 'UTR', 'Paid from', 'Note'],
+  ...L.map(x => [x.at ? isoDay(x.at) : '', pillOf(x)[0], x.k === 'store' ? 'Store' : x.k === 'free' ? 'Free' : 'Added', x.name, x.mobile, x.code || '', x.what, MLAB[x.method] || '', x.amount, x.coupon, x.off || '', x.wallet || '', x.utr, x.payer, x.note || ''])];
 async function csv() {
-  const D = await money(true);
+  const here = V.ctx && V.ctx.alive() && document.getElementById('px-list') && V.F && V.seg !== 'none';
+  if (here) { AX.u.csvDownload('payments' + (V.seg !== 'all' ? '-' + V.seg : '') + '.csv', csvRows(V.F)); UI.toast('Downloaded ' + fmt.plural(V.F.length, 'row') + ' as shown'); return; }
+  const [D, ST] = await Promise.all([money(true), AX.can('store') ? AX.data.store().catch(() => null) : null]);
   if (!D.P.ok) return UI.err(D.P, 'supabase_v29_payments.sql');
-  const R = D.M.rows();
-  AX.u.csvDownload('payments.csv', [['Date', 'Name', 'Mobile', 'Amount', 'Type', 'Details', 'Note'], ...R.map(x => [x.at ? isoDay(x.at) : '', x.name, x.mobile, x.amount, x.k === 'store' ? 'Store' : x.k === 'free' ? 'Free' : 'Added', x.k === 'store' ? (x.what + ' · ' + x.code) : x.what, x.note || ''])]);
-  UI.toast('Payments CSV downloaded');
+  const all = ledger(D, ST); AX.u.csvDownload('payments.csv', csvRows(all)); UI.toast('Payments CSV downloaded');
 }
 AX.paymentsCsv = csv;
 

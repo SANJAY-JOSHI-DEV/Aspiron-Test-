@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..', '..'), PORT = 8772, BASE = `http://127.0.0.1:${PORT}/`;
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = +process.env.E2E_PORT || 8772, BASE = `http://127.0.0.1:${PORT}/`;
 const SUPA = /SUPABASE_URL:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'))[1];
 const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const db = new Client();   // PGHOST / PGUSER / PGDATABASE … of the throw-away test database (tests/db/build.sh)
@@ -112,7 +112,7 @@ async function rpcRoute(route) {
   await page.selectOption('#pq-p', 'AIPMT 2014');
   await page.click('[data-act=way][data-k=paste]'); await page.waitForSelector('#im-raw');
   await page.fill('#im-raw', 'Physics\n1. The half life of a radioactive nucleus is 5 days. Find the fraction left after 10 days.\n(A) 1/2 (B) 1/4 (C) 1/8 (D) 1/16\nBiology\n2. Which organelle is the powerhouse of the cell, the mitochondria?\n(A) Ribosome (B) Mitochondria (C) Golgi (D) Nucleus\n\nAnswer key\n1. B 2. B 3. A 4. C 5. D 6. A 7. B 8. C 9. D 10. A\n');
-  await page.waitForTimeout(600); await page.click('.modal [data-act=review]'); await page.waitForSelector('.modal [data-act=add]'); await page.click('.modal [data-act=add]'); await page.waitForTimeout(800);
+  await page.waitForTimeout(600); await page.waitForSelector('.modal #im-list .imq'); await page.waitForSelector('.modal [data-act=add]:not([disabled])'); await page.click('.modal [data-act=add]'); await page.waitForTimeout(800);
   t = await page.textContent('#pq-prev');
   ok(/AIPMT 2014/.test(t) && /2 questions/.test(t), 'add: the pasted questions show for checking');
   await page.click('#pq-prev [data-act=save]'); await page.waitForTimeout(1500);
