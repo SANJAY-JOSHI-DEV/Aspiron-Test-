@@ -268,7 +268,10 @@ const normH = x => String(x || '').split('?')[0].replace(/\/+$/, '').toLowerCase
 function applyDup(title) {
   if (title != null) TITLE = title;
   const own = new Set(TABS.flat().map(normH));
-  document.querySelectorAll('.ax-sp a, .ax-sub .sub-l a').forEach(a => a.classList.toggle('tabdup', own.has(normH(a.getAttribute('href')))));
+  document.querySelectorAll('.ax-sub .sub-l a').forEach(a => a.classList.toggle('tabdup', own.has(normH(a.getAttribute('href')))));
+  // side menu: keep the page you are on (so you always see where you are), hide only its other tabs
+  let kept = false;
+  document.querySelectorAll('.ax-sp a').forEach(a => { const dup = own.has(normH(a.getAttribute('href'))), keep = dup && !kept && (a.classList.contains('on') || !document.querySelector('.ax-sp a.on')); if (keep) kept = true; a.classList.toggle('tabdup', dup && !keep); });
   const sub = document.getElementById('ax-sub'), vis = sub ? [...sub.querySelectorAll('.sub-l a:not(.tabdup)')] : [];
   if (sub && sub.querySelector('.sub-l')) sub.classList.toggle('hide', !vis.length);
   // phones: the section strip already names this page; its title is then not repeated
