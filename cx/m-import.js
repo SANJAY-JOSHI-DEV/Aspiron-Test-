@@ -1,11 +1,12 @@
 /* =====================================================================
-   Question import — paste text, PDF (text layer, OCR fallback), Word .docx (text + pictures), photo (OCR),
-   old .json test file, answer key (text or file). Everything is read on this device; parsing uses window.CBTParser (parser.js).
+   Question import — paste first: paste box on the left, the parsed questions (live) on the right, with problem markers,
+   quick fixes and the answer key. PDF (text layer, OCR fallback), Word .docx (text + pictures), photo (OCR),
+   old .json test file and a key file sit behind "More sources". Everything is read on this device; parsing uses window.CBTParser (parser.js).
    Libraries load only when an import needs them: lib/pdfjs-3.11.174, lib/jszip-3.10.1, lib/tesseract-5.1.1.
    API (used by m-builder.js):
      AX.importQuestions({source:'paste'|'pdf'|'docx'|'image'|'json', existing:n, lang:'hi', en:[English texts], noKey}) → Promise<{questions, mode:'append'|'replace', meta, json} | null>
        lang:'hi' = the हिंदी paper of a test: its own pasted text, Hindi OCR, Hindi numbering read, each question shown
-       next to the English one of the same number (en); mode 'append' then means "fill only the empty Hindi". noKey hides the key box.
+       next to the English one of the same number (en); mode 'append' then means "fill only the empty Hindi". noKey: the builder has its own key step; the key box stays (optional).
      AX.cropFromPdf({title, maxW}) → Promise<dataURL | null>     (crop a diagram from the last paper PDF, or a PDF picked now)
      AX.textEditor({title, hint, value, kind:'raw'|'key'}) → Promise<string | null>   (full-screen text editor; Esc = done)
      AX.compressDataUrl(src, maxWidth, quality) → Promise<dataURL | null>   (same rules as the old compressDataUrl)
@@ -24,35 +25,77 @@ let ocrLang = null;   // set while the Hindi import is open
 AX.imp = IM;
 
 AX.css('import', `
-.im-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.im-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;border:1px solid var(--line);background:var(--solid-2);color:var(--tx-2);font-weight:700;font-size:12.5px;text-align:center;transition:border-color var(--fast),color var(--fast)}
-.im-tile:hover,.im-tile.on{border-color:var(--pri-line);color:var(--pri);background:var(--pri-soft)}
-.im-tile .ax-ic{width:22px;height:22px}
-@media (max-width:620px){.im-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.im-dz{padding:16px;font-size:13px}
-.im-en{margin:-2px 0 6px;padding:4px 8px;border-radius:8px;background:var(--solid-2);overflow-wrap:anywhere}
-.im-st{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:var(--solid-2);border:1px solid var(--line)}
+.im-st{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-radius:var(--r-2);background:var(--solid-2);border:1px solid var(--line);margin-bottom:12px}
 .im-st.bad{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
 .im-st.ok{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
-.im-ta{font-family:var(--font-mono);font-size:13px;line-height:1.6}
-.im-live{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-height:24px}
-.im-help summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--tx-2)}
-.im-help ul{margin:8px 0 0;padding-left:18px;line-height:1.8;font-size:13px;color:var(--tx-2)}
-.im-kp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.im-kp div{padding:10px 12px;border-radius:12px;background:var(--solid-2);border:1px solid var(--line)}
-.im-kp b{display:block;font-family:var(--font-display);font-size:24px;font-weight:600;line-height:1.1}
-.im-kp span{font-size:11.5px;color:var(--mut);font-weight:700}
-@media (max-width:620px){.im-kp{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.im-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-.im-list .qcard{padding:12px}
-.im-list .qcard.bad{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
-.im-list .op img,.im-list .qcard>div img{max-height:120px}
-.im-crw{max-height:62vh;overflow:auto;border-radius:12px;border:1px solid var(--line);background:#fff}
+.im-top{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.im-tabs{display:none}
+.im-tabs em{font-style:normal;margin-left:6px;font-size:11.5px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--solid-3);color:var(--tx-2);display:inline-block;text-align:center}
+.im-more{position:relative}
+.im-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:250px;padding:6px;border-radius:var(--r-2);background:var(--solid);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);animation:ax-pop var(--std) var(--ease)}
+.im-menu.hide{display:none}
+.im-menu button.mi{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:var(--r-1);border:0;background:none;color:var(--tx);font-size:13.5px;text-align:left;cursor:pointer}
+.im-menu button.mi:hover{background:var(--hover)}
+.im-menu .ms{padding:8px 10px 4px;border-top:1px solid var(--line);margin-top:4px;display:flex;flex-direction:column;gap:6px}
+.im-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;height:min(66vh,680px)}
+.im-pane{min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
+.im-p-out{border:1px solid var(--line);border-radius:var(--r-2);background:var(--solid-2);overflow:hidden;gap:0}
+.im-fh{display:flex;align-items:center;gap:6px}
+.im-fh label{flex:1;font-size:13px;font-weight:500;color:var(--tx-2)}
+textarea.im-ta{font-family:var(--font-mono);font-size:13px;line-height:1.6;resize:none;height:auto;padding:10px 12px}
+textarea.im-raw{flex:1;min-height:0}
+textarea.im-key{flex:none;height:76px;min-height:0}
+.im-ph{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--solid);display:flex;flex-direction:column;gap:8px}
+.im-ph .row{gap:8px;flex-wrap:wrap}
+.im-bar{height:4px;border-radius:2px;background:var(--solid-3);overflow:hidden;flex:1;min-width:60px}
+.im-bar i{display:block;height:100%;background:var(--ok);transition:width var(--std) var(--ease)}
+.im-list{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.im-empty{padding:28px 18px;text-align:center;color:var(--mut);font-size:13.5px;line-height:1.7}
+.im-empty .mono{display:inline-block;padding:1px 6px;border-radius:6px;background:var(--solid-3);color:var(--tx-2)}
+.imq{border-radius:var(--r-2);border:1px solid var(--line);background:var(--solid);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 190px;transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
+.imq.bad{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
+.imq.flash{border-color:var(--pri);box-shadow:0 0 0 4px var(--pri-soft)}
+.imq.drop{opacity:.55}
+.imq-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px}
+.imq .qn{width:28px;height:28px;border-radius:var(--r-1);display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);font-weight:600;font-size:13px;flex:none}
+.imq .qt{font-weight:500;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px}
+.imq .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.imq .op{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:var(--r-1);background:var(--solid-2);border:1px solid var(--line);min-width:0;overflow-wrap:anywhere;font:inherit;font-size:13.5px;color:inherit;text-align:left;width:100%}
+.imq button.op{cursor:pointer;transition:border-color var(--fast) var(--ease),background-color var(--fast) var(--ease)}
+.imq button.op:hover{border-color:var(--pri-line)}
+.imq .op b{color:var(--mut)}
+.imq .op.key{border-color:color-mix(in srgb,var(--ok) 50%,transparent);background:var(--ok-soft)}
+.imq .op.key b{color:var(--ok)}
+.imq img{max-height:120px;max-width:100%;border-radius:var(--r-1);margin-top:6px;display:block}
+.imq-slot{font-size:12px;color:var(--mut);border:1px dashed var(--line-2);border-radius:var(--r-1);padding:5px 8px}
+.imq-en{padding:4px 8px;border-radius:var(--r-1);background:var(--solid-2);overflow-wrap:anywhere;font-size:12px;color:var(--mut)}
+.imq-ed{display:flex;flex-direction:column;gap:6px}
+.imq-ed textarea.inp{height:auto;min-height:0;padding:8px 10px;font-size:13.5px}
+.imq-ed input.inp{height:34px;padding:0 10px}
+.imq-eo{display:flex;align-items:center;gap:6px}
+.imq-eo>b{width:16px;color:var(--mut);flex:none}
+.im-sum{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;font-size:13px;color:var(--tx-2)}
+.im-sum b{color:var(--tx);font-weight:600}
+.im-sum i{font-style:normal;color:var(--faint)}
+.im-foot{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;width:100%}
+.im-foot .sp{flex:1}
+.im-crw{max-height:62vh;overflow:auto;border-radius:var(--r-2);border:1px solid var(--line);background:#fff}
 .im-cri{position:relative;width:100%}
 .im-cri canvas{width:100%;display:block}
 .im-sel{position:absolute;border:2px solid var(--pri);background:color-mix(in srgb,var(--pri) 18%,transparent);border-radius:4px;pointer-events:none}
 .te-ta{width:100%;height:min(62vh,640px);font-family:var(--font-mono);font-size:14px;line-height:1.65;resize:none}
-@media (max-width:759px){.te-ta{height:58vh}}
+@media (max-width:819px){
+  .im-tabs{display:inline-flex}
+  .im-wrap{display:block;height:auto}
+  .im-wrap[data-tab=paste] .im-p-out,.im-wrap[data-tab=prev] .im-p-in{display:none}
+  textarea.im-raw{min-height:44vh;flex:none}
+  .im-list{overflow:visible;padding:8px}
+  .im-p-out{overflow:visible}
+  .imq .opts{grid-template-columns:minmax(0,1fr)}
+  .te-ta{height:58vh}
+}
+.im-p-in.over .im-raw{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+@media (prefers-reduced-motion:reduce){.im-menu,.im-bar i,.imq{animation:none;transition:none}}
 `);
 
 /* ---------- helpers ---------- */
@@ -423,56 +466,162 @@ AX.cropFromPdf = async (o = {}) => {
   });
 };
 
-/* ---------- the import window ---------- */
+/* ---------- the import window: paste on the left, the questions as they will be added on the right ---------- */
+const clean = s => String(s == null ? '' : s).replace(/⟦IMG:\d+⟧/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+const marksOf = s => { const ks = []; String(s == null ? '' : s).replace(/⟦IMG:(\d+)⟧/g, (_, k) => { ks.push(+k); return ''; }); return ks; };
+// a key written as plain letters ("B D A C …" / "BDAC…") becomes "1. B  2. D  3. A …"; anything else is left as it is
+const normKey = t => { t = String(t || ''); const s = t.replace(/[\s,;.\-]+/g, ''); return s.length >= 2 && !/\d/.test(t) && /^[A-Da-d]+$/.test(s) ? [...s].map((c, i) => (i + 1) + '. ' + c.toUpperCase()).join('  ') : t; };
+// question numbers that start a line twice ("7." again) — the reader then keeps the second one inside the first. 1-4 are skipped: "1) … 2) …" are usually options
+function dupNums(P, text) {
+  const seen = {}, dup = new Set(), re = /^\s*(?:Q\.?\s*)?(\d{1,3})\s*[.)]\s*[A-Za-z(\[ऀ-ॿ]/i;
+  let top = 0;
+  for (const ln of P.splitKey(String(text).replace(/\r/g, '')).q.split('\n')) {
+    const m = ln.match(re); if (!m) continue;
+    const n = +m[1];
+    if (n <= top && n > 4 && seen[n]) dup.add(n); else if (n === top + 1 || (n > top && n <= top + 3)) top = n;
+    seen[n] = (seen[n] || 0) + 1;
+  }
+  return dup;
+}
+const wantsPic = q => /\b(figure|diagram|shown|graph|circuit|picture|image)\b|चित्र|आकृति/i.test(q.q || '');
+const langPill = q => { const t = q.q + q.options.join(''), d = (t.match(/[ऀ-ॿ]/g) || []).length, l = (t.match(/[A-Za-z]/g) || []).length; return d ? UI.pill(l > d ? 'English + हिंदी' : 'हिंदी', 'vio') : ''; };
+
 AX.importQuestions = (o = {}) => new Promise(res => {
   const P = parser();
   if (!P) { UI.toast('The question reader (parser.js) did not load. Reload the page.', { tone: 'bad' }); return res(null); }
   const K = AX.qkit, HI = o.lang === 'hi', S = HI ? IMH : IM, EN = o.en || [];
   // Hindi: read Devanagari numbers, "प्रश्न 1", (अ)…(द) / (क)…(घ) options; the key is never asked here
   const prep = t => HI && P.normHi ? P.normHi(t) : t;
-  const probs = q => HI ? K.problems(q).filter(x => x !== 'No correct answer set') : K.problems(q);
   if (HI) ocrLang = S.lang;
-  let view = 'src', done = false, rev = null, mode = 'append', only = false, showAll = false, busy = false, hasPdfText = false, jsonData = null;
+  let done = false, mode = 'append', busy = false, hasPdfText = false, src = 'text', jsonData = null, editing = -1, pcur = -1;
+  let base = [], keyN = 0, dups = new Set(), tooLong = false, skipped = 0;
+  const ov = {}, drops = new Set();   // quick fixes made on the cards: {from, to} per field (kept only while the pasted text still has that "from"), and questions left out
   const ACC = { pdf: '.pdf,application/pdf', docx: '.docx', image: 'image/*', json: '.json,application/json', any: '.pdf,.docx,.txt,.md,.json,image/*,application/pdf' };
-  const srcHtml = () => h`<div class="col gap16">
-      <div class="im-tiles">${join([['paste', 'fileText', 'Paste text'], ['pdf', 'pdf', 'PDF'], ['docx', 'doc', 'Word'], ['image', 'image', 'Photo · OCR'], ['json', 'db', 'Old .json']], ([k, ic, t]) => h`<button type="button" class="im-tile ${o.source === k ? 'on' : ''}" data-act="pick" data-k="${k}">${icon(ic)}<span>${t}</span></button>`)}</div>
-      <div class="dropzone im-dz" id="im-dz" data-act="pick" data-k="any">${icon('upload', 18)} <b>Drop a file here</b> or tap to choose · PDF, Word (.docx), text, photo or old .json file</div>
-      <div id="im-st" class="im-st hide" role="status"></div>
-      <div class="fld"><div class="row"><label for="im-raw" class="grow">Question paper text</label><button type="button" class="btn xs ghost" data-act="expand" data-f="raw">${icon('external', 13)} Full screen</button><button type="button" class="btn xs ghost" data-act="clear">${icon('x', 13)} Clear</button></div>
-        <textarea class="inp im-ta" id="im-raw" rows="11" spellcheck="false" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? 'हिंदी paper यहाँ paste करें, जैसे:\n\n1. कोशिका का ऊर्जा केंद्र कौन सा है?\n(अ) केंद्रक  (ब) माइटोकॉन्ड्रिया  (स) राइबोसोम  (द) लाइसोसोम\n\n2. …' : 'Paste the paper here, for example:\n\n1. Which of these is a scalar quantity?\n(A) Force  (B) Velocity  (C) Work  (D) Momentum\n\n2. …'}">${S.raw}</textarea></div>
-      <div class="row wrap"><label class="xs mut" for="im-lang">OCR language (for photos and scans)</label><select class="inp sm" id="im-lang" style="width:auto">${HI ? h`<option value="eng+hin" ${S.lang === 'eng+hin' ? raw('selected') : ''}>Hindi + English</option><option value="hin" ${S.lang === 'hin' ? raw('selected') : ''}>Hindi only</option>` : h`<option value="eng" ${IM.lang === 'eng' ? raw('selected') : ''}>English</option><option value="eng+hin" ${IM.lang === 'eng+hin' ? raw('selected') : ''}>English + Hindi</option>`}</select>
-        <button type="button" class="btn xs ${hasPdfText ? '' : 'hide'}" id="im-ocr" data-act="ocr">${icon('scan', 13)} Read this PDF with OCR instead</button></div>
-      <div class="fld ${o.noKey || HI ? 'hide' : ''}"><div class="row"><label for="im-key" class="grow">Answer key <span class="faint">(only if it is separate)</span></label><button type="button" class="btn xs ghost" data-act="keyfile">${icon('upload', 13)} Key from a file</button><button type="button" class="btn xs ghost" data-act="expand" data-f="key">${icon('external', 13)} Full screen</button></div>
-        <textarea class="inp im-ta" id="im-key" rows="3" spellcheck="false" placeholder="e.g. 1. B  2. D  3. A …  or 1-2, 2-4 …">${S.key}</textarea></div>
-      <div class="im-live" id="im-live"></div>
-      <details class="im-help"><summary>How should the text look?</summary><ul>
-        <li>Each question starts with its number and a dot or bracket: <span class="mono">1.</span> <span class="mono">1)</span> <span class="mono">Q1.</span></li>
-        <li>Options as <span class="mono">(A) (B) (C) (D)</span>, <span class="mono">A. B. C. D.</span>, <span class="mono">(1) (2) (3) (4)</span>${HI ? raw(', <span class="mono">(अ) (ब) (स) (द)</span> or <span class="mono">(क) (ख) (ग) (घ)</span>; Hindi numbers १ २ ३ work too') : ''}. Options like <span class="mono">1)</span> without brackets look like new questions.</li>
-        <li>A heading line such as <i>Physics</i>, <i>Chemistry</i> or <i>Section A</i> starts a section (subject tab).</li>
-        <li>An answer key after “Answer key” / “Answers” / “उत्तर कुंजी” with 10 or more answers is found by itself. Answers are matched by position.</li>
-        <li>Assertion–Reason questions without options get the four standard options.</li></ul></details></div>`;
-  const qMini = (q, i) => { const pr = probs(q); return h`<div class="qcard ${pr.length ? 'bad' : ''}" ${HI ? raw('lang="hi"') : ''}><div class="qn">${i + 1}</div><div class="grow">
-      ${HI ? h`<div class="xs mut im-en">${EN[i] != null ? h`English ${i + 1}: ${String(EN[i] || '[image]').slice(0, 120)}` : h`<span style="color:var(--warn)">No English question ${i + 1} — this one is left out</span>`}</div>` : ''}
-      <div class="bq-meta">${q.sec ? UI.pill(q.sec, 'info') : ''}${join(pr, p => UI.pill(K.short(p), 'warn'))}<span class="grow"></span><button class="ibtn sm" data-act="rmq" data-i="${i}" aria-label="Leave out question ${i + 1}" title="Leave this one out">${icon('x', 15)}</button></div>
-      <div class="qt">${q.q || h`<span class="faint">${q.gap ? 'Question missing in the file' : 'No question text'}</span>`}</div>${q.img ? h`<img src="${q.img}" alt="">` : ''}
-      <div class="opts">${join(q.options, (x, j) => h`<div class="op ${q.answer === j ? 'key' : ''}"><b>${L[j]}</b><span class="grow">${x || (q.oimg[j] ? '' : h`<span class="faint">empty</span>`)}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="">` : ''}</span></div>`)}</div></div></div>`; };
-  const revHtml = () => {
-    const qs = rev.questions, nb = qs.filter(q => probs(q).length > 0).length, na = qs.filter(q => q.answer != null).length, ni = qs.reduce((a, q) => a + (q.img ? 1 : 0) + q.oimg.filter(Boolean).length + (q.eimg ? 1 : 0), 0);
-    const list = qs.map((q, i) => i).filter(i => !only || probs(qs[i]).length > 0), cut = showAll ? list : list.slice(0, 40);
-    return h`<div class="im-kp"><div><b>${qs.length}</b><span>Found</span></div><div><b style="color:var(--ok)">${qs.length - nb}</b><span>Complete</span></div><div><b style="color:${nb ? 'var(--warn)' : 'var(--ok)'}">${nb}</b><span>To check</span></div>${HI ? h`<div><b>${EN.length}</b><span>English</span></div>` : h`<div><b>${na}</b><span>With answer</span></div><div><b>${ni}</b><span>Images</span></div>`}</div>
-      ${HI ? h`<div class="callout ${qs.length === EN.length ? 'ok' : 'warn'} mt12">${icon(qs.length === EN.length ? 'checkCircle' : 'alert')}<div class="sm">${qs.length === EN.length ? h`<b>${qs.length} हिंदी questions — same as the ${EN.length} English questions.</b> Check below that each one matches the English one of the same number.` : h`<b>${qs.length} हिंदी questions found, but the English paper has ${EN.length}.</b> Question numbers must match: check the Hindi paper (a missing number or a question split in two moves all the next ones).`}</div></div>`
-        : rev.json ? h`<div class="callout info mt12">${icon('info')}<div class="sm">Old test file${rev.meta && rev.meta.title ? h` “<b>${rev.meta.title}</b>”` : ''}: its name, time and marks are filled in too.</div></div>`
-        : rev.keyFound ? h`<div class="callout ok mt12">${icon('checkCircle')}<div class="sm">Answer key found: ${fmt.plural(rev.keyFound, 'answer')}.</div></div>` : h`<div class="callout warn mt12">${icon('info')}<div class="sm">No answer key found. You can add it later in Questions → Answer key.</div></div>`}
-      ${rev.skipped ? h`<div class="callout warn mt12">${icon('image')}<div class="sm">${rev.skipped} extra picture(s) inside questions were left out — add them by hand.</div></div>` : ''}
-      ${o.existing ? h`<div class="row wrap mt16"><span class="sm b">${HI ? fmt.plural(o.existing, 'question') + ' already have Hindi:' : 'This test already has ' + fmt.plural(o.existing, 'question') + ':'}</span><div class="seg" id="im-mode"><button type="button" class="${mode === 'append' ? 'on' : ''}" data-v="append">${HI ? 'Fill only the empty ones' : 'Add after them'}</button><button type="button" class="${mode === 'replace' ? 'on' : ''}" data-v="replace">${HI ? 'Replace all Hindi' : 'Replace them'}</button></div></div>` : ''}
-      <div class="chips mt16"><button class="chip ${only ? '' : 'on'}" data-act="only" data-v="0">All<em>${qs.length}</em></button>${nb ? h`<button class="chip alert ${only ? 'on' : ''}" data-act="only" data-v="1">To check<em>${nb}</em></button>` : ''}</div>
-      <div class="im-list">${list.length ? join(cut, i => qMini(qs[i], i)) : UI.empty({ icon: 'checkCircle', title: 'Nothing to check' })}</div>
-      ${cut.length < list.length ? h`<div class="row mt12" style="justify-content:center"><button class="btn sm" data-act="all">Show all ${list.length}</button></div>` : ''}
-      <p class="xs mut mt12">You can fix anything later in step 5 (Check & edit): tap a question to edit it.</p>`;
+
+  /* ----- what the pasted text means ----- */
+  const toBase = q => {
+    const b = K.normQ(q), one = txt => { const ks = marksOf(txt); skipped += Math.max(0, ks.length - 1); return { t: clean(txt), pic: ks.length && S.images[ks[0]] ? S.images[ks[0]] : null }; };
+    let x = one(b.q); b.q = x.t; b.img = x.pic;
+    b.options = b.options.map((v, j) => { x = one(v); b.oimg[j] = x.pic; return x.t; });
+    x = one(b.explanation); b.explanation = x.t; b.eimg = x.pic;
+    b._c = true;   // pictures cut from the file: made smaller when the questions are added
+    return b;
   };
+  const reparse = () => {
+    skipped = 0; tooLong = false;
+    if (src === 'json') return;
+    const text = prep(S.raw);
+    if (!text.trim()) { base = []; keyN = 0; dups = new Set(); return; }
+    if (text.length > 600000) { tooLong = true; base = []; keyN = 0; dups = new Set(); return; }
+    try {
+      const key = normKey(S.key), r = P.parse(text, key);
+      base = r.questions.map(toBase); keyN = key.trim() ? P.parseKey(key).count : r.keyFound; dups = HI ? new Set() : dupNums(P, text);
+    } catch (e) { base = []; keyN = 0; dups = new Set(); }
+  };
+  const eff = i => {
+    const b = base[i], v = ov[i]; if (!v) return b;
+    const f = (k, x) => v[k] && v[k].from === x ? v[k].to : x;
+    return Object.assign({}, b, { q: f('q', b.q), options: b.options.map((x, j) => f('o' + j, x)), answer: f('a', b.answer) });
+  };
+  const setOv = (i, k, from, to) => { const v = ov[i] || (ov[i] = {}); if (to === from) delete v[k]; else v[k] = { from, to }; };
+  const dkey = i => i + '|' + String(base[i] ? base[i].q : '').slice(0, 30);
+  const isDrop = i => drops.has(dkey(i));
+  // problems that stop a question from being usable (a missing answer is counted on its own)
+  const issues = (q, i) => {
+    const p = [], noq = !q.q.trim() && !q.img;
+    if (q.gap && noq) p.push('Question missing in the file'); else if (noq) p.push('No question text');
+    const em = [0, 1, 2, 3].filter(j => !q.options[j].trim() && !q.oimg[j]);
+    if (em.length === 4) p.push('No options found'); else em.forEach(j => p.push('Option ' + L[j] + ' missing'));
+    if (dups.has(i + 1)) p.push('Number ' + (i + 1) + ' appears twice');
+    if (/(?:^|\s)\(\s*[Ee5]\s*\)/.test(q.options[3] || '')) p.push('5 options? Option D has an (E)');
+    if (HI && EN[i] == null) p.push('No English question ' + (i + 1));
+    return p;
+  };
+  const stats = () => {
+    const idx = base.map((_, i) => i).filter(i => !isDrop(i)), bad = [], noans = []; let ans = 0;
+    idx.forEach(i => { const q = eff(i); if (q.answer != null) ans++; else noans.push(i); if (issues(q, i).length) bad.push(i); });
+    return { idx, n: idx.length, ans, bad, noans, prob: bad.length };
+  };
+
+  /* ----- the screen ----- */
+  const more = [['pdf', 'pdf', 'PDF file'], ['docx', 'doc', 'Word file (.docx)'], ['image', 'image', 'Photo (OCR)'], ['json', 'db', 'Old .json test file']];
+  const bodyHtml = () => h`
+    <div class="im-top">
+      <div class="seg im-tabs" id="im-tabs"><button type="button" class="on" data-act="tab" data-v="paste">Paste</button><button type="button" data-act="tab" data-v="prev">Preview<em id="im-tabn">0</em></button></div>
+      <span class="grow"></span>
+      <div class="im-more"><button type="button" class="btn sm ghost" id="im-more" data-act="more" aria-haspopup="true" aria-expanded="false">More sources ${icon('chevD', 14)}</button>
+        <div class="im-menu hide" id="im-menu" role="menu">
+          ${join(more, ([k, ic, t]) => h`<button type="button" class="mi" role="menuitem" data-act="pick" data-k="${k}">${icon(ic, 17)}<span>${t}</span></button>`)}
+          ${HI ? '' : h`<button type="button" class="mi" role="menuitem" data-act="keyfile">${icon('key', 17)}<span>Answer key from a file</span></button>`}
+          <div class="ms"><label class="xs mut" for="im-lang">OCR language (photos and scans)</label><select class="inp sm" id="im-lang">${HI ? h`<option value="eng+hin" ${S.lang === 'eng+hin' ? raw('selected') : ''}>Hindi + English</option><option value="hin" ${S.lang === 'hin' ? raw('selected') : ''}>Hindi only</option>` : h`<option value="eng" ${IM.lang === 'eng' ? raw('selected') : ''}>English</option><option value="eng+hin" ${IM.lang === 'eng+hin' ? raw('selected') : ''}>English + Hindi</option>`}</select>
+            <button type="button" class="btn xs ${hasPdfText ? '' : 'hide'}" id="im-ocr" data-act="ocr">${icon('scan', 13)} Read this PDF with OCR instead</button></div>
+        </div></div>
+    </div>
+    <div id="im-st" class="im-st hide" role="status"></div>
+    <div class="im-wrap" id="im-wrap" data-tab="paste">
+      <section class="im-pane im-p-in" aria-label="Paste">
+        <div class="im-fh"><label for="im-raw">${HI ? 'हिंदी paper' : 'Question paper'}</label><button type="button" class="btn xs ghost" data-act="clip" title="Paste from the clipboard">${icon('copy', 13)} Paste</button><button type="button" class="btn xs ghost" data-act="expand" data-f="raw" aria-label="Full screen">${icon('external', 13)}</button><button type="button" class="btn xs ghost" data-act="clear">${icon('x', 13)} Clear</button></div>
+        <textarea class="inp im-ta im-raw" id="im-raw" spellcheck="false" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? 'हिंदी paper यहाँ paste करें, जैसे:\n\n1. कोशिका का ऊर्जा केंद्र कौन सा है?\n(अ) केंद्रक  (ब) माइटोकॉन्ड्रिया  (स) राइबोसोम  (द) लाइसोसोम\n\n2. …' : 'Paste the paper here, for example:\n\n1. Which of these is a scalar quantity?\n(A) Force  (B) Velocity  (C) Work  (D) Momentum\n\n2. …'}">${S.raw}</textarea>
+        ${HI ? '' : h`<div class="im-fh"><label for="im-key">Answer key <span class="faint">(only if it is separate)</span></label><button type="button" class="btn xs ghost" data-act="expand" data-f="key" aria-label="Full screen">${icon('external', 13)}</button></div>
+        <textarea class="inp im-ta im-key" id="im-key" spellcheck="false" placeholder="1. B  2. D  3. A …   or   1-2, 2-4 …   or   BDACB…">${S.key}</textarea>`}
+      </section>
+      <section class="im-pane im-p-out" aria-label="Preview"><div class="im-ph" id="im-ph"></div><div class="im-list" id="im-list"></div></section>
+    </div>`;
+  const $q = id => document.getElementById(id);
+  const cardCls = i => 'imq' + (isDrop(i) ? ' drop' : issues(eff(i), i).length ? ' bad' : '');
+  const pills = (q, i) => { const is = issues(q, i); return h`${q.sec ? UI.pill(q.sec, 'info') : ''}${langPill(q)}${join(is, p => UI.pill(p, 'warn'))}${!HI && q.answer == null ? UI.pill('No answer', 'gold') : ''}`; };
+  const cardInner = i => {
+    const q = eff(i);
+    if (isDrop(i)) return h`<div class="imq-top"><span class="qn">${i + 1}</span><span class="sm mut grow">Left out</span><button type="button" class="btn xs ghost" data-act="undrop" data-i="${i}">${icon('undo', 13)} Put back</button></div>`;
+    const ed = editing === i;
+    return h`<div class="imq-top"><span class="qn">${i + 1}</span><span class="row gap6 wrap grow imq-pills" style="min-width:0">${pills(q, i)}</span>
+        <button type="button" class="ibtn sm" data-act="${ed ? 'edok' : 'edit'}" data-i="${i}" aria-label="${ed ? 'Done editing' : 'Edit question ' + (i + 1)}" title="${ed ? 'Done' : 'Edit'}">${icon(ed ? 'check' : 'edit', 15)}</button>
+        ${HI ? '' : h`<button type="button" class="ibtn sm" data-act="drop" data-i="${i}" aria-label="Leave out question ${i + 1}" title="Leave this one out">${icon('x', 15)}</button>`}</div>
+      ${HI ? h`<div class="imq-en">${EN[i] != null ? h`English ${i + 1}: ${String(EN[i] || '[image]').slice(0, 120)}` : h`<span style="color:var(--warn)">No English question ${i + 1} — this one is left out</span>`}</div>` : ''}
+      ${ed ? h`<div class="imq-ed"><textarea class="inp" rows="3" data-act="fq" data-i="${i}" aria-label="Question ${i + 1} text">${q.q}</textarea>
+          ${join(q.options, (x, j) => h`<div class="imq-eo"><b>${L[j]}</b><input class="inp" data-act="fo" data-i="${i}" data-j="${j}" value="${x}" aria-label="Option ${L[j]}">${HI ? '' : h`<button type="button" class="chip ${q.answer === j ? 'on' : ''}" data-act="setans" data-i="${i}" data-j="${j}" aria-pressed="${q.answer === j}">Correct</button>`}</div>`)}</div>`
+      : h`<div lang="${HI ? 'hi' : 'en'}"><div class="qt">${q.q || h`<span class="faint">${q.gap ? 'Question missing in the file' : 'No question text'}</span>`}</div>${q.img ? h`<img src="${q.img}" alt="Picture in question ${i + 1}">` : ''}</div>
+        ${!q.img && wantsPic(q) ? h`<div class="imq-slot">This question mentions a figure, but no picture came with it. Add it later in Check &amp; edit.</div>` : ''}
+        <div class="opts" lang="${HI ? 'hi' : 'en'}">${join(q.options, (x, j) => {
+          const inner = h`<b>${L[j]}</b><span class="grow">${x || (q.oimg[j] ? '' : h`<span class="faint">empty</span>`)}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="Picture in option ${L[j]}">` : ''}</span>`;
+          return HI ? h`<div class="op">${inner}</div>` : h`<button type="button" class="op ${q.answer === j ? 'key' : ''}" data-act="setans" data-i="${i}" data-j="${j}" aria-pressed="${q.answer === j}" title="Tap to mark ${L[j]} as the correct answer">${inner}</button>`;
+        })}</div>`}`;
+  };
+  const refreshCard = i => { const e = $q('imq-' + i); if (!e) return; e.className = cardCls(i); AX.set(e, cardInner(i)); };
+  const softCard = i => { const e = $q('imq-' + i); if (!e) return; e.className = cardCls(i); const p = e.querySelector('.imq-pills'); if (p) AX.set(p, pills(eff(i), i)); };
+
+  const headHtml = () => {
+    const s = stats(), jsn = src === 'json', jm = jsonData && jsonData.meta || {};
+    const pct = s.n ? Math.round(s.ans * 100 / s.n) : 0;
+    const note = HI ? (s.n ? h`<div class="callout ${s.n === EN.length ? 'ok' : 'warn'}">${icon(s.n === EN.length ? 'checkCircle' : 'alert')}<div class="sm">${s.n === EN.length ? h`<b>${s.n} हिंदी questions — same as the ${EN.length} English questions.</b> Check that each one matches the English one of the same number.` : h`<b>${s.n} हिंदी questions found, but the English paper has ${EN.length}.</b> Question numbers must match: a missing number or a question split in two moves all the next ones.`}</div></div>` : '')
+      : jsn ? h`<div class="callout info">${icon('info')}<div class="sm">Old test file${jm.title ? h` “<b>${jm.title}</b>”` : ''}: its name, time and marks are filled in too. <button type="button" class="btn xs ghost" data-act="unjson">Use the pasted text instead</button></div></div>`
+      : !s.n ? '' : keyN ? (keyN === base.length ? h`<div class="xs" style="color:var(--ok)">${icon('checkCircle', 13)} Answer key found: ${fmt.plural(keyN, 'answer')}.</div>` : h`<div class="callout warn">${icon('alert')}<div class="sm"><b>The key has ${fmt.plural(keyN, 'answer')}, the paper ${fmt.plural(base.length, 'question')}.</b> Answers are matched by number — check the numbers.</div></div>`)
+      : h`<div class="xs mut">No answer key yet. Paste it in the box on the left (like <span class="mono">1. B  2. D  3. A</span>), or tap the right option in each card.</div>`;
+    return h`<div class="row"><b class="sm">Preview</b>${s.n ? UI.pill(fmt.plural(s.n, 'question'), 'pri') : ''}<span class="grow"></span>
+        ${s.prob ? h`<button type="button" class="btn xs" data-act="nextbad">${icon('alert', 13)} Next problem</button>` : ''}${!HI && s.noans.length && s.noans.length < s.n ? h`<button type="button" class="btn xs ghost" data-act="nextno">First without answer</button>` : ''}</div>
+      ${!HI && s.n ? h`<div class="row"><span class="xs b" id="im-ans" style="color:${s.ans === s.n ? 'var(--ok)' : 'var(--tx-2)'}">${s.ans}/${s.n} answered</span><div class="im-bar"><i style="width:${pct}%"></i></div></div>` : ''}
+      ${s.prob ? h`<div class="row wrap" style="gap:6px">${join(s.bad.slice(0, 10), i => h`<button type="button" class="chip alert" data-act="jump" data-i="${i}" title="${issues(eff(i), i).join(' · ')}">${i + 1} · ${K.short(issues(eff(i), i)[0])}</button>`)}${s.bad.length > 10 ? h`<span class="xs mut">+${s.bad.length - 10} more</span>` : ''}</div>` : ''}
+      ${note}
+      ${skipped ? h`<div class="xs" style="color:var(--warn)">${fmt.plural(skipped, 'extra picture')} inside questions left out — add them by hand.</div>` : ''}`;
+  };
+  const emptyHtml = () => tooLong ? h`<div class="im-empty">The text is very long. Paste one paper at a time.</div>`
+    : h`<div class="im-empty">${icon('fileText', 26)}<div style="font-weight:600;color:var(--tx);margin:8px 0 4px">The questions show here as you paste</div>
+        Each question starts with its number: <span class="mono">1.</span> <span class="mono">1)</span> <span class="mono">Q1.</span><br>
+        Options as <span class="mono">(A) (B) (C) (D)</span>, <span class="mono">A. B. C. D.</span> or <span class="mono">(1) (2) (3) (4)</span>${HI ? raw(', <span class="mono">(अ) (ब) (स) (द)</span>') : ''}<br>
+        A line like <i>Physics</i> or <i>Section A</i> starts a subject.${HI ? '' : h`<br>A key after “Answer key” in the same text is found by itself.`}</div>`;
+  const footHtml = () => {
+    const s = stats();
+    const sum = HI ? h`<b>${s.n}</b> हिंदी questions <i>·</i> English paper: <b>${EN.length}</b> <i>·</i> <b style="color:${s.prob ? 'var(--warn)' : 'var(--ok)'}">${s.prob}</b> ${s.prob === 1 ? 'problem' : 'problems'}`
+      : h`<b>${s.n}</b> ${s.n === 1 ? 'question' : 'questions'} <i>·</i> <b>${s.ans}</b> with ${s.ans === 1 ? 'answer' : 'answers'} <i>·</i> <b style="color:${s.prob ? 'var(--warn)' : 'var(--ok)'}">${s.prob}</b> ${s.prob === 1 ? 'problem' : 'problems'}`;
+    const lab = HI ? 'Add Hindi to ' + fmt.plural(Math.min(s.n, EN.length), 'question') : (mode === 'replace' && o.existing ? 'Replace with ' : 'Add ') + fmt.plural(s.n, 'question');
+    return h`<div class="im-foot"><div class="im-sum" id="im-sum" role="status">${sum}</div><span class="sp"></span>
+      ${o.existing ? h`<div class="seg" id="im-mode" title="${HI ? fmt.plural(o.existing, 'question') + ' already have Hindi' : 'This test already has ' + fmt.plural(o.existing, 'question')}"><button type="button" class="${mode === 'append' ? 'on' : ''}" data-act="mode" data-v="append">${HI ? 'Fill only the empty ones' : 'Add after them'}</button><button type="button" class="${mode === 'replace' ? 'on' : ''}" data-act="mode" data-v="replace">${HI ? 'Replace all Hindi' : 'Replace them'}</button></div>` : ''}
+      <button type="button" class="btn ghost" data-close>Cancel</button><button type="button" class="btn pri" data-act="add" ${s.n && !busy ? '' : raw('disabled')}>${icon('check', 16)} ${lab}</button></div>`;
+  };
+
   const m = UI.modal({
-    title: HI ? 'हिंदी paper' : 'English paper', sub: HI ? 'The Hindi questions are matched to the English ones by number. You check them before they are added.' : 'Read on this device. You check the questions before they are added.', size: 'xwide', sticky: true,
-    body: srcHtml(), foot: h`<span class="sp"></span>`,
+    title: HI ? 'हिंदी paper' : 'Add questions', sub: HI ? 'Paste the Hindi paper. Each question is matched to the English one of the same number.' : 'Paste the paper — the questions appear on the right as you type. Nothing leaves this device.', size: 'xwide', sticky: true,
+    body: bodyHtml(), foot: h`<span class="sp"></span>`,
     onClose() { ocrLang = null; if (!done) { done = true; res(null); } },
     onOpen(el, close, api) {
       const $ = s => el.querySelector(s);
@@ -481,34 +630,35 @@ AX.importQuestions = (o = {}) => new Promise(res => {
         s.className = 'im-st ' + (tone || ''); s.classList.toggle('hide', !text);
         AX.set(s, h`<div class="row gap6">${tone === 'bad' ? icon('alert', 16) : tone === 'ok' ? icon('checkCircle', 16) : h`<span class="spin" style="color:var(--pri)"></span>`}<span class="sm grow">${text}</span></div>${pct != null && !tone ? h`<div class="progress"><i style="width:${pct}%"></i></div>` : ''}`);
       };
-      const live = () => {
-        const box = $('#im-live'); if (!box) return;
-        S.raw = $('#im-raw').value; S.key = $('#im-key').value;
-        const c = liveCounts(prep(S.raw), S.key);
-        AX.set(box, c ? h`${UI.pill(fmt.plural(c.n, 'question') + ' found', c.n ? 'pri' : 'warn')}${c.n ? UI.pill(c.full + ' with all 4 options', c.full === c.n ? 'ok' : 'warn') : ''}${c.n && HI && EN.length ? UI.pill('English paper: ' + EN.length, c.n === EN.length ? 'ok' : 'warn') : ''}${c.n && !HI ? UI.pill(c.ans + ' with an answer', c.ans === c.n ? 'ok' : '') : ''}${S.key.trim() ? UI.pill(P.parseKey(S.key).count + ' answers in the key', 'info') : c.key ? UI.pill('Key found inside the text', 'info') : ''}`
-          : S.raw.length > 400000 ? h`<span class="xs mut">Long text: questions are counted when you press Review.</span>` : h`<span class="xs mut">Paste or upload a paper to see the questions found.</span>`);
-        foot();
+      const foot = () => api.foot(footHtml());
+      const renderHead = () => { const e = $('#im-ph'); if (e) AX.set(e, headHtml()); const t = $('#im-tabn'); if (t) t.textContent = stats().n; foot(); };
+      const renderAll = () => {
+        const l = $('#im-list'); if (!l) return;
+        AX.set(l, base.length ? join(base.map((_, i) => i), i => h`<div class="imq ${isDrop(i) ? 'drop' : issues(eff(i), i).length ? 'bad' : ''}" id="imq-${i}">${cardInner(i)}</div>`) : emptyHtml());
+        renderHead();
       };
-      const liveSoon = AX.u.debounce(live, 300);
-      const foot = () => {
-        if (view === 'src') {
-          const c = liveCounts(prep(S.raw), S.key), n = c ? c.n : S.raw.trim() ? 1 : 0;
-          api.foot(h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="review" ${n && !busy ? '' : raw('disabled')}>Review ${c && c.n ? fmt.plural(c.n, 'question') : 'questions'} ${icon('arrowR', 16)}</button>`);
-        } else {
-          const n = rev.questions.length;
-          api.foot(h`<button class="btn ghost" data-act="back">${icon('arrowL', 16)} Back</button><span class="sp"></span><button class="btn pri" data-act="add" ${n ? '' : raw('disabled')}>${icon('check', 16)} ${HI ? 'Add Hindi to ' + fmt.plural(Math.min(n, EN.length), 'question') : (mode === 'replace' ? 'Replace with ' : 'Add ') + fmt.plural(n, 'question')}</button>`);
-        }
+      const setTab = v => { const w = $('#im-wrap'); if (!w) return; w.dataset.tab = v; el.querySelectorAll('#im-tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
+      const rebuild = () => { reparse(); renderAll(); };
+      const rebuildSoon = AX.u.debounce(rebuild, 280);
+      const onText = () => {
+        S.raw = $('#im-raw').value; const k = $('#im-key'); S.key = k ? k.value : S.key;
+        if (src === 'json') { src = 'text'; jsonData = null; }
+        rebuildSoon();
       };
-      const wireSrc = () => {
-        $('#im-raw').addEventListener('input', liveSoon); $('#im-key').addEventListener('input', liveSoon);
-        $('#im-lang').addEventListener('change', e => { if (HI) { S.lang = ocrLang = e.target.value; AX.ls.set('cx_ocr_lang_hi', S.lang); } else { IM.lang = e.target.value; AX.ls.set('cx_ocr_lang', IM.lang); } });
-        const dz = $('#im-dz');
-        dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
-        dz.addEventListener('dragleave', () => dz.classList.remove('over'));
-        dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) readPaper(f); });
-        live();
+      const flash = i => {
+        const c = $q('imq-' + i); if (!c) return; setTab('prev');
+        c.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1400);
       };
-      const toSrc = () => { view = 'src'; api.set(srcHtml()); wireSrc(); };
+      const step = (list, dir = 1) => { if (!list.length) return; const nx = list.find(i => i > pcur); pcur = nx != null ? nx : list[0]; flash(pcur); };
+      const menu = on => { const mn = $('#im-menu'); mn.classList.toggle('hide', on === false || (on === undefined && !mn.classList.contains('hide'))); $('#im-more').setAttribute('aria-expanded', String(!mn.classList.contains('hide'))); };
+
+      /* ----- reading a file ----- */
+      const takeText = (text, fileName) => {
+        S.raw = text; S.fileName = fileName || ''; src = 'text'; jsonData = null; editing = -1;
+        Object.keys(ov).forEach(k => delete ov[k]); drops.clear();
+        $('#im-raw').value = text; rebuild();
+      };
       const readPaper = async f => {
         if (busy) return;
         if (/\.json$/i.test(f.name) || f.type === 'application/json') return readJson(f);
@@ -516,87 +666,115 @@ AX.importQuestions = (o = {}) => new Promise(res => {
         status('Reading ' + f.name + '…', 0);
         try {
           const r = await readAny(f, false, (t, p) => status(t, p));
-          S.raw = r.text; S.images = r.images || []; S.fileName = f.name;
           if (!el.isConnected) return;
-          $('#im-raw').value = r.text;
+          S.images = r.images || [];
+          takeText(r.text, f.name);
           hasPdfText = !!(r.pdf && !r.scanned); $('#im-ocr').classList.toggle('hide', !hasPdfText);
-          const c = liveCounts(prep(S.raw), S.key);
-          status(r.text.trim() ? 'Done. ' + (c ? fmt.plural(c.n, 'question') + ' found. ' : '') + (r.ocr || r.scanned ? 'OCR can make mistakes, so please check the text. ' : 'Please check the text below. ') + (S.images.length ? S.images.length + ' picture(s) found — they go into their questions and options.' : '') : 'No text was found in this file. If it is a scan, try a clearer photo or paste the text.', null, r.text.trim() ? 'ok' : 'bad');
+          const n = base.length;
+          status(r.text.trim() ? 'Done. ' + fmt.plural(n, 'question') + ' found. ' + (r.ocr || r.scanned ? 'OCR can make mistakes, so please check the text. ' : 'Please check the questions. ') + (S.images.length ? S.images.length + ' picture(s) found — they go into their questions and options.' : '') : 'No text was found in this file. If it is a scan, try a clearer photo or paste the text.', null, r.text.trim() ? 'ok' : 'bad');
+          if (r.text.trim() && UI.isPhone()) setTab('prev');
         } catch (err) { status('Could not read this file: ' + err.message, null, 'bad'); }
-        finally { busy = false; live(); }
+        finally { busy = false; foot(); }
       };
       const readJson = async f => {
         try {
           const j = JSON.parse(await f.text()); const qs = Array.isArray(j) ? j : j.questions;
           if (!Array.isArray(qs) || !qs.length) throw new Error('no questions');
           jsonData = { questions: qs.map(K.normQ), meta: Array.isArray(j) ? {} : { title: j.title || '', duration: j.duration, correct: j.correct, wrong: j.wrong, lockBack: j.lockBack } };
-          rev = { questions: jsonData.questions, keyFound: 0, json: true, meta: jsonData.meta };
-          view = 'rev'; api.set(revHtml()); foot();
+          src = 'json'; base = jsonData.questions; keyN = 0; dups = new Set(); skipped = 0; editing = -1;
+          Object.keys(ov).forEach(k => delete ov[k]); drops.clear(); status('');
+          renderAll(); if (UI.isPhone()) setTab('prev');
         } catch (e) { UI.toast('Could not read this file', { tone: 'bad' }); }
       };
-      const buildRev = async () => {
-        S.raw = $('#im-raw').value; S.key = $('#im-key').value;
-        const r = P.parse(prep(S.raw), S.key);
-        const qs = r.questions.map(K.normQ);
-        let skipped = 0;
-        if (S.images.length && /⟦IMG:\d+⟧/.test(S.raw)) {
-          busy = true; foot(); status('Preparing the pictures…', 10);
-          const cache = {};
-          const get = async k => cache[k] !== undefined ? cache[k] : (cache[k] = S.images[k] ? await compressDataUrl(S.images[k], 900, 0.8) : null);
-          const take = async txt => { const ks = []; const t = String(txt).replace(/⟦IMG:(\d+)⟧/g, (_, k) => { ks.push(+k); return ' '; }).replace(/[ \t]{2,}/g, ' ').trim(); return { t, img: ks.length ? await get(ks[0]) : null, n: ks.length }; };
-          for (let i = 0; i < qs.length; i++) {
-            const q = qs[i], a = await take(q.q); q.q = a.t; if (a.img) q.img = a.img; skipped += Math.max(0, a.n - 1);
-            for (let j = 0; j < 4; j++) { const x = await take(q.options[j]); q.options[j] = x.t; if (x.img) q.oimg[j] = x.img; }
-            const e = await take(q.explanation); q.explanation = e.t; if (e.img) q.eimg = e.img;
-            if (i % 10 === 0) status('Preparing the pictures…', Math.round(i * 100 / qs.length));
-          }
-          busy = false;
-        } else qs.forEach(q => { ['q', 'explanation'].forEach(k => { q[k] = q[k].replace(/⟦IMG:\d+⟧/g, ' ').replace(/[ \t]{2,}/g, ' ').trim(); }); q.options = q.options.map(x => x.replace(/⟦IMG:\d+⟧/g, ' ').replace(/[ \t]{2,}/g, ' ').trim()); });
-        if (!qs.length) { status('No questions found. Each question must start with its number, like “1.” or “Q1.”.', null, 'bad'); foot(); return; }
-        rev = { questions: qs, keyFound: S.key.trim() ? P.parseKey(S.key).count : r.keyFound, skipped, meta: { title: S.fileName ? S.fileName.replace(/\.[a-z0-9]+$/i, '') : '' } };
-        view = 'rev'; showAll = false; only = false; api.set(revHtml()); foot();
-        el.querySelector('.m-b').scrollTop = 0;
+
+      /* ----- putting the questions together ----- */
+      const finish = async () => {
+        const s = stats(), cache = new Map(), out = [];
+        const comp = async v => { if (!v) return null; if (!cache.has(v)) cache.set(v, await compressDataUrl(v, 900, 0.8)); return cache.get(v); };
+        const pics = src === 'text' && S.images.length;
+        if (pics) status('Preparing the pictures…', 5);
+        for (let n = 0; n < s.idx.length; n++) {
+          const i = s.idx[n], q = K.normQ(eff(i));
+          if (pics && base[i]._c) { q.img = await comp(q.img); q.oimg = await Promise.all(q.oimg.map(comp)); q.eimg = await comp(q.eimg); if (n % 10 === 0) status('Preparing the pictures…', Math.round(n * 100 / s.idx.length)); }
+          out.push(q);
+        }
+        if (pics) status('');
+        return out;
       };
-      el.addEventListener('click', e => { const b = e.target.closest('#im-mode button'); if (!b) return; mode = b.dataset.v; el.querySelectorAll('#im-mode button').forEach(x => x.classList.toggle('on', x === b)); foot(); });
+
+      /* ----- wiring ----- */
+      $('#im-raw').addEventListener('input', onText);
+      if ($('#im-key')) $('#im-key').addEventListener('input', onText);
+      $('#im-lang').addEventListener('change', e => { if (HI) { S.lang = ocrLang = e.target.value; AX.ls.set('cx_ocr_lang_hi', S.lang); } else { IM.lang = e.target.value; AX.ls.set('cx_ocr_lang', IM.lang); } });
+      const dz = $('.im-p-in');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+      dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) readPaper(f); });
+      el.addEventListener('click', e => { if (!e.target.closest('.im-more')) menu(false); });
       AX.act(el, {
-        async pick(b) {
-          const k = b.dataset.k;
-          if (k === 'paste') { const t = $('#im-raw'); t.focus(); try { if (!t.value && navigator.clipboard && navigator.clipboard.readText) { const v = await navigator.clipboard.readText(); if (v && v.trim()) { t.value = v; live(); UI.toast('Pasted from the clipboard'); } } } catch (e) {} return; }
-          const f = await AX.u.pickFile(ACC[k] || ACC.any); if (f) readPaper(f);
+        tab(b) { setTab(b.dataset.v); },
+        more() { menu(); },
+        async pick(b) { menu(false); const f = await AX.u.pickFile(ACC[b.dataset.k] || ACC.any); if (f) readPaper(f); },
+        async clip() {
+          const t = $('#im-raw'); t.focus();
+          try { const v = navigator.clipboard && navigator.clipboard.readText ? await navigator.clipboard.readText() : ''; if (v && v.trim()) { t.value = v; src = 'text'; onText(); rebuild(); if (UI.isPhone()) setTab('prev'); UI.toast('Pasted from the clipboard'); } else UI.toast('The clipboard is empty — paste with Ctrl + V or a long press', { tone: 'warn' }); }
+          catch (e) { UI.toast('Paste with Ctrl + V or a long press in the box', { tone: 'warn' }); }
         },
         async keyfile() {
+          menu(false);
           const f = await AX.u.pickFile(ACC.any); if (!f) return;
           status('Reading the key…', 0);
           try { const r = await readAny(f, true, (t, p) => status(t, p)); const v = r.text.replace(/⟦IMG:\d+⟧/g, ''); $('#im-key').value = v; S.key = v; const n = P.parseKey(v).count; status(n ? `Done. Found ${n} answers in the key.` : 'No answers found. If this is a scan, try again with OCR or paste the key text.', null, n ? 'ok' : 'bad'); }
           catch (err) { status('Could not read this file: ' + err.message, null, 'bad'); }
-          live();
+          rebuild();
         },
         async ocr() {
+          menu(false);
           if (!IM.pdfBuf || busy) return; busy = true; foot();
-          try { status('Starting OCR…', 0); const pdf = await pdfOpen(IM.pdfBuf); const t = await pdfOcr(pdf, (x, p) => status(x, p)); S.raw = t; $('#im-raw').value = t; status('OCR finished. OCR can make mistakes, so please check the questions.', null, 'ok'); }
+          try { status('Starting OCR…', 0); const pdf = await pdfOpen(IM.pdfBuf); const t = await pdfOcr(pdf, (x, p) => status(x, p)); takeText(t, S.fileName); status('OCR finished. OCR can make mistakes, so please check the questions.', null, 'ok'); }
           catch (err) { status('OCR failed: ' + err.message, null, 'bad'); }
-          finally { busy = false; live(); }
+          finally { busy = false; foot(); }
         },
         async expand(b) {
           const f = b.dataset.f, ta = $(f === 'raw' ? '#im-raw' : '#im-key');
-          const v = await AX.textEditor({ title: f === 'raw' ? 'Question paper text' : 'Answer key', kind: f, keyText: $('#im-key').value,
+          const v = await AX.textEditor({ title: f === 'raw' ? 'Question paper text' : 'Answer key', kind: f, keyText: S.key,
             hint: f === 'raw' ? 'Fix or paste the paper here. Each question starts with its number (1. or Q1.), options as (1)…(4) or (A)…(D).' : 'One answer per number, e.g. 1. B  2. D  3. A  — or 1-2, 2-4 …', value: ta.value });
-          if (v != null) { ta.value = v; live(); }
+          if (v != null) { ta.value = v; onText(); rebuild(); }
         },
-        async clear() { if ($('#im-raw').value && !(await UI.confirm({ title: 'Clear the text?', yes: 'Clear', tone: 'danger' }))) return; $('#im-raw').value = ''; $('#im-key').value = ''; S.images = []; S.fileName = ''; status(''); live(); },
-        async review(b) { if (busy) return; await UI.busy(b, buildRev); },
-        back() { jsonData = null; toSrc(); },
-        only(b) { only = b.dataset.v === '1'; api.set(revHtml()); },
-        all() { showAll = true; api.set(revHtml()); },
-        rmq(b) { rev.questions.splice(+b.dataset.i, 1); api.set(revHtml()); foot(); },
-        add() {
-          done = true;
-          res({ questions: rev.questions, mode: o.existing ? mode : 'append', meta: rev.meta || {}, json: !!rev.json });
-          if (!rev.json) { S.raw = ''; S.key = ''; S.images = []; }
-          close(true);
+        async clear() {
+          if (($('#im-raw').value || S.images.length || src === 'json') && !(await UI.confirm({ title: 'Clear the text?', yes: 'Clear', tone: 'danger' }))) return;
+          $('#im-raw').value = ''; if ($('#im-key')) $('#im-key').value = ''; S.raw = ''; S.key = ''; S.images = []; S.fileName = ''; src = 'text'; jsonData = null; editing = -1;
+          Object.keys(ov).forEach(k => delete ov[k]); drops.clear(); status(''); rebuild(); setTab('paste');
+        },
+        unjson() { src = 'text'; jsonData = null; rebuild(); },
+        jump(b) { pcur = +b.dataset.i; flash(pcur); },
+        nextbad() { step(stats().bad); },
+        nextno() { step(stats().noans); },
+        setans(b) { const i = +b.dataset.i, j = +b.dataset.j, cur = eff(i).answer; setOv(i, 'a', base[i].answer, cur === j ? null : j); refreshCard(i); renderHead(); },
+        edit(b) { const p = editing, i = +b.dataset.i; editing = i; if (p >= 0 && p !== i) refreshCard(p); refreshCard(i); const t = $('#imq-' + i + ' textarea'); if (t) t.focus(); },
+        edok(b) { const i = +b.dataset.i; editing = -1; refreshCard(i); },
+        drop(b) { const i = +b.dataset.i; if (editing === i) editing = -1; drops.add(dkey(i)); refreshCard(i); renderHead(); },
+        undrop(b) { const i = +b.dataset.i; drops.delete(dkey(i)); refreshCard(i); renderHead(); },
+        mode(b) { mode = b.dataset.v; foot(); },
+        async add(b) {
+          if (busy) return;
+          await UI.busy(b, async () => {
+            busy = true;
+            try {
+              const questions = await finish();
+              done = true;
+              res({ questions, mode: o.existing ? mode : 'append', meta: src === 'json' ? (jsonData.meta || {}) : { title: S.fileName ? S.fileName.replace(/\.[a-z0-9]+$/i, '') : '' }, json: src === 'json' });
+              if (src !== 'json') { S.raw = ''; S.key = ''; S.images = []; S.fileName = ''; }
+              close(true);
+            } finally { busy = false; }
+          });
         }
       });
-      wireSrc();
+      AX.act(el, {
+        fq(t) { const i = +t.dataset.i; setOv(i, 'q', base[i].q, t.value); softCard(i); renderHead(); },
+        fo(t) { const i = +t.dataset.i, j = +t.dataset.j; setOv(i, 'o' + j, base[i].options[j], t.value); softCard(i); renderHead(); }
+      }, 'input');
+      reparse(); renderAll();
       if (o.source && o.source !== 'paste') setTimeout(() => { const f = AX.u.pickFile(ACC[o.source] || ACC.any); f.then(x => { if (x && el.isConnected) readPaper(x); }); }, 0);
       else setTimeout(() => { if (!UI.isPhone()) $('#im-raw').focus(); }, 80);
     }
