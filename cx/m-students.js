@@ -1,7 +1,8 @@
 /* =====================================================================
    Students: directory (KPIs, segments, search, sort, batch filter, bulk access), access requests (approve / reject,
    one by one or many), add students (one or many) with the exact access-code message, CSV exports and the
-   student 360° drawer (AX.openStudent): overview, series access, results, payments, devices, account.
+   student profile page (#/students/<id>): header card + action bar, tabs Overview / Series & access / Tests & results /
+   Payments / Devices / Activity / Account. AX.openStudent opens the same profile in a side view for other modules.
    Server: cbt_admin (students, student_add/approve/code/block/devices_reset/update/delete, grant, results,
    result_delete), cbt_admin2 students_export, cbt_admin_payments get (money), cbt_admin_cheat (suspension).
    ===================================================================== */
@@ -56,9 +57,12 @@ async function load(force) {
     perf.set(r.mobile, p);
   });
   perf.forEach(p => { p.avg = Math.round(p.sum / p.n); });
+  // rank of one result among everyone who took the same test (from the results already loaded; no new server call)
+  const byTest = new Map();
+  ((R.ok && R.results) || []).forEach(r => { if (r.test_id) { if (!byTest.has(r.test_id)) byTest.set(r.test_id, []); byTest.get(r.test_id).push(r); } });
   byMob.forEach(l => l.sort((a, b) => b.at - a.at));
   const M = AX.money ? AX.money.build(P, students) : null;
-  V.D = { students, series, paid, paidSet, perf, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, orders, items, storeOk: !!(O && O.ok), at: Date.now() };
+  V.D = { students, series, paid, paidSet, perf, byTest, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, orders, items, storeOk: !!(O && O.ok), at: Date.now() };
   return { ok: true };
 }
 const isPaid = s => (s.access || []).some(id => V.D.paidSet.has(id));
@@ -210,7 +214,50 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
   .s3-hd>.av.lg{width:44px;height:44px;border-radius:14px;font-size:17px}
   .s3-ct{gap:4px}
   .s3-ct .ibtn.sm{width:30px;height:30px}
-}`);
+}
+/* student profile page (also used inside the quick side view) */
+.sp-page{max-width:980px;margin:0 auto}
+.sp-card{background:var(--solid);border:1px solid var(--line);border-radius:var(--r-xl);padding:18px 20px;margin-bottom:14px}
+.sp-top{display:flex;gap:16px;align-items:flex-start;min-width:0}
+.sp-top .av.lg{width:64px;height:64px;border-radius:18px;font-size:23px}
+.sp-id{min-width:0;flex:1}
+.sp-nm{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;min-width:0}
+.sp-nm h2{font-family:var(--font-display);font-size:25px;font-weight:600;letter-spacing:-.01em;margin:0;overflow-wrap:anywhere}
+.sp-bd{display:inline-flex;gap:6px;flex-wrap:wrap}
+.sp-ct{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-top:6px;min-width:0}
+.sp-em{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.sp-fx{display:flex;gap:4px 16px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--mut)}
+.sp-fx .live{color:var(--ok);font-weight:700}
+.sp-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.sp-bar .btn{flex:none}
+.sp-more{margin-left:auto}
+.sp-page .s3-tabs{position:static;margin:0 0 18px;padding:0;background:transparent;border-bottom:1px solid var(--line)}
+.sp-page .s3-tabs button{flex:none}
+.sp-page .s3-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sp-spark svg{width:100%;height:56px;display:block}
+.sp-sheet{display:flex;flex-direction:column;margin:-6px -4px}
+.sp-sheet hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.sp-sh{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:10px 12px 4px}
+.sp-si{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 12px;border:0;background:transparent;border-radius:var(--r-md);color:var(--tx);font:inherit;font-weight:600;text-align:left;text-decoration:none!important;width:100%}
+.sp-si:hover,.sp-si:active{background:var(--hover)}
+.sp-si.danger{color:var(--bad)}
+.sp-page.in-dr .sp-card{padding:14px 16px}
+@media (prefers-reduced-motion:no-preference){.sp-page{animation:spIn .2s var(--ease) both}@keyframes spIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+@media (max-width:759px){
+  .sp-card{padding:14px;border-radius:var(--r-lg)}
+  .sp-top{gap:12px}
+  .sp-top .av.lg{width:48px;height:48px;border-radius:14px;font-size:18px}
+  .sp-nm h2{font-size:20px}
+  .sp-bar{flex-wrap:nowrap;gap:8px;margin-top:12px;padding-top:12px}
+  .sp-bar .btn{flex:1;justify-content:center;padding:0 8px}
+  .sp-bar .sp-blk,.sp-bar [data-act=tab][data-v=account]{display:none}
+  .sp-more{margin-left:0;flex:none!important}.sp-more span{display:none}
+  .sp-page .s3-tabs{margin:0 -14px 14px;padding:0 10px;overflow-x:auto}
+  .sp-page .s3-tabs button{flex-direction:row;gap:6px;height:44px;min-width:0;padding:0 12px;font-size:13px}
+  .sp-page .s3-tabs button em{display:grid}
+  .sp-page .s3-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+`);
 
 /* ---------- module ---------- */
 AX.mod({
@@ -219,6 +266,8 @@ AX.mod({
   async render(ctx) {
     V.ctx = ctx; V.more = 0;
     const sub = ctx.parts[0] || '';
+    if (sub && !PTABS.includes(sub)) return profilePage(ctx, sub);
+    DR = null;
     V.tab = PTABS.includes(sub) ? sub : 'all';
     if (ctx.q.s && SEGS.some(x => x[0] === ctx.q.s)) V.s = ctx.q.s;
     if (ctx.q.b) V.b = ctx.q.b;
@@ -231,7 +280,6 @@ AX.mod({
     head(ctx);
     wire(ctx);
     drawTab();
-    if (sub && !PTABS.includes(sub)) openStudent(sub, ctx.q.tab);
   },
   async search(q) {
     const r = await AX.data.students(); if (!r.ok) return [];
@@ -253,7 +301,9 @@ AX.actions.push({ label: 'Access requests', icon: 'userPlus', perm: ['students']
 // keep the page and the open 360 drawer in step with every change, from any module
 AX.on('data:changed', AX.u.debounce(async () => {
   const c = AX.current && AX.current();
-  const page = c && c.mod === 'students' && V.ctx && V.ctx.alive() && document.getElementById('sx-body');
+  const here = c && c.mod === 'students' && V.ctx && V.ctx.alive();
+  const page = here && document.getElementById('sx-body');
+  if (DR && DR.page && !(here && document.getElementById('s3-head'))) DR = null;   // the profile page was left
   if (!page && !DR) return;
   const r = await load(true);
   if (!r.ok) return;
@@ -290,13 +340,13 @@ function wire(ctx) {
   AX.set(el, h`<div id="sx-body"></div>`);
   AX.act(el, {
     seg: b => { V.s = b.dataset.v; V.more = 0; drawDirectory(); },
-    open: (b, ev) => { if (ev.target.closest('a,input,button:not([data-act=open])')) return; openStudent(b.dataset.id); },
+    open: (b, ev) => { if (ev.target.closest('a,input,button:not([data-act=open])')) return; goStudent(b.dataset.id); },
     noop: () => {},
     sel: b => { b.checked ? V.sel.add(b.dataset.id) : V.sel.delete(b.dataset.id); drawList(); },
     selAll: b => { const L = shown().slice(0, PAGE * (V.more + 1)); if (b.checked) L.forEach(s => V.sel.add(s.id)); else L.forEach(s => V.sel.delete(s.id)); drawList(); },
     clear: () => { V.sel.clear(); drawList(); },
     vOrder: b => AX.openOrder ? AX.openOrder(b.dataset.code) : AX.go('orders/verify'),
-    openS: b => openStudent(b.dataset.id),
+    openS: b => goStudent(b.dataset.id),
     emore: () => { V.emore = (V.emore || 0) + 1; drawEnrol(); },
     retryTab: async () => { await load(true); drawTab(); },
     acc: b => toggleAccess(b.dataset.id, b.dataset.ser, b),
@@ -714,7 +764,7 @@ async function newCode(s) {
 }
 
 /* ---------- student 360° drawer ---------- */
-const TABS0 = [['overview', 'Overview', 'grid'], ['access', 'Enrolments & Access', 'unlock'], ['results', 'Test Performance', 'trophy'], ['payments', 'Payments', 'wallet', 'payments'], ['doubts', 'Doubts', 'msg', 'messaging'], ['timeline', 'Timeline', 'history'], ['devices', 'Devices', 'smartphone'], ['account', 'Account', 'settings']];
+const TABS0 = [['overview', 'Overview', 'grid'], ['access', 'Series & access', 'unlock'], ['results', 'Tests & results', 'trophy'], ['payments', 'Payments', 'wallet', 'payments'], ['devices', 'Devices', 'smartphone'], ['activity', 'Activity', 'history'], ['account', 'Account', 'settings']];
 // a tab that needs another permission is not shown to people without it
 const tabsFor = () => TABS0.filter(t => !t[3] || AX.can(t[3]));
 const TABS = TABS0;
@@ -724,19 +774,40 @@ function findStudent(x) {
   const k = String(x), d = k.replace(/\D/g, '').slice(-10);
   return V.D.students.find(s => s.id === k) || (/^[\d\s+()-]{10,}$/.test(k) ? V.D.students.find(s => s.mobile === d) : null);
 }
+const goStudent = (id, tab) => AX.go('students/' + id, tab && tab !== 'overview' ? { tab } : undefined);
+const tabOf = t => TABS.some(x => x[0] === t) ? t : 'overview';
+// the profile is one page: #/students/<id>[?tab=access]. DR is its state (also used by the quick drawer other modules open)
+async function profilePage(ctx, x) {
+  DR = null;
+  ctx.head({ title: 'Student profile', crumb: 'Student' });
+  AX.set(ctx.el, UI.skeleton(6));
+  let r = await load(true);
+  if (!ctx.alive()) return;
+  if (!r.ok) { AX.set(ctx.el, UI.errorBox(r.r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
+  const s = findStudent(x);
+  if (!s) { AX.set(ctx.el, h`<div class="card">${UI.empty({ icon: 'user', title: 'Student not found', text: 'They may have been deleted.', action: h`<a class="btn sm" href="#/students">${icon('chevL', 15)} All students</a>` })}</div>`); return; }
+  ctx.head({ title: 'Student profile', crumb: nameOf(s) });
+  AX.set(ctx.el, h`<div class="sp-page"><div id="s3-head"></div><div id="s3-body"></div></div>`);
+  const root = ctx.el.firstElementChild;
+  DR = { id: s.id, tab: tabOf(ctx.q.tab), cheat: null, page: true, api: { el: root, close() { AX.go('students'); } } };
+  wireDrawer(root);
+  drawDrawer(); loadInfo();
+  if (AX.can('integrity')) cheat().then(c => { if (DR && DR.id === s.id && c.ok) { DR.cheat = c; drawDrawer(); } });
+}
+// other modules (access check, payments, orders, results) open a quick side view so their own list keeps its place
 async function openStudent(x, tab) {
+  const c0 = AX.current && AX.current();
+  if (c0 && c0.mod === 'students') { if (!V.D || Date.now() - V.D.at > 30000) await load(false); const s0 = findStudent(x); return s0 ? goStudent(s0.id, tab) : AX.go('students/' + x); }
   if (!V.D || Date.now() - V.D.at > 30000) { const r = await load(false); if (!r.ok) return UI.err(r.r); }
   let s = findStudent(x);
   if (!s) { const r = await load(true); if (!r.ok) return UI.err(r.r); s = findStudent(x); }
   if (!s) return UI.toast('This student was not found. They may have been deleted.', { tone: 'warn' });
-  if (DR) DR.api.close();
-  const c = AX.current && AX.current(), onPage = c && c.mod === 'students';
-  DR = { id: s.id, tab: TABS.some(t => t[0] === tab) ? tab : 'overview', cheat: null };
-  DR.api = UI.drawer({ size: 'wide', title: nameOf(s), head: h`<div id="s3-head"></div>`, body: h`<div id="s3-body"></div>`,
-    onClose() { DR = null; if (onPage && /^#\/students\/[^/?]+/.test(location.hash) && !PTABS.some(x => location.hash.startsWith('#/students/' + x))) history.replaceState(null, '', '#/students' + (V.tab !== 'all' ? '/' + V.tab : '')); },
+  if (DR && !DR.page) DR.api.close();
+  DR = { id: s.id, tab: tabOf(tab), cheat: null };
+  DR.api = UI.drawer({ size: 'wide', title: nameOf(s), head: h`<div class="row gap8"><b class="ell">${nameOf(s)}</b><a class="btn xs soft" href="#/students/${s.id}" data-close>${icon('user', 13)} Full profile</a></div>`, body: h`<div class="sp-page in-dr"><div id="s3-head"></div><div id="s3-body"></div></div>`,
+    onClose() { DR = null; },
     onOpen(el) { wireDrawer(el); }
   });
-  if (onPage && !location.hash.includes(s.id)) history.replaceState(null, '', '#/students/' + s.id);
   drawDrawer();
   loadInfo();
   if (AX.can('integrity')) cheat().then(r => { if (DR && r.ok) { DR.cheat = r; drawDrawer(); } });
@@ -756,48 +827,67 @@ function statusPill(s, su) {
   return su ? UI.pill('Suspended', 'bad', true) : s.status === 'blocked' ? UI.pill('Blocked', 'bad', true) : s.status === 'pending' ? UI.pill('Access request', 'gold', true) : seenCls(s) === 'live' ? h`<span class="pill ok"><span class="live-dot"></span> Online now</span>` : UI.pill('Active', 'ok', true);
 }
 const suspOf = s => DR && DR.cheat && DR.cheat.ok ? (DR.cheat.suspended || []).find(x => x.mobile === s.mobile) : null;
+const unmasked = s => /^\d{10}$/.test(String(s.mobile || ''));   // the server sends a cut number (98•••••210) without the Contacts permission: never undo that here
+function rankOf(x) {   // 1 + the people who scored higher in the same test (results already loaded)
+  const L = x.test_id && V.D.byTest.get(x.test_id); if (!L || L.length < 2) return null;
+  return { r: 1 + L.filter(y => y.score > x.score).length, n: L.length };
+}
 function drawDrawer() {
   if (!DR) return;
   const el = DR.api.el, s = V.D.students.find(x => x.id === DR.id);
   if (!s) { DR.api.close(); return; }
-  const su = suspOf(s), M = money(s), R = V.D.results.get(s.mobile) || [];
-  AX.set(el.querySelector('#s3-head'), h`<div class="s3-hd">${UI.avatar(nameOf(s), s.id || s.mobile, 'lg')}<div class="grow"><div class="row gap6 wrap"><h2 class="ell">${nameOf(s)}</h2>${statusPill(s, su)}${isPaid(s) ? UI.pill('Paid', 'gold') : ''}</div>
-      <div class="s3-ct"><span class="mono b" style="margin-right:6px;align-self:center">${fmt.mobile(s.mobile)}</span>
-        <a class="ibtn sm line" href="${AX.u.tel(s.mobile)}" aria-label="Call" title="Call">${icon('phone', 15)}</a>
-        <a class="ibtn sm line" href="${AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ')}" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp">${icon('whatsapp', 15)}</a>
-        <a class="ibtn sm line" href="${AX.u.tg(s.mobile)}" target="_blank" rel="noopener" aria-label="Telegram" title="Telegram">${icon('telegram', 15)}</a>
-        <button class="ibtn sm line" data-copy="${s.mobile}" aria-label="Copy number" title="Copy number">${icon('copy', 15)}</button>
-        ${AX.can('store', 'manage') && AX.walletPut ? h`<button class="btn xs soft" data-act="dWallet" title="Add money to this student's wallet, or remove money added by mistake">${icon('wallet', 13)} Wallet + / −</button>` : ''}</div>
+  const su = suspOf(s), M = money(s), R = V.D.results.get(s.mobile) || [], can = AX.can('students', 'manage'), isNew = s.created && Date.now() - s.created < 7 * DAY;
+  const pv = pendOf(s), ok10 = unmasked(s);
+  AX.set(el.querySelector('#s3-head'), h`<div class="sp-card">
+    <div class="sp-top">${avatarW(s, 'lg')}<div class="sp-id">
+      <div class="sp-nm"><h2>${nameOf(s)}</h2><span class="sp-bd">${statusPill(s, su)}${isNew ? UI.pill('New', 'info') : ''}${isPaid(s) ? UI.pill('Paid', 'gold') : ''}</span></div>
+      <div class="sp-ct"><span class="mono b">${fmt.mobile(s.mobile)}</span>${ok10 ? h`<button class="ibtn xs" data-copy="${s.mobile}" aria-label="Copy number" title="Copy number">${icon('copy', 14)}</button>` : ''}
+        ${infoOk() && DR.info.email ? h`<span class="sp-em">${icon('inbox', 13)} ${DR.info.email}</span>` : ''}</div>
+      <div class="sp-fx"><span>Joined ${s.created ? fmt.date(s.created) : '—'}</span><span class="${seenCls(s) === 'live' ? 'live' : ''}">${seenTxt(s)}</span><span>${s.devices || 0}/${s.max_devices || 2} phones</span></div>
       ${infoOk() && (DR.info.changes || []).length ? h`<div class="xs mt8" style="color:var(--gold)">${icon('refresh', 12)} Number changed ${fmt.ago(DR.info.changes[0].at)} · old: <span class="mono">${fmt.mobile(DR.info.changes[0].old)}</span></div>` : ''}
-      ${infoOk() && DR.info.email ? h`<div class="xs mut mt4">${icon('inbox', 12)} ${DR.info.email}</div>` : ''}
-      <div class="xs mut mt8">Joined ${fmt.date(s.created)} · ${seenTxt(s)} · ${s.devices || 0}/${s.max_devices || 2} phones</div></div></div>`);
+    </div></div>
+    ${s.status === 'pending' ? '' : h`<div class="sp-bar"><button class="btn sm" data-act="dMsgMenu">${icon('msg', 15)} Message</button>
+      ${can && V.D.paid.length ? h`<button class="btn sm" data-act="tab" data-v="access">${icon('unlock', 15)} Give access</button>` : ''}
+      ${can ? h`<button class="btn sm" data-act="tab" data-v="account">${icon('edit', 15)} Edit</button>` : ''}
+      ${can ? h`<button class="btn sm ${s.status === 'blocked' ? 'pri' : 'danger'} sp-blk" data-act="dBlock">${icon(s.status === 'blocked' ? 'unlock' : 'ban', 15)} ${s.status === 'blocked' ? 'Unblock' : 'Block'}</button>` : ''}
+      <button class="btn sm sp-more" data-act="dMore" aria-label="More actions">${icon('more', 16)}<span>More</span></button></div>`}
+  </div>`);
   const counts = { results: R.length || '', payments: M ? M.n || '' : '' };
   AX.set(el.querySelector('#s3-body'), h`<nav class="s3-tabs" role="tablist">${join(tabsFor(), ([k, l, ic]) => h`<button type="button" role="tab" class="${DR.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" aria-selected="${DR.tab === k ? 'true' : 'false'}">${icon(ic, 16)}<span>${l}</span>${counts[k] ? h`<em>${counts[k]}</em>` : ''}</button>`)}</nav>
-    ${s.status === 'pending' ? h`<div class="callout gold" style="margin-bottom:16px">${icon('userPlus')}<div class="grow"><b>Access request</b><div class="sm">Requested ${fmt.ago(s.created)}. Approve to create their access code.</div>${AX.can('students', 'manage') ? h`<div class="row mt8"><button class="btn sm pri" data-act="dApprove" data-busy="">${icon('check', 15)} Approve & get code</button><button class="btn sm ghost" data-act="dDelReq">${icon('trash', 15)} Delete</button><button class="btn sm danger" data-act="dReject">${icon('ban', 15)} Reject</button></div>` : ''}</div></div>` : ''}
-    ${pendOf(s).length ? h`<div class="callout gold" style="margin-bottom:16px">${icon('wallet')}<div class="grow"><b>${pendOf(s).length > 1 ? pendOf(s).length + ' payments to verify' : 'Payment to verify'}</b>${join(pendOf(s), o => h`<div class="row wrap mt8" style="gap:8px"><span class="sm grow">${o.item_title || 'Order'} · <b>${fmt.inr(o.amount)}</b>${o.utr ? h` · UTR <span class="mono">${o.utr}</span>` : ''}</span><button class="btn sm pri" data-act="dOrder" data-code="${o.code}">${icon('checkCircle', 15)} Check & approve</button></div>`)}</div></div>` : ''}
+    ${s.status === 'pending' ? h`<div class="callout gold" style="margin-bottom:16px">${icon('userPlus')}<div class="grow"><b>Access request</b><div class="sm">Requested ${fmt.ago(s.created)}. Approve to create their access code.</div>${can ? h`<div class="row mt8"><button class="btn sm pri" data-act="dApprove" data-busy="">${icon('check', 15)} Approve & get code</button><button class="btn sm ghost" data-act="dDelReq">${icon('trash', 15)} Delete</button><button class="btn sm danger" data-act="dReject">${icon('ban', 15)} Reject</button></div>` : ''}</div></div>` : ''}
+    ${pv.length ? h`<div class="callout gold" style="margin-bottom:16px">${icon('wallet')}<div class="grow"><b>${pv.length > 1 ? pv.length + ' payments to verify' : 'Payment to verify'}</b>${join(pv, o => h`<div class="row wrap mt8" style="gap:8px"><span class="sm grow">${o.item_title || 'Order'} · <b>${fmt.inr(o.amount)}</b>${o.utr ? h` · UTR <span class="mono">${o.utr}</span>` : ''}</span><button class="btn sm pri" data-act="dOrder" data-code="${o.code}">${icon('checkCircle', 15)} Check & approve</button></div>`)}</div></div>` : ''}
     <div id="s3-tab">${tabHtml(s, DR.tab, su, M, R)}</div>`);
 }
 function tabHtml(s, tab, su, M, R) {
   const can = AX.can('students', 'manage'), p = V.D.perf.get(s.mobile);
   if (tab === 'overview') {
-    const acc = V.D.paid.filter(x => (s.access || []).includes(x.id));
+    const acc = V.D.paid.filter(x => (s.access || []).includes(x.id)), n = p ? p.n : s.attempts || 0;
+    // score trend: the last 3 tests against the 3 before them (R is newest first)
+    const sc = R.map(pct), a3 = sc.slice(0, 3), b3 = sc.slice(3, 6), av = l => l.reduce((t, v) => t + v, 0) / l.length;
+    const diff = a3.length && b3.length ? Math.round(av(a3) - av(b3)) : null;
+    const lr = R.length ? rankOf(R[0]) : null, pr = R.length > 1 ? rankOf(R[1]) : null;
+    const tile = (l, v, o = {}) => h`<div class="s3-tile"><div class="l">${l}</div><div class="v ${o.sm ? 'sm' : ''}" ${o.c ? raw(`style="color:var(--${o.c})"`) : ''}>${v}</div>${o.f ? h`<div class="xs mut mt4">${o.f}</div>` : ''}</div>`;
     return h`<div class="s3-tiles">
-        <div class="s3-tile"><div class="l">Tests</div><div class="v">${p ? p.n : s.attempts || 0}</div></div>
-        <div class="s3-tile"><div class="l">Average</div><div class="v" style="color:${p ? 'var(--' + tone(p.avg) + ')' : ''}">${p ? p.avg + '%' : '—'}</div></div>
-        <div class="s3-tile"><div class="l">Best</div><div class="v">${p ? p.best + '%' : '—'}</div></div>
-        <div class="s3-tile"><div class="l">Last seen</div><div class="v sm">${!s.last_seen ? 'Never' : seenCls(s) === 'live' ? 'Now' : fmt.ago(s.last_seen)}</div></div></div>
+        ${tile('Tests taken', n)}
+        ${tile('Average score', p ? p.avg + '%' : '—', { c: p ? tone(p.avg) : '', f: p ? 'Best ' + p.best + '%' : '' })}
+        ${tile('Score trend', diff == null ? '—' : (diff > 0 ? '▲ +' : diff < 0 ? '▼ ' : '● ') + diff + '%', { c: diff == null ? '' : diff > 0 ? 'ok' : diff < 0 ? 'bad' : '', f: diff == null ? 'Needs 4+ tests' : 'Last 3 vs the 3 before' })}
+        ${lr ? tile('Latest rank', '#' + lr.r, { f: 'of ' + lr.n + (pr ? ' · before: #' + pr.r : '') }) : ''}
+        ${tile('Last activity', !s.last_seen ? 'Never' : seenCls(s) === 'live' ? 'Now' : fmt.ago(s.last_seen), { sm: 1, f: p && p.last ? 'Last test ' + fmt.ago(p.last) : '' })}
+        ${tile('Series owned', acc.length, { f: V.D.paid.length ? 'of ' + V.D.paid.length + ' paid' : '' })}
+        ${M ? tile('Total paid', M.total ? fmt.inr(M.total) : M.n ? 'Free' : '—', { f: M.n ? fmt.plural(M.n, 'payment') : 'No payment recorded' }) : ''}
+      </div>
       ${p && p.lt ? h`<div class="well sm mt12 row">${icon('trophy', 16)}<span class="grow">Last test: <b>${p.lt}</b> · ${p.lp}% · ${fmt.ago(p.last)}</span></div>` : ''}
-      <div class="row wrap mt12 gap6"><a class="btn sm soft" href="${AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ')}" target="_blank" rel="noopener">${icon('whatsapp', 15)} WhatsApp</a><a class="btn sm" href="${AX.u.wa(s.mobile, remindMsg(s))}" target="_blank" rel="noopener">${icon('bell', 15)} Remind to study</a><a class="btn sm" href="${AX.u.tel(s.mobile)}">${icon('phone', 15)} Call</a><button class="btn sm ghost" data-copy="${s.mobile}">${icon('copy', 15)} Copy number</button></div>
       <div class="grid g2 mt16">
         <div class="card flat tight"><div class="card-h">${icon('unlock', 16)}<h3>Series access</h3><span class="grow"></span><button class="btn xs ghost" data-act="tab" data-v="access">Manage</button></div>${acc.length ? h`<div class="chips">${join(acc, x => UI.pill(x.title, 'ok'))}</div>` : h`<div class="sm mut">${V.D.paid.length ? 'No paid series unlocked yet.' : 'No paid series yet.'}</div>`}</div>
-        <div class="card flat tight"><div class="card-h">${icon('wallet', 16)}<h3>Payments</h3><span class="grow"></span>${AX.can('payments') ? h`<button class="btn xs ghost" data-act="tab" data-v="payments">View</button>` : ''}</div>${!AX.can('payments') ? h`<div class="sm mut">Needs Payments access.</div>` : M ? h`<div class="s3-amt" style="font-size:24px">${M.total ? fmt.inr(M.total) : M.n ? 'Free' : '—'}</div><div class="xs mut">${M.n ? fmt.plural(M.n, 'payment') : 'No payment recorded'}</div>` : h`<div class="sm mut">${V.D.payMissing ? 'Payments are not set up yet.' : 'Could not load payments.'}</div>`}</div></div>
+        ${sc.length > 1 ? h`<div class="card flat tight"><div class="card-h">${icon('chart', 16)}<h3>Scores over time</h3></div><div class="sp-spark">${UI.chart.spark(sc.slice(0, 20).reverse(), { w: 260, h: 56 })}</div><div class="xs mut mt4">Last ${Math.min(20, sc.length)} tests, oldest to newest</div></div>` : ''}</div>
       <div class="section-t">Recent results</div>
       ${!AX.can('results') ? h`<div class="sm mut">Needs Results access.</div>` : R.length ? h`<div class="card flat tight" style="padding:4px 14px">${join(R.slice(0, 5), x => resRow(x))}</div>${R.length > 5 ? h`<div class="row mt8"><button class="btn xs ghost" data-act="tab" data-v="results">All ${R.length} results ${icon('arrowR', 13)}</button></div>` : ''}` : h`<div class="sm mut">No tests taken yet.</div>`}`;
   }
   if (tab === 'access') {
-    const free = V.D.series.filter(x => x.is_free);
+    const free = V.D.series.filter(x => x.is_free), how = new Map();
+    enrolRows().filter(r => r.s && r.s.id === s.id).forEach(r => { if (!how.has(r.ser)) how.set(r.ser, r); });
     return h`<p class="sm mut" style="margin-bottom:12px">Switch on a paid series to unlock all its tests for ${first(s)}. ${can ? '' : 'You can only view this.'}</p>
-      ${V.D.paid.length ? h`<div class="card flat" style="padding:4px 16px">${join(V.D.paid, x => { const on = (s.access || []).includes(x.id); return h`<div class="s3-li"><span class="av sm" style="--c:${AX.u.hue(x.id)}">${icon('layers', 15)}</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${x.price_label || 'Paid series'}${x.active === false ? ' · hidden' : ''}</div></div>
+      ${V.D.paid.length ? h`<div class="card flat" style="padding:4px 16px">${join(V.D.paid, x => { const on = (s.access || []).includes(x.id); return h`<div class="s3-li"><span class="av sm" style="--c:${AX.u.hue(x.id)}">${icon('layers', 15)}</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${on && how.get(x.id) ? how.get(x.id).src + (how.get(x.id).at ? ' · ' + fmt.date(how.get(x.id).at) : '') + (how.get(x.id).amt ? ' · ' + fmt.inr(how.get(x.id).amt) : '') : on ? 'Given in admin' : (x.price_label || 'Paid series')}${x.active === false ? ' · hidden' : ''}</div></div>
           <label class="sw"><input type="checkbox" data-act="dAcc" data-ser="${x.id}" ${on ? raw('checked') : ''} ${can ? '' : raw('disabled')} aria-label="Access to ${x.title}"><i></i></label></div>`; })}</div>`
         : h`<div class="card flat">${UI.empty({ icon: 'layers', title: 'No paid series yet', text: 'Create one in Test studio. Free series are open to everyone.' })}</div>`}
       ${free.length ? h`<div class="xs mut mt12">${icon('info', 13)} Open to everyone: ${free.map(x => x.title).join(', ')}</div>` : ''}
@@ -814,23 +904,13 @@ function tabHtml(s, tab, su, M, R) {
     if (V.D.payMissing) return h`<div class="callout warn">${icon('db')}<div class="sm">Run <b>supabase_v29_payments.sql</b> once in Supabase to record payments.</div></div>`;
     if (!M) return h`<div class="card flat">${UI.empty({ tone: 'bad', icon: 'alert', title: 'Could not load payments' })}</div>`;
     const pm = AX.can('payments', 'manage'), L = [...M.sto.map(o => ({ k: 'store', o, at: AX.money.dayMs(o.at) })), ...M.man.map(x => ({ k: Number(x.amount) === 0 || x.method === 'free' ? 'free' : 'man', x, at: AX.money.dayMs(x.paid_on) }))].sort((a, b) => b.at - a.at);
-    return h`<div class="row wrap" style="margin-bottom:12px"><div class="grow"><div class="xs mut">Total paid</div><div class="s3-amt" style="font-size:28px">${M.total ? fmt.inr(M.total) : M.n ? 'Free' : '₹0'}</div></div>${pm ? h`<button class="btn pri sm" data-act="dPay">${icon('plus', 15)} Add payment</button>` : ''}</div>
+    return h`<div class="row wrap" style="margin-bottom:12px"><div class="grow"><div class="xs mut">Total paid</div><div class="s3-amt" style="font-size:28px">${M.total ? fmt.inr(M.total) : M.n ? 'Free' : '₹0'}</div></div>${pm ? h`<button class="btn pri sm" data-act="dPay">${icon('plus', 15)} Add payment</button>` : ''}${AX.can('store', 'manage') && AX.walletPut ? h`<button class="btn sm" data-act="dWallet" title="Add money to this student's wallet, or remove money added by mistake">${icon('wallet', 15)} Wallet + / −</button>` : ''}${unmasked(s) && AX.can('store') ? h`<a class="btn sm ghost" href="#/orders?q=${s.mobile}">${icon('cart', 15)} Store orders</a>` : ''}</div>
       ${L.length ? h`<div class="card flat" style="padding:4px 16px">${join(L, r => r.k === 'store'
           ? h`<div class="s3-li"><div class="grow"><div class="row gap6 wrap">${AX.money.chip(r)}<b class="ell">${r.o.item_title || 'Store order'}</b></div><div class="xs mut mt4">${fmt.date(r.at)} · <button class="btn xs ghost mono" style="height:20px;padding:0 4px" data-act="dOrder" data-code="${r.o.code}">${r.o.code}</button>${ordFix(r.o.code) ? h` · <span style="color:var(--gold)">was ${fmt.inr(ordFix(r.o.code).amount_was)}${ordFix(r.o.code).amount_note ? ' · ' + ordFix(r.o.code).amount_note : ''}</span>` : ''}</div></div><span class="s3-amt">${fmt.inr(r.o.amount)}</span>${AX.can('store', 'manage') ? h`<button class="ibtn sm" data-act="dOrdAmt" data-code="${r.o.code}" aria-label="Correct the amount" title="Correct the amount">${icon('edit', 16)}</button>` : ''}</div>`
           : h`<div class="s3-li"><div class="grow"><div class="row gap6 wrap">${AX.money.chip(r)}<b>${AX.money.PSHORT[r.x.method] || r.x.method}</b></div><div class="xs mut mt4">${fmt.date(r.at)}${r.x.note ? ' · ' + r.x.note : ''}</div></div><span class="s3-amt">${Number(r.x.amount) ? fmt.inr(r.x.amount) : 'Free'}</span>${pm ? h`<button class="ibtn sm" data-act="dPayEdit" data-id="${r.x.id}" aria-label="Edit payment">${icon('edit', 16)}</button>` : ''}</div>`)}</div>`
         : h`<div class="card flat">${UI.empty({ icon: 'wallet', title: 'No payment recorded', text: 'Joined before the store? Add what they paid.', action: pm ? h`<button class="btn sm" data-act="dPay">${icon('plus', 15)} Add payment</button>` : '' })}</div>`}`;
   }
-  if (tab === 'doubts') {
-    if (!AX.can('messaging')) return '';
-    const Dq = DR.doubts;
-    if (Dq === undefined) { DR.doubts = null; AX.cache.get('doubts', () => AX.api.call('cbt_admin_doubts', 'get', {}), 30000).then(r => { if (!DR) return; DR.doubts = r && r.ok ? (r.items || []) : { _err: (r && r.error) || 'server' }; if (DR.tab === 'doubts') drawDrawer(); }); }
-    if (!Dq) return UI.skeleton(3);
-    if (Dq._err) return h`<div class="card flat">${UI.empty({ tone: Dq._err === 'missing' ? 'lock' : 'bad', icon: 'msg', title: Dq._err === 'missing' ? 'Doubts are not set up yet' : 'Could not load doubts' })}</div>`;
-    const L = Dq.filter(x => String(x.mobile || '').replace(/\D/g, '').slice(-10) === s.mobile).sort((a, b) => AX.fmt.ms(b.at) - AX.fmt.ms(a.at));
-    return L.length ? h`<div class="card flat" style="padding:4px 16px">${join(L, x => h`<div class="s3-li"><div class="grow"><div class="row gap6 wrap">${UI.pill(x.status === 'open' ? 'Waiting' : 'Answered', x.status === 'open' ? 'gold' : 'ok')}<b class="ell">${x.test || 'Test'} · Q${(+x.qidx || 0) + 1}</b></div><div class="sm mt4" style="white-space:pre-wrap">${x.body || ''}</div><div class="xs mut mt4">${fmt.dt(x.at)}</div></div></div>`)}</div><div class="row mt12"><a class="btn sm" href="#/doubts" data-close>${icon('msg', 15)} Open Doubts</a></div>`
-      : h`<div class="card flat">${UI.empty({ icon: 'msg', title: 'No doubts', text: first(s) + ' has not asked a doubt yet.' })}</div>`;
-  }
-  if (tab === 'timeline') {
+  if (tab === 'activity') {
     // only events the panel has dates for: joining, number change, tests finished, payments and store orders
     const E = [];
     if (s.created) E.push({ at: s.created, ic: 'userPlus', t: 'Joined', d: '' });
@@ -840,8 +920,10 @@ function tabHtml(s, tab, su, M, R) {
     pendOf(s).forEach(o => E.push({ at: AX.fmt.ms(o.paid_at || o.created_at), ic: 'clock', t: 'Payment sent, waiting for a check', d: (o.item_title || '') + ' · ' + fmt.inr(o.amount) }));
     if (s.last_seen) E.push({ at: s.last_seen, ic: 'eye', t: 'Last seen in the app', d: '' });
     E.sort((a, b) => (b.at || 0) - (a.at || 0));
-    return E.length ? h`<ol class="s3-tl">${join(E.slice(0, 80), e => h`<li><span class="av sm" style="--c:${AX.u.hue(e.ic)}">${icon(e.ic, 14)}</span><div class="grow"><b class="sm">${e.t}</b>${e.d ? h`<div class="xs mut">${e.d}</div>` : ''}</div><span class="xs mut" style="white-space:nowrap">${e.at ? fmt.dt(e.at) : ''}</span></li>`)}</ol>${!AX.can('payments') ? h`<p class="xs mut mt8">Payments are not shown (needs Payments access).</p>` : ''}`
-      : h`<div class="card flat">${UI.empty({ icon: 'history', title: 'Nothing yet' })}</div>`;
+    const Dq = doubtsOf(s);
+    const dbt = Dq && Dq.length ? h`<div class="section-t">${icon('msg', 15)} Doubts asked</div><div class="card flat" style="padding:4px 16px">${join(Dq, x => h`<div class="s3-li"><div class="grow"><div class="row gap6 wrap">${UI.pill(x.status === 'open' ? 'Waiting' : 'Answered', x.status === 'open' ? 'gold' : 'ok')}<b class="ell">${x.test || 'Test'} · Q${(+x.qidx || 0) + 1}</b></div><div class="sm mt4" style="white-space:pre-wrap">${x.body || ''}</div><div class="xs mut mt4">${fmt.dt(x.at)}</div></div></div>`)}</div><div class="row mt12"><a class="btn sm" href="#/doubts">${icon('msg', 15)} Open Doubts</a></div>` : '';
+    return E.length ? h`<ol class="s3-tl">${join(E.slice(0, 80), e => h`<li><span class="av sm" style="--c:${AX.u.hue(e.ic)}">${icon(e.ic, 14)}</span><div class="grow"><b class="sm">${e.t}</b>${e.d ? h`<div class="xs mut">${e.d}</div>` : ''}</div><span class="xs mut" style="white-space:nowrap">${e.at ? fmt.dt(e.at) : ''}</span></li>`)}</ol>${!AX.can('payments') ? h`<p class="xs mut mt8">Payments are not shown (needs Payments access).</p>` : ''}${dbt}`
+      : h`<div class="card flat">${UI.empty({ icon: 'history', title: 'Nothing yet' })}</div>${dbt}`;
   }
   if (tab === 'devices') {
     const d = s.devices || 0, mx = s.max_devices || 2;
@@ -872,10 +954,16 @@ function tabHtml(s, tab, su, M, R) {
         : h`<p class="sm mut">Block the app with a notice and a Support button (e.g. for cheating).</p>${AX.can('integrity', 'manage') ? h`<div class="row mt12"><button class="btn danger" data-act="dSusp">${icon('shield', 16)} Suspend…</button></div>` : ''}`}</div>` : ''}
     ${can ? h`<div class="card flat mt16 s3-dz"><div class="card-h" style="color:var(--bad)">${icon('trash', 16)}<h3>Delete student</h3></div><p class="sm mut">Deletes ${nameOf(s)} permanently. Their results are deleted too. Payments stay in the ledger.</p><div class="row mt12"><button class="btn danger solid" data-act="dDel">${icon('trash', 16)} Delete permanently</button></div></div>` : ''}`;
 }
+// the student's doubts (only with Messaging access, only shown when there are any); loaded once per open profile
+function doubtsOf(s) {
+  if (!AX.can('messaging') || !DR) return null;
+  if (DR.doubts === undefined) { DR.doubts = null; const id = DR.id; AX.cache.get('doubts', () => AX.api.call('cbt_admin_doubts', 'get', {}), 30000).then(r => { if (!DR || DR.id !== id) return; DR.doubts = r && r.ok ? (r.items || []) : []; if (DR.tab === 'activity') drawDrawer(); }); }
+  return Array.isArray(DR.doubts) ? DR.doubts.filter(x => String(x.mobile || '').replace(/\D/g, '').slice(-10) === s.mobile).sort((a, b) => AX.fmt.ms(b.at) - AX.fmt.ms(a.at)) : null;
+}
 const ordFix = code => infoOk() ? (DR.info.orders || []).find(o => o.code === code) : null;
 function resRow(x, full) {
-  const p = pct(x);
-  return h`<div class="s3-li"><span class="pill ${tone(p)}" style="min-width:52px;justify-content:center">${p}%</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${fmt.dt(x.at)} · ${x.score}/${x.max}${full ? ' · ✓' + x.correct + ' ✗' + x.wrong + ' –' + x.skipped + ' · ' + Math.round((x.used || 0) / 60) + ' min' : ''}</div></div>
+  const p = pct(x), rk = full ? rankOf(x) : null;
+  return h`<div class="s3-li"><span class="pill ${tone(p)}" style="min-width:52px;justify-content:center">${p}%</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${fmt.dt(x.at)} · ${x.score}/${x.max}${rk ? ' · rank #' + rk.r + ' of ' + rk.n : ''}${full ? ' · ✓' + x.correct + ' ✗' + x.wrong + ' –' + x.skipped + ' · ' + Math.round((x.used || 0) / 60) + ' min' : ''}</div></div>
     ${x.late ? UI.pill('Late', 'warn') : ''}${full && AX.openAnalytics && x.test_id ? h`<button class="ibtn sm" data-act="dAna" data-id="${x.test_id}" aria-label="Test analytics" title="Test analytics">${icon('chart', 16)}</button>` : ''}${full && AX.can('results', 'manage') ? h`<button class="ibtn sm" data-act="dResDel" data-id="${x.id}" aria-label="Delete result" title="Delete result">${icon('trash', 16)}</button>` : ''}</div>`;
 }
 // v41: the student's medium (English / हिंदी) per series; a test already running keeps its language
@@ -908,8 +996,14 @@ function wireDrawer(el) {
   });
   const cur = () => V.D.students.find(x => x.id === (DR && DR.id));
   let max = null;
-  AX.act(el, {
-    tab(b) { DR.tab = b.dataset.v; max = null; drawDrawer(); el.querySelector('.m-b').scrollTop = 0; },
+  const H = {
+    tab(b) {
+      DR.tab = tabOf(b.dataset.v); max = null; drawDrawer();
+      const mb = el.querySelector('.m-b'); if (mb) mb.scrollTop = 0;
+      if (DR.page) { history.replaceState(null, '', '#/students/' + DR.id + (DR.tab !== 'overview' ? '?tab=' + DR.tab : '')); const t = el.querySelector('.s3-tabs'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); }
+    },
+    dMsgMenu(b) { const s = cur(); if (s) pick(b, 'Message ' + first(s), msgItems(s)); },
+    dMore(b) { const s = cur(); if (s) pick(b, nameOf(s), moreItems(s)); },
     dApprove: b => approve(DR.id, b),
     dReject: () => reject([DR.id]),
     dDelReq: () => reject([DR.id], 'delete'),
@@ -981,9 +1075,39 @@ function wireDrawer(el) {
       const s = cur();
       if (!(await UI.confirm({ title: 'Delete ' + nameOf(s) + ' permanently?', text: 'Their account, access and results are deleted. This cannot be undone.', yes: 'Delete', tone: 'danger', typeWord: 'DELETE' }))) return;
       const r = await act('student_delete', { id: s.id }); if (!r.ok) return;
-      DR.api.close(); UI.toast('Student deleted'); V.sel.delete(s.id); changed('results');
+      DR.api.close(); if (DR && DR.page) DR = null; UI.toast('Student deleted'); V.sel.delete(s.id); changed('results');
     }
-  });
+  };
+  AX.act(el, H);
+  // the same actions in a menu (desktop) or a bottom sheet (phone); each runs the handler above, so the server call and the confirm dialog are the same
+  const msgItems = s => {
+    const ok = unmasked(s);
+    return [ok ? { label: 'WhatsApp', icon: 'whatsapp', href: AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ') } : null,
+      ok ? { label: 'Remind to study (WhatsApp)', icon: 'bell', href: AX.u.wa(s.mobile, remindMsg(s)) } : null,
+      ok ? { label: 'Telegram', icon: 'telegram', href: AX.u.tg(s.mobile) } : null,
+      s.status !== 'pending' ? { label: 'Login message (current code)', icon: 'key', fn: () => H.dMsg() } : null,
+      ok ? { label: 'Call', icon: 'phone', href: AX.u.tel(s.mobile), target: '_self' } : null].filter(Boolean);
+  };
+  const moreItems = s => {
+    const can = AX.can('students', 'manage'), su = suspOf(s), ok = unmasked(s);
+    return [{ head: 'Contact' }, ...msgItems(s), ok ? { label: 'Copy number', icon: 'copy', fn: async () => { if (await AX.u.copy(s.mobile)) UI.toast('Number copied'); } } : null,
+      can ? { head: 'Manage' } : null,
+      can ? { label: 'Edit details', icon: 'edit', fn: () => H.tab({ dataset: { v: 'account' } }) } : null,
+      can && V.D.paid.length ? { label: 'Give or remove series access', icon: 'unlock', fn: () => H.tab({ dataset: { v: 'access' } }) } : null,
+      can ? { label: s.status === 'blocked' ? 'Unblock' : 'Block student', icon: s.status === 'blocked' ? 'unlock' : 'ban', fn: () => H.dBlock(null) } : null,
+      can && s.status !== 'pending' ? { label: 'New access code', icon: 'key', fn: () => H.dCode() } : null,
+      can ? { label: 'Reset devices', icon: 'refresh', fn: () => H.dReset(null) } : null,
+      AX.can('store', 'manage') && AX.walletPut ? { label: 'Wallet + / −', icon: 'wallet', fn: () => H.dWallet() } : null,
+      AX.can('integrity', 'manage') && DR && DR.cheat && DR.cheat.ok ? (su ? { label: 'Lift suspension', icon: 'checkCircle', fn: () => H.dLift(null) } : { label: 'Suspend…', icon: 'shield', fn: () => H.dSusp() }) : null,
+      can ? { sep: true } : null,
+      can ? { label: 'Delete student…', icon: 'trash', tone: 'danger', fn: () => H.dDel() } : null].filter(Boolean);
+  };
+  function pick(anchor, title, items) {
+    if (!matchMedia('(max-width:759px)').matches) return UI.menu(anchor, items);
+    UI.modal({ title, size: 'narrow', foot: '',
+      body: h`<div class="sp-sheet">${join(items, (it, i) => it.sep ? raw('<hr>') : it.head ? h`<div class="sp-sh">${it.head}</div>` : it.href ? h`<a class="sp-si ${it.tone || ''}" href="${it.href}" target="${it.target || '_blank'}" rel="noopener" data-close>${it.icon ? icon(it.icon, 18) : ''}<span>${it.label}</span></a>` : h`<button type="button" class="sp-si ${it.tone || ''}" data-act="pk" data-i="${i}">${it.icon ? icon(it.icon, 18) : ''}<span>${it.label}</span></button>`)}</div>`,
+      onOpen(m, close) { AX.act(m, { pk(b) { const it = items[+b.dataset.i]; close(); if (it && it.fn) it.fn(); } }); } });
+  }
 }
 function suspendForm(s) {
   const DUR = [['', 'Until I lift it'], ['24', '24 hours'], ['72', '3 days'], ['168', '7 days'], ['720', '30 days']];
