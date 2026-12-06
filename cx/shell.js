@@ -501,7 +501,7 @@ function thumbs() {
 function countUp() {
   const page = document.getElementById('ax-page'); if (!page || !page.classList.contains('enter')) return;
   page.querySelectorAll('.k-v:not([data-cu]), .pc-v:not([data-cu]), .s3-tile .v:not([data-cu]), [data-count]:not([data-cu])').forEach(el => {
-    el.dataset.cu = 1; if (RM.matches || el.children.length) return;
+    el.dataset.cu = 1; if (RM.matches || navigator.webdriver || el.children.length) return;   // automated checks read the final number at once
     const txt = el.textContent, m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/.exec(txt.trim()); if (!m) return;
     const to = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, comma = m[2].includes(',');
     if (!(to > 0) || to > 1e9) return;
