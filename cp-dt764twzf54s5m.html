@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-ui="v2">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <script>/* never inside another site's frame (clickjacking) */if(window.top!==window.self){try{window.top.location.replace(window.location.href)}catch(e){}document.documentElement.style.display='none'}</script>
@@ -21,7 +21,7 @@
 })();
 </script>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rN/6oH7i1B4ItSUuFnsykPgyIsZqI0CF1Zjwr1GTth0=' 'sha256-j+iT36NLb1iWkab42ij/xww24NphZNpmbIiziQPFHV4=' 'sha256-aZ9LZUvUuJqD0GJrm+LmsXFLANNdbNtBbP5tlCxyshk=' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co https://api.pwnedpasswords.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rN/6oH7i1B4ItSUuFnsykPgyIsZqI0CF1Zjwr1GTth0=' 'sha256-j+iT36NLb1iWkab42ij/xww24NphZNpmbIiziQPFHV4=' 'sha256-PwBB2ruJmnqdwsVkQSDkLEx4o6K9PyEVDfRWWnFVSqk=' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co https://api.pwnedpasswords.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com data: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="cp-dt764twzf54s5m.webmanifest?v=3">
@@ -33,18 +33,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="cx/cx.css?v=15">
-<link rel="stylesheet" href="cx/cx2.css?v=12">
-<link rel="stylesheet" href="cx/cx3.css?v=13">
-<link rel="stylesheet" href="cx/acad.css?v=4">
-<script>try{var t=JSON.parse(localStorage.getItem('cx_theme'));if(t!=='light'&&t!=='dark')t='light';document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="cx/cx.css?v=16">
+<script>try{var t=JSON.parse(localStorage.getItem('cx_theme'));if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t!=='light'&&t!=='dark')t='light';document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <noscript><p style="padding:24px;font-family:sans-serif">Turn on JavaScript to use the admin console.</p></noscript>
 <script src="config.js?v=14"></script>
 <script src="parser.js?v=6"></script>
 <script src="qrcode.js"></script>
-<script src="cx/core.js?v=14"></script>
+<script src="cx/core.js?v=15"></script>
 <script src="cx/ui.js?v=6"></script>
 <script src="cx/amsg.js?v=2"></script>
 <script src="cx/lang.js?v=1"></script>
@@ -52,7 +49,7 @@
 <script src="cx/m-students.js?v=14"></script>
 <script src="cx/m-payments.js?v=11"></script>
 <script src="cx/m-tests.js?v=31"></script>
-<script src="cx/m-builder.js?v=9"></script>
+<script src="cx/m-builder.js?v=10"></script>
 <script src="cx/m-import.js?v=5"></script>
 <script src="cx/m-results.js?v=13"></script>
 <script src="cx/m-live.js?v=9"></script>
@@ -75,10 +72,10 @@
 <script src="cx/m-plans.js?v=2"></script>
 <script src="cx/m-social.js?v=2"></script>
 <script src="cx/m-team.js?v=18"></script>
-<script src="cx/m-settings.js?v=6"></script>
+<script src="cx/m-settings.js?v=7"></script>
 <script src="cx/m-access.js?v=2"></script>
 <script src="cx/m-qotd.js?v=4"></script>
 <script src="cx/m-ops.js?v=3"></script>
-<script src="cx/shell.js?v=42"></script>
+<script src="cx/shell.js?v=43"></script>
 </body>
 </html>

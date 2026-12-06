@@ -240,13 +240,12 @@ AX.dropTestDraft = key => AX.ls.del(DK + key);
 
 function mountShell() {
   WS = document.createElement('div');
-  WS.className = 'ws ax-acad'; WS.setAttribute('role', 'dialog'); WS.setAttribute('aria-modal', 'true'); WS.setAttribute('aria-label', 'Test builder');
+  WS.className = 'ws'; WS.setAttribute('role', 'dialog'); WS.setAttribute('aria-modal', 'true'); WS.setAttribute('aria-label', 'Test builder');
   WS.innerHTML = AX.html(h`<div class="ws-top glass"><button class="ibtn" data-act="close" aria-label="Close builder">${icon('x')}</button>
       <div class="grow"><div class="bw-tt ell" id="bw-t">Loading…</div><div class="xs mut ell" id="bw-s"></div></div>
       <span class="xs mut hide-ph" id="bw-saved"></span><span id="bw-ta"></span></div>
     <div class="ws-body"><nav class="ws-rail glass" id="bw-rail" aria-label="Steps"></nav><main class="ws-main" id="bw-main"><div class="ws-inner" id="bw-in">${UI.skeleton(6)}</div></main></div>`);
   document.body.appendChild(WS);
-  document.body.classList.add('ax-acad');   // its dialogs get the Academic look too
   document.body.style.overflow = 'hidden';
   AX.act(WS, ACTS);
   WS.addEventListener('input', onField); WS.addEventListener('change', onField);
@@ -256,7 +255,6 @@ function mountShell() {
 function unmount() {
   clearInterval(savedTick);
   if (WS) { WS.remove(); WS = null; }
-  document.body.classList.toggle('ax-acad', /^#\/(tests|seriespage|qbank|pyq|flash|qotd)\b/.test(location.hash));
   B = null;
   if (!UI.top()) document.body.style.overflow = '';
 }

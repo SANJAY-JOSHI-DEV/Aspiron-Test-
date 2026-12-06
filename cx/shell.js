@@ -52,7 +52,7 @@ async function loadProf() {
 AX.boot = async () => {
   // v13 redesign: light is the new default; a theme saved automatically by the old version is reset once
   if (!AX.ls.get('cx_th2', null)) { AX.ls.del('cx_theme'); AX.ls.set('cx_th2', 1); }
-  AX.theme.set(AX.ls.get('cx_theme', 'light'));
+  AX.theme.set(AX.theme.mode());
   if (!AX.url) { document.body.innerHTML = '<p style="padding:24px">config.js is missing.</p>'; return; }
   if (!S.load()) return login();
   splash();
@@ -84,9 +84,7 @@ const LOST = {
 function login(reason) {
   UI.closeAll(); window.onhashchange = null;
   const mode = AX.ls.get('cx_lmode', 'owner');
-  document.body.innerHTML = AX.html(h`<div class="lg-wrap"><aside class="lg-side" aria-hidden="true"><div class="in"><img src="admin-icon-192.png" alt="" width="56" height="56">
-    <h2>Run Aspiron from one place.</h2><p>Tests, students, orders, storage and costs — on your phone or computer.</p>
-    <ul><li>${icon('shield')} Two-step sign-in and private page key</li><li>${icon('history')} Every change is written to the activity log</li><li>${icon('lock')} Permissions checked on the server</li></ul></div></aside><form class="lg-card glass" id="lg" autocomplete="on" novalidate>
+  document.body.innerHTML = AX.html(h`<div class="lg-wrap"><form class="lg-card card" id="lg" autocomplete="on" novalidate>
     <div class="lg-mark"><img src="admin-icon-192.png" alt="Aspiron" width="56" height="56"></div>
     <div class="lg-t">Aspiron Control</div>
     <div class="lg-s">Sign in to the admin console</div>
@@ -275,7 +273,6 @@ function drawNav() {
   }
   // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every section
   const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
-  document.body.classList.toggle('ax-acad', inAcad);   // navy + green look of Academic Management (cx/acad.css)
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
   AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
@@ -410,7 +407,7 @@ function route(opt) {
     alive: () => n === ROUTE_N,
     head(o) {
       if (n !== ROUTE_N) return;
-      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
+      AX.set('#ax-ph', h`<div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
@@ -438,29 +435,6 @@ function route(opt) {
 }
 AX.route = route;
 
-/* ---------- motion: numbers count up once, cards lean a little towards the pointer (computers only) ---------- */
-const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;
-new MutationObserver(() => {
-  if (CALM) return;
-  document.querySelectorAll('#ax-body .k-v:not([data-cu])').forEach(el => {
-    el.dataset.cu = 1;
-    const t = el.textContent, m = /^(\D*)([\d,]+)(\D*)$/.exec(t.trim()); if (!m) return;
-    const to = Number(m[2].replace(/,/g, '')); if (!(to > 0) || to > 1e9) return;
-    const t0 = performance.now(), step = now => { const k = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k < 1 ? m[1] + Math.round(to * e).toLocaleString('en-IN') + m[3] : t; if (k < 1 && el.isConnected) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  });
-}).observe(document.documentElement, { childList: true, subtree: true });
-if (FINE && !CALM && false) {   // card tilt is off in the clean look
-  let last = null;
-  document.addEventListener('pointermove', e => {
-    const el = e.target.closest && e.target.closest('.kpi, .ax-page > .ph');
-    if (last && last !== el) { last.style.transform = ''; last = null; }
-    if (!el) return;
-    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5, a = el.classList.contains('ph') ? 2 : 6;
-    el.style.transform = `perspective(900px) rotateX(${(-y * a).toFixed(2)}deg) rotateY(${(x * a).toFixed(2)}deg) translateZ(0)`; last = el;
-  }, { passive: true });
-}
 AX.current = () => CUR;
 
 /* ---------- every page, every module: long guide boxes fold to one line (tap to read), tables become cards on phones ---------- */
@@ -569,7 +543,7 @@ AX.createSheet = createSheet;
 function help() {
   UI.modal({ title: 'Help & shortcuts', size: 'narrow',
     body: h`<dl class="kv"><dt><span class="kbd">Ctrl K</span> or <span class="kbd">/</span></dt><dd>Search students, orders, tests and run commands</dd><dt><span class="kbd">Esc</span></dt><dd>Close a window</dd><dt>${icon('info', 14)} next to a title</dt><dd>What the page is for</dd><dt>${icon('bell', 14)}</dt><dd>Everything waiting for you</dd></dl>
-      <div class="col gap6 mt16"><a class="btn sm ghost" style="justify-content:flex-start" href="./" target="_blank" rel="noopener">${icon('external', 15)} Student website / app</a><a class="btn sm ghost" style="justify-content:flex-start" href="#/settings" data-close>${icon('settings', 15)} Settings · theme and colours</a></div>` });
+      <div class="col gap6 mt16"><a class="btn sm ghost" style="justify-content:flex-start" href="./" target="_blank" rel="noopener">${icon('external', 15)} Student website / app</a><a class="btn sm ghost" style="justify-content:flex-start" href="#/settings" data-close>${icon('settings', 15)} Settings · light or dark theme</a></div>` });
 }
 
 /* ---------- command palette ---------- */
