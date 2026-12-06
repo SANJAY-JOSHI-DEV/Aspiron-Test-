@@ -7,33 +7,26 @@
 'use strict';
 const { h, raw, icon, join, ui: UI } = AX;
 const S = AX.session;
-/* ---------- menu: 12 departments. Each item opens an existing page (its #/ link) or is marked Soon (not built yet).
-   Item: [title, link, icon]. A link starting with '!' runs a shell action. The first item that opens a module names its department. ---------- */
+/* ---------- menu: 7 sections. Every page appears once and opens an existing page (its #/ link).
+   Item: [title, link]. A link starting with '!' runs a shell action. The first item that opens a module names its section. ---------- */
 const DEPTS = [
-  ['Overview', 'home', [['Command Centre', '#/home'], ['Executive Dashboard'], ['Activity Feed'], ['Notifications', '!attention']]],
-  ['Student Management', 'users', [['All Students', '#/students'], ['Student Verification', '#/students/verify'], ['Access Requests', '#/students/requests'], ['Enrolments & Admissions', '#/students/enrol'], ['Student Segments', '#/students/segments'], ['Access & Permissions', '#/access'], ['Deletion Requests', '#/delreq']]],
-  ['Academic Management', 'book', [['Test Studio', '#/tests'], ['Test Series', '#/seriespage'], ['Question Bank', '#/qbank'], ['PYQ Repository', '#/pyq'], ['Flashcards', '#/flash'], ['Question of the Day', '#/qotd'], ['Academic Calendar', '#/tests/calendar'], ['Curriculum & Syllabus']]],
-  ['Examination Operations', 'live', [['Live Test Monitor', '#/live'], ['Exam Scheduling', '#/tests/all?f=sched'], ['Test Attempts', '#/results'], ['Result Processing', '#/tests/all?f=pending'], ['Question Reports', '#/reports'], ['Exam Integrity', '#/integrity'], ['Re-evaluation']]],
-  ['Courses & Commerce', 'store', [['Store Management', '#/store'], ['Products & Courses', '#/store/items'], ['Test Series Pages', '#/look'], ['Subscription Plans', '#/plans'], ['Coupons & Discounts', '#/offers'], ['Referral Programme', '#/offers/refer'], ['Promotions & Campaigns', '#/promos']]],
-  ['Orders & Finance', 'rupee', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Billing & Costs', '#/billing'], ['Refunds'], ['Transactions'], ['Invoices & GST'], ['Revenue Reports']]],
-  ['Communication Centre', 'megaphone', [['Announcements', '#/messages'], ['Push Notifications', '#/messages/push'], ['Doubt Management', '#/doubts'], ['Reviews & Feedback', '#/reviews'], ['Test Feedback', '#/testfb'], ['Social Media', '#/social'], ['Broadcast Campaigns'], ['Email & SMS'], ['Support Tickets']]],
-  ['Analytics & Intelligence', 'chart', [['Business Analytics', '#/results/overview'], ['Student Performance', '#/results/insights'], ['Test Analytics', '#/results/tests'], ['Question Analytics'], ['Revenue Analytics'], ['Batch Analytics'], ['Retention & Engagement']]],
-  ['AI & Automation', 'sparkle', [['ZYRON AI Control Centre'], ['AI Question Generator'], ['AI Test Generator'], ['AI Doubt Assistant'], ['AI Content Assistant'], ['Automated Workflows']]],
-  ['Content & Media', 'folder', [['File Storage', '#/storage'], ['Content Library'], ['PDF & Notes Manager'], ['Video Library'], ['NCERT Resources'], ['Media Assets']]],
-  ['Organisation Management', 'team', [['Team Members', '#/team'], ['Roles & Permissions', '#/team/roles'], ['Activity Logs', '#/team/activity'], ['API & Integrations', '#/billing/services'], ['Departments'], ['Audit Trail']]],
-  ['System Administration', 'settings', [['General Settings', '#/settings'], ['Security Centre', '#/team/alerts'], ['App Configuration'], ['Website Configuration'], ['Data Backup'], ['System Health']]]
+  ['Home', 'home', [['Command centre', '#/home'], ['Notifications', '!attention']]],
+  ['Students', 'users', [['All students', '#/students'], ['Verification', '#/students/verify'], ['Access requests', '#/students/requests'], ['Segments', '#/students/segments'], ['Access check', '#/access'], ['Deletion requests', '#/delreq']]],
+  ['Content', 'book', [['Test studio', '#/tests'], ['Calendar', '#/tests/calendar'], ['Question bank', '#/qbank'], ['PYQ bank', '#/pyq'], ['Flash cards', '#/flash'], ['Question of the day', '#/qotd']]],
+  ['Exams', 'live', [['Live monitor', '#/live'], ['Results', '#/results'], ['Analytics', '#/results/overview'], ['Question reports', '#/reports'], ['Integrity', '#/integrity']]],
+  ['Sales', 'store', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Store', '#/store'], ['Tests page', '#/look'], ['Series page', '#/seriespage'], ['Plans', '#/plans'], ['Coupons & refer', '#/offers'], ['Promotions', '#/promos']]],
+  ['Messages', 'megaphone', [['Broadcasts', '#/messages'], ['Push', '#/messages/push'], ['Doubts', '#/doubts'], ['Reviews', '#/reviews'], ['Test feedback', '#/testfb'], ['Social', '#/social']]],
+  ['Admin', 'settings', [['Team', '#/team'], ['Roles', '#/team/roles'], ['Activity log', '#/team/activity'], ['Security', '#/team/alerts'], ['Storage', '#/storage'], ['Billing & costs', '#/billing'], ['Settings', '#/settings']]]
 ];
-const DSUB = { 'Overview': 'Dashboard and what needs you', 'Student Management': 'Students, verification, access', 'Academic Management': 'Tests, series, questions, PYQs',
-  'Examination Operations': 'Live tests, results, reports, integrity', 'Courses & Commerce': 'Store, plans, coupons, promotions', 'Orders & Finance': 'Orders, payments, costs',
-  'Communication Centre': 'Notices, push, doubts, reviews', 'Analytics & Intelligence': 'Performance and insights', 'AI & Automation': 'Not set up yet',
-  'Content & Media': 'Files and storage', 'Organisation Management': 'Team, roles, activity', 'System Administration': 'Settings and security' };
+const DSUB = { 'Home': 'Dashboard and what needs you', 'Students': 'Students, verification, access', 'Content': 'Tests, questions, PYQs, cards',
+  'Exams': 'Live tests, results, reports, integrity', 'Sales': 'Orders, payments, store, plans, coupons', 'Messages': 'Notices, push, doubts, reviews', 'Admin': 'Team, security, storage, settings' };
 const modOf = go => go && go[0] === '#' ? go.slice(2).split(/[/?]/)[0] : '';
-const itemOk = it => !it[1] || it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])]));
-// the departments this user can see: Soon items always show; a department with real pages shows only if one of them is allowed
-const depts = () => DEPTS.map(([name, ic, items], i) => { const L = items.filter(itemOk), real = items.filter(x => x[1]); return { i, name, ic, L, show: real.length ? L.some(x => x[1]) : true }; }).filter(d => d.show);
+const itemOk = it => it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])]));
+// the sections this user can see: only those with at least one allowed page
+const depts = () => DEPTS.map(([name, ic, items], i) => { const L = items.filter(itemOk); return { i, name, ic, L }; }).filter(d => d.L.length);
 function regroup() {
-  // each module is named after the department of its first menu item (top-left trail, search results)
-  Object.values(AX.mods).forEach(m => { const d = DEPTS.find(x => x[2].some(it => modOf(it[1]) === m.id)); m.group = m.id === 'home' ? '' : d ? d[0] : 'System Administration'; });
+  // each module is named after the section of its first menu item (top-left trail, search results)
+  Object.values(AX.mods).forEach(m => { const d = DEPTS.find(x => x[2].some(it => modOf(it[1]) === m.id)); m.group = m.id === 'home' ? '' : d ? d[0] : 'Admin'; });
 }
 // the open item: the one whose link matches the address best
 function curItem() {
@@ -181,32 +174,31 @@ const nb = n => n ? h`<span class="nb">${n > 99 ? '99+' : n}</span>` : '';
 const firstOf = id => { for (const d of DEPTS) for (const it of d[2]) if (modOf(it[1]) === id) return it; return null; };
 const itemBadge = it => { const id = modOf(it[1]); return id && firstOf(id) === it ? ATT.filter(a => a.badge && a.mod === id).reduce((s, a) => s + (a.count || 0), 0) : 0; };
 const deptBadge = d => d.L.reduce((s, it) => s + itemBadge(it), 0);
-const liveFirst = L => L.filter(it => it[1]).concat(L.filter(it => !it[1]));   // pages that work first, "Soon" ones at the bottom
-const itemHtml = (it, cur, cls) => it[1] ? h`<a class="${cls} ${cur && cur.go === it[1] ? 'on' : ''}" href="${it[1][0] === '!' ? '#' : it[1]}" ${it[1][0] === '!' ? raw(`data-run="${it[1].slice(1)}"`) : ''}><span class="st">${it[0]}</span>${nb(itemBadge(it))}</a>` : h`<span class="${cls} soon" aria-disabled="true"><span class="st">${it[0]}</span><em>Soon</em></span>`;
-// side menu (computers): one row per department; open departments list their pages (Soon ones greyed)
+const itemHtml = (it, cur, cls) => h`<a class="${cls} ${cur && cur.go === it[1] ? 'on' : ''}" href="${it[1][0] === '!' ? '#' : it[1]}" ${it[1][0] === '!' ? raw(`data-run="${it[1].slice(1)}"`) : ''}><span class="st">${it[0]}</span>${nb(itemBadge(it))}</a>`;
+// side menu (computers): one row per section; open sections list their pages
 function railHtml() {
   const cur = curItem(), mini = matchMedia('(max-width:1100px)').matches || document.documentElement.classList.contains('side-mini');
   return join(depts(), d => { const on = cur && cur.di === d.i, open = OPEN.has(d.name) || on, first = d.L.find(x => x[1] && x[1][0] === '#');
     return h`<div class="ax-sec ${on ? 'on' : ''} ${open ? 'open' : ''}"><button type="button" class="ax-sh" data-dept="${d.name}" data-go="${first ? first[1] : ''}" ${mini ? raw(`data-tip="${AX.esc(d.name)}"`) : ''} aria-expanded="${open ? 'true' : 'false'}"><span class="si">${icon(d.ic)}</span><span class="st">${d.name}</span>${open ? '' : nb(deptBadge(d))}${icon(open ? 'chevD' : 'chevR', 15)}</button>
-      ${open ? h`<div class="ax-sp">${join(liveFirst(d.L), it => itemHtml(it, cur, ''))}</div>` : ''}</div>`; });
+      ${open ? h`<div class="ax-sp">${join(d.L, it => itemHtml(it, cur, ''))}</div>` : ''}</div>`; });
 }
-// full menu (phones, More): every department with its pages; tap a department to open or close it (remembered on this device).
-// q filters by page or department name; while searching, every match is shown open
+// full menu (phones, More): every section with its pages; tap a section to open or close it (remembered on this device).
+// q filters by page or section name; while searching, every match is shown open
 let MDOPEN = null;
 const mdOpen = () => { if (!MDOPEN) { const sv = AX.ls.get('cx_md_open', null), cur = curItem(); MDOPEN = new Set(Array.isArray(sv) ? sv : cur && depts()[cur.di] ? [depts().find(x => x.i === cur.di).name] : []); } return MDOPEN; };
 function menuHtml(q) {
   const cur = curItem(), s = String(q || '').trim().toLowerCase(), O = mdOpen();
-  const L = depts().map(d => ({ d, items: liveFirst(!s || d.name.toLowerCase().includes(s) ? d.L : d.L.filter(it => it[0].toLowerCase().includes(s))) })).filter(x => x.items.length);
+  const L = depts().map(d => ({ d, items: !s || d.name.toLowerCase().includes(s) ? d.L : d.L.filter(it => it[0].toLowerCase().includes(s)) })).filter(x => x.items.length);
   if (!L.length) return h`<div class="empty" style="padding:28px 8px">${icon('search', 22)}<span class="sm">No page called “${q}”</span></div>`;
   return join(L, ({ d, items }) => { const n = deptBadge(d), open = !!s || O.has(d.name);
     return h`<section class="md-s ${open ? 'open' : ''}"><button type="button" class="md-g" data-mdg="${d.name}" aria-expanded="${open ? 'true' : 'false'}"><span class="md-gi">${icon(d.ic, 15)}</span><span class="grow"><b>${d.name}</b><small>${DSUB[d.name] || ''}</small></span>${n && !open ? nb(n) : ''}<span class="md-chev">${icon('chevD', 16)}</span></button>
       ${open ? h`<div class="md-l">${join(items, it => itemHtml(it, cur, 'md-i'))}</div>` : ''}</section>`; });
 }
-// strip under the top bar (phones / tablets): the working pages of the open department
+// strip under the top bar (phones / tablets): the working pages of the open section
 function subHtml() {
   const cur = curItem(); if (!cur) return '';
   const d = depts().find(x => x.i === cur.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [];
-  // the department's name first (phones), then each of its pages — tap one to switch
+  // the section's name first (phones), then each of its pages — tap one to switch
   return L.length < 2 ? '' : h`<span class="sub-h">${icon(d.ic, 15)}<b>${d.name}</b></span><div class="sub-l">${join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}" ${cur.go === it[1] ? raw('aria-current="page"') : ''}><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; })}</div>`;
 }
 function meCard() {
@@ -219,7 +211,7 @@ function start() {
     <aside class="ax-side"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
       <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></aside>
     <div class="ax-main">
-      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all departments">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
+      <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button><a class="ax-mlogo" href="#/home" aria-label="Aspiron Education home"><img src="admin-icon-192.png" alt="" width="30" height="30"></a>
         <div class="crumb" id="ax-crumb"></div>
         <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests, coupons…</span><span class="kbd">Ctrl K</span></button>
         <button class="ibtn" id="ax-new" aria-label="Create">${icon('plus')}</button>
@@ -246,7 +238,7 @@ function start() {
   document.querySelector('.ax-side').addEventListener('click', e => {
     if (e.target.closest('#ax-me')) return profile();
     const sh = e.target.closest('.ax-sh[data-dept]'); if (!sh) return;
-    // folded menu (tablet or collapsed): a department icon opens its first page; else it opens / closes the list
+    // folded menu (tablet or collapsed): a section icon opens its first page; else it opens / closes the list
     if (matchMedia('(max-width:1100px)').matches || document.documentElement.classList.contains('side-mini')) { if (sh.dataset.go) location.hash = sh.dataset.go; return; }
     const n = sh.dataset.dept; OPEN.has(n) ? OPEN.delete(n) : OPEN.add(n); AX.ls.set('cx_open', [...OPEN]); drawNav();
   });
@@ -281,8 +273,8 @@ function drawNav() {
     const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
     if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
   }
-  // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every department
-  const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && DEPTS[ci.di][0] === 'Academic Management');
+  // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every section
+  const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
   document.body.classList.toggle('ax-acad', inAcad);   // navy + green look of Academic Management (cx/acad.css)
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
@@ -317,7 +309,7 @@ const priv = on => { if (S.token && document.getElementById('ax-page')) document
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
 function navSheet() {
-  UI.drawer({ title: 'All departments', size: 'side left',
+  UI.drawer({ title: 'All sections', size: 'side left',
     body: h`<div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>`,
     onOpen(el, close) {
       const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
@@ -422,7 +414,7 @@ function route(opt) {
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
-      { // phones: the department strip already names this page — hide a title or a tab row that only repeats it
+      { // phones: the section strip already names this page — hide a title or a tab row that only repeats it
         const ci = curItem(), d = ci && depts().find(x => x.i === ci.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [], norm = x => String(x || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
         const names = d && L.length > 1 ? [d.name].concat(L.map(it => it[0])).map(x => x.toLowerCase()) : [];
         const ph = document.getElementById('ax-ph'); if (ph) ph.classList.toggle('dup', names.includes(String(o.title || m.title).toLowerCase()));
@@ -520,7 +512,7 @@ function attention(anchor) {
 
 /* ---------- quick create ---------- */
 /* Create Centre (P03): one launcher for the + button (computers) and Create (+) (phones). Each action opens its existing form or page.
-   [title, icon, description, how] — how: {c: label of an AX.creates entry} · {m: module id to open} · {f: AX function, p: permission} · {soon: reason} */
+   [title, icon, description, how] — how: {c: label of an AX.creates entry} · {m: module id to open} · {f: AX function, p: permission} */
 const CC = [
   ['Academic', [['Create Test', 'fileText', 'Open the test editor', { c: 'New test' }], ['Create Test Series', 'layers', 'Name, price and dates for the app and the store', { c: 'New series' }],
     ['Add Questions', 'list', 'Add a question to the question bank', { c: 'Bank question' }], ['Create Flashcards', 'book', 'Open Flash cards to write a deck', { m: 'flash' }],
@@ -531,11 +523,10 @@ const CC = [
   ['Student', [['Add Student', 'userPlus', 'Create a student and an access code', { c: 'Student' }]]],
   ['Commerce', [['Create Coupon / Discount', 'percent', 'A coupon code for the store', { c: 'Coupon' }], ['Add Store Item', 'store', 'A card on the store page', { c: 'Store item' }],
     ['Record a Payment', 'wallet', 'A payment received outside the store', { c: 'Payment' }], ['Create Promotion Link', 'link', 'A link that tracks sales for a promoter', { c: 'Promotion link' }]]],
-  ['Communication', [['Send Announcement', 'megaphone', 'A notice on students’ Home screen', { c: 'Notice' }], ['Send Push Notification', 'send', 'A notification on students’ phones', { c: 'Phone notification' }],
-    ['Create Broadcast Campaign', 'megaphone', 'Not set up yet — use Send Announcement or Send Push Notification', { soon: 1 }]]],
+  ['Communication', [['Send Announcement', 'megaphone', 'A notice on students’ Home screen', { c: 'Notice' }], ['Send Push Notification', 'send', 'A notification on students’ phones', { c: 'Phone notification' }]]],
   ['Team', [['Add Team Member', 'team', 'Give someone access to this panel', { c: 'Team member' }]]]
 ];
-// the actions this person may use (others are hidden); Soon ones stay visible but disabled with the reason
+// the actions this person may use (others are hidden)
 function ccList() {
   const used = new Set(), out = [];
   CC.forEach(([g, L]) => L.forEach(([t, ic, d, how]) => {
@@ -543,7 +534,7 @@ function ccList() {
     if (how.c) { const c = AX.creates.find(x => x.label === how.c); if (c) used.add(c); if (c && (!c.perm || AX.can(...c.perm))) run = c.run; else return; }
     else if (how.m) { const m = AX.mods[how.m]; if (!m || !AX.allowed(m)) return; run = () => AX.go(how.m); }
     else if (how.f) { if (!AX[how.f] || (how.p && !AX.can(...how.p))) return; run = () => AX[how.f](); }
-    out.push({ g, t, ic, d, run, soon: !!how.soon });
+    out.push({ g, t, ic, d, run });
   }));
   AX.creates.filter(c => !used.has(c) && (!c.perm || AX.can(...c.perm))).forEach(c => out.push({ g: 'Other', t: c.label, ic: c.icon || 'plus', d: '', run: c.run }));
   return out;
@@ -556,8 +547,7 @@ function createSheet() {
     if (!M.length) return h`<div class="empty" style="padding:24px 8px">${icon('search', 22)}<span class="sm">No action matches “${q}”</span></div>`;
     const rec = s ? [] : ccRecent().map(t => L.find(x => x.t === t && x.run)).filter(Boolean).slice(0, 3);
     const groups = [...new Set(M.map(x => x.g))].map(g => [g, M.filter(x => x.g === g)]);
-    const row = x => x.soon ? h`<div class="cc-r soon" aria-disabled="true"><span class="si">${icon(x.ic, 17)}</span><span class="grow"><b>${x.t}</b><small>${x.d}</small></span><em>Soon</em></div>`
-      : h`<button type="button" class="cc-r" data-t="${x.t}"><span class="si">${icon(x.ic, 17)}</span><span class="grow"><b>${x.t}</b>${x.d ? h`<small>${x.d}</small>` : ''}</span>${icon('chevR', 15)}</button>`;
+    const row = x => h`<button type="button" class="cc-r" data-t="${x.t}"><span class="si">${icon(x.ic, 17)}</span><span class="grow"><b>${x.t}</b>${x.d ? h`<small>${x.d}</small>` : ''}</span>${icon('chevR', 15)}</button>`;
     return h`${rec.length ? h`<div class="cc-g">Recently used</div>${join(rec, row)}` : ''}${join(groups, ([g, X]) => h`<div class="cc-g">${g}</div>${join(X, row)}`)}`;
   };
   UI.modal({ title: 'Create new', sub: 'Pick what to make — it opens the usual form.', size: 'narrow cc-modal', foot: null,
@@ -578,7 +568,7 @@ function createSheet() {
 AX.createSheet = createSheet;
 function help() {
   UI.modal({ title: 'Help & shortcuts', size: 'narrow',
-    body: h`<dl class="kv"><dt><span class="kbd">Ctrl K</span> or <span class="kbd">/</span></dt><dd>Search students, orders, tests and run commands</dd><dt><span class="kbd">Esc</span></dt><dd>Close a window</dd><dt>${icon('info', 14)} next to a title</dt><dd>What the page is for</dd><dt>${icon('bell', 14)}</dt><dd>Everything waiting for you</dd><dt>Soon</dt><dd>Planned pages that are not built yet</dd></dl>
+    body: h`<dl class="kv"><dt><span class="kbd">Ctrl K</span> or <span class="kbd">/</span></dt><dd>Search students, orders, tests and run commands</dd><dt><span class="kbd">Esc</span></dt><dd>Close a window</dd><dt>${icon('info', 14)} next to a title</dt><dd>What the page is for</dd><dt>${icon('bell', 14)}</dt><dd>Everything waiting for you</dd></dl>
       <div class="col gap6 mt16"><a class="btn sm ghost" style="justify-content:flex-start" href="./" target="_blank" rel="noopener">${icon('external', 15)} Student website / app</a><a class="btn sm ghost" style="justify-content:flex-start" href="#/settings" data-close>${icon('settings', 15)} Settings · theme and colours</a></div>` });
 }
 

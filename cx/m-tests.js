@@ -167,7 +167,7 @@ const testsOf = (sid, fid) => C.tests.filter(t => t.series_id === sid && (fid ==
 /* ---------- library ---------- */
 function vLib(ctx) {
   const m = canM();
-  ctx.head({ title: 'Academic Management', sub: 'Create, organize and maintain Aspiron’s learning and assessment content. Series → folders → tests; changes are live for students at once.', tabs: tabs(), tab: 'library',
+  ctx.head({ title: 'Test studio', sub: 'Create, organize and maintain Aspiron’s learning and assessment content. Series → folders → tests; changes are live for students at once.', tabs: tabs(), tab: 'library',
     actions: m ? h`<button class="btn" data-act="newSeries">${icon('plus', 16)} New series</button><button class="btn pri" data-act="newTest">${icon('fileText', 16)} New test</button>` : '' });
   const T = C.tests, st = T.map(t => status(t, C.practice));
   const live = st.filter(s => s.k === 'live').length, sched = st.filter(s => s.k === 'sched').length, att = T.filter(t => (t.problems || 0) > 0).length;

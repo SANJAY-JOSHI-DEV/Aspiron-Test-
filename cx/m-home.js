@@ -25,7 +25,7 @@ const pctCh = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
 const delta = d => d == null ? '' : h`<span class="hm-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
 // Pending actions: fixed rows (link prefix → counts from the attention centre), then anything else that waits
 const PEND = [['Pending Student Verification', 'Payments sent — check the UTR and approve', '#/orders/verify', 'checkCircle', 'orders'], ['Unresolved Doubts', 'Students waiting for an answer', '#/doubts', 'msg', 'doubts'],
-  ['Pending Refund Requests', 'Refunds are not set up yet', null, 'undo'], ['Question Reports', 'Problems students found in questions', '#/reports', 'flag', 'reports'],
+  ['Question Reports', 'Problems students found in questions', '#/reports', 'flag', 'reports'],
   ['Access Requests', 'New students waiting for an access code', '#/students/requests', 'userPlus', 'students'], ['Pending Test Reviews', 'Reviews to show or hide on the store', '#/reviews', 'star', 'reviews']];
 const goPath = g => String(g || '').split('?')[0];
 let PH = null;
@@ -191,7 +191,6 @@ AX.mod({
 function pendHtml(att) {
   att = att || []; const used = new Set();
   const rows = PEND.filter(p => !p[4] || (AX.mods[p[4]] && AX.allowed(AX.mods[p[4]]))).map(([t, sub, go, ic]) => {
-    if (!go) return h`<div class="li hm-pr soon"><span class="av sm" style="--c:#94a3b8">${icon(ic, 15)}</span><div class="grow"><div class="t">${t}</div><div class="s">${sub}</div></div><span class="pill">Soon</span></div>`;
     const M = att.filter(a => goPath(a.go) === go || goPath(a.go).startsWith(go + '/') || (go === '#/orders/verify' && goPath(a.go) === '#/orders/verify')); M.forEach(a => used.add(a));
     const n = M.reduce((s, a) => s + (a.count || 0), 0);
     return h`<a class="li click hm-pr" href="${go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${n ? '#d97706' : '#10b981'}">${icon(ic, 15)}</span><div class="grow"><div class="t">${t}</div><div class="s">${n ? sub : 'All clear'}</div></div>${n ? h`<span class="pill gold">${n}</span>` : ''}${icon('chevR', 16)}</a>`;
@@ -226,7 +225,6 @@ AX.css('home-live', `
 .hm-stats b{font-size:20px;font-weight:650}.hm-stats b.ok{color:var(--ok)}.hm-stats b.warn{color:var(--warn)}.hm-stats b.bad{color:var(--bad)}.hm-stats b.info{color:var(--info)}
 .hm-stats span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-ol .li{width:100%;border:0;background:none;text-align:left;gap:10px}
-.hm-pr.soon{opacity:.6}
 .hm-rng button{min-width:0}
 .ph .pa{flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:759px){.ph .pa .hm-rng{flex:1}}
