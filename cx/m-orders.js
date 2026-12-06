@@ -600,6 +600,10 @@ html[data-theme="dark"] .oc-item .pill:not(.vio):not(.gold){background:rgba(255,
 .oc-b.bad{background:var(--p-pink);border-color:transparent;color:var(--p-pink-i)}
 .oc-b.main{flex:1.7;background:var(--ink);color:var(--on-ink);border-color:transparent;box-shadow:0 10px 22px -12px rgba(16,16,24,.55)}
 .oc-b[disabled]{opacity:.45}
+.oc-act{flex-wrap:wrap}
+.oc-b{min-width:0;white-space:nowrap}
+.oc.s-done .oc-act .oc-b.main{flex:1 1 100%}
+.oc.s-req .oc-act .oc-b.main{flex:1 1 100%}
 .oc-pay{padding:0 4px}
 .s-req>.callout,.s-req>p{margin:0}
 html[data-theme="dark"] .oc{background:var(--solid);border-color:var(--line);box-shadow:0 10px 30px -18px rgba(0,0,0,.6)}
