@@ -212,6 +212,25 @@ async function rpcRoute(route) {
     await q(`delete from cbt_private.flash_decks where title = 'Header deck'`);
     await q(`delete from cbt_private.plan_grants`); await q(`update cbt_private.plan_settings set enforce = false`); await q(`update cbt_private.plan_features set free = 0 where key = 'qb'`);
     await q(`update cbt_private.plans set price = null, mrp = null`); await q(`delete from cbt_private.plan_addons`);
+    // Student profile: a row opens one page (not a drawer) with header, action bar and tabs; access, block and unblock work from it
+    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students'); await page.waitForSelector('.sx-row[data-act=open]'); await page.waitForTimeout(400);
+    await page.click('.sx-row[data-act=open] .sx-nm'); await page.waitForSelector('.sp-card'); await page.waitForTimeout(500);
+    const spId = (/#\/students\/([^/?]+)/.exec(await page.evaluate(() => location.hash)) || [])[1];
+    ok(!!spId && !(await page.$('.drawer')) && !!(await page.$('.sp-bar [data-act=dMsgMenu]')) && (await page.$$('.s3-tabs button')).length >= 5, tag + ' student profile: a row opens the profile page with its action bar and tabs');
+    ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), tag + ' student profile: no horizontal scroll');
+    const spBlock = async t => { if (vw.width < 760) { await page.click('.sp-bar [data-act=dMore]'); await page.click('.sp-si:has-text("' + t + '")'); } else await page.click('.sp-bar [data-act=dBlock]'); };
+    await page.click('.s3-tabs [data-v=access]'); await page.waitForSelector('[data-act=dAcc]');
+    const spSer = await page.getAttribute('[data-act=dAcc]', 'data-ser'), spBefore = (await q(`select count(*)::int n from cbt_private.series_access where student_id = $1 and series_id = $2`, [spId, spSer]))[0].n;
+    await page.click('[data-act=dAcc] + i'); await page.waitForTimeout(1200);
+    ok((await q(`select count(*)::int n from cbt_private.series_access where student_id = $1 and series_id = $2`, [spId, spSer]))[0].n !== spBefore, tag + ' student profile: the access switch grants / removes the series');
+    await page.click('[data-act=dAcc] + i'); await page.waitForTimeout(1200);
+    ok((await q(`select count(*)::int n from cbt_private.series_access where student_id = $1 and series_id = $2`, [spId, spSer]))[0].n === spBefore, tag + ' student profile: and switches back');
+    await spBlock('Block student'); await page.waitForSelector('#cf-yes'); await page.click('#cf-yes'); await page.waitForTimeout(1200);
+    ok((await q(`select status from cbt_private.students where id = $1`, [spId]))[0].status === 'blocked', tag + ' student profile: Block asks first, then blocks');
+    await spBlock('Unblock'); await page.waitForTimeout(1200);
+    ok((await q(`select status from cbt_private.students where id = $1`, [spId]))[0].status !== 'blocked', tag + ' student profile: Unblock');
+    await page.click('.sp-bar [data-act=dMore]'); await page.waitForTimeout(300);
+    ok(!!(await page.$('.pop, .sp-sheet')), tag + ' student profile: More opens the other actions (menu on a computer, bottom sheet on a phone)'); await page.keyboard.press('Escape'); await page.mouse.click(5, 5); await page.waitForTimeout(300);
     ok(!errs.length, tag + ' no page errors ' + errs.join(' | '));
     await ctx.close();
   }
