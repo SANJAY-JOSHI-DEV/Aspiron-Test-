@@ -272,7 +272,7 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 .sp-si{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 12px;border:0;background:transparent;border-radius:12px;color:var(--tx);font:inherit;font-weight:500;text-align:left;text-decoration:none!important;width:100%}
 .sp-si:hover,.sp-si:active{background:var(--hover)}
 .sp-si.danger{color:var(--bad)}
-.sp-page .s3-tabs{position:relative;margin:0 0 16px;padding:4px;background:var(--solid-3);border:0;border-radius:999px;width:max-content;max-width:100%}
+.sp-page .s3-tabs{position:relative;top:auto;margin:0 0 16px;padding:4px;background:var(--solid-3);border:0;border-radius:999px;width:max-content;max-width:100%}
 .sp-page.in-dr .sp-card{margin-bottom:16px}
 .sp-page.in-dr .sp-stats,.sp-page.in-dr .sp-two{grid-template-columns:minmax(0,1fr)}
 .sp-page.in-dr .sp-pcs{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -297,6 +297,7 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 }
 @media (max-width:759px){
   #ax-ph:has(+ #ax-tabs + #ax-body > .sp-page){display:none}
+  .sp-card{margin-bottom:14px}
   .sp-top{gap:14px;align-items:flex-start}
   .sp-id{flex:1 1 0}
   .sp-top .av.lg{width:56px;height:56px;font-size:20px}
