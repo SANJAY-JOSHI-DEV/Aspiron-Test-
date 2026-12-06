@@ -434,7 +434,8 @@ function route(opt) {
   if (!keep || !document.getElementById('ax-body')) {
     page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
     window.scrollTo(0, 0); page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter');
-  }
+    clearTimeout(ENTER_T); ENTER_T = setTimeout(() => { if (n === ROUTE_N) page.classList.remove('enter'); }, 2600);
+  } else page.classList.remove('enter');
   const body = document.getElementById('ax-body');
   const ctx = {
     el: body, mod: m, parts: p.parts, q: p.q,
@@ -480,7 +481,51 @@ function tidy() {
     let i = 0; [...tr.children].forEach(td => { if (!td.hasAttribute('data-label') && heads[i]) td.setAttribute('data-label', heads[i]); i += +td.colSpan || 1; });
   });
 }
-const tidyLater = AX.u.debounce(tidy, 60);
+let ENTER_T = 0;
+// motion (premium skill): a black pill that slides between tabs, and numbers that count up on a page's first paint
+const THUMB = {}, RM = matchMedia('(prefers-reduced-motion: reduce)');
+function thumbs() {
+  document.querySelectorAll('.ptabs:not(.hide), .seg, .s3-tabs').forEach(c => {
+    const on = c.querySelector(':scope>.on, :scope>[aria-selected="true"]');
+    let t = c.querySelector(':scope>.thumb');
+    if (!on || !on.offsetWidth) { if (t) t.style.opacity = '0'; return; }
+    const key = (c.id || c.classList[0]) + ':' + (CUR && CUR.mod), r = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+    const put = v => { t.style.setProperty('--x', v.x + 'px'); t.style.setProperty('--y', v.y + 'px'); t.style.setProperty('--w', v.w + 'px'); t.style.setProperty('--h', v.h + 'px'); };
+    if (!t) {
+      if (getComputedStyle(c).position === 'static') c.style.position = 'relative';   // the pill is placed against its own strip
+      t = document.createElement('span'); t.className = 'thumb'; t.setAttribute('aria-hidden', 'true'); c.prepend(t); c.classList.add('has-thumb');
+      const was = THUMB[key]; t.style.transition = 'none'; put(was || r); void t.offsetWidth; t.style.transition = '';
+    }
+    t.style.opacity = '1'; put(r); THUMB[key] = r;
+  });
+}
+function countUp() {
+  const page = document.getElementById('ax-page'); if (!page || !page.classList.contains('enter')) return;
+  page.querySelectorAll('.k-v:not([data-cu]), .pc-v:not([data-cu]), .s3-tile .v:not([data-cu]), [data-count]:not([data-cu])').forEach(el => {
+    el.dataset.cu = 1; if (RM.matches || navigator.webdriver || el.children.length) return;   // automated checks read the final number at once
+    const txt = el.textContent, m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/.exec(txt.trim()); if (!m) return;
+    const to = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, comma = m[2].includes(',');
+    if (!(to > 0) || to > 1e9) return;
+    const fmt = v => m[1] + (comma ? v.toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec)) + m[3];
+    let last = fmt(0); el.textContent = last; const t0 = performance.now();
+    const tick = now => {
+      if (el.textContent !== last) return; // the page changed it: leave the new value alone
+      const p = Math.min((now - t0) / 1000, 1); last = p < 1 ? fmt(to * (1 - Math.pow(1 - p, 4))) : txt; el.textContent = last;
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+// a count badge pops when its number changes
+function bumps() {
+  document.querySelectorAll('.nb, .ibtn .dot, .ax-bottom .bi .nb').forEach(b => {
+    const v = b.textContent; if (b.dataset.v !== undefined && b.dataset.v !== v && !RM.matches) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    b.dataset.v = v;
+  });
+}
+const tidyLater = AX.u.debounce(() => { tidy(); thumbs(); countUp(); bumps(); }, 40);
+addEventListener('resize', AX.u.debounce(thumbs, 120));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.has-thumb')) requestAnimationFrame(() => requestAnimationFrame(thumbs)); });
 new MutationObserver(tidyLater).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('.callout.fold'); if (!c || e.target.closest('a,button,input,select,textarea,label')) return;

@@ -45,3 +45,12 @@ Each phase: `admin_tour.js` (every page × phone/computer × light/dark) must pa
 
 Module styles go through `AX.css(id, …)` inside the module; only phase 5 edits `cx/cx.css`.
 Admin key gate: CSP hash now matches the gate script (the gate runs before the CSP meta, so it already worked; this keeps them in step).
+
+## Round 3 — premium redesign (owner's skill pack "premium-ux-ui-design")
+UI only, no SQL, no server call changed.
+| # | Work | Files |
+|---|---|---|
+| 11 ✓ | New tokens: Inter, soft glass frame + white inset panel (computer), icon rail (tablet), mist header + floating dock (phone), dark glass theme | `cx/cx.css`, `cx/core.js` |
+| 12 ✓ | Black primary pill, pastel cards (`.pc`), KPI hero, sliding black tab pill, count-up numbers, stagger / blur-in / grow motion, reduced-motion respected | `cx/cx.css`, `cx/shell.js` |
+| 13 ✓ | Student profile restructured: big header with actions, 3 stat cards (score + sparkline, tests + score bars, activity), 4 pastel cards that open their tab, results + series panels | `cx/m-students.js` |
+| 14 ✓ | Home: live chips, black hero KPI + pastel KPIs, pastel order/exam stats | `cx/m-home.js` |

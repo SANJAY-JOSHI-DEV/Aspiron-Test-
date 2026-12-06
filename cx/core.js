@@ -493,7 +493,7 @@ const THEMES = ['light', 'dark', 'system'];
 const paint = () => {
   const el = document.documentElement, mode = AX.theme.mode(), t = mode === 'system' ? (DARKQ.matches ? 'dark' : 'light') : mode;
   if (el.dataset.theme !== t) el.dataset.theme = t;
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0e0f12' : '#f7f7f8';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#080A14' : '#EEEBE6';
   return t;
 };
 AX.theme = {
