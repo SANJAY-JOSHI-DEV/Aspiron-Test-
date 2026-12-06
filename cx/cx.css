@@ -811,7 +811,7 @@ a.ov-c:hover{border-color:var(--line-2)}
   .ts-k .kpi .k-l .ax-ic{display:none}
   .ts-k .kpi .k-v{font-size:20px;margin:4px 0 0}
   .ts-k .kpi .k-f{display:none}
-  .ax-page .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}
+  .ax-page .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px}
   .ax-page .chips::-webkit-scrollbar{display:none}
   .ax-page .chips .chip{flex:none}
   .qk-filt .grid.g3{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -1124,6 +1124,7 @@ html[data-theme="dark"] .ax-sp a:hover{background:rgba(255,255,255,.05)}
   .ax-page{padding:12px 12px calc(var(--dock) + 40px + env(safe-area-inset-bottom))}
   .ptabs{margin:0 -12px 12px;padding:8px 12px}
   .ax-sub{padding:10px 12px 0}
+  .ax-sub .sub-l{margin:0 -12px;padding:0 12px 2px}
   .card{border-radius:var(--r-2);padding:16px}
   .kpis{gap:10px}
   .kpi{padding:14px 16px}
