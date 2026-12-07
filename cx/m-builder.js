@@ -284,7 +284,7 @@ label.sw .bw-i{width:24px;height:24px;margin:0;border:0;background:var(--solid)}
 .ws .dtf .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 @media (max-width:560px){
   .ws .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
-  .ws .fld:has(#bd-ser),.ws .fld:has(#bd-fol){grid-column:1/-1}
+  .ws .fld:has(#bd-ser),.ws .fld:has(#bd-fol),.ws .fld:has(.dtf){grid-column:1/-1}
   .ws .form-grid:has(#bd-pm){grid-template-columns:repeat(3,minmax(0,1fr))}
   .ws .fld>label{font-size:12.5px}
   .ws .dtf{padding:0 10px;gap:6px;font-size:13.5px}
