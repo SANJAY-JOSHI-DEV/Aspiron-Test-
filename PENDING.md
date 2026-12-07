@@ -27,13 +27,13 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **1.4 GitHub settings:** Settings → Code security → Secret scanning + Push protection ON. Settings → Pages → Enforce HTTPS ON.
 - [x] **1.5 GitHub Actions** → "Backup restore drill" → Run workflow. "Security alerts" → Run workflow. *Check:* dono green.
 - [x] **1.6 Admin → Team & access:** jo log chale gaye unhe hatao, jahan ho sake Full ki jagah View do, "Require two-step sign-in" ON karo.
-- [ ] **1.11 Clean referral code:** Supabase → SQL Editor: `supabase_v71_refer_code.sql` (nothing after it).
+- [x] **1.11 Clean referral code:** Supabase → SQL Editor: `supabase_v71_refer_code.sql` (nothing after it).
   *Check:* a new student's Refer & earn link looks like `store?r=asp48213`.
-- [ ] **1.12 Owner profile + hidden phone numbers:** Supabase → SQL Editor: `supabase_v72_owner_profile.sql` → `supabase_v35_admin_team.sql` → `supabase_v73_contacts.sql`.
+- [x] **1.12 Owner profile + hidden phone numbers:** Supabase → SQL Editor: `supabase_v72_owner_profile.sql` → `supabase_v35_admin_team.sql` → `supabase_v73_contacts.sql`.
 - [x] **1.13 Access check (owner only):** Supabase → SQL Editor: `supabase_v80_access_check.sql` → `supabase_v35_admin_team.sql` (done, with the review fix).
-- [ ] **1.14 Question of the Day (stories on the student Home):** Supabase → SQL Editor: `supabase_v88_qotd.sql` → `supabase_v35_admin_team.sql`. Then Admin → Tests & questions → Question of the Day → Add questions (they come from the Question bank). Until the SQL is run the student app shows no stories.
+- [x] **1.14 Question of the Day (stories on the student Home):** Supabase → SQL Editor: `supabase_v88_qotd.sql` → `supabase_v35_admin_team.sql`. Then Admin → Tests & questions → Question of the Day → Add questions (they come from the Question bank). Until the SQL is run the student app shows no stories.
   *Check:* Team & access → a member has a "Contact details" row; an account without it sees numbers as `98••• ••210`.
-- [ ] **1.14 send-push "due" ke liye secret (F-05):** SQL Editor → `supabase_v82_cron_key.sql` → `select value from cbt_private.settings where key = 'cron_key';`
+- [x] **1.14 send-push "due" ke liye secret (F-05):** SQL Editor → `supabase_v82_cron_key.sql` → `select value from cbt_private.settings where key = 'cron_key';`
   → value copy karo → Edge Functions → Secrets → `CRON_KEY` → `send-push` redeploy (Verify JWT off). **Order zaroori hai:** pehle SQL, phir secret.
   *Check:* Admin → Messaging → Check setup OK, aur "LIVE now" alert aata hai.
 - [ ] **1.7 R11, backup ke liye read-only login:** `supabase_backup_role.sql` chalao + GitHub secret `SUPABASE_BACKUP_DB_URL` (`BACKUP.md` → "Read-only login").
@@ -47,26 +47,26 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Check:* `supabase_check_installed.sql` row 38 says ok; app → menu → *Weekly League* shows your league (after your first XP this week).
 - [x] **1.17 Two keys per level (XP Mark + Climb zone):** Supabase → SQL Editor: `supabase_v99_xp_marks.sql` (after v98, nothing after it).
   *Check:* `supabase_check_installed.sql` row 39 says ok; Level Up shows "XP Mark + Climb zone" under your level.
-- [ ] **1.18 Class + exam for every student (CBSE / CUET in the store):** Supabase → SQL Editor: `supabase_v100_student_category.sql` (after v32 and v61, nothing after it).
+- [x] **1.18 Class + exam for every student (CBSE / CUET in the store):** Supabase → SQL Editor: `supabase_v100_student_category.sql` (after v32 and v61, nothing after it).
   Then Admin → Tests page: Exam list me CBSE, CUET aur Class list me Class 9, Class 10 add karo (agar nahi hain), phir har test series ke liye Exam aur Class tick karo.
   Jis series par koi tag nahi, wo sabko dikhti hai. Admin → Store → Edit → "Show for" me ab CBSE only / CUET only bhi hai.
   *Check:* `supabase_check_installed.sql` row 40 says ok; naya student sign-in karta hai to class aur exam chune bina aage nahi badhta,
   aur Tests page par "Test series for you · NEET · Class 12" dikhta hai.
-- [ ] **1.19 My purchases (receipts) + Account deletion request:** Supabase → SQL Editor: `supabase_v101_orders_delete.sql` (after v100, nothing after it).
+- [x] **1.19 My purchases (receipts) + Account deletion request:** Supabase → SQL Editor: `supabase_v101_orders_delete.sql` (after v100, nothing after it).
   Until it is run, My purchases says "coming soon" and the deletion request says "not available yet".
   Deletion requests arrive in Supabase → Table editor → schema `cbt_private` → `delete_requests` (status `pending`). The app never deletes anything itself:
   after you check one, delete the student in Admin → Students, then set the request's status to `done`.
   *Check:* `supabase_check_installed.sql` row 41 says ok; app → Profile → ⋮ → My purchases lists the student's paid and free orders; tap one for the receipt.
-- [ ] **1.20 Deletion requests in the admin (who handles them):** Supabase → SQL Editor: `supabase_v102_delete_requests.sql` (after v101) → `supabase_v35_admin_team.sql`.
+- [x] **1.20 Deletion requests in the admin (who handles them):** Supabase → SQL Editor: `supabase_v102_delete_requests.sql` (after v101) → `supabase_v35_admin_team.sql`.
   Then Admin → Students & accounts → **Deletion requests**: each request shows with Reject / Delete now. The student sees the 24-hour promise; nothing is deleted by itself, an old request turns red (Overdue) and shows in the dashboard's attention list.
   Accept and delete removes the student and their data (like Students → Delete). Store orders / payment records stay; the student's Supabase login (email / Google) stays until you remove it in Supabase → Authentication → Users.
   *Check:* `supabase_check_installed.sql` row 42 says ok.
-- [ ] **1.21 Free access in My purchases (with a receipt):** Supabase → SQL Editor: `supabase_v103_free_access.sql` (after v101, nothing after it).
+- [x] **1.21 Free access in My purchases (with a receipt):** Supabase → SQL Editor: `supabase_v103_free_access.sql` (after v101, nothing after it).
   A test series you give a student in Students → access now also shows in their My purchases as "Free access", with a receipt (number `FREE-XXXXXX`).
   A series they already bought in the store is shown only as the order. Series that are free for everybody (the Free tag) are not listed.
   The date is remembered for new grants from now on; older grants show "Earlier".
   *Check:* `supabase_check_installed.sql` row 43 says ok.
-- [ ] **1.22 "Paid via" on the receipt:** Supabase → SQL Editor: `supabase_v105_receipt_payment.sql` (after v103, nothing after it).
+- [x] **1.22 "Paid via" on the receipt:** Supabase → SQL Editor: `supabase_v105_receipt_payment.sql` (after v103, nothing after it).
   The receipt then says "Paid via UPI ··4821" (only the last 4 of the transaction id), "Wallet", "Free" or "Online". Until it is run that line is left out.
   *Check:* `supabase_check_installed.sql` row 45 says ok.
 - [x] **1.23 Series page extras (video, other details, FAQs, study material):** Supabase → SQL Editor: `supabase_v104_series_extra.sql` (after v64) → `supabase_v35_admin_team.sql`.
@@ -83,7 +83,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Check:* row 49 says ok.
 - [x] **1.28 Edit and preview a Drive resource:** Supabase → SQL Editor: `supabase_v109_resource_edit.sql` (after 1.27) → `supabase_v35_admin_team.sql`.
   *Check:* row 50 says ok; Test studio → a folder → a resource ⋮ → Preview link opens the PDF, Edit name or link saves.
-- [ ] **1.29 Admin security fixes (audit 2026-12-01, A27-01..03):** Supabase → SQL Editor: `supabase_v35_admin_team.sql` (nothing after it).
+- [x] **1.29 Admin security fixes (audit 2026-12-01, A27-01..03):** Supabase → SQL Editor: `supabase_v35_admin_team.sql` (nothing after it).
   Then make a **new admin key** (the old one's full hash is in GitHub history and can be guessed offline), SQL Editor:
   `with k as (select replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-','') as key), u as (update cbt_private.settings set value = encode(sha256(convert_to('aspiron-admin:' || (select key from k), 'UTF8')), 'hex') where key = 'admin_gate' returning value) select (select key from k) as new_key, left((select value from u), 4) as page_prefix;`
   → `new_key` sirf apne paas rakho (password manager), kisi ko mat bhejo. `page_prefix` (4 akshar) Claude ko do: wo `cp-dt764twzf54s5m.html` me `var H` badal dega. Naya link: `…/cp-dt764twzf54s5m.html#k=<new_key>`.
@@ -100,25 +100,37 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **1.33 Purane review kabhi nahi badalte (naam/number badalne par bhi):** Supabase → SQL Editor: `supabase_v112_freeze_reviews.sql` (after v111) → `supabase_v35_admin_team.sql`.
   Student naam Raman se Aman kare ya number badle: purana review Raman + purane number ke saath hi rehta hai; naya review Aman ke naam se. Date bhi nahi badalti. Student apna review khud dobara likhe (stars/text badle) to wo naye naam se hota hai. Account delete: baaki data jaata hai, review rehta hai (number hat jaata hai).
   *Check:* row 53 says ok.
-- [ ] **1.34 🔴 ABHI: sahi answer ko wrong ginna (result glitch):** Supabase → SQL Editor: `supabase_v113_regrade_on_key_change.sql` (after v112; v35 ki zarurat nahi).
+- [x] **1.34 🔴 ABHI: sahi answer ko wrong ginna (result glitch):** Supabase → SQL Editor: `supabase_v113_regrade_on_key_change.sql` (after v112; v35 ki zarurat nahi).
   Bug: result submit ke waqt ek hi baar gina jaata tha. Test submit hone ke baad answer key sudhari gayi (Answer key / Replace questions → Save) to Solutions screen nayi key dikhata tha,
   par marks, right/wrong aur rank purani key se hi rehte the. Ab key ya marks badalte hi us test ke saare results apne aap dobara gine jaate hain,
   aur ye file chalate hi purane saare results ek baar dobara gine jaate hain (`results_fixed` = kitne results sudhre).
   *Check:* row 54 says ok; jis student ki complaint thi uska result dobara kholo, marks sahi dikhein.
-- [ ] **1.35 Result me har question par "Report" (aur "Ask doubt"):** Supabase → SQL Editor: `supabase_v114_question_reports.sql` (after v113; v35 ki zarurat nahi).
+- [x] **1.35 Result me har question par "Report" (aur "Ask doubt"):** Supabase → SQL Editor: `supabase_v114_question_reports.sql` (after v113; v35 ki zarurat nahi).
   Student result → Solutions → har question ke neeche **Ask doubt** aur **Report** button. Report me reason (answer key galat / question me galti / option galat / solution galat / kuch aur) + note.
   Reports Admin → Doubts me lal "Report" tag ke saath aate hain ("Reports" filter). Question theek karo (key sudharne par results apne aap dobara gine jaate hain, v113), phir reply ya close; student ko My Doubts me reply dikhta hai.
   *Check:* row 55 says ok.
-- [ ] **1.36 🔒 Attacker-test fixes (24 Nov 2026):** Supabase → SQL Editor: `supabase_v115_pentest_fixes.sql` (after v114) → `supabase_v35_admin_team.sql`.
+- [x] **1.36 🔒 Attacker-test fixes (24 Nov 2026):** Supabase → SQL Editor: `supabase_v115_pentest_fixes.sql` (after v114) → `supabase_v35_admin_team.sql`.
   League XP farming, signup blocking, buyer blocking, test-generator flood, lead overwrite, Telegram alert hiding band. List: `security-audit/2026-11-24/PENTEST_FINDINGS.md`.
   *Check:* row 56 says ok.
-- [ ] **1.37 💰 Kam bandwidth (egress) + kam Edge Function calls:** Supabase → SQL Editor: `supabase_v116_light_store_and_timer.sql` (after v115; v35 ki zarurat nahi).
+- [x] **1.37 💰 Kam bandwidth (egress) + kam Edge Function calls:** Supabase → SQL Editor: `supabase_v116_light_store_and_timer.sql` (after v115; v35 ki zarurat nahi).
   Store / banner / poster ki tasveerein ab har visit par nahi aatin: list halki (sirf version code), tasveer phone me ek baar rakhi jaati hai (`media.js`).
   Store page apni list 10 minute phone me rakhta hai (`store.html?fresh` = turant nayi). Minute timer ab send-push ko sirf tab bulata hai jab koi alert due ho
   (pehle 5,760 calls / din). Website ki files pehle merge ho jaayein to bhi kuch nahi tootta: SQL chalne tak purani list chalti rehti hai.
   *Check:* row 57 says ok; row 25 (v82) bhi ok. Agle din Supabase → Reports → Edge Functions me calls bahut kam; 7 din baad Egress dekho (`AUDIT_REPORT.md` Task 7).
-- [ ] **1.38 🔒 CRON_KEY:** SQL Editor → `select value from cbt_private.settings where key = 'cron_key';` → value copy → Supabase → Edge Functions → Secrets →
+- [x] **1.38 🔒 CRON_KEY:** SQL Editor → `select value from cbt_private.settings where key = 'cron_key';` → value copy → Supabase → Edge Functions → Secrets →
   `CRON_KEY` = woh value → send-push redeploy. *Check:* `select status_code, count(*) from net._http_response where created > now() - interval '1 day' group by 1;` → sirf 200 (401 = key galat).
+- [x] **(7 Dec)** Saari SQL files chal chuki hain: `supabase_check_installed.sql` me har row ok. send-push ka naya code deploy ho gaya, `CRON_KEY` = true (info check), JWT off.
+- [ ] **1.39 🔒 Admin panel ki NAYI lambi key (purani key ka hash public tha):** 15 minute, laptop ho to aasaan.
+  1. Ek nayi key socho: kam se kam 20 random akshar (jaise password manager se). Kahin file ya chat me mat likhna.
+  2. Supabase → SQL Editor me (NEW-KEY ki jagah apni key):
+     `insert into cbt_private.settings (key, value) values ('admin_gate', encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex')) on conflict (key) do update set value = excluded.value;`
+  3. Phir: `select left(encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex'), 4);` → ye 4 akshar 🤖 ko batao (secret nahi hain): wo `cp-dt764twzf54s5m.html` me `var H` badlega.
+  4. Dono queries SQL Editor se hata do (wo history rakhta hai). 🤖 ka change live hone ke baad admin panel ek baar `…/cp-dt764twzf54s5m.html#k=NEW-KEY` se kholo.
+  *Check:* bina `#k=` wale link se sign-in "no admin key" bole; naye link se sign-in ho jaaye. Poore steps: `supabase_v35_admin_team.sql` ki comment.
+- [ ] **1.40 🔒 2-step login sab jagah:** GitHub, Supabase, dono Gmail, Namecheap, Telegram, Resend, Zoho. Admin → Team & access → owner ka 2-step ON + "Require two-step sign-in" for team.
+- [ ] **1.41 🔒 GitHub settings (free):** Settings → Branches → `main` par rule (pull request zaroori). Settings → Code security → **Dependabot security updates** ON (secret scanning + push protection pehle se ON hain).
+- [ ] **1.42 🔒 Backup password:** GitHub → Settings → Secrets → `BACKUP_PASSWORD` kam se kam 24 random akshar ho (sirf kagaz par). Phir Actions → **Backup restore drill** → Run workflow → hara aaye.
+- [ ] **1.43 💰 7 din baad (14 Dec ke aas-paas):** Supabase → Reports → **Egress** aur **Edge Functions** ke numbers 🤖 ko bhejo. Egress mahine me 5 GB se kaafi kam ho to Free plan par wapas aane ka faisla (lagbhag ₹2,100-2,300/mahina bachat; Free me 1 hafta use na ho to project ruk jaata hai, daily backup nahi). `security-audit/2026-12-07/FIX_LIST_STATUS.md`
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):
@@ -144,9 +156,9 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   - [ ] Naya email `VAPID_SUBJECT` (1.2) me daalo.
 
 ## Promotions board: influencer list, commission per series, code, leads (v95)
-- [ ] **PB.0 👤 SQL chalao (v96):** Supabase → SQL Editor: `supabase_v96_promo_percent.sql` (sirf yahi; v30 / v35 dobara NAHI).
+- [x] **PB.0 👤 SQL chalao (v96):** Supabase → SQL Editor: `supabase_v96_promo_percent.sql` (sirf yahi; v30 / v35 dobara NAHI).
   *Check:* `supabase_check_installed.sql` row 36 = "ok". Phir Promotions → **Commission for everyone** me 10 aur % chuno.
-- [ ] **PB.1 👤 SQL chalao:** Supabase → SQL Editor: `supabase_v95_promo_board.sql` (v35 dobara chalane ki zarurat nahi).
+- [x] **PB.1 👤 SQL chalao:** Supabase → SQL Editor: `supabase_v95_promo_board.sql` (v35 dobara chalane ki zarurat nahi).
   Kuch delete nahi hota. *Check:* `supabase_check_installed.sql` row 35 = "ok"; Admin → Promotions par **Board** table dikhe.
 - [ ] **PB.2 👤 Har influencer ka code (optional):** Promotions → influencer par tap → Edit → *Influencer code* (jaise RAHUL10) → *Code is on*.
   Store ke coupon box me ye code likhne wala bachcha usi influencer ke naam count hoga.
@@ -154,12 +166,12 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **PB.4 👤 Check:** apne phone se `store?ref=<code>` kholo, naam + number daalo → Admin → Promotions → us influencer → *Leads* me dikhe.
 
 ## Plan locks "DELETE requires a WHERE clause" fix (v94)
-- [ ] **W.1 👤 SQL chalao:** Supabase → SQL Editor: `supabase_v94_where_fix.sql` → `supabase_v35_admin_team.sql`.
+- [x] **W.1 👤 SQL chalao:** Supabase → SQL Editor: `supabase_v94_where_fix.sql` → `supabase_v35_admin_team.sql`.
   Kuch delete ya add nahi hota. *Check:* `supabase_check_installed.sql` row 34 = "ok"; Admin → Plans → Access & limits →
   **Turn locks on** dabao: "Locks are on" aata hai aur pill **On** ho jata hai (test karke chaho to wapas Off kar do).
 
 ## PYQ Analyzer upgrade (v93)
-- [ ] **P.1 👤 SQL chalao:** Supabase → SQL Editor: `supabase_v93_pyq_analyzer.sql` → `supabase_v35_admin_team.sql`.
+- [x] **P.1 👤 SQL chalao:** Supabase → SQL Editor: `supabase_v93_pyq_analyzer.sql` → `supabase_v35_admin_team.sql`.
   Kuch delete nahi hota; purane sawal "not verified" se shuru hote hain.
   *Check:* Admin → PYQ bank par "Verified answers", "Student reports", "Free chapters", "Import CSV" dikhte hain.
 - [ ] **P.2 👤 Free chapters chuno:** Admin → PYQ bank → Free chapters (jo chapter Free / Basic bachche practice kar sakein).
