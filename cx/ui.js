@@ -149,7 +149,9 @@ UI.pickDateTime = (o = {}) => new Promise(res => {
   let view = new Date(sel.getFullYear(), sel.getMonth(), 1);
   let done = false;
   const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  const summary = () => h`${icon(wantTime ? 'clock' : 'calendar', 18)}<div class="grow"><div class="xs mut">Selected</div><b>${wantTime ? AX.fmt.dt(sel.getTime()) : AX.fmt.day(sel.getTime()) + ', ' + sel.getFullYear()}</b></div>`;
+  const WDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const summary = () => { const H = sel.getHours();
+    return h`<div class="dx-d"><span class="dx-l">${icon('calendar', 14)} ${WDAY[sel.getDay()]}</span><b>${sel.getDate()} ${MONTHS[sel.getMonth()].slice(0, 3)} ${sel.getFullYear()}</b></div>${wantTime ? h`<div class="dx-t"><span class="dx-l">${icon('clock', 14)} Time</span><b>${H % 12 || 12}:${String(sel.getMinutes()).padStart(2, '0')}<small>${H >= 12 ? 'PM' : 'AM'}</small></b></div>` : ''}`; };
   const calHtml = () => {
     const y = view.getFullYear(), m = view.getMonth(), first = new Date(y, m, 1), start = (first.getDay() + 6) % 7;
     const days = []; const d0 = new Date(y, m, 1 - start);
@@ -161,10 +163,10 @@ UI.pickDateTime = (o = {}) => new Promise(res => {
   const timeHtml = () => {
     const H = sel.getHours(), hh = H % 12 || 12, mm = sel.getMinutes(), ap = H >= 12 ? 'PM' : 'AM';
     const mins = []; for (let i = 0; i < 60; i += 5) mins.push(i); if (!mins.includes(mm)) { mins.push(mm); mins.sort((a, b) => a - b); }
-    return h`<div class="tl">Time</div><div class="cols">
-      <div class="cl" data-col="h">${join([12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], x => h`<button type="button" data-h="${x}" class="${x === hh ? 'on' : ''}">${x}</button>`)}</div>
-      <div class="cl" data-col="m">${join(mins, x => h`<button type="button" data-m="${x}" class="${x === mm ? 'on' : ''}">${String(x).padStart(2, '0')}</button>`)}</div>
-      <div class="cl" data-col="a">${join(['AM', 'PM'], x => h`<button type="button" data-a="${x}" class="${x === ap ? 'on' : ''}">${x}</button>`)}</div></div>`;
+    return h`<div class="dx-th"><span class="tl">Hour</span><div class="dx-ap" data-col="a">${join(['AM', 'PM'], x => h`<button type="button" data-a="${x}" class="${x === ap ? 'on' : ''}">${x}</button>`)}</div></div>
+      <div class="dx-g" data-col="h">${join([12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], x => h`<button type="button" data-h="${x}" class="${x === hh ? 'on' : ''}">${x}</button>`)}</div>
+      <div class="dx-th"><span class="tl">Minute</span></div>
+      <div class="dx-g" data-col="m">${join(mins, x => h`<button type="button" data-m="${x}" class="${x === mm ? 'on' : ''}">${String(x).padStart(2, '0')}</button>`)}</div>`;
   };
   const presets = o.presets || (wantTime ? (() => {
     const at = (dd, H, M) => { const d = new Date(); d.setDate(d.getDate() + dd); d.setHours(H, M, 0, 0); return d.getTime(); };
@@ -172,16 +174,16 @@ UI.pickDateTime = (o = {}) => new Promise(res => {
   })() : (() => { const at = dd => { const d = new Date(); d.setDate(d.getDate() + dd); d.setHours(0, 0, 0, 0); return d.getTime(); }; return [{ label: 'Today', ms: at(0) }, { label: 'Tomorrow', ms: at(1) }, { label: 'In a week', ms: at(7) }, { label: 'In a month', ms: at(30) }]; })());
   const m = UI.modal({
     title: o.title || (wantTime ? 'Choose date & time' : 'Choose a date'), size: wantTime ? 'wide' : 'narrow',
-    body: h`<div class="dtp-sum" id="dsum">${summary()}</div>
-      <div class="dtp" style="${wantTime ? '' : 'grid-template-columns:minmax(0,1fr)'}"><div class="cal" id="dcal">${wantDate ? calHtml() : ''}</div>${wantTime ? h`<div class="tim" id="dtim">${timeHtml()}</div>` : ''}</div>
-      <div class="dtp-q">${join(presets, (p, i) => h`<button type="button" data-p="${i}">${p.label}</button>`)}</div>`,
+    body: h`<div class="dx"><div class="dtp-sum dx-sum" id="dsum">${summary()}</div>
+      <div class="dtp-q dx-q">${join(presets, (p, i) => h`<button type="button" data-p="${i}">${icon(i === 0 ? 'zap' : 'clock', 13)}${p.label}</button>`)}</div>
+      <div class="dtp" style="${wantTime ? '' : 'grid-template-columns:minmax(0,1fr)'}"><div class="cal" id="dcal">${wantDate ? calHtml() : ''}</div>${wantTime ? h`<div class="tim" id="dtim">${timeHtml()}</div>` : ''}</div></div>`,
     foot: h`${o.clear !== false && cur ? h`<button class="btn ghost danger" id="dclr">${icon('trash', 15)} Clear</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" id="dok">${icon('check', 16)} Set</button>`,
     onClose() { if (!done) res(undefined); },
     onOpen(el, close) {
       const redraw = (scroll) => {
         AX.set(el.querySelector('#dsum'), summary());
         if (wantDate) AX.set(el.querySelector('#dcal'), calHtml());
-        if (wantTime) { AX.set(el.querySelector('#dtim'), timeHtml()); if (scroll) el.querySelectorAll('.cl .on').forEach(b => b.scrollIntoView({ block: 'center' })); }
+        if (wantTime) AX.set(el.querySelector('#dtim'), timeHtml());   // every hour and minute is in view: nothing to scroll
       };
       el.addEventListener('click', e => {
         const t = e.target.closest('button'); if (!t) return;
@@ -194,7 +196,6 @@ UI.pickDateTime = (o = {}) => new Promise(res => {
       });
       el.querySelector('#dok').onclick = () => { done = true; res(sel.getTime()); close(true); };
       const c = el.querySelector('#dclr'); if (c) c.onclick = () => { done = true; res(null); close(true); };
-      setTimeout(() => el.querySelectorAll('.cl .on').forEach(b => b.scrollIntoView({ block: 'center' })), 30);
     }
   });
 });
