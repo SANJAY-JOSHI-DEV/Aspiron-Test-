@@ -160,13 +160,17 @@ UI.pickDateTime = (o = {}) => new Promise(res => {
     return h`<div class="cal-h"><b>${MONTHS[m]} ${y}</b><button class="ibtn sm line" data-nav="-1" aria-label="Previous month">${icon('chevL', 16)}</button><button class="ibtn sm line" data-nav="1" aria-label="Next month">${icon('chevR', 16)}</button></div>
       <div class="cal-g">${join(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'], x => h`<span class="dw">${x}</span>`)}${join(days, d => h`<button type="button" data-day="${d.getTime()}" class="${d.getMonth() !== m ? 'o' : ''} ${sameDay(d, now) ? 'td' : ''} ${sameDay(d, sel) ? 'on' : ''}" ${minDay && d < minDay ? raw('disabled') : ''}>${d.getDate()}</button>`)}</div>`;
   };
+  // time = three scroll wheels (hour · minute · AM/PM) on a 3D drum; each wheel turns on its own and snaps to a row
+  const IH = 44, LOOP = 7;            // row height (px); hour and minute lists repeat so they turn round without an end
+  const W = { h: { n: 12, lab: v => String(v || 12).padStart(2, '0'), get: () => sel.getHours() % 12, set: v => sel.setHours(v + (sel.getHours() >= 12 ? 12 : 0)) },
+    m: { n: 60, lab: v => String(v).padStart(2, '0'), get: () => sel.getMinutes(), set: v => sel.setMinutes(v) },
+    a: { n: 2, lab: v => v ? 'PM' : 'AM', get: () => sel.getHours() >= 12 ? 1 : 0, set: v => { const H = sel.getHours(); if (v && H < 12) sel.setHours(H + 12); if (!v && H >= 12) sel.setHours(H - 12); } } };
+  const cyc = k => k === 'a' ? 1 : LOOP;
   const timeHtml = () => {
-    const H = sel.getHours(), hh = H % 12 || 12, mm = sel.getMinutes(), ap = H >= 12 ? 'PM' : 'AM';
-    const mins = []; for (let i = 0; i < 60; i += 5) mins.push(i); if (!mins.includes(mm)) { mins.push(mm); mins.sort((a, b) => a - b); }
-    return h`<div class="dx-th"><span class="tl">Hour</span><div class="dx-ap" data-col="a">${join(['AM', 'PM'], x => h`<button type="button" data-a="${x}" class="${x === ap ? 'on' : ''}">${x}</button>`)}</div></div>
-      <div class="dx-g" data-col="h">${join([12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], x => h`<button type="button" data-h="${x}" class="${x === hh ? 'on' : ''}">${x}</button>`)}</div>
-      <div class="dx-th"><span class="tl">Minute</span></div>
-      <div class="dx-g" data-col="m">${join(mins, x => h`<button type="button" data-m="${x}" class="${x === mm ? 'on' : ''}">${String(x).padStart(2, '0')}</button>`)}</div>`;
+    const col = k => { const w = W[k], out = []; for (let c = 0; c < cyc(k); c++) for (let v = 0; v < w.n; v++) out.push(h`<li data-v="${v}"><span>${w.lab(v)}</span></li>`);
+      return h`<ul class="dx-w dx-w-${k}" data-w="${k}" tabindex="0" role="listbox" aria-label="${k === 'h' ? 'Hour' : k === 'm' ? 'Minute' : 'AM or PM'}">${join(out)}</ul>`; };
+    return h`<div class="dx-th"><span class="tl">${icon('clock', 13)} Time</span><span class="dx-hint">Scroll to set</span></div>
+      <div class="dx-wh"><i class="dx-band" aria-hidden="true"></i>${col('h')}<span class="dx-col" aria-hidden="true">:</span>${col('m')}${col('a')}</div>`;
   };
   const presets = o.presets || (wantTime ? (() => {
     const at = (dd, H, M) => { const d = new Date(); d.setDate(d.getDate() + dd); d.setHours(H, M, 0, 0); return d.getTime(); };
@@ -180,18 +184,44 @@ UI.pickDateTime = (o = {}) => new Promise(res => {
     foot: h`${o.clear !== false && cur ? h`<button class="btn ghost danger" id="dclr">${icon('trash', 15)} Clear</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" id="dok">${icon('check', 16)} Set</button>`,
     onClose() { if (!done) res(undefined); },
     onOpen(el, close) {
-      const redraw = (scroll) => {
+      const wheels = wantTime ? [...el.querySelectorAll('.dx-w')].map(ul => wheel(ul)) : [];
+      const redraw = (moved) => {
         AX.set(el.querySelector('#dsum'), summary());
         if (wantDate) AX.set(el.querySelector('#dcal'), calHtml());
-        if (wantTime) AX.set(el.querySelector('#dtim'), timeHtml());   // every hour and minute is in view: nothing to scroll
+        if (moved) wheels.forEach(w => w.to(true));               // a preset changed the time: turn the wheels to it
       };
+      function wheel(ul) {
+        const k = ul.dataset.w, w = W[k], items = ul.children, mid = Math.floor(cyc(k) / 2) * w.n;
+        let last = -1, user = false, raf = 0, idle = 0;
+        const buzz = () => { if (user) try { navigator.vibrate && navigator.vibrate(5); } catch (e) {} };
+        const paint = () => { raf = 0;
+          const c = ul.scrollTop / IH, i0 = Math.max(0, Math.floor(c) - 4), i1 = Math.min(items.length - 1, Math.ceil(c) + 4);
+          for (let i = i0; i <= i1; i++) { const d = i - c, a = Math.max(-80, Math.min(80, d * 21)), sp = items[i].firstChild;   // the row stays put (it is what snaps); its label turns
+            const y = 120 * Math.sin(a * Math.PI / 180) - d * IH;                                                                 // rows bunch up toward the drum's edges
+            sp.style.transform = 'translateY(' + y.toFixed(1) + 'px) perspective(260px) rotateX(' + (-a).toFixed(2) + 'deg)';
+            sp.style.opacity = Math.max(.1, 1 - Math.abs(d) * .3).toFixed(3); }
+          const n = Math.round(c); if (n !== last) { if (items[last]) items[last].classList.remove('on'); if (items[n]) items[n].classList.add('on'); if (last !== -1) buzz(); last = n; } };
+        const settle = () => {
+          const n = Math.max(0, Math.min(items.length - 1, Math.round(ul.scrollTop / IH))), v = n % w.n;
+          if (Math.abs(ul.scrollTop - n * IH) > 1) return;                 // still gliding to its row
+          if (cyc(k) > 1 && Math.floor(n / w.n) !== Math.floor(cyc(k) / 2)) { ul.scrollTop = (mid + v) * IH; }   // back to the middle copy, unseen
+          if (w.get() !== v) { w.set(v); AX.set(el.querySelector('#dsum'), summary()); }
+          user = false;
+        };
+        ul.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(paint); clearTimeout(idle); idle = setTimeout(settle, 130); }, { passive: true });
+        ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(t => ul.addEventListener(t, () => { user = true; }, { passive: true }));
+        ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; user = true; ul.scrollTo({ top: [...items].indexOf(li) * IH, behavior: 'smooth' }); });
+        ul.addEventListener('keydown', e => { const s = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!s) return; e.preventDefault(); ul.scrollBy({ top: s * IH, behavior: 'smooth' }); });
+        const to = (smooth) => { const v = w.get(), cur = Math.round(ul.scrollTop / IH), base = cyc(k) > 1 && smooth ? cur - (cur % w.n) : mid;
+          let t = base + v; if (smooth && cyc(k) > 1) { if (t - cur > w.n / 2) t -= w.n; if (cur - t > w.n / 2) t += w.n; }
+          ul.scrollTo({ top: t * IH, behavior: smooth ? 'smooth' : 'auto' }); paint(); };
+        return { to };
+      }
+      if (wantTime) requestAnimationFrame(() => wheels.forEach(w => w.to(false)));
       el.addEventListener('click', e => {
-        const t = e.target.closest('button'); if (!t) return;
+        const t = e.target.closest('button'); if (!t || t.closest('.dx-w')) return;
         if (t.dataset.nav) { view.setMonth(view.getMonth() + Number(t.dataset.nav)); redraw(false); return; }
         if (t.dataset.day) { const d = new Date(Number(t.dataset.day)); sel.setFullYear(d.getFullYear(), d.getMonth(), d.getDate()); if (d.getMonth() !== view.getMonth()) view = new Date(d.getFullYear(), d.getMonth(), 1); redraw(false); return; }
-        if (t.dataset.h) { const pm = sel.getHours() >= 12; let x = Number(t.dataset.h) % 12; sel.setHours(x + (pm ? 12 : 0)); redraw(false); return; }
-        if (t.dataset.m) { sel.setMinutes(Number(t.dataset.m)); redraw(false); return; }
-        if (t.dataset.a) { const H = sel.getHours(); if (t.dataset.a === 'PM' && H < 12) sel.setHours(H + 12); if (t.dataset.a === 'AM' && H >= 12) sel.setHours(H - 12); redraw(false); return; }
         if (t.dataset.p) { sel = new Date(presets[+t.dataset.p].ms); if (wantTime) sel.setSeconds(0, 0); view = new Date(sel.getFullYear(), sel.getMonth(), 1); redraw(true); return; }
       });
       el.querySelector('#dok').onclick = () => { done = true; res(sel.getTime()); close(true); };
