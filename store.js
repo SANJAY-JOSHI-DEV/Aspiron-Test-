@@ -22,7 +22,20 @@ const LSg=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}c
 const LSs=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
 const LSd=k=>{try{localStorage.removeItem(k)}catch(_){}};
 
+// Public, read-only store lists are kept on the phone for a while, so opening the store again (or moving between its pages)
+// does not call Supabase every time (saves egress). Orders, payments, coupons checks etc. are never cached.
+// Add ?fresh=1 to the store link to skip the saved copy (for the owner after a change).
+const KEEP={cbt_store:600,cbt_store_langs:600,cbt_store_offers:600,cbt_store_coupons_public:600,cbt_store_explore:1800,cbt_store_schedules:1800,cbt_store_reviews:1800};   // seconds
+const FRESH=/[?&]fresh=1/.test(location.search);
+const kGet=fn=>{try{const c=JSON.parse(localStorage.getItem('sc1_'+fn));return c&&c.v&&c.v.ok?c:null}catch(_){return null}};
 async function rpc(fn,args){
+  const ttl=KEEP[fn];if(!ttl)return rpcNet(fn,args);
+  const c=kGet(fn);if(c&&!FRESH&&Date.now()-c.t<ttl*1000)return c.v;
+  const r=await rpcNet(fn,args);
+  if(r&&r.ok){try{localStorage.setItem('sc1_'+fn,JSON.stringify({t:Date.now(),v:r}))}catch(_){}return r}
+  return c?c.v:r;   // could not reach the server: show the last saved copy instead of an empty store
+}
+async function rpcNet(fn,args){
   try{
     const r=await fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+CFG.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
     if(!r.ok)return{ok:false,error:r.status===404?'missing':'server'};

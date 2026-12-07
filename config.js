@@ -88,6 +88,8 @@ window.SOCIAL_PLATFORMS = [
   // fetch the current links once per page (public, read only: supabase_v57_social.sql → cbt_social)
   window.socialLoad = function () {
     if (loading) return loading;
+    // links change rarely: ask the server at most once in 30 minutes (saves egress)
+    try { if (localStorage.getItem("cbt_social") && Date.now() - Number(localStorage.getItem("cbt_social_t") || 0) < 1800000) { loading = Promise.resolve(); return loading; } } catch (e) {}
     const C = window.CBT_CONFIG || {};
     loading = fetch(C.SUPABASE_URL + "/rest/v1/rpc/cbt_social", { method: "POST", body: "{}",
         headers: { apikey: C.SUPABASE_KEY, Authorization: "Bearer " + C.SUPABASE_KEY, "Content-Type": "application/json" } })
@@ -98,7 +100,7 @@ window.SOCIAL_PLATFORMS = [
         j.links.forEach(l => { if (l && typeof l.platform === "string" && urlOk(l.platform, l.url)) m[l.platform] = l.url; });
         const changed = JSON.stringify(m) !== JSON.stringify(cur);
         cur = m;
-        try { localStorage.setItem("cbt_social", JSON.stringify(m)); } catch (e) {}
+        try { localStorage.setItem("cbt_social", JSON.stringify(m)); localStorage.setItem("cbt_social_t", String(Date.now())); } catch (e) {}
         if (changed) fill();
       })
       .catch(() => {});
