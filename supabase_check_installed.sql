@@ -41,7 +41,9 @@ select 24, 'supabase_v74_login_code_once.sql', case when to_regprocedure('public
 union all
 -- v82 makes no function: 'ok' when the cron key exists and the minute job sends it (review F-05; then set CRON_KEY in send-push)
 select 25, 'supabase_v82_cron_key.sql', case when exists (select 1 from cbt_private.settings where key = 'cron_key')
-  and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%x-cron-key%') then 'ok' else 'MISSING — run this file' end
+  and (exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%x-cron-key%')
+       or (exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%')   -- v116 sends the header itself
+           and coalesce(pg_get_functiondef(to_regprocedure('cbt_private.alerts_tick()')), '') like '%x-cron-key%')) then 'ok' else 'MISSING — run this file' end
 union all
 -- v81 changes an existing function: 'ok' when submitting a test has the size limits (review V1)
 select 26, 'supabase_v81_submit_limits.sql', case when to_regprocedure('public.cbt_submit(text,text,text,uuid,jsonb,text)') is not null
@@ -222,5 +224,11 @@ select 56, 'supabase_v115_pentest_fixes.sql', case when exists (select 1 from in
   and pg_get_functiondef(to_regprocedure('cbt_private.xp_calc(uuid)')) like '%first_ok_at%'
   and pg_get_functiondef(to_regprocedure('public.cbt_request_access(text,text)')) like '%P-02%' then 'ok'
   else 'MISSING — run this file (after v114; again after re-running v42, v45, v63, v91, v93, v95 or v98)' end
+union all
+-- v116: 'ok' when the light store lists exist and the minute timer calls send-push only when an alert is due
+select 57, 'supabase_v116_light_store_and_timer.sql', case when to_regprocedure('public.cbt_store_lite()') is not null
+  and to_regprocedure('public.cbt_media(text,text)') is not null
+  and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%') then 'ok'
+  else 'MISSING — run this file (after v115; again after re-running v36 or v82)' end
 ) x
 order by n;

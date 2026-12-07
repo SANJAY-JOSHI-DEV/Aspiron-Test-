@@ -250,9 +250,24 @@ function qFocus(){const q=$('#q');if(q)q.focus({preventScroll:true})}
 // a link straight to a page (#/reviews …) or a series (#x=…): Home goes under it, so Back comes to Home instead of leaving
 function under(st,hash){try{history.replaceState(null,'',location.pathname+location.search);history.pushState(st,'',hash);if(st.v)VH=true;else XH=true}catch(_){}}
 
+// v116: the store lists are kept on this phone for 10 minutes (the light list has no pictures; pictures are kept by
+// media.js per version), so opening the store again does not download everything again. Prices that are paid are
+// always the server's (the order's amount), never this copy. ?fresh in the address, or a change saved in the admin
+// on this phone, loads them new at once.
+const SC_KEY='store_cache',SC_TTL=600000;
+async function storeLists(){
+  const c=LSg(SC_KEY,null),fresh=/[?&]fresh\b/.test(location.search);
+  let d=c&&Array.isArray(c.d)&&c.d.length===5&&!fresh&&Date.now()-c.t<SC_TTL&&c.t<=Date.now()?c.d:null;
+  if(!d){
+    d=await Promise.all([window.cbtLite?cbtLite.storeData(rpc):rpc('cbt_store'),rpc('cbt_store_langs'),rpc('cbt_store_offers'),rpc('cbt_store_coupons_public'),rpc('cbt_promo_codes_on')]);
+    if(d.every(x=>x&&x.ok)&&d[0].lite)LSs(SC_KEY,{t:Date.now(),d});else LSd(SC_KEY);
+  }
+  if(d[0]&&d[0].ok&&window.cbtLite)await cbtLite.fill(rpc,'store',d[0].items,'image');
+  return d;
+}
 async function load(){
   const nm=CFG.SITE_NAME||'Aspiron Education';$$('[data-sname]').forEach(e=>e.textContent=nm);
-  const [r,lg,of,cp,pc]=await Promise.all([rpc('cbt_store'),rpc('cbt_store_langs'),rpc('cbt_store_offers'),rpc('cbt_store_coupons_public'),rpc('cbt_promo_codes_on')]);
+  const [r,lg,of,cp,pc]=await storeLists();
   PCN=!!(pc&&pc.ok&&pc.on);
   CPUB={};if(cp&&cp.ok)(cp.items||[]).forEach(c=>(CPUB[c.item_id]=CPUB[c.item_id]||[]).push(c));
   if(of&&of.ok)CPN=of.coupons!==false;

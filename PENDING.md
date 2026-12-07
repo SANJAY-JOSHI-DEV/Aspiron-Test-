@@ -46,7 +46,6 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **1.16 Weekly leagues (level by league, not by total XP):** Supabase → SQL Editor: `supabase_v98_leagues.sql` (nothing after it).
   *Check:* `supabase_check_installed.sql` row 38 says ok; app → menu → *Weekly League* shows your league (after your first XP this week).
 - [x] **1.17 Two keys per level (XP Mark + Climb zone):** Supabase → SQL Editor: `supabase_v99_xp_marks.sql` (after v98, nothing after it).
-- [ ] **1.40 🔒 Attacker-test fixes (24 Nov 2026):** Supabase → SQL Editor: `supabase_v115_pentest_fixes.sql` (after v114, then v35 again). List: `security-audit/2026-11-24/PENTEST_FINDINGS.md`.
   *Check:* `supabase_check_installed.sql` row 39 says ok; Level Up shows "XP Mark + Climb zone" under your level.
 - [ ] **1.18 Class + exam for every student (CBSE / CUET in the store):** Supabase → SQL Editor: `supabase_v100_student_category.sql` (after v32 and v61, nothing after it).
   Then Admin → Tests page: Exam list me CBSE, CUET aur Class list me Class 9, Class 10 add karo (agar nahi hain), phir har test series ke liye Exam aur Class tick karo.
@@ -110,6 +109,16 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   Student result → Solutions → har question ke neeche **Ask doubt** aur **Report** button. Report me reason (answer key galat / question me galti / option galat / solution galat / kuch aur) + note.
   Reports Admin → Doubts me lal "Report" tag ke saath aate hain ("Reports" filter). Question theek karo (key sudharne par results apne aap dobara gine jaate hain, v113), phir reply ya close; student ko My Doubts me reply dikhta hai.
   *Check:* row 55 says ok.
+- [ ] **1.36 🔒 Attacker-test fixes (24 Nov 2026):** Supabase → SQL Editor: `supabase_v115_pentest_fixes.sql` (after v114) → `supabase_v35_admin_team.sql`.
+  League XP farming, signup blocking, buyer blocking, test-generator flood, lead overwrite, Telegram alert hiding band. List: `security-audit/2026-11-24/PENTEST_FINDINGS.md`.
+  *Check:* row 56 says ok.
+- [ ] **1.37 💰 Kam bandwidth (egress) + kam Edge Function calls:** Supabase → SQL Editor: `supabase_v116_light_store_and_timer.sql` (after v115; v35 ki zarurat nahi).
+  Store / banner / poster ki tasveerein ab har visit par nahi aatin: list halki (sirf version code), tasveer phone me ek baar rakhi jaati hai (`media.js`).
+  Store page apni list 10 minute phone me rakhta hai (`store.html?fresh` = turant nayi). Minute timer ab send-push ko sirf tab bulata hai jab koi alert due ho
+  (pehle 5,760 calls / din). Website ki files pehle merge ho jaayein to bhi kuch nahi tootta: SQL chalne tak purani list chalti rehti hai.
+  *Check:* row 57 says ok; row 25 (v82) bhi ok. Agle din Supabase → Reports → Edge Functions me calls bahut kam; 7 din baad Egress dekho (`AUDIT_REPORT.md` Task 7).
+- [ ] **1.38 🔒 CRON_KEY:** SQL Editor → `select value from cbt_private.settings where key = 'cron_key';` → value copy → Supabase → Edge Functions → Secrets →
+  `CRON_KEY` = woh value → send-push redeploy. *Check:* `select status_code, count(*) from net._http_response where created > now() - interval '1 day' group by 1;` → sirf 200 (401 = key galat).
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):

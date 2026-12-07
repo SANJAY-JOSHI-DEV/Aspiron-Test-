@@ -1538,15 +1538,21 @@ select pg_temp.chk('41h V1 exactly four results were added (normal, extra keys, 
 select pg_temp.chk('CK1 v82: a random cron key is kept in the private settings (48 hex characters)',
   coalesce((select value ~ '^[0-9a-f]{48}$' from cbt_private.settings where key = 'cron_key'), false));
 delete from net.test_log;
+-- v116: the minute job now calls send-push only when an alert is due (1 worker per 100 due alerts, max 4), so one due
+-- "test is LIVE" alert is put in first; every call must still carry the current cron key
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at) values ('8116000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'CK2', now() - interval '1 minute')
+  on conflict do nothing;
 do $$ declare c text; begin
   select command into c from cron.job where jobname = 'cbt-test-alerts';
   execute c;   -- run the minute job once (pg_net stand-in records each request)
 end $$;
-select pg_temp.chk('CK2 v82: the minute job still calls send-push 4 times with mode "due", each with the current cron key',
+select pg_temp.chk('CK2 v82 + v116: with an alert due, the minute job calls send-push with mode "due" and the current cron key',
   (select count(*) from net.test_log where url like '%/functions/v1/Send-push' and body->>'mode' = 'due'
      and headers->>'x-cron-key' = (select value from cbt_private.settings where key = 'cron_key')
-     and headers->>'apikey' like 'sb_publishable_%') = 4
+     and headers->>'apikey' like 'sb_publishable_%') = 1
+  and (select count(*) from net.test_log where url like '%/functions/v1/Send-push') = 1
   and (select count(*) from cron.job where jobname = 'cbt-test-alerts') = 1);
+delete from public.cbt_test_alerts where title = 'CK2';
 select pg_temp.chk('CK3 v82: the website (anon / authenticated) cannot read the cron key',
   not has_table_privilege('anon', 'cbt_private.settings', 'SELECT') and not has_schema_privilege('anon', 'cbt_private', 'USAGE')
   and not has_table_privilege('authenticated', 'cbt_private.settings', 'SELECT'));
@@ -2956,6 +2962,61 @@ select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000
 select pg_temp.chk('68c an unknown reason is saved as other, and an empty note gets a plain sentence',
   (:'r114b'::jsonb->>'ok')::boolean and exists (select 1 from cbt_private.doubts where kind = 'report' and reason = 'other' and body = 'Something is wrong'));
 delete from cbt_private.doubts where kind = 'report';
+
+-- ===== 116. less bandwidth: light store lists + pictures once per version; the minute timer only when something is due =====
+-- a realistic picture: 250,000 characters of base64 on one store item, one banner and the store poster
+select 'data:image/jpeg;base64,' || repeat('QUJD', 62500) as pic116 \gset
+update public.cbt_store_items set image = :'pic116' where id = 'cccccccc-0000-0000-0000-000000000001';
+insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000116', 'B116', 'x', :'pic116', true);
+insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000117', 'Off', 'x', :'pic116', false);
+update cbt_private.store_look set poster = :'pic116' where id = 1;
+select octet_length(public.cbt_store()::text) as full116, octet_length(public.cbt_store_lite()::text) as lite116 \gset
+select pg_temp.chk('116a the light store list carries no picture text, gives a version code, and keeps every other field of the full list',
+  public.cbt_store_lite()::text not like '%data:image%' and (public.cbt_store_lite()->>'lite')::boolean
+  and (select count(*) from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = 'cccccccc-0000-0000-0000-000000000001' and length(e->>'img_v') = 12) = 1
+  and jsonb_array_length(public.cbt_store_lite()->'items') = jsonb_array_length(public.cbt_store()->'items')
+  and (select bool_and((f - 'image') = (l - 'image' - 'img_v')) from jsonb_array_elements(public.cbt_store()->'items') with ordinality a(f, n)
+         join jsonb_array_elements(public.cbt_store_lite()->'items') with ordinality b(l, m) on n = m)
+  and public.cbt_store_lite()->'settings' = public.cbt_store()->'settings',
+  'cbt_store ' || :full116 || ' bytes -> cbt_store_lite ' || :lite116 || ' bytes');
+select pg_temp.chk('116b one picture comes from cbt_media with the same version code; an inactive banner, a bad id or kind gives nothing',
+  public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'data' = :'pic116'
+  and public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'v'
+      = (select e->>'img_v' from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = 'cccccccc-0000-0000-0000-000000000001')
+  and public.cbt_media('banner', '11611611-0000-0000-0000-000000000116')->>'data' = :'pic116'
+  and public.cbt_media('banner', '11611611-0000-0000-0000-000000000117')->>'error' = 'not_found'
+  and public.cbt_media('poster', '1')->>'data' = :'pic116'
+  and public.cbt_media('store', 'x'' or 1=1--')->>'error' = 'id'
+  and public.cbt_media('orders', 'cccccccc-0000-0000-0000-000000000001')->>'error' = 'kind');
+select pg_temp.chk('116c banners and the store poster: light versions without picture text, with version codes',
+  public.cbt_banners_lite()::text not like '%data:image%' and public.cbt_store_look_lite()::text not like '%data:image%'
+  and length(public.cbt_store_look_lite()->>'poster_v') = 12
+  and (select count(*) from jsonb_array_elements(public.cbt_banners_lite()->'items') e where e->>'id' = '11611611-0000-0000-0000-000000000116' and length(e->>'img_v') = 12) = 1);
+select pg_temp.chk('116d the light lists and cbt_media are open to the website only (anon), not to logins; the timer is private',
+  has_function_privilege('anon', 'public.cbt_store_lite()', 'execute') and has_function_privilege('anon', 'public.cbt_media(text,text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.cbt_media(text,text)', 'execute')
+  and not has_function_privilege('anon', 'cbt_private.alerts_tick()', 'execute'));
+-- the timer
+delete from public.cbt_test_alerts; delete from public.cbt_result_alerts;
+select count(*) as posts0 from net.test_log where url like '%Send-push%' \gset
+select cbt_private.alerts_tick() as w0 \gset
+select count(*) as posts1 from net.test_log where url like '%Send-push%' \gset
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at) values ('9000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'T116', now() - interval '1 minute');
+select cbt_private.alerts_tick() as w1 \gset
+select count(*) as posts2 from net.test_log where url like '%Send-push%' \gset
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at)
+select '8' || lpad(g::text, 9, '0'), 'aaaaaaaa-0000-0000-0000-000000000001', 'T116', now() - interval '2 minutes' from generate_series(1, 250) g;
+select cbt_private.alerts_tick() as w2 \gset
+select pg_temp.chk('116e the minute timer calls send-push only when an alert is due, with 1 worker per 100 due alerts (max 4)',
+  :w0 = 0 and :posts1 = :posts0 and :w1 = 1 and :posts2 = :posts1 + 1 and :w2 = 3
+  and (select body->>'mode' from net.test_log where url like '%Send-push%' order by id desc limit 1) = 'due'
+  and (select headers ? 'x-cron-key' from net.test_log where url like '%Send-push%' order by id desc limit 1)
+  and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%'),
+  'nothing due: ' || :w0 || ' calls; 1 due: ' || :w1 || '; 251 due: ' || :w2);
+delete from public.cbt_test_alerts where title = 'T116';
+delete from public.cbt_banners where id in ('11611611-0000-0000-0000-000000000116', '11611611-0000-0000-0000-000000000117');
+update public.cbt_store_items set image = '' where id = 'cccccccc-0000-0000-0000-000000000001';
+update cbt_private.store_look set poster = '' where id = 1;
 
 -- ===== report =====
 \t off
