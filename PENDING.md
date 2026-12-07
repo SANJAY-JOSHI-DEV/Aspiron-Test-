@@ -120,7 +120,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **1.38 🔒 CRON_KEY:** SQL Editor → `select value from cbt_private.settings where key = 'cron_key';` → value copy → Supabase → Edge Functions → Secrets →
   `CRON_KEY` = woh value → send-push redeploy. *Check:* `select status_code, count(*) from net._http_response where created > now() - interval '1 day' group by 1;` → sirf 200 (401 = key galat).
 - [x] **(7 Dec)** Saari SQL files chal chuki hain: `supabase_check_installed.sql` me har row ok. send-push ka naya code deploy ho gaya, `CRON_KEY` = true (info check), JWT off.
-- [ ] **1.39 🔒 Admin panel ki NAYI lambi key (purani key ka hash public tha):** 15 minute, laptop ho to aasaan.
+- [x] **1.39 🔒 Admin panel ki NAYI lambi key (purani key ka hash public tha):** ✅ 7 Dec: nayi key database me, page sirf nayi key maanta hai, doosre phone se sign-in check ho gaya. 15 minute, laptop ho to aasaan.
   1. Ek nayi key socho: kam se kam 20 random akshar (jaise password manager se). Kahin file ya chat me mat likhna.
   2. Supabase → SQL Editor me (NEW-KEY ki jagah apni key):
      `insert into cbt_private.settings (key, value) values ('admin_gate', encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex')) on conflict (key) do update set value = excluded.value;`
