@@ -37,7 +37,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   → value copy karo → Edge Functions → Secrets → `CRON_KEY` → `send-push` redeploy (Verify JWT off). **Order zaroori hai:** pehle SQL, phir secret.
   *Check:* Admin → Messaging → Check setup OK, aur "LIVE now" alert aata hai.
 - [ ] **1.7 R11, backup ke liye read-only login:** `supabase_backup_role.sql` chalao + GitHub secret `SUPABASE_BACKUP_DB_URL` (`BACKUP.md` → "Read-only login").
-- [ ] **1.8 R7, purani Supabase keys band karo:** `SECURITY_RUNBOOK.md` §7 (naya secret key → test notification → tab legacy keys off).
+- [x] **1.8 R7, purani Supabase keys band karo:** `SECURITY_RUNBOOK.md` §7 (naya secret key → test notification → tab legacy keys off). ✅ (7 Dec: legacy JWT keys band hain; notifications nayi keys par chal rahe hain. "Re-enable" mat dabana)
   Notification test kiye bina keys band mat karna.
 - [x] **1.10 Admin redesign (Storage + Billing & costs + PYQ fix):** Supabase → SQL Editor: `supabase_v70_ops.sql` → `supabase_v35_admin_team.sql`.
   *Check:* Admin → Storage shows the database size; Admin → PYQ bank → Papers opens.
@@ -127,8 +127,8 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   3. Phir: `select left(encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex'), 4);` → ye 4 akshar 🤖 ko batao (secret nahi hain): wo `cp-dt764twzf54s5m.html` me `var H` badlega.
   4. Dono queries SQL Editor se hata do (wo history rakhta hai). 🤖 ka change live hone ke baad admin panel ek baar `…/cp-dt764twzf54s5m.html#k=NEW-KEY` se kholo.
   *Check:* bina `#k=` wale link se sign-in "no admin key" bole; naye link se sign-in ho jaaye. Poore steps: `supabase_v35_admin_team.sql` ki comment.
-- [ ] **1.40 🔒 2-step login sab jagah:** GitHub, Supabase, dono Gmail, Namecheap, Telegram, Resend, Zoho. Admin → Team & access → owner ka 2-step ON + "Require two-step sign-in" for team.
-- [ ] **1.41 🔒 GitHub settings (free):** Settings → Branches → `main` par rule (pull request zaroori). Settings → Code security → **Dependabot security updates** ON (secret scanning + push protection pehle se ON hain).
+- [x] **1.40 🔒 2-step login sab jagah:** GitHub, Supabase, dono Gmail, Namecheap, Telegram, Resend, Zoho. Admin → Team & access → owner ka 2-step ON + "Require two-step sign-in" for team. ✅ (7 Dec: GitHub, Supabase, Gmail, Namecheap, Telegram, admin panel, Resend, Zoho admin@ - sab ON. `support@` mailbox ka bhi ek baar dekh lena)
+- [ ] **1.41 🔒 GitHub settings (free):** ✅ 7 Dec: `main` protected (delete + force push band). Baaki sirf: Settings → Code security → **Dependabot security updates** ON (secret scanning + push protection pehle se ON hain).
 - [ ] **1.42 🔒 Backup password:** GitHub → Settings → Secrets → `BACKUP_PASSWORD` kam se kam 24 random akshar ho (sirf kagaz par). Phir Actions → **Backup restore drill** → Run workflow → hara aaye.
 - [ ] **1.43 💰 7 din baad (14 Dec ke aas-paas):** Supabase → Reports → **Egress** aur **Edge Functions** ke numbers 🤖 ko bhejo. Egress mahine me 5 GB se kaafi kam ho to Free plan par wapas aane ka faisla (lagbhag ₹2,100-2,300/mahina bachat; Free me 1 hafta use na ho to project ruk jaata hai, daily backup nahi). `security-audit/2026-12-07/FIX_LIST_STATUS.md`
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
@@ -139,7 +139,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **1.9** Backup password aur 2FA recovery codes kagaz par likh kar offline rakho.
 
 ## Phase 2: Brand aur email (pehchaan)
-- [ ] **2.1 👤 Naam aur logo final karo.** Ye chahiye:
+- [x] **2.1 👤 Naam aur logo final karo.** Ye chahiye: ✅ (7 Dec: "Aspiron Education" naam + logo / icons har jagah lage hain)
   - Poora naam jo har jagah dikhega (jaise "Aspiron Education")
   - Chhota naam, phone icon ke neeche dikhne wala (lagbhag 12 letters)
   - Tagline
@@ -147,9 +147,9 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   - Brand colour
 
   Tool: Canva.
-- [ ] **2.2 🤖 Branding lagana:** `config.js` (SITE_NAME), `manifest.webmanifest`, page titles, app icons (192 / 512 / maskable / apple-touch),
+- [x] **2.2 🤖 Branding lagana:** `config.js` (SITE_NAME), `manifest.webmanifest`, page titles, app icons (192 / 512 / maskable / apple-touch), ✅ (7 Dec: config.js, manifest, titles, icons me laga hai)
   app aur store ka header. Admin console ka naam ("Aspiron Control") waisa hi rahega. *Check:* phone par app install karo, naam aur icon sahi dikhein.
-- [ ] **2.3 👥 Professional email:** Zoho Mail (free plan) → domain add karo → registrar ke DNS me ye records daalo:
+- [x] **2.3 👥 Professional email:** Zoho Mail (free plan) → domain add karo → registrar ke DNS me ye records daalo: ✅ (Zoho Mail me admin@ aur support@ bane hue hain)
   TXT (verify), MX, SPF, DKIM, DMARC → `support@aspironeducation.com` banao (chaho to `admin@` bhi). Claude records ki list aur check me madad karega.
   *Check:* Gmail se support@ par mail bhejo aur jawab do. mail-tester.com par score 9 ya usse zyada.
   **Saare DNS records yahan note kar lo, Cloudflare (Phase 7) me copy karne honge.**
@@ -181,7 +181,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **P.5 👤 Baaki papers daalo:** 2002–2009 aur jo saal missing hain (app me "Data coverage" me dikhte hain) — Import CSV ya test se.
 
 ## Phase 3: Public pages (legal, homepage, SEO)
-- [ ] **3.1 👤 Business details do:**
+- [x] **3.1 👤 Business details do:** ✅ (7 Dec: refund / terms / contact pages live hain)
   - Legal naam (proprietor ya firm)
   - Poora address
   - Support email
@@ -191,13 +191,13 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **3.2 🤖 Legal pages, public address par:** ✅ bane: privacy.html, terms.html, refund.html (refund + delivery), contact.html. Baaki: email (aaj) aur address milte hi Contact page me jodna. `privacy.html`, `terms.html`, `refund.html`, `contact.html`, aur Delivery policy
   (digital product ka access kab milta hai, ye payment gateway maangte hain). App aur store me inke links lagenge.
   App ke andar wale Terms aur privacy notice inhi se match karenge. 👤 Ek baar CA / lawyer se padhwa lena.
-- [ ] **3.3 👤 Homepage ke liye content do:**
+- [x] **3.3 👤 Homepage ke liye content do:** ✅ (7 Dec: homepage content laga hai)
   - Courses: NEET / JEE, kaunsi series, fees
   - Toppers: photo + naam + marks (unki permission ke saath)
   - Faculty: photo, naam, subject, experience
   - 4–6 student reviews aur 6–8 FAQ
   - Social links: YouTube, Instagram, Telegram
-- [ ] **3.4 🤖 Homepage banana:** hero, courses, results, faculty, reviews, FAQ, contact, aur footer me legal links. "Login" (app) aur
+- [x] **3.4 🤖 Homepage banana:** hero, courses, results, faculty, reviews, FAQ, contact, aur footer me legal links. "Login" (app) aur ✅ (7 Dec: landing page + about / NEET / JEE / FAQ / blog pages live)
   "Buy test series" (store) ke buttons. Student app kis address par khulega, ye isi task me decide karenge, taaki phone me
   installed app, notifications aur purane links na tootein. *Check:* phone aur computer dono par sahi dikhe, PageSpeed 85 ya usse zyada.
 - [x] **3.5 🤖 SEO:** ✅ Public pages (home, store, NEET / JEE test series, FAQ, blog, Hindi pages, policies): title 50–60,
@@ -241,13 +241,13 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **5.2 "New look" design (`design-v2.css`):** file pehle hi hat chuki hai (scan 2026-12-01 me confirm).
 - [ ] **5.4 🤖 Student app CSP (`index.html`):** abhi `script-src 'unsafe-inline'` hai (inline `onclick` bahut jagah). Dheere-dheere inline handlers hata kar
   `unsafe-inline` band karna, taaki koi XSS galti se bach bhi jaye to script na chale. Bada kaam, ek-ek page karke.
-- [ ] **5.5 👤 Website par sirf zaruri files (scan 2026-12-01):** `_config.yml` ab `*.md`, `*.sql`, `tests/`, `scripts/`, `supabase/`, `security-audit/` ko website par publish nahi karta
+- [x] **5.5 👤 Website par sirf zaruri files (scan 2026-12-01):** `_config.yml` ab `*.md`, `*.sql`, `tests/`, `scripts/`, `supabase/`, `security-audit/` ko website par publish nahi karta ✅ (7 Dec: GitHub ki live jaanch "live" hari)
   (repo me rehte hain). *Check (merge ke 5 minute baad):* `https://aspironeducation.com/PENDING.md` aur `https://aspironeducation.com/supabase_v35_admin_team.sql` dono "404" dikhayein,
   aur homepage, store, admin page normal khulein.
 - [ ] **5.3 🤖 Speed:** fonts 5 se 2, posters aur banners WebP me. pagespeed.web.dev ki report pehle aur baad me.
 
 ## Phase 6: Launch se pehle
-- [ ] **6.1 👤 Supabase Pro** (lagbhag $25/month, current price check kar lena): bade live test (500+ students) se pehle le lo. Spend cap ON rakhna.
+- [x] **6.1 👤 Supabase Pro** (lagbhag $25/month, current price check kar lena): bade live test (500+ students) se pehle le lo. Spend cap ON rakhna. ✅ (Pro chal raha hai; wapas Free ka faisla 1.43 me)
 - [ ] **6.2 👤 UptimeRobot (free):** `https://aspironeducation.com/` aur `store.html` monitor karo, alert email / Telegram par.
 - [ ] **6.3 👥 Practice launch:** 20–30 students ke saath poora flow chala kar dekho: live test → result → payment → notification.
 
