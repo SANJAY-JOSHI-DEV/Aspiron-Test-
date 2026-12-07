@@ -16,7 +16,11 @@
 --  Ranks, leaderboard, percentile and XP read the saved score, so they are right again too. Student answers, times,
 --  attempts and cheat flags are never changed.
 --  Run after v112. Safe to run again. v35 not needed.
+--  (Fix of 7 Dec: the first copy of this file counted results very slowly and could stay on "Running" for a long time.
+--   If that happened: stop it, then run this copy. It never waits more than 20 seconds for a busy table; if it says
+--   "lock timeout", just run it again a minute later.)
 -- =====================================================================
+set lock_timeout = '20s';
 
 -- the answer key of a question list: one entry per question, 0-3 or null (anything else counts as "no key")
 create or replace function cbt_private.key_of(p_data jsonb) returns jsonb language sql immutable as $$
@@ -32,26 +36,30 @@ create or replace function cbt_private.regrade_test(p_test uuid) returns int
 language plpgsql security definer set search_path = cbt_private, pg_temp as $$
 declare n int;
 begin
-  with g as (
-    select r.id,
-           count(*) filter (where k.key is not null and a.ans is not null and a.ans = k.key)::int c,
-           count(*) filter (where k.key is not null and a.ans is not null and a.ans <> k.key)::int w,
-           count(*) filter (where k.key is null or a.ans is null)::int sk,
-           t.correct_marks cm, t.wrong_marks wm, jsonb_array_length(t.data) nq
+  -- fast form: the key of each test is read ONCE (a small int array, without the question text or images), then each
+  -- result only looks at the answers it holds. (The first form read the whole paper again for every result and hung.)
+  with tk as materialized (
+    select t.id tid, t.correct_marks cm, t.wrong_marks wm, jsonb_array_length(t.data) nq,
+           array(select case when (e.v->>'answer') ~ '^[0-3]$' then (e.v->>'answer')::int end
+                   from jsonb_array_elements(t.data) with ordinality e(v, n) order by e.n) keys
+      from tests t
+     where jsonb_typeof(t.data) = 'array' and (p_test is null or t.id = p_test)
+       and exists (select 1 from results r0 where r0.test_id = t.id)),
+  g as (
+    select r.id, tk.cm, tk.wm, tk.nq, coalesce(x.c, 0)::int c, coalesce(x.w, 0)::int w
       from results r
-      join tests t on t.id = r.test_id and jsonb_typeof(t.data) = 'array'
-      cross join lateral (select e.n - 1 i, case when (e.v->>'answer') ~ '^[0-3]$' then (e.v->>'answer')::int end key
-                            from jsonb_array_elements(t.data) with ordinality e(v, n)) k
-      cross join lateral (select case when jsonb_typeof(r.answers) = 'object' and (r.answers->>(k.i::text)) ~ '^[0-3]$'
-                                      then (r.answers->>(k.i::text))::int end ans) a
-     where (p_test is null or r.test_id = p_test)
-     group by r.id, t.correct_marks, t.wrong_marks, t.data)
+      join tk on tk.tid = r.test_id
+      left join lateral (
+        select count(*) filter (where tk.keys[e.key::int + 1] = e.value::int) c,
+               count(*) filter (where tk.keys[e.key::int + 1] <> e.value::int) w
+          from jsonb_each_text(case when jsonb_typeof(r.answers) = 'object' then r.answers else '{}'::jsonb end) e
+         where e.key ~ '^(0|[1-9][0-9]{0,3})$' and e.key::int < tk.nq and e.value ~ '^[0-3]$') x on true)
   update results r
-     set correct = g.c, wrong = g.w, skipped = g.sk, score = g.c * g.cm - g.w * g.wm, max_score = g.nq * g.cm
+     set correct = g.c, wrong = g.w, skipped = g.nq - g.c - g.w, score = g.c * g.cm - g.w * g.wm, max_score = g.nq * g.cm
     from g
    where r.id = g.id
      and (r.correct, r.wrong, r.skipped, r.score, r.max_score)
-         is distinct from (g.c, g.w, g.sk, g.c * g.cm - g.w * g.wm, g.nq * g.cm);
+         is distinct from (g.c, g.w, g.nq - g.c - g.w, g.c * g.cm - g.w * g.wm, g.nq * g.cm);
   get diagnostics n = row_count;
   return n;
 end $$;

@@ -209,5 +209,11 @@ union all
 select 54, 'supabase_v113_regrade_on_key_change.sql', case when to_regprocedure('cbt_private.regrade_test(uuid)') is not null
   and exists (select 1 from pg_trigger where tgname = 'test_regrade' and tgrelid = 'cbt_private.tests'::regclass) then 'ok'
   else 'MISSING — run this file (after v112)' end
+union all
+-- v114: 'ok' when students can report a question from a result (reports show in Admin → Doubts)
+select 55, 'supabase_v114_question_reports.sql', case when to_regprocedure('public.cbt_q_report(text,text,text,text,integer,text,text)') is not null
+  and exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'doubts' and column_name = 'kind')
+  and (pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_doubts__core(text,text,jsonb)'), to_regprocedure('public.cbt_admin_doubts(text,text,jsonb)'))) like '%v114%') then 'ok'
+  else 'MISSING — run this file (after v113)' end
 ) x
 order by n;

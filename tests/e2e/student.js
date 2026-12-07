@@ -422,6 +422,15 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     await ck12('#dbtGo'); await p12.waitForTimeout(1500);
     const dr = (await q(`select body, subject, qtext, status from cbt_private.doubts`))[0];
     ok(dr && dr.status === 'open' && dr.body === 'Why is option D right? bbold/b I did not get step 2' && dr.qtext === 'OQ', 'Ask doubt: sent to the teacher, markup characters removed (' + JSON.stringify(dr) + ')');
+    // v114: Report this question (next to Ask doubt), with a reason and a note
+    if ((await q(`select to_regprocedure('public.cbt_q_report(text,text,text,text,integer,text,text)') is not null as y`))[0].y) {
+      ok(await ck12('[data-a="qrRep"]'), 'Result: every question has a Report button'); await p12.waitForTimeout(600);
+      await p12.evaluate(() => { const r = document.getElementById('v3host').shadowRoot; r.querySelector('input[name="qrr"][value="answer"]').click(); r.querySelector('#qrrn').value = 'Right answer is C'; });
+      await ck12('[data-a="qrRepGo"]'); await p12.waitForTimeout(1500);
+      const rr = (await q(`select kind, reason, body, status from cbt_private.doubts where kind = 'report'`))[0];
+      ok(rr && rr.reason === 'answer' && rr.body === 'Right answer is C' && rr.status === 'open', 'Report: sent with the reason and the note (' + JSON.stringify(rr) + ')');
+      await q(`delete from cbt_private.doubts where kind = 'report'`);
+    }
     await ck12('#scrBack'); await p12.waitForTimeout(700);
     await ck12('#qkBox [data-k="doubts"]'); await p12.waitForTimeout(1800);
     const w1 = await p12.evaluate(() => { const b = document.getElementById('v3host').shadowRoot.querySelector('#scrB'); return [b.querySelectorAll('.dbc').length, (b.querySelector('.dbc .st') || {}).textContent, b.querySelectorAll('.dbc-b b').length, (b.querySelector('.dbc-w') || {}).textContent]; });
