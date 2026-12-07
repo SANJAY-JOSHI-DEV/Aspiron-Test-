@@ -268,6 +268,35 @@ html[data-theme="dark"] .bw-ti{background:rgba(255,255,255,.1)}
   .bw-tile{padding:12px 10px;font-size:13px;gap:8px}
   .bw-ti{width:32px;height:32px;border-radius:10px}
 }
+/* help as (i) buttons, and side-by-side layout so one screen shows more */
+.bw-h h2{display:flex;align-items:center;gap:8px}
+.bw-i{width:28px;height:28px;flex:none;border-radius:50%;background:var(--solid);border:1px solid var(--line-2);color:var(--mut);vertical-align:middle;margin-left:6px}
+.bw-h .bw-i{width:30px;height:30px;margin-left:2px}
+.fld>label{display:flex;align-items:center;gap:4px}
+.fld>label .bw-i{width:22px;height:22px;margin-left:4px;border:0;background:var(--solid-3)}
+.fld>label .bw-i .ax-ic{width:13px;height:13px}
+label.sw>span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+label.sw .bw-i{width:24px;height:24px;margin:0;border:0;background:var(--solid)}
+.ws .sw{padding:10px 12px}
+.bw-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.bs-mode{grid-template-columns:1fr 1fr!important}
+.bs-mo span:not(.bs-ck):not(.bs-mi){font-size:12px;line-height:1.35}
+.ws .dtf .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:560px){
+  .ws .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+  .ws .fld:has(#bd-ser),.ws .fld:has(#bd-fol){grid-column:1/-1}
+  .ws .form-grid:has(#bd-pm){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ws .fld>label{font-size:12.5px}
+  .ws .dtf{padding:0 10px;gap:6px;font-size:13.5px}
+  .bs-mo{padding:12px}
+  .bs-mo .bs-mi{width:34px;height:34px;border-radius:12px}
+  .bs-mo b{font-size:14px}
+  .bs-ck{top:10px;right:10px;width:22px;height:22px}
+  .bw-src{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .bw-tile{align-items:center;text-align:center;padding:10px 4px;gap:6px;font-size:11.5px;line-height:1.2;border-radius:16px}
+  .bw-ti{width:32px;height:32px}
+  .bw-h{margin-bottom:14px}
+}
 @media (max-width:360px){.bw-src{grid-template-columns:repeat(2,minmax(0,1fr))}.bw-d{min-width:34px;height:34px}.bw-dn{width:32px;height:32px}}
 `);
 
@@ -454,8 +483,18 @@ function render() {
   chrome();
   const v = [vDetails, vPaper, vKey, vSol, vQuestions, vFinal][B.step - 1]();
   AX.set(WS.querySelector('#bw-in'), v);
+  tipify(WS.querySelector('#bw-in'));
   if (B.step === S_CHECK) fillList();
   if (B.step === S_KEY) wireKey();
+}
+// help text → a small (i) button: tap (phones) or hover (computers) shows it; nothing is lost
+function tipBtn(text) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ph-tip bw-i'; b.setAttribute('data-tip', text); b.setAttribute('aria-label', 'About: ' + text.slice(0, 80)); b.innerHTML = AX.html(icon('info', 15)); return b; }
+function tipify(root) {
+  if (!root) return;
+  const txt = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  root.querySelectorAll('.bw-h > p').forEach(p => { const t = txt(p), h2 = p.parentElement.querySelector('h2'); if (t && h2) { h2.appendChild(tipBtn(t)); p.remove(); } });
+  root.querySelectorAll('.fld > .hint').forEach(n => { const t = txt(n), l = n.parentElement.querySelector(':scope > label'); if (t && l && !n.querySelector('a,button,input')) { l.appendChild(tipBtn(t)); n.remove(); } });
+  root.querySelectorAll('label.sw > span > span.xs.mut').forEach(n => { const t = txt(n); if (t) { n.replaceWith(tipBtn(t)); } });
 }
 const navBtns = (back, next, nextLabel) => h`<div class="bw-nav glass">${back ? h`<button class="btn ghost" data-act="step" data-s="${back}">${icon('arrowL', 16)} Back</button>` : ''}<span class="sp"></span>${next ? h`<button class="btn pri" data-act="step" data-s="${next}">${nextLabel || 'Continue'} ${icon('arrowR', 16)}</button>` : ''}</div>`;
 const sw = (name, on, label, hint) => h`<label class="sw"><input type="checkbox" data-m="${name}" ${on ? raw('checked') : ''}><i></i><span>${label}${hint ? h`<span class="xs mut" style="display:block;font-weight:500">${hint}</span>` : ''}</span></label>`;
@@ -475,11 +514,11 @@ function vDetails() {
   </div></div>
   <div class="card mt16"><div class="card-h">${icon('target')}<h3>Marking & time</h3><span class="grow"></span><span class="pill pri num">Max ${fmt.num(st.max)} marks</span></div>
     <div class="form-grid">
-      <div class="fld"><label for="bd-dur">Duration (minutes)</label><input class="inp num" id="bd-dur" type="number" inputmode="numeric" min="1" max="600" data-m="duration" value="${m.duration}">
+      <div class="fld full bw-dur"><label for="bd-dur">Duration (min)</label><input class="inp num" id="bd-dur" type="number" inputmode="numeric" min="1" max="600" data-m="duration" value="${m.duration}">
         <div class="bw-chips">${join([60, 90, 120, 180, 200], x => h`<button type="button" class="${+m.duration === x ? 'on' : ''}" data-act="dur" data-v="${x}">${x === 60 ? '1 h' : x === 90 ? '1 h 30' : x === 120 ? '2 h' : x === 180 ? '3 h' : '3 h 20'}</button>`)}</div></div>
-      <div class="fld"><label for="bd-ord">Order in the list</label><input class="inp num" id="bd-ord" type="number" inputmode="numeric" data-m="sort_order" value="${m.sort_order}"><div class="hint">Smaller numbers show first.</div></div>
-      <div class="fld"><label for="bd-pm">Marks for a correct answer</label><input class="inp num" id="bd-pm" type="number" step="0.25" inputmode="decimal" data-m="correct" value="${m.correct}"></div>
-      <div class="fld"><label for="bd-nm">Negative marks for a wrong answer</label><input class="inp num" id="bd-nm" type="number" step="0.25" inputmode="decimal" data-m="wrong" value="${m.wrong}"><div class="hint">Enter 1 for −1. Use 0 for no negative marking.</div></div>
+      <div class="fld"><label for="bd-ord">Order in list</label><input class="inp num" id="bd-ord" type="number" inputmode="numeric" data-m="sort_order" value="${m.sort_order}"><div class="hint">Smaller numbers show first.</div></div>
+      <div class="fld"><label for="bd-pm">Correct (+)</label><input class="inp num" id="bd-pm" type="number" step="0.25" inputmode="decimal" data-m="correct" value="${m.correct}"></div>
+      <div class="fld"><label for="bd-nm">Wrong (−)</label><input class="inp num" id="bd-nm" type="number" step="0.25" inputmode="decimal" data-m="wrong" value="${m.wrong}"><div class="hint">Enter 1 for −1. Use 0 for no negative marking.</div></div>
     </div>
     <div class="bw-chips mt12"><span class="xs mut" style="align-self:center;margin-right:4px">Presets</span><button type="button" data-act="preset" data-v="neet">NEET · 180 min · +4 / −1</button><button type="button" data-act="preset" data-v="jee">JEE · 180 min · +4 / −1</button><button type="button" data-act="preset" data-v="none">No negative</button></div></div>
   <div class="card mt16"><div class="card-h">${icon('settings')}<h3>Options</h3></div><div class="bw-sw">
