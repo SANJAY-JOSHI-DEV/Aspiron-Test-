@@ -205,11 +205,22 @@ select 53, 'supabase_v112_freeze_reviews.sql', case when to_regprocedure('public
   and exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'test_reviews' and column_name = 'mobile') then 'ok'
   else 'MISSING — run this file (after v111), then v35 again' end
 union all
--- v113: 'ok' when the attacker-test fixes are in (XP dated by the first right answer, request limits per day)
-select 54, 'supabase_v113_pentest_fixes.sql', case when exists (select 1 from information_schema.columns
+-- v113: 'ok' when a corrected answer key (or marks) counts every result of the test again
+select 54, 'supabase_v113_regrade_on_key_change.sql', case when to_regprocedure('cbt_private.regrade_test(uuid)') is not null
+  and exists (select 1 from pg_trigger where tgname = 'test_regrade' and tgrelid = 'cbt_private.tests'::regclass) then 'ok'
+  else 'MISSING — run this file (after v112)' end
+union all
+-- v114: 'ok' when students can report a question from a result (reports show in Admin → Doubts)
+select 55, 'supabase_v114_question_reports.sql', case when to_regprocedure('public.cbt_q_report(text,text,text,text,integer,text,text)') is not null
+  and exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'doubts' and column_name = 'kind')
+  and (pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_doubts__core(text,text,jsonb)'), to_regprocedure('public.cbt_admin_doubts(text,text,jsonb)'))) like '%v114%') then 'ok'
+  else 'MISSING — run this file (after v113)' end
+union all
+-- v115: 'ok' when the attacker-test fixes are in (XP dated by the first right answer, request limits per day)
+select 56, 'supabase_v115_pentest_fixes.sql', case when exists (select 1 from information_schema.columns
     where table_schema = 'cbt_private' and table_name = 'pyq_progress' and column_name = 'first_ok_at')
   and pg_get_functiondef(to_regprocedure('cbt_private.xp_calc(uuid)')) like '%first_ok_at%'
   and pg_get_functiondef(to_regprocedure('public.cbt_request_access(text,text)')) like '%P-02%' then 'ok'
-  else 'MISSING — run this file (after v112; again after re-running v42, v45, v63, v91, v93, v95 or v98)' end
+  else 'MISSING — run this file (after v114; again after re-running v42, v45, v63, v91, v93, v95 or v98)' end
 ) x
 order by n;

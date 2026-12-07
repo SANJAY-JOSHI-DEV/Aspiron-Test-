@@ -2836,7 +2836,7 @@ select pg_temp.chk('66d after the student is deleted: every review stays with th
   and exists (select 1 from jsonb_array_elements((:'g112'::jsonb)->'items') i where i->>'name' = 'Aman Kumar' and i->>'body' like 'Aman rated%'));
 delete from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
 delete from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
--- ===== 113. attacker test 24 Nov 2026 (supabase_v113_pentest_fixes.sql) =====
+-- ===== 115. attacker test 24 Nov 2026 (supabase_v115_pentest_fixes.sql) =====
 select set_config('request.headers', '{"x-real-ip":"198.51.100.60"}', false);
 -- P-01: re-solving an OLD question must not give this week's XP again (PYQ and Question bank)
 insert into public.cbt_pyq (id, exam, subject, chapter, year, paper, qno, q, options, answer)
@@ -2854,12 +2854,12 @@ select cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_privat
        (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'xp')::int as all52a \gset
 select public.cbt_pyq_attempt('9000000001','AAAA1111','dev-aaaaaaaa', :'q52', :a52)->>'right' as r52c,
        public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 2)->>'right' as r52d \gset
-select pg_temp.chk('113a P-01 re-solving an old PYQ / question-bank question gives no new weekly XP (league farming)',
+select pg_temp.chk('115a P-01 re-solving an old PYQ / question-bank question gives no new weekly XP (league farming)',
   :'r52a' = 'true' and :'r52b' = 'true' and :'r52c' = 'true' and :'r52d' = 'true'
   and cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()) = :wk52a
   and (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'week_xp')::int = :wk52a,
   'week XP before ' || :wk52a || ', after ' || cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()));
-select pg_temp.chk('113b P-01 the XP earned stays (a later wrong try does not take it away; total XP unchanged by re-solving)',
+select pg_temp.chk('115b P-01 the XP earned stays (a later wrong try does not take it away; total XP unchanged by re-solving)',
   public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 0)->>'right' = 'false'
   and (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'xp')::int = :all52a);
 delete from cbt_private.pyq_progress where qid = '52525252-0000-0000-0000-0000000000aa';
@@ -2871,12 +2871,12 @@ delete from cbt_private.qbank where id = '52525252-0000-0000-0000-000000000052';
 insert into cbt_private.access_requests (ip, created_at)
 select md5('cbt-access|198.51.100.52'), now() - interval '3 hours' from generate_series(1, 10);
 select set_config('request.headers', '{"x-real-ip":"198.51.100.52"}', false);
-select pg_temp.chk('113c P-02 an address that sent 10 requests today is refused (not only 5 in the last hour)',
+select pg_temp.chk('115c P-02 an address that sent 10 requests today is refused (not only 5 in the last hour)',
   public.cbt_request_access('Day Limit', '9852000001')->>'error' = 'busy');
 insert into cbt_private.students (name, mobile, status, created_at)
 select 'Flood ' || g, '6' || lpad(g::text, 9, '0'), 'pending', now() - interval '3 days' from generate_series(1, 1000) g;
 select set_config('request.headers', '{"x-real-ip":"198.51.100.53"}', false);
-select pg_temp.chk('113d P-02 1000 fake requests from 3 days ago do not stop a real new student joining today',
+select pg_temp.chk('115d P-02 1000 fake requests from 3 days ago do not stop a real new student joining today',
   public.cbt_request_access('Real Student', '9852000002')->>'status' = 'received');
 delete from cbt_private.students where mobile like '6%' and name like 'Flood %';
 delete from cbt_private.students where mobile in ('9852000001', '9852000002');
@@ -2885,7 +2885,7 @@ delete from cbt_private.students where mobile in ('9852000001', '9852000002');
 select set_config('request.headers', '{"x-real-ip":"198.51.100.54"}', false);
 do $$ begin for i in 1 .. 5 loop perform public.cbt_store_order('cccccccc-0000-0000-0000-000000000001', 'Not Me', '9853000003'); end loop; end $$;
 select set_config('request.headers', '{"x-real-ip":"198.51.100.55"}', false);
-select pg_temp.chk('113e P-03 after 5 orders for a number from another address, the real buyer can still order',
+select pg_temp.chk('115e P-03 after 5 orders for a number from another address, the real buyer can still order',
   public.cbt_store_order('cccccccc-0000-0000-0000-000000000001', 'Real Buyer', '9853000003')->>'ok' = 'true');
 delete from public.cbt_store_orders where mobile = '9853000003';
 
@@ -2893,7 +2893,7 @@ delete from public.cbt_store_orders where mobile = '9853000003';
 delete from cbt_private.rate_hits where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a';
 insert into cbt_private.gen_tests (student_id, title, qids, duration, starts_at, submitted_at)
 select 'bbbbbbbb-0000-0000-0000-00000000000a', 'flood', '{}', 30, 0, cbt_private.now_ms() from generate_series(1, 60);
-select pg_temp.chk('113f P-05 a student who made 60 tests today cannot make more (database size)',
+select pg_temp.chk('115f P-05 a student who made 60 tests today cannot make more (database size)',
   public.cbt_gen_create('9000000001','AAAA1111','dev-aaaaaaaa', '{}')->>'error' = 'busy');
 delete from cbt_private.gen_tests where title = 'flood';
 
@@ -2904,7 +2904,7 @@ select public.cbt_promo_lead(:'pl52', 'Real Name', '9856000006', 'neet')->>'ok' 
 update public.cbt_promo_leads set last_at = now() - interval '5 minutes' where mobile = '9856000006';
 select set_config('request.headers', '{"x-real-ip":"198.51.100.57"}', false);
 select public.cbt_promo_lead(:'pl52', 'Hacked Name', '9856000006', 'jee')->>'ok' as l52b \gset
-select pg_temp.chk('113g P-06 nobody can overwrite the name (or course) on another person''s lead',
+select pg_temp.chk('115g P-06 nobody can overwrite the name (or course) on another person''s lead',
   (select name from public.cbt_promo_leads where mobile = '9856000006') = 'Real Name'
   and (select course from public.cbt_promo_leads where mobile = '9856000006') = 'neet');
 delete from public.cbt_promo_leads where mobile = '9856000006';
@@ -2916,11 +2916,46 @@ delete from cbt_private.tg_sent;
 do $$ begin for i in 1 .. 10 loop perform cbt_private.sec_event('many:code_guessing', 'high', '', 'flood ' || i); end loop; end $$;
 select count(*) as tg52a from cbt_private.tg_sent \gset
 select cbt_private.sec_event('2fa_off', 'high', 'Owner', 'real alert');
-select pg_temp.chk('113h P-07 10 attacker-made alerts send at most 3 Telegram messages, and a real 2FA-off alert still goes out',
+select pg_temp.chk('115h P-07 10 attacker-made alerts send at most 3 Telegram messages, and a real 2FA-off alert still goes out',
   :tg52a <= 3 and (select count(*) from cbt_private.tg_sent) = :tg52a + 1, :tg52a || ' sent for 10 attacker alerts');
 delete from cbt_private.settings where key in ('tg_token', 'tg_chat');
 delete from cbt_private.tg_sent;
 select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== v113: a corrected answer key (or marks) counts every result of the test again =====
+select public.cbt_admin(:'ow112', 'test_save', '{"series_id":"22222222-2222-2222-2222-222222222222","title":"Key fix","duration":30,"correct":4,"wrong":1,"questions":[{"q":"Q1","options":["a","b","c","d"],"answer":0},{"q":"Q2","options":["a","b","c","d"],"answer":1},{"q":"Q3","options":["a","b","c","d"],"answer":2}]}')->>'id' as t113 \gset
+insert into cbt_private.results(student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,late)
+  select id, :'t113', 'Key fix', 3, 12, 1, 1, 1, 60, '{"0":0,"1":2}', false from cbt_private.students order by id limit 1;
+select public.cbt_admin(:'ow112', 'test_save', jsonb_build_object('id', :'t113', 'series_id', '22222222-2222-2222-2222-222222222222', 'title', 'Key fix', 'duration', 30, 'correct', 4, 'wrong', 1,
+  'questions', '[{"q":"Q1","options":["a","b","c","d"],"answer":0},{"q":"Q2","options":["a","b","c","d"],"answer":2},{"q":"Q3","options":["a","b","c","d"],"answer":2}]'::jsonb)) as s113 \gset
+select pg_temp.chk('67a the answer key corrected after students submitted: their saved score, right, wrong and skipped follow the new key',
+  (:'s113'::jsonb->>'ok')::boolean
+  and exists (select 1 from cbt_private.results where test_id = :'t113' and correct = 2 and wrong = 0 and skipped = 1 and score = 8 and max_score = 12));
+update cbt_private.tests set data = jsonb_set(data, '{0,q}', '"Q1 typo fixed"') where id = :'t113';
+update cbt_private.tests set wrong_marks = 0, correct_marks = 5 where id = :'t113';
+select pg_temp.chk('67b a text-only edit changes no result; new marks count again (the answers the student gave never change)',
+  exists (select 1 from cbt_private.results where test_id = :'t113' and correct = 2 and score = 10 and max_score = 15 and answers = '{"0":0,"1":2}'::jsonb));
+delete from cbt_private.results where test_id = :'t113';
+delete from cbt_private.tests where id = :'t113';
+
+-- ===== v114: report a question from a test result =====
+select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'answer','  Key says <B> but C is right ') as r114 \gset
+select pg_temp.chk('68a a student reports a question of a test they took: it is saved as a report with the reason, the note without markup, and shows in My Doubts and Admin → Doubts',
+  (:'r114'::jsonb->>'ok')::boolean
+  and exists (select 1 from cbt_private.doubts where id = (:'r114'::jsonb->>'id')::uuid and kind = 'report' and reason = 'answer' and body = 'Key says B but C is right' and status = 'open')
+  and exists (select 1 from jsonb_array_elements(public.cbt_doubts_list('9000000001','AAAA1111','dev-aaaaaaaa')->'items') i where i->>'kind' = 'report' and i->>'reason' = 'answer')
+  and exists (select 1 from jsonb_array_elements(public.cbt_admin_doubts(:'ow112','get','{"kind":"report"}')->'items') i where i->>'kind' = 'report')
+  and not exists (select 1 from jsonb_array_elements(public.cbt_admin_doubts(:'ow112','get','{"kind":"report"}')->'items') i where i->>'kind' <> 'report'));
+select pg_temp.chk('68b the same question again answers "already reported"; not taken / result hidden / bad question are refused',
+  (public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'solution','')->>'already')::boolean
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000087',0,'answer','')->>'error' = 'not_taken'
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000002',0,'answer','')->>'error' = 'hidden'
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',99,'answer','')->>'error' = 'question');
+delete from cbt_private.doubts where kind = 'report';
+select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'drop table','') as r114b \gset
+select pg_temp.chk('68c an unknown reason is saved as other, and an empty note gets a plain sentence',
+  (:'r114b'::jsonb->>'ok')::boolean and exists (select 1 from cbt_private.doubts where kind = 'report' and reason = 'other' and body = 'Something is wrong'));
+delete from cbt_private.doubts where kind = 'report';
 
 -- ===== report =====
 \t off

@@ -161,7 +161,7 @@ sign-in (each checks the caller itself), 0 `cbt_*` functions open to the login r
 | # | Severity | Finding | Where | Simple meaning | Fix |
 |---|---|---|---|---|---|
 | C1 | **High** (cost) | Pictures sent as base64 through the API on most page opens, no cache | `supabase_v32_store_layout.sql:16`, `app29.js:76`, `v3.js:525/704`, `store.js:255` | Pays for bandwidth again and again; a script that reloads the landing page can burn your quota on purpose | E1-E4 |
-| C2 | **Medium** | **Six security fixes from 24 Nov are not on `main`**: league XP farming (P-01), a few addresses can block all new joins (P-02), anyone can block a buyer's purchases (P-03), one student can create about 480 tests a day (P-05), anyone can overwrite another person's lead (P-06), attackers can use up the Telegram alert budget (P-07) | functions in `supabase_v93:176`, `v91:170/189`, `v98:65`, `v45:139` (cap at line 155), `v42:221`, `v95:107`, `v63:37` | These attacks work on the live code today | Merge branch `ccr-c50d872f-cvdgho` and run `supabase_v113_pentest_fixes.sql` |
+| C2 | **Medium** | **Six security fixes from 24 Nov are not on `main`**: league XP farming (P-01), a few addresses can block all new joins (P-02), anyone can block a buyer's purchases (P-03), one student can create about 480 tests a day (P-05), anyone can overwrite another person's lead (P-06), attackers can use up the Telegram alert budget (P-07) | functions in `supabase_v93:176`, `v91:170/189`, `v98:65`, `v45:139` (cap at line 155), `v42:221`, `v95:107`, `v63:37` | These attacks work on the live code today | Merge branch `ccr-c50d872f-cvdgho` and run `supabase_v115_pentest_fixes.sql` |
 | C3 | **Medium** | `main` branch is **not protected** (GitHub API: "Branch not protected") | GitHub settings | Anyone with write access, or a stolen token, can push straight to the live site | Protect `main` (Q8) |
 | C4 | **Medium** | The **full SHA-256 hash of the old admin page key** is in a public SQL file | `supabase_v35_admin_team.sql:165` | It can be guessed offline (one quick hash per guess) if the key is short | Make a new long random key in the SQL editor only (never in a file) |
 | C5 | **Medium** | Encrypted database backups are downloadable from the public repo for 30 days | `.github/workflows/db-backup.yml:67` | Safe only while `BACKUP_PASSWORD` is long and random | Long random passphrase (Q11) |
@@ -304,7 +304,7 @@ address in `config.js`. **Honest advice:** fixing the app is much cheaper and sa
 
 | # | Fix | Who | Effort | Benefit |
 |---|---|---|---|---|
-| 1 | Merge branch `ccr-c50d872f-cvdgho`; run `supabase_v113_pentest_fixes.sql` then `supabase_v35_admin_team.sql` | Developer + owner | 1 h | Closes the 6 live security bugs (C2) |
+| 1 | Merge branch `ccr-c50d872f-cvdgho`; run `supabase_v115_pentest_fixes.sql` then `supabase_v35_admin_team.sql` | Developer + owner | 1 h | Closes the 6 live security bugs (C2) |
 | 2 | E5 timer only when needed + set `CRON_KEY` (E8) | Developer + owner | 2 h | About half of all API requests gone; C6 closed |
 | 3 | E1 pictures by version with a phone cache, E3 cache the store answer, E4 light list | Developer | 8-12 h | **Most of the egress gone** |
 | 4 | Protect `main`, turn on Dependabot security updates | Owner | 15 min | C3, C11 |
