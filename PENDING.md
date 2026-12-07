@@ -100,6 +100,11 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **1.33 Purane review kabhi nahi badalte (naam/number badalne par bhi):** Supabase → SQL Editor: `supabase_v112_freeze_reviews.sql` (after v111) → `supabase_v35_admin_team.sql`.
   Student naam Raman se Aman kare ya number badle: purana review Raman + purane number ke saath hi rehta hai; naya review Aman ke naam se. Date bhi nahi badalti. Student apna review khud dobara likhe (stars/text badle) to wo naye naam se hota hai. Account delete: baaki data jaata hai, review rehta hai (number hat jaata hai).
   *Check:* row 53 says ok.
+- [ ] **1.34 🔴 ABHI: sahi answer ko wrong ginna (result glitch):** Supabase → SQL Editor: `supabase_v113_regrade_on_key_change.sql` (after v112; v35 ki zarurat nahi).
+  Bug: result submit ke waqt ek hi baar gina jaata tha. Test submit hone ke baad answer key sudhari gayi (Answer key / Replace questions → Save) to Solutions screen nayi key dikhata tha,
+  par marks, right/wrong aur rank purani key se hi rehte the. Ab key ya marks badalte hi us test ke saare results apne aap dobara gine jaate hain,
+  aur ye file chalate hi purane saare results ek baar dobara gine jaate hain (`results_fixed` = kitne results sudhre).
+  *Check:* row 54 says ok; jis student ki complaint thi uska result dobara kholo, marks sahi dikhein.
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):

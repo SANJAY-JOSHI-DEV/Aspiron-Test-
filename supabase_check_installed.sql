@@ -204,5 +204,10 @@ union all
 select 53, 'supabase_v112_freeze_reviews.sql', case when to_regprocedure('public.cbt_review_freeze()') is not null
   and exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'test_reviews' and column_name = 'mobile') then 'ok'
   else 'MISSING — run this file (after v111), then v35 again' end
+union all
+-- v113: 'ok' when a corrected answer key (or marks) counts every result of the test again
+select 54, 'supabase_v113_regrade_on_key_change.sql', case when to_regprocedure('cbt_private.regrade_test(uuid)') is not null
+  and exists (select 1 from pg_trigger where tgname = 'test_regrade' and tgrelid = 'cbt_private.tests'::regclass) then 'ok'
+  else 'MISSING — run this file (after v112)' end
 ) x
 order by n;

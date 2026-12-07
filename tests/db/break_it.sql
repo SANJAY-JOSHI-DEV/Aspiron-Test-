@@ -2837,6 +2837,22 @@ select pg_temp.chk('66d after the student is deleted: every review stays with th
 delete from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
 delete from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
 
+-- ===== v113: a corrected answer key (or marks) counts every result of the test again =====
+select public.cbt_admin(:'ow112', 'test_save', '{"series_id":"22222222-2222-2222-2222-222222222222","title":"Key fix","duration":30,"correct":4,"wrong":1,"questions":[{"q":"Q1","options":["a","b","c","d"],"answer":0},{"q":"Q2","options":["a","b","c","d"],"answer":1},{"q":"Q3","options":["a","b","c","d"],"answer":2}]}')->>'id' as t113 \gset
+insert into cbt_private.results(student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,late)
+  select id, :'t113', 'Key fix', 3, 12, 1, 1, 1, 60, '{"0":0,"1":2}', false from cbt_private.students order by id limit 1;
+select public.cbt_admin(:'ow112', 'test_save', jsonb_build_object('id', :'t113', 'series_id', '22222222-2222-2222-2222-222222222222', 'title', 'Key fix', 'duration', 30, 'correct', 4, 'wrong', 1,
+  'questions', '[{"q":"Q1","options":["a","b","c","d"],"answer":0},{"q":"Q2","options":["a","b","c","d"],"answer":2},{"q":"Q3","options":["a","b","c","d"],"answer":2}]'::jsonb)) as s113 \gset
+select pg_temp.chk('67a the answer key corrected after students submitted: their saved score, right, wrong and skipped follow the new key',
+  (:'s113'::jsonb->>'ok')::boolean
+  and exists (select 1 from cbt_private.results where test_id = :'t113' and correct = 2 and wrong = 0 and skipped = 1 and score = 8 and max_score = 12));
+update cbt_private.tests set data = jsonb_set(data, '{0,q}', '"Q1 typo fixed"') where id = :'t113';
+update cbt_private.tests set wrong_marks = 0, correct_marks = 5 where id = :'t113';
+select pg_temp.chk('67b a text-only edit changes no result; new marks count again (the answers the student gave never change)',
+  exists (select 1 from cbt_private.results where test_id = :'t113' and correct = 2 and score = 10 and max_score = 15 and answers = '{"0":0,"1":2}'::jsonb));
+delete from cbt_private.results where test_id = :'t113';
+delete from cbt_private.tests where id = :'t113';
+
 -- ===== report =====
 \t off
 \a
