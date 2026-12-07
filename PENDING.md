@@ -105,6 +105,10 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   par marks, right/wrong aur rank purani key se hi rehte the. Ab key ya marks badalte hi us test ke saare results apne aap dobara gine jaate hain,
   aur ye file chalate hi purane saare results ek baar dobara gine jaate hain (`results_fixed` = kitne results sudhre).
   *Check:* row 54 says ok; jis student ki complaint thi uska result dobara kholo, marks sahi dikhein.
+- [ ] **1.35 Result me har question par "Report" (aur "Ask doubt"):** Supabase → SQL Editor: `supabase_v114_question_reports.sql` (after v113; v35 ki zarurat nahi).
+  Student result → Solutions → har question ke neeche **Ask doubt** aur **Report** button. Report me reason (answer key galat / question me galti / option galat / solution galat / kuch aur) + note.
+  Reports Admin → Doubts me lal "Report" tag ke saath aate hain ("Reports" filter). Question theek karo (key sudharne par results apne aap dobara gine jaate hain, v113), phir reply ya close; student ko My Doubts me reply dikhta hai.
+  *Check:* row 55 says ok.
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):

@@ -923,6 +923,9 @@ button.opt3:active{transform:scale(.985)}
 .exp3 b{display:block;margin-bottom:4px;font-size:13.5px}
 .exp3 p{white-space:pre-wrap}
 .qc3-n{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
+.qc3-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.qc3-act .btn{flex:1 1 0;min-width:120px}
+.dbc-t .st{display:inline-flex;gap:4px;align-items:center;vertical-align:middle}
 .qc3-r{font-size:14px;font-weight:600}
 .qc3-r.ok{color:var(--ok)}.qc3-r.bad{color:var(--err)}
 .qc3-f{gap:10px;align-items:center}

@@ -2853,6 +2853,25 @@ select pg_temp.chk('67b a text-only edit changes no result; new marks count agai
 delete from cbt_private.results where test_id = :'t113';
 delete from cbt_private.tests where id = :'t113';
 
+-- ===== v114: report a question from a test result =====
+select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'answer','  Key says <B> but C is right ') as r114 \gset
+select pg_temp.chk('68a a student reports a question of a test they took: it is saved as a report with the reason, the note without markup, and shows in My Doubts and Admin → Doubts',
+  (:'r114'::jsonb->>'ok')::boolean
+  and exists (select 1 from cbt_private.doubts where id = (:'r114'::jsonb->>'id')::uuid and kind = 'report' and reason = 'answer' and body = 'Key says B but C is right' and status = 'open')
+  and exists (select 1 from jsonb_array_elements(public.cbt_doubts_list('9000000001','AAAA1111','dev-aaaaaaaa')->'items') i where i->>'kind' = 'report' and i->>'reason' = 'answer')
+  and exists (select 1 from jsonb_array_elements(public.cbt_admin_doubts(:'ow112','get','{"kind":"report"}')->'items') i where i->>'kind' = 'report')
+  and not exists (select 1 from jsonb_array_elements(public.cbt_admin_doubts(:'ow112','get','{"kind":"report"}')->'items') i where i->>'kind' <> 'report'));
+select pg_temp.chk('68b the same question again answers "already reported"; not taken / result hidden / bad question are refused',
+  (public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'solution','')->>'already')::boolean
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000087',0,'answer','')->>'error' = 'not_taken'
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000002',0,'answer','')->>'error' = 'hidden'
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',99,'answer','')->>'error' = 'question');
+delete from cbt_private.doubts where kind = 'report';
+select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'drop table','') as r114b \gset
+select pg_temp.chk('68c an unknown reason is saved as other, and an empty note gets a plain sentence',
+  (:'r114b'::jsonb->>'ok')::boolean and exists (select 1 from cbt_private.doubts where kind = 'report' and reason = 'other' and body = 'Something is wrong'));
+delete from cbt_private.doubts where kind = 'report';
+
 -- ===== report =====
 \t off
 \a
