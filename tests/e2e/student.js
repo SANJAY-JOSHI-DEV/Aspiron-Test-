@@ -329,7 +329,8 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     p9.on('pageerror', e => e9.push(e.message));
     await p9.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
     await p9.route(SUPA + '/rest/v1/rpc/**', async r => { const u = r.request().url(), J = o => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
-      if (/rpc\/cbt_store(\?|$)/.test(u)) { const rows = (await q('select public.cbt_store() as r'))[0].r; rows.items.forEach(x => { x.image = PNG; }); return J(rows); }
+      if (/rpc\/cbt_store(_lite)?(\?|$)/.test(u)) { const rows = (await q('select public.cbt_store() as r'))[0].r;   // v116: the app asks for cbt_store_lite
+      rows.items.forEach(x => { x.image = PNG; }); return J(rows); }
       if (/rpc\/cbt_store_look/.test(u)) return J({ ok: true, poster: PNG, link: '', tags: {} });
       if (/rpc\/cbt_banners/.test(u)) return J({ ok: true, items: [{ id: 'b1', title: 'Offer', img: PNG, link: '#/series' }] });
       return rpcRoute(r); });

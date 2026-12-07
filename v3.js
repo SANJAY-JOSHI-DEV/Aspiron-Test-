@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=152;
+const V3VER=153;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -522,7 +522,7 @@ const avatar=(cls)=>{const o=stuProf();return o.photo&&/^data:image\//.test(o.ph
 const stuMeta=()=>{const o=stuProf();return [o.exam,o.cls].filter(Boolean).join(', ')||('+91 '+(typeof maskMob==='function'&&AUTH?maskMob(AUTH.mobile):''))};
 /* store items (public, the same call the store page makes) */
 let STORE=null,storeBusy=null;
-function loadStore(){if(STORE||storeBusy)return storeBusy;storeBusy=rpc('cbt_store',{},true).then(r=>{STORE=r&&r.ok?(r.items||[]):[];return STORE}).catch(()=>(STORE=[])).finally(()=>{storeBusy=null;if(S.tab==='test')drawT();else if(S.tab==='home')softRender()});return storeBusy}
+function loadStore(){if(STORE||storeBusy)return storeBusy;storeBusy=(window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true)).then(r=>{STORE=r&&r.ok?(r.items||[]):[];return STORE}).catch(()=>(STORE=[])).finally(()=>{storeBusy=null;if(S.tab==='test')drawT();else if(S.tab==='home')softRender()});return storeBusy}
 const storeUrl=x=>'store.html#p='+encodeURIComponent(x.id);
 const courseOf=x=>({neet:'NEET',jee:'JEE',cbse:'CBSE',cuet:'CUET'})[x.course]||'';
 let NOTES=null;
@@ -827,7 +827,7 @@ function actH(x){const sid=owned(x),soon=x.buy_on===false;
 /* ---------- the Tests page look (Admin → Tests page): poster, and the filter Exam / Class / Subject ---------- */
 const LOOK0={poster:'',link:'',exams:['NEET','JEE','CBSE','CUET'],classes:['Class 9','Class 10','Class 11','Class 12','Dropper'],subjects:['Physics','Chemistry','Biology','Maths'],tags:{}};
 let LOOK=null,lookBusy=null;
-function loadLook(){if(LOOK||lookBusy)return lookBusy;lookBusy=rpc('cbt_store_look',{},true).then(r=>{LOOK=r&&r.ok?Object.assign({},LOOK0,r,{tags:r.tags||{}}):LOOK0}).catch(()=>{LOOK=LOOK0})
+function loadLook(){if(LOOK||lookBusy)return lookBusy;lookBusy=(window.cbtLite?cbtLite.look(rpc):rpc('cbt_store_look',{},true)).then(r=>{LOOK=r&&r.ok?Object.assign({},LOOK0,r,{tags:r.tags||{}}):LOOK0}).catch(()=>{LOOK=LOOK0})
   .finally(()=>{lookBusy=null;if(S.tab==='test'&&!scrOpen())reposter()});return lookBusy}
 /* the poster came after the page was drawn: swap just that section. A full redraw re-decoded the poster and every cover
    and moved the page under the finger of a student who had already started to scroll. */

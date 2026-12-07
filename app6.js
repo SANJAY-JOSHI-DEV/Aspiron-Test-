@@ -587,4 +587,5 @@ async function npCheck(){
 }
 {const _al=annLoad;annLoad=async function(f){const r=await _al(f);npCheck();return r}}
 setInterval(()=>{if(AUTH&&!INTEST&&!document.hidden)annLoad(true)},600000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AUTH)annLoad(true)});
+// v116: notices on coming back only when the last check is over 2 minutes old (the 10-minute timer above stays)
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AUTH&&Date.now()-ANNT>120000)annLoad(true)});

@@ -250,7 +250,7 @@ function lpSlides(){
 async function lpBanners(){
   lpBanWire();
   if(LPBAN)return;
-  try{const r=await rpc('cbt_banners',{},true);if(r&&r.ok){LPBAN=r.items||[];LS.set('cbt_promo',LPBAN);const t=$('#lpBt');if(t&&LPBAN.length){t.innerHTML=lpSlides();t.scrollLeft=0;LPI=0;lpBanWire()}}}catch(e){}
+  try{const r=await (window.cbtLite?cbtLite.banners(rpc):rpc('cbt_banners',{},true));if(r&&r.ok){LPBAN=r.items||[];LS.set('cbt_promo',LPBAN);const t=$('#lpBt');if(t&&LPBAN.length){t.innerHTML=lpSlides();t.scrollLeft=0;LPI=0;lpBanWire()}}}catch(e){}
 }
 function lpBanWire(){
   const t=$('#lpBt'),d=$('#lpDots');if(!t||!d)return;
@@ -270,7 +270,7 @@ function lpDots(){document.querySelectorAll('#lpDots button').forEach((b,j)=>b.c
 function lpItemsSkel(){return Array.from({length:2},()=>`<div class="lp-item sk"><i></i><b></b><span></span></div>`).join('')}
 async function lpStore(){
   if(!LPST){
-    try{const r=await rpc('cbt_store',{},true);LPST=r&&r.ok?(r.items||[]):[]}catch(e){LPST=[]}
+    try{const r=await (window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true));LPST=r&&r.ok?(r.items||[]):[]}catch(e){LPST=[]}
   }
   const box=$('#lpItems');if(!box)return;
   const L=LPST.slice(0,6);

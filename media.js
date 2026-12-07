@@ -1,0 +1,68 @@
+/* media.js: pictures without re-downloading them (supabase_v116_light_store_and_timer.sql).
+   The store items, banners and the store poster are kept in the database as long "data:image/…" text. The light lists
+   (cbt_store_lite, cbt_banners_lite, cbt_store_look_lite) send a short version code (img_v / poster_v) instead; the
+   picture itself comes from cbt_media ONCE per version and is kept in the phone (Cache Storage, which has room for
+   pictures; localStorage does not). The lists come back exactly as before (item.image / item.img / look.poster hold the
+   picture), so every screen that draws them stays the same.
+   Before v116 is installed the light functions do not exist: then the old full lists are used, as before. */
+(function () {
+  'use strict';
+  const CN = 'cbt-media-v1', mem = new Map(), busy = new Map();
+  const base = (k, id) => location.origin + '/__media/' + k + '/' + encodeURIComponent(id) + '/';
+  let box = null;
+  const open = () => box || (box = (async () => { try { return self.caches ? await caches.open(CN) : null } catch (e) { return null } })());
+
+  // one picture: phone first, server only when this version is not kept yet
+  async function get(rpc, k, id, v) {
+    const key = base(k, id) + v;
+    if (mem.has(key)) return mem.get(key);
+    if (busy.has(key)) return busy.get(key);
+    const job = (async () => {
+      const c = await open();
+      try { if (c) { const hit = await c.match(key); if (hit) { const d = await hit.text(); if (d) { mem.set(key, d); return d } } } } catch (e) {}
+      let r = null; try { r = await rpc('cbt_media', { p_kind: k, p_id: String(id) }, true) } catch (e) {}
+      const d = r && r.ok && typeof r.data === 'string' && /^data:image\//.test(r.data) ? r.data : '';
+      if (!d) return '';
+      mem.set(key, d);
+      if (c) {
+        try {
+          const old = (await c.keys()).filter(q => q.url.startsWith(base(k, id)) && q.url !== key);
+          await Promise.all(old.map(q => c.delete(q)));
+          await c.put(key, new Response(d, { headers: { 'Content-Type': 'text/plain' } }));
+        } catch (e) {}
+      }
+      return d;
+    })().finally(() => busy.delete(key));
+    busy.set(key, job);
+    return job;
+  }
+
+  // fill the picture field of every item that has a version code and no picture yet
+  async function fill(rpc, k, items, field, vKey) {
+    vKey = vKey || 'img_v';
+    await Promise.all((Array.isArray(items) ? items : []).map(async x => {
+      if (x && x[vKey] && !x[field]) x[field] = await get(rpc, k, x.id, x[vKey]);
+    }));
+    return items;
+  }
+
+  // a light list, or the old full one when the light function is not installed (or fails)
+  async function light(rpc, fn, old) {
+    let r = null; try { r = await rpc(fn, {}, true) } catch (e) {}
+    if (r && r.ok) return r;
+    return rpc(old, {}, true);
+  }
+
+  window.cbtLite = {
+    get, fill,
+    // the store list without pictures (r.lite = true), for keeping in localStorage; pictures come with fill()
+    storeData: rpc => light(rpc, 'cbt_store_lite', 'cbt_store'),
+    async store(rpc) { const r = await light(rpc, 'cbt_store_lite', 'cbt_store'); if (r && r.ok) await fill(rpc, 'store', r.items, 'image'); return r },
+    async banners(rpc) { const r = await light(rpc, 'cbt_banners_lite', 'cbt_banners'); if (r && r.ok) await fill(rpc, 'banner', r.items, 'img'); return r },
+    async look(rpc) {
+      const r = await light(rpc, 'cbt_store_look_lite', 'cbt_store_look');
+      if (r && r.ok && r.poster_v && !r.poster) r.poster = await get(rpc, 'poster', '1', r.poster_v);
+      return r;
+    }
+  };
+})();

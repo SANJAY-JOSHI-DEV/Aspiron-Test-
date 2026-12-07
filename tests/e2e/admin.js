@@ -157,8 +157,8 @@ async function rpcRoute(route) {
     // v114: a student's report shows with a red Report tag and its reason; the Reports filter lists only reports
     await q(`insert into cbt_private.doubts (student_id, test_id, series_id, test_title, qidx, qtext, subject, body, kind, reason) select s.id, 'aaaaaaaa-0000-0000-0000-000000000004', '22222222-2222-2222-2222-222222222222', 'Open mock', 0, 'OQ', 'Physics', 'Right answer is C', 'report', 'answer' from cbt_private.students s where s.mobile = '9000000002'`);
     await page.goto(BASE + 'cp-dt764twzf54s5m.html#/doubts?f=report'); await page.waitForSelector('#db-list .card'); await page.waitForTimeout(400);
-    const dr = await page.evaluate(() => ({ n: document.querySelectorAll('#db-list > .card').length, t: document.querySelector('#db-list').innerText }));
-    ok(dr.n === 1 && /Report · Answer key wrong/.test(dr.t) && /Right answer is C/.test(dr.t), tag + ' Doubts: the Reports filter lists the report with its reason (' + JSON.stringify(dr) + ')');
+    const drp = await page.evaluate(() => ({ n: document.querySelectorAll('#db-list > .card').length, t: document.querySelector('#db-list').innerText }));
+    ok(drp.n === 1 && /Report · Answer key wrong/.test(drp.t) && /Right answer is C/.test(drp.t), tag + ' Doubts: the Reports filter lists the report with its reason (' + JSON.stringify(drp) + ')');
     await q(`delete from cbt_private.doubts`);
     // v90: Plans — the owner sets the Pro price and adds an add-on; text from the server is shown as text
     await q(`update cbt_private.plans set price = null, mrp = null`); await q(`delete from cbt_private.plan_addons`);

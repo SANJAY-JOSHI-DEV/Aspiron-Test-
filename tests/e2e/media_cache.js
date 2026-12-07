@@ -1,0 +1,126 @@
+// v116 (supabase_v116_light_store_and_timer.sql + media.js): pictures are not downloaded again on every visit.
+// Store page and landing page: the light lists are used, each picture comes from cbt_media once and is kept by the phone;
+// the store page keeps its lists for 10 minutes; ?fresh loads them again; without v116 (light function missing) the old
+// full list still works. The REAL pages in Chromium, every Supabase call answered by the throw-away test database.
+// Run by hand like the other browser tests: PGDATABASE=e2e node tests/e2e/media_cache.js
+const { chromium } = require('playwright');
+const { Client } = require('pg');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = +process.env.E2E_PORT || 8771, BASE = `http://127.0.0.1:${PORT}/`;
+const SUPA = /SUPABASE_URL:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'))[1];
+const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.ico': 'image/x-icon' };
+const db = new Client();
+const q = async (sql, args) => (await db.query(sql, args)).rows;
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
+const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const ITEM = 'cccccccc-0000-0000-0000-000000000001', BAN = '11611611-0000-0000-0000-0000000e2e01';
+
+const server = http.createServer((req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const f = path.join(ROOT, p === '/' ? 'index.html' : p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('404'); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
+});
+
+let calls = [], missing = new Set();
+async function rpcRoute(route) {
+  const req = route.request(), fn = req.url().split('/rpc/')[1].split('?')[0];
+  if (!/^[a-z0-9_]+$/.test(fn)) return route.fulfill({ status: 400, body: '{}' });
+  calls.push(fn);
+  if (missing.has(fn)) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'missing' }) });
+  let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) {}
+  const keys = Object.keys(body).filter(k => /^p_[a-z0-9_]+$/.test(k));
+  const vals = keys.map(k => body[k] === null || body[k] === undefined ? null : typeof body[k] === 'object' ? JSON.stringify(body[k]) : String(body[k]));
+  try {
+    const r = await q(`select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`, vals);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r[0].r) });
+  } catch (e) {
+    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: e.message }) });
+  }
+}
+const n = fn => calls.filter(c => c === fn).length;
+
+(async () => {
+  await db.connect();
+  await q(`select set_config('request.headers', '{"x-real-ip":"4.4.4.9"}', false)`);
+  await q(`update public.cbt_store_items set image = $1 where id = $2`, [PIC, ITEM]);
+  await q(`insert into public.cbt_banners (id, title, body, image, active) values ($1, 'E2E banner', 'x', $2, true) on conflict (id) do update set image = excluded.image, active = true`, [BAN, PIC]);
+  await new Promise(r => server.listen(PORT, '127.0.0.1', r));
+  const br = await chromium.launch();
+  const ctx = await br.newContext({ viewport: { width: 390, height: 844 } });
+  const errs = [];
+  const page = async () => {
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+    await p.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
+    await p.route(SUPA + '/rest/v1/rpc/**', rpcRoute); return p;
+  };
+  const picShown = async (p, sel) => { try { await p.waitForSelector(sel, { timeout: 15000 }); return true; } catch (e) { return false; } };
+
+  // ---- store page: first visit
+  let p = await page(); calls = [];
+  await p.goto(BASE + 'store.html'); const shown1 = await picShown(p, `img[src^="data:image/png"]`);
+  ok(shown1, 'store: the item picture is shown (light list + cbt_media)');
+  ok(n('cbt_store_lite') === 1 && n('cbt_store') === 0, `store: the light list is used, not the full one (lite ${n('cbt_store_lite')}, full ${n('cbt_store')})`);
+  ok(n('cbt_media') >= 1, `store: the picture came once from cbt_media (${n('cbt_media')})`);
+  const kept = await p.evaluate(async () => { const c = await caches.open('cbt-media-v1'); return (await c.keys()).length; });
+  ok(kept >= 1, `store: the picture is kept in the phone (${kept} kept)`);
+  const ls = await p.evaluate(() => localStorage.getItem('store_cache') || '');
+  ok(ls.length > 0 && !ls.includes('data:image'), `store: the list is kept for 10 minutes without picture text (${ls.length} characters)`);
+  await p.close();
+
+  // ---- store page: second visit within 10 minutes = no list and no picture downloads
+  p = await page(); calls = [];
+  await p.goto(BASE + 'store.html'); const shown2 = await picShown(p, `img[src^="data:image/png"]`);
+  ok(shown2, 'store again: the picture is still shown');
+  ok(n('cbt_store_lite') === 0 && n('cbt_media') === 0 && n('cbt_store_langs') === 0,
+     `store again: nothing downloaded again (lite ${n('cbt_store_lite')}, media ${n('cbt_media')}, langs ${n('cbt_store_langs')})`);
+  await p.close();
+
+  // ---- ?fresh loads the lists again (pictures still from the phone)
+  p = await page(); calls = [];
+  await p.goto(BASE + 'store.html?fresh=1'); await picShown(p, `img[src^="data:image/png"]`);
+  ok(n('cbt_store_lite') === 1 && n('cbt_media') === 0, `store ?fresh: list loaded again, picture still from the phone (lite ${n('cbt_store_lite')}, media ${n('cbt_media')})`);
+  await p.close();
+
+  // ---- a new picture version is downloaded once
+  await q(`update public.cbt_store_items set image = $1 where id = $2`, [PIC.replace('AAAASUVORK5CYII=', 'AAAASUVORK5CYIJ='), ITEM]);
+  p = await page(); calls = [];
+  await p.goto(BASE + 'store.html?fresh=1'); await picShown(p, `img[src^="data:image/png"]`);
+  ok(n('cbt_media') === 1, `store: a changed picture is downloaded once (${n('cbt_media')})`);
+  const kept2 = await p.evaluate(async () => { const c = await caches.open('cbt-media-v1'); return (await c.keys()).filter(k => k.url.includes('/store/')).length; });
+  ok(kept2 === 1, `store: the old version of that picture is removed from the phone (${kept2} kept for the item)`);
+  await p.close();
+
+  // ---- landing page (logged out): light lists, pictures once
+  p = await page(); calls = [];
+  await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp');
+  await p.waitForTimeout(2500);
+  ok(n('cbt_banners_lite') === 1 && n('cbt_banners') === 0 && n('cbt_store_lite') === 1 && n('cbt_store') === 0,
+     `landing: light banners and store list (banners lite ${n('cbt_banners_lite')} full ${n('cbt_banners')}, store lite ${n('cbt_store_lite')} full ${n('cbt_store')})`);
+  const lpMedia1 = n('cbt_media');
+  await p.close();
+  p = await page(); calls = [];
+  await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp'); await p.waitForTimeout(2500);
+  ok(lpMedia1 >= 1 && n('cbt_media') === 0, `landing again: pictures come from the phone (first visit ${lpMedia1} downloads, now ${n('cbt_media')})`);
+  await p.close();
+
+  // ---- without v116 the old full list still works
+  const ctx2 = await br.newContext({ viewport: { width: 390, height: 844 } });
+  const p2 = await ctx2.newPage(); p2.on('pageerror', e => errs.push(e.message));
+  await p2.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
+  await p2.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
+  missing = new Set(['cbt_store_lite', 'cbt_media']); calls = [];
+  await p2.goto(BASE + 'store.html'); const shown3 = await picShown(p2, `img[src^="data:image/png"]`);
+  ok(shown3 && n('cbt_store') === 1, `before v116 is installed: the old full list is used and the picture shows (full ${n('cbt_store')})`);
+  const ls2 = await p2.evaluate(() => localStorage.getItem('store_cache'));
+  ok(!ls2, 'before v116: the full list (with picture text) is not kept in localStorage');
+  missing = new Set();
+
+  ok(!errs.length, 'no page errors ' + errs.slice(0, 3).join(' | '));
+  await q(`delete from public.cbt_banners where id = $1`, [BAN]);
+  await q(`update public.cbt_store_items set image = '' where id = $1`, [ITEM]);
+  await br.close(); server.close(); await db.end();
+  console.log(fails ? `${fails} FAILED` : 'ALL PASS');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

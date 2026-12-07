@@ -13,7 +13,7 @@ function promoDefault(){
 }
 async function promoLoad(){
   if(!PROMO)PROMO=LS.get('cbt_promo',null);
-  const r=await rpc('cbt_banners',{},true);
+  const r=await (window.cbtLite?cbtLite.banners(rpc):rpc('cbt_banners',{},true));
   if(r&&r.ok){PROMO=r.items||[];LS.set('cbt_promo',PROMO)}
   return PROMO;
 }

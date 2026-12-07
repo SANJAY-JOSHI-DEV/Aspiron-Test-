@@ -125,6 +125,11 @@ AX.api = {
       return { ok: false, error: 'server', status: res.status, detail: j && (j.message || j.hint) || '' };
     }
     if (j == null || typeof j !== 'object') return { ok: true, data: j };
+    // v116: the store page keeps its lists on this phone for 10 minutes; a store / banner / coupon change saved here
+    // clears that copy, so the owner sees the change at once (other phones within 10 minutes)
+    if (j.ok !== false && /^cbt_admin_(store|banners|coupons|promos|refer)/.test(fn) && !/^(get|list)$/.test(String(body.p_action || ''))) {
+      try { localStorage.removeItem('store_cache'); localStorage.removeItem('cbt_shop'); } catch (e) {}
+    }
     if (j.ok === false && opt.auth !== false && AUTH_ERR.includes(j.error)) AX.emit('auth:lost', j.error);
     // 'locked' from a password check inside Team & access (wrong current password) is not a lost sign-in
     if (j.ok === false && j.error === 'locked' && opt.auth !== false && fn !== 'cbt_admin_team') AX.emit('auth:lost', 'locked');

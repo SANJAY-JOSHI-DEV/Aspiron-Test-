@@ -162,7 +162,14 @@ revoke all on cbt_private.admin_fail_ips from public, anon, authenticated;
 alter table cbt_private.admin_fail_ips enable row level security;
 -- v62: the admin page key is checked by the database too (sha256 of 'aspiron-admin:' + key, the same as the page's gate).
 -- Without the key nobody can even try a password. Turn it off (only if you lost the key): delete from cbt_private.settings where key = 'admin_gate';
-insert into cbt_private.settings (key, value) values ('admin_gate', '6845fc7a6a7ca826e80c1b4deef95d4d70f70cd99d6b8120722efe88183492fe') on conflict (key) do nothing;
+-- audit 2026-12-07: the old key's full hash was written here and is public (it stays in git history), so it is no longer set
+-- from this file. An existing key in your database is not changed by this file. To set a NEW key (long and random, 20+
+-- characters), run in the SQL Editor only - never put the key or its hash in a file or a chat:
+--   insert into cbt_private.settings (key, value) values ('admin_gate', encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex'))
+--     on conflict (key) do update set value = excluded.value;
+--   select left(encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex'), 4);  -- these 4 characters go into
+--   var H='…' in cp-dt764twzf54s5m.html (the page shows the sign-in only for a key whose hash starts with them).
+--   Then remove that query from the SQL Editor (it keeps a history), and open the panel once from …#k=NEW-KEY.
 -- v62: team sign-in switch (Team & access → Members → "Team sign-in"); off until the owner turns it on
 insert into cbt_private.settings (key, value) values ('team_login', 'off') on conflict (key) do nothing;
 revoke all on cbt_private.admin_totp, cbt_private.admin_fail_log_team from public, anon, authenticated;

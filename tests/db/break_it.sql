@@ -1538,15 +1538,21 @@ select pg_temp.chk('41h V1 exactly four results were added (normal, extra keys, 
 select pg_temp.chk('CK1 v82: a random cron key is kept in the private settings (48 hex characters)',
   coalesce((select value ~ '^[0-9a-f]{48}$' from cbt_private.settings where key = 'cron_key'), false));
 delete from net.test_log;
+-- v116: the minute job now calls send-push only when an alert is due (1 worker per 100 due alerts, max 4), so one due
+-- "test is LIVE" alert is put in first; every call must still carry the current cron key
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at) values ('8116000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'CK2', now() - interval '1 minute')
+  on conflict do nothing;
 do $$ declare c text; begin
   select command into c from cron.job where jobname = 'cbt-test-alerts';
   execute c;   -- run the minute job once (pg_net stand-in records each request)
 end $$;
-select pg_temp.chk('CK2 v82: the minute job still calls send-push 4 times with mode "due", each with the current cron key',
+select pg_temp.chk('CK2 v82 + v116: with an alert due, the minute job calls send-push with mode "due" and the current cron key',
   (select count(*) from net.test_log where url like '%/functions/v1/Send-push' and body->>'mode' = 'due'
      and headers->>'x-cron-key' = (select value from cbt_private.settings where key = 'cron_key')
-     and headers->>'apikey' like 'sb_publishable_%') = 4
+     and headers->>'apikey' like 'sb_publishable_%') = 1
+  and (select count(*) from net.test_log where url like '%/functions/v1/Send-push') = 1
   and (select count(*) from cron.job where jobname = 'cbt-test-alerts') = 1);
+delete from public.cbt_test_alerts where title = 'CK2';
 select pg_temp.chk('CK3 v82: the website (anon / authenticated) cannot read the cron key',
   not has_table_privilege('anon', 'cbt_private.settings', 'SELECT') and not has_schema_privilege('anon', 'cbt_private', 'USAGE')
   and not has_table_privilege('authenticated', 'cbt_private.settings', 'SELECT'));
@@ -2836,6 +2842,91 @@ select pg_temp.chk('66d after the student is deleted: every review stays with th
   and exists (select 1 from jsonb_array_elements((:'g112'::jsonb)->'items') i where i->>'name' = 'Aman Kumar' and i->>'body' like 'Aman rated%'));
 delete from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
 delete from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+-- ===== 115. attacker test 24 Nov 2026 (supabase_v115_pentest_fixes.sql) =====
+select set_config('request.headers', '{"x-real-ip":"198.51.100.60"}', false);
+-- P-01: re-solving an OLD question must not give this week's XP again (PYQ and Question bank)
+insert into public.cbt_pyq (id, exam, subject, chapter, year, paper, qno, q, options, answer)
+values ('52525252-0000-0000-0000-0000000000aa', 'NEET', 'Physics', 'Units', 2024, 'NEET 2024', 5252, 'PYQ 52?', '["a","b","c","d"]', 1);
+select '52525252-0000-0000-0000-0000000000aa' as q52, 1 as a52 \gset
+insert into cbt_private.qbank (id, subject, chapter, q, options, answer, active)
+values ('52525252-0000-0000-0000-000000000052', 'Physics', 'Units', 'QB 52?', '["a","b","c","d"]', 2, true);
+select public.cbt_pyq_attempt('9000000001','AAAA1111','dev-aaaaaaaa', :'q52', :a52)->>'right' as r52a,
+       public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 2)->>'right' as r52b \gset
+update cbt_private.pyq_progress set at = at - interval '8 days', first_ok_at = first_ok_at - interval '8 days'
+ where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a' and qid = :'q52';
+update cbt_private.qb_log set at = at - interval '8 days', first_ok_at = first_ok_at - interval '8 days'
+ where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a' and qid = '52525252-0000-0000-0000-000000000052';
+select cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()) as wk52a,
+       (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'xp')::int as all52a \gset
+select public.cbt_pyq_attempt('9000000001','AAAA1111','dev-aaaaaaaa', :'q52', :a52)->>'right' as r52c,
+       public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 2)->>'right' as r52d \gset
+select pg_temp.chk('115a P-01 re-solving an old PYQ / question-bank question gives no new weekly XP (league farming)',
+  :'r52a' = 'true' and :'r52b' = 'true' and :'r52c' = 'true' and :'r52d' = 'true'
+  and cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()) = :wk52a
+  and (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'week_xp')::int = :wk52a,
+  'week XP before ' || :wk52a || ', after ' || cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()));
+select pg_temp.chk('115b P-01 the XP earned stays (a later wrong try does not take it away; total XP unchanged by re-solving)',
+  public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 0)->>'right' = 'false'
+  and (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'xp')::int = :all52a);
+delete from cbt_private.pyq_progress where qid = '52525252-0000-0000-0000-0000000000aa';
+delete from public.cbt_pyq where id = '52525252-0000-0000-0000-0000000000aa';
+delete from cbt_private.qb_log where qid = '52525252-0000-0000-0000-000000000052';
+delete from cbt_private.qbank where id = '52525252-0000-0000-0000-000000000052';
+
+-- P-02: joining requests: 10 a day per address; 1000 old requests (3 days) no longer stop every new student
+insert into cbt_private.access_requests (ip, created_at)
+select md5('cbt-access|198.51.100.52'), now() - interval '3 hours' from generate_series(1, 10);
+select set_config('request.headers', '{"x-real-ip":"198.51.100.52"}', false);
+select pg_temp.chk('115c P-02 an address that sent 10 requests today is refused (not only 5 in the last hour)',
+  public.cbt_request_access('Day Limit', '9852000001')->>'error' = 'busy');
+insert into cbt_private.students (name, mobile, status, created_at)
+select 'Flood ' || g, '6' || lpad(g::text, 9, '0'), 'pending', now() - interval '3 days' from generate_series(1, 1000) g;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.53"}', false);
+select pg_temp.chk('115d P-02 1000 fake requests from 3 days ago do not stop a real new student joining today',
+  public.cbt_request_access('Real Student', '9852000002')->>'status' = 'received');
+delete from cbt_private.students where mobile like '6%' and name like 'Flood %';
+delete from cbt_private.students where mobile in ('9852000001', '9852000002');
+
+-- P-03: a stranger cannot block a buyer by making orders for the buyer's number
+select set_config('request.headers', '{"x-real-ip":"198.51.100.54"}', false);
+do $$ begin for i in 1 .. 5 loop perform public.cbt_store_order('cccccccc-0000-0000-0000-000000000001', 'Not Me', '9853000003'); end loop; end $$;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.55"}', false);
+select pg_temp.chk('115e P-03 after 5 orders for a number from another address, the real buyer can still order',
+  public.cbt_store_order('cccccccc-0000-0000-0000-000000000001', 'Real Buyer', '9853000003')->>'ok' = 'true');
+delete from public.cbt_store_orders where mobile = '9853000003';
+
+-- P-05: at most 60 generated tests a day per student
+delete from cbt_private.rate_hits where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a';
+insert into cbt_private.gen_tests (student_id, title, qids, duration, starts_at, submitted_at)
+select 'bbbbbbbb-0000-0000-0000-00000000000a', 'flood', '{}', 30, 0, cbt_private.now_ms() from generate_series(1, 60);
+select pg_temp.chk('115f P-05 a student who made 60 tests today cannot make more (database size)',
+  public.cbt_gen_create('9000000001','AAAA1111','dev-aaaaaaaa', '{}')->>'error' = 'busy');
+delete from cbt_private.gen_tests where title = 'flood';
+
+-- P-06: a repeat lead from someone else does not change the name the owner sees
+select code as pl52 from public.cbt_promo_links where active limit 1 \gset
+select set_config('request.headers', '{"x-real-ip":"198.51.100.56"}', false);
+select public.cbt_promo_lead(:'pl52', 'Real Name', '9856000006', 'neet')->>'ok' as l52a \gset
+update public.cbt_promo_leads set last_at = now() - interval '5 minutes' where mobile = '9856000006';
+select set_config('request.headers', '{"x-real-ip":"198.51.100.57"}', false);
+select public.cbt_promo_lead(:'pl52', 'Hacked Name', '9856000006', 'jee')->>'ok' as l52b \gset
+select pg_temp.chk('115g P-06 nobody can overwrite the name (or course) on another person''s lead',
+  (select name from public.cbt_promo_leads where mobile = '9856000006') = 'Real Name'
+  and (select course from public.cbt_promo_leads where mobile = '9856000006') = 'neet');
+delete from public.cbt_promo_leads where mobile = '9856000006';
+
+-- P-07: alerts a stranger can cause never use up the Telegram budget; owner / team alerts still go out
+insert into cbt_private.settings (key, value) values ('tg_token', '123456789:test'), ('tg_chat', '1')
+  on conflict (key) do update set value = excluded.value;
+delete from cbt_private.tg_sent;
+do $$ begin for i in 1 .. 10 loop perform cbt_private.sec_event('many:code_guessing', 'high', '', 'flood ' || i); end loop; end $$;
+select count(*) as tg52a from cbt_private.tg_sent \gset
+select cbt_private.sec_event('2fa_off', 'high', 'Owner', 'real alert');
+select pg_temp.chk('115h P-07 10 attacker-made alerts send at most 3 Telegram messages, and a real 2FA-off alert still goes out',
+  :tg52a <= 3 and (select count(*) from cbt_private.tg_sent) = :tg52a + 1, :tg52a || ' sent for 10 attacker alerts');
+delete from cbt_private.settings where key in ('tg_token', 'tg_chat');
+delete from cbt_private.tg_sent;
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
 
 -- ===== v113: a corrected answer key (or marks) counts every result of the test again =====
 select public.cbt_admin(:'ow112', 'test_save', '{"series_id":"22222222-2222-2222-2222-222222222222","title":"Key fix","duration":30,"correct":4,"wrong":1,"questions":[{"q":"Q1","options":["a","b","c","d"],"answer":0},{"q":"Q2","options":["a","b","c","d"],"answer":1},{"q":"Q3","options":["a","b","c","d"],"answer":2}]}')->>'id' as t113 \gset
@@ -2871,6 +2962,61 @@ select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000
 select pg_temp.chk('68c an unknown reason is saved as other, and an empty note gets a plain sentence',
   (:'r114b'::jsonb->>'ok')::boolean and exists (select 1 from cbt_private.doubts where kind = 'report' and reason = 'other' and body = 'Something is wrong'));
 delete from cbt_private.doubts where kind = 'report';
+
+-- ===== 116. less bandwidth: light store lists + pictures once per version; the minute timer only when something is due =====
+-- a realistic picture: 250,000 characters of base64 on one store item, one banner and the store poster
+select 'data:image/jpeg;base64,' || repeat('QUJD', 62500) as pic116 \gset
+update public.cbt_store_items set image = :'pic116' where id = 'cccccccc-0000-0000-0000-000000000001';
+insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000116', 'B116', 'x', :'pic116', true);
+insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000117', 'Off', 'x', :'pic116', false);
+update cbt_private.store_look set poster = :'pic116' where id = 1;
+select octet_length(public.cbt_store()::text) as full116, octet_length(public.cbt_store_lite()::text) as lite116 \gset
+select pg_temp.chk('116a the light store list carries no picture text, gives a version code, and keeps every other field of the full list',
+  public.cbt_store_lite()::text not like '%data:image%' and (public.cbt_store_lite()->>'lite')::boolean
+  and (select count(*) from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = 'cccccccc-0000-0000-0000-000000000001' and length(e->>'img_v') = 12) = 1
+  and jsonb_array_length(public.cbt_store_lite()->'items') = jsonb_array_length(public.cbt_store()->'items')
+  and (select bool_and((f - 'image') = (l - 'image' - 'img_v')) from jsonb_array_elements(public.cbt_store()->'items') with ordinality a(f, n)
+         join jsonb_array_elements(public.cbt_store_lite()->'items') with ordinality b(l, m) on n = m)
+  and public.cbt_store_lite()->'settings' = public.cbt_store()->'settings',
+  'cbt_store ' || :full116 || ' bytes -> cbt_store_lite ' || :lite116 || ' bytes');
+select pg_temp.chk('116b one picture comes from cbt_media with the same version code; an inactive banner, a bad id or kind gives nothing',
+  public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'data' = :'pic116'
+  and public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'v'
+      = (select e->>'img_v' from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = 'cccccccc-0000-0000-0000-000000000001')
+  and public.cbt_media('banner', '11611611-0000-0000-0000-000000000116')->>'data' = :'pic116'
+  and public.cbt_media('banner', '11611611-0000-0000-0000-000000000117')->>'error' = 'not_found'
+  and public.cbt_media('poster', '1')->>'data' = :'pic116'
+  and public.cbt_media('store', 'x'' or 1=1--')->>'error' = 'id'
+  and public.cbt_media('orders', 'cccccccc-0000-0000-0000-000000000001')->>'error' = 'kind');
+select pg_temp.chk('116c banners and the store poster: light versions without picture text, with version codes',
+  public.cbt_banners_lite()::text not like '%data:image%' and public.cbt_store_look_lite()::text not like '%data:image%'
+  and length(public.cbt_store_look_lite()->>'poster_v') = 12
+  and (select count(*) from jsonb_array_elements(public.cbt_banners_lite()->'items') e where e->>'id' = '11611611-0000-0000-0000-000000000116' and length(e->>'img_v') = 12) = 1);
+select pg_temp.chk('116d the light lists and cbt_media are open to the website only (anon), not to logins; the timer is private',
+  has_function_privilege('anon', 'public.cbt_store_lite()', 'execute') and has_function_privilege('anon', 'public.cbt_media(text,text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.cbt_media(text,text)', 'execute')
+  and not has_function_privilege('anon', 'cbt_private.alerts_tick()', 'execute'));
+-- the timer
+delete from public.cbt_test_alerts; delete from public.cbt_result_alerts;
+select count(*) as posts0 from net.test_log where url like '%Send-push%' \gset
+select cbt_private.alerts_tick() as w0 \gset
+select count(*) as posts1 from net.test_log where url like '%Send-push%' \gset
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at) values ('9000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'T116', now() - interval '1 minute');
+select cbt_private.alerts_tick() as w1 \gset
+select count(*) as posts2 from net.test_log where url like '%Send-push%' \gset
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at)
+select '8' || lpad(g::text, 9, '0'), 'aaaaaaaa-0000-0000-0000-000000000001', 'T116', now() - interval '2 minutes' from generate_series(1, 250) g;
+select cbt_private.alerts_tick() as w2 \gset
+select pg_temp.chk('116e the minute timer calls send-push only when an alert is due, with 1 worker per 100 due alerts (max 4)',
+  :w0 = 0 and :posts1 = :posts0 and :w1 = 1 and :posts2 = :posts1 + 1 and :w2 = 3
+  and (select body->>'mode' from net.test_log where url like '%Send-push%' order by id desc limit 1) = 'due'
+  and (select headers ? 'x-cron-key' from net.test_log where url like '%Send-push%' order by id desc limit 1)
+  and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%'),
+  'nothing due: ' || :w0 || ' calls; 1 due: ' || :w1 || '; 251 due: ' || :w2);
+delete from public.cbt_test_alerts where title = 'T116';
+delete from public.cbt_banners where id in ('11611611-0000-0000-0000-000000000116', '11611611-0000-0000-0000-000000000117');
+update public.cbt_store_items set image = '' where id = 'cccccccc-0000-0000-0000-000000000001';
+update cbt_private.store_look set poster = '' where id = 1;
 
 -- ===== report =====
 \t off
