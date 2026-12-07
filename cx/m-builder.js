@@ -298,6 +298,44 @@ label.sw .bw-i{width:24px;height:24px;margin:0;border:0;background:var(--solid)}
   .bw-h{margin-bottom:14px}
 }
 @media (max-width:360px){.bw-src{grid-template-columns:repeat(2,minmax(0,1fr))}.bw-d{min-width:34px;height:34px}.bw-dn{width:32px;height:32px}}
+/* round 8: glass cards that fold, settings-style switch rows, preset cards, a bottom dock for Next */
+.ws .card{background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 32px -22px rgba(30,30,60,.3)}
+html[data-theme="dark"] .ws .card{box-shadow:0 12px 32px -22px rgba(0,0,0,.6)}
+.bw-fh{cursor:pointer;user-select:none;margin-bottom:0;-webkit-tap-highlight-color:transparent}
+.bw-fold{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--mglass-brd);background:var(--solid);color:var(--tx-2);box-shadow:0 2px 8px -4px rgba(20,20,40,.25);transition:transform var(--calm,.38s) var(--calm-t,cubic-bezier(.22,1,.36,1))}
+.bw-fold .ax-ic{width:18px;height:18px}
+.bw-fc.folded .bw-fold{transform:rotate(-90deg)}
+.bw-fb{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--calm,.38s) var(--calm-t,cubic-bezier(.22,1,.36,1)),opacity var(--calm,.38s) ease}
+.bw-fb>div{min-height:0;overflow:hidden;padding:0 2px 2px;margin:0 -2px}
+.bw-fb>div>:first-child{margin-top:14px}
+.bw-fc.folded .bw-fb{grid-template-rows:0fr;opacity:0}
+.bw-sw{display:flex;flex-direction:column;gap:0;border-radius:18px;background:var(--solid);border:1px solid var(--line);overflow:hidden}
+.ws .bw-sw label.sw{display:flex;align-items:center;gap:12px;width:100%;padding:14px 14px 14px 16px;border-radius:0;background:transparent;min-height:56px}
+.ws .bw-sw label.sw+label.sw{border-top:1px solid var(--line)}
+.bw-sw label.sw>span{order:1;flex:1;min-width:0;font-weight:600}
+.bw-sw label.sw>i{order:2;margin-left:auto;width:46px;height:28px;border-radius:999px}
+.bw-sw label.sw>i::after{top:3px;left:3px;width:22px;height:22px}
+.bw-sw label.sw input:checked+i::after{transform:translateX(18px)}
+.bw-sw label.sw .bw-i{background:var(--solid-3)}
+.bw-pres{margin-top:16px}
+.bw-pl{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.bw-pl .ax-ic{width:13px;height:13px}
+.bw-pg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bw-pre{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:11px 12px;border-radius:16px;border:1.5px solid transparent;background:var(--b,var(--solid-3));color:var(--tx);text-align:left;cursor:pointer;min-width:0;transition:transform var(--fast) var(--ease),border-color var(--fast) var(--ease)}
+.bw-pre b{font-size:14px;font-weight:700;color:var(--i,var(--tx))}
+.bw-pre small{font-size:11.5px;font-weight:600;color:var(--tx-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.bw-pre:hover{border-color:var(--i,var(--line-2))}
+.bw-pre:active{transform:scale(.97)}
+.bw-pre.on{border-color:var(--i)}
+.bw-pre.t-lav{--b:var(--p-lav);--i:var(--p-lav-i)}.bw-pre.t-blue{--b:var(--p-blue);--i:var(--p-blue-i)}.bw-pre.t-grn{--b:var(--p-grn);--i:var(--p-grn-i)}
+@media (max-width:900px){
+  .ws-main{padding-bottom:0}
+  .bw-nav{bottom:0;margin:22px -12px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;border-bottom:0;box-shadow:0 -10px 30px -22px rgba(20,20,40,.4)}
+  .bw-nav:not(:has(.btn.pri)){padding:0 12px 24px;margin-top:22px}
+  .bw-nav .btn{--h:46px}
+}
+@media (max-width:560px){.bw-pre{padding:10px}.bw-pre b{font-size:13.5px}.bw-pre small{font-size:11px}}
+@media (prefers-reduced-motion:reduce){.bw-fb,.bw-fold{transition:none}}
 `);
 
 /* ---------- open / close ---------- */
@@ -500,6 +538,9 @@ const navBtns = (back, next, nextLabel) => h`<div class="bw-nav glass">${back ? 
 const sw = (name, on, label, hint) => h`<label class="sw"><input type="checkbox" data-m="${name}" ${on ? raw('checked') : ''}><i></i><span>${label}${hint ? h`<span class="xs mut" style="display:block;font-weight:500">${hint}</span>` : ''}</span></label>`;
 
 /* ---------- step 1: details ---------- */
+// a card header that folds the card open/closed (tap the header or the arrow); the choice is kept while the builder is open
+const FOLD = {};
+const foldH = (k, ic, title, extra) => h`<div class="card-h bw-fh" data-act="fold" data-k="${k}">${icon(ic)}<h3>${title}</h3><span class="grow"></span>${extra}<button type="button" class="bw-fold" aria-expanded="${FOLD[k] ? 'false' : 'true'}" aria-label="Show or hide ${title}">${icon('chevD', 18)}</button></div>`;
 function vDetails() {
   const m = B.meta, fl = folders(m.series_id), st = stats();
   const ser = B.cat.series || [];
@@ -512,7 +553,7 @@ function vDetails() {
     <div class="fld"><label for="bd-fol">Folder</label><select class="inp" id="bd-fol" data-m="folder_id"><option value="">No folder (directly in the series)</option>${join(fl, f => h`<option value="${f.id}" ${f.id === m.folder_id ? raw('selected') : ''}>${f.title}${f.active === false ? ' (hidden)' : ''}</option>`)}<option value="__new" ${m.folder_id === '__new' ? raw('selected') : ''}>+ New folder…</option></select></div>
     ${m.folder_id === '__new' ? h`<div class="fld full"><label for="bd-fnew">New folder name</label><input class="inp" id="bd-fnew" data-m="folderNew" value="${m.folderNew}" placeholder="e.g. Day 1" maxlength="80"><div class="hint">It is created when you publish. If a folder with this name already exists, the test goes into it.</div></div>` : ''}
   </div></div>
-  <div class="card mt16"><div class="card-h">${icon('target')}<h3>Marking & time</h3><span class="grow"></span><span class="pill pri num">Max ${fmt.num(st.max)} marks</span></div>
+  <div class="card mt16 bw-fc ${FOLD.mark ? 'folded' : ''}">${foldH('mark', 'target', 'Marking & time', h`<span class="pill pri num">Max ${fmt.num(st.max)} marks</span>`)}<div class="bw-fb"><div>
     <div class="form-grid">
       <div class="fld full bw-dur"><label for="bd-dur">Duration (min)</label><input class="inp num" id="bd-dur" type="number" inputmode="numeric" min="1" max="600" data-m="duration" value="${m.duration}">
         <div class="bw-chips">${join([60, 90, 120, 180, 200], x => h`<button type="button" class="${+m.duration === x ? 'on' : ''}" data-act="dur" data-v="${x}">${x === 60 ? '1 h' : x === 90 ? '1 h 30' : x === 120 ? '2 h' : x === 180 ? '3 h' : '3 h 20'}</button>`)}</div></div>
@@ -520,12 +561,15 @@ function vDetails() {
       <div class="fld"><label for="bd-pm">Correct (+)</label><input class="inp num" id="bd-pm" type="number" step="0.25" inputmode="decimal" data-m="correct" value="${m.correct}"></div>
       <div class="fld"><label for="bd-nm">Wrong (−)</label><input class="inp num" id="bd-nm" type="number" step="0.25" inputmode="decimal" data-m="wrong" value="${m.wrong}"><div class="hint">Enter 1 for −1. Use 0 for no negative marking.</div></div>
     </div>
-    <div class="bw-chips mt12"><span class="xs mut" style="align-self:center;margin-right:4px">Presets</span><button type="button" data-act="preset" data-v="neet">NEET · 180 min · +4 / −1</button><button type="button" data-act="preset" data-v="jee">JEE · 180 min · +4 / −1</button><button type="button" data-act="preset" data-v="none">No negative</button></div></div>
-  <div class="card mt16"><div class="card-h">${icon('settings')}<h3>Options</h3></div><div class="bw-sw">
+    <div class="bw-pres"><span class="bw-pl">${icon('zap', 13)} Quick presets</span><div class="bw-pg">
+      <button type="button" class="bw-pre t-lav" data-act="preset" data-v="neet"><b>NEET</b><small>180 min · +4 / −1</small></button>
+      <button type="button" class="bw-pre t-blue" data-act="preset" data-v="jee"><b>JEE</b><small>180 min · +4 / −1</small></button>
+      <button type="button" class="bw-pre t-grn ${+m.wrong === 0 ? 'on' : ''}" data-act="preset" data-v="none"><b>No negative</b><small>Wrong = 0</small></button></div></div></div></div></div>
+  <div class="card mt16 bw-fc ${FOLD.opt ? 'folded' : ''}">${foldH('opt', 'settings', 'Options', '')}<div class="bw-fb"><div><div class="bw-sw">
     ${sw('active', m.active, 'Visible to students', 'Turn off to keep it as a hidden draft while you work on it.')}
     ${sw('free_preview', m.free_preview, 'Free preview', 'Anyone can open it, even if the series is paid. Good for a demo test.')}
     ${sw('lock_back', m.lock_back, 'Lock going back', 'Students cannot return to earlier questions.')}
-  </div></div></fieldset>
+  </div></div></div></div></fieldset>
   ${navBtns(0, S_Q, 'Next: Questions')}`;
 }
 
@@ -1318,6 +1362,7 @@ const ACTS = {
   step: el => go(+el.dataset.s),
   stepMenu(el) { UI.menu(el, STEPS.map((x, i) => ({ label: (i + 1) + '. ' + x.t, icon: B.step === i + 1 ? 'arrowR' : B.sDone && B.sDone[i + 1] ? 'check' : B.sWarn && B.sWarn[i + 1] ? 'alert' : x.i, hint: B.step === i + 1 ? 'Now' : B.sDone && B.sDone[i + 1] ? 'Done' : '', fn: () => go(i + 1) }))); },
   dur(el) { B.meta.duration = +el.dataset.v; dirty(); render(); },
+  fold(el) { const k = el.dataset.k, c = el.closest('.card'); FOLD[k] = !FOLD[k]; c.classList.toggle('folded', FOLD[k]); const b = el.querySelector('.bw-fold'); if (b) b.setAttribute('aria-expanded', FOLD[k] ? 'false' : 'true'); try { navigator.vibrate && navigator.vibrate(6); } catch (e) {} },
   preset(el) { const v = el.dataset.v; if (v === 'none') B.meta.wrong = 0; else Object.assign(B.meta, { duration: 180, correct: 4, wrong: 1 }); dirty(); render(); },
   qadd: () => editQ(B.Q.length),
   qedit: el => editQ(+el.dataset.i, B.lang),
