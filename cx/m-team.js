@@ -45,7 +45,6 @@ const ACT = {
   'cbt_admin_team:sessions_revoke': 'Signed out sessions', 'cbt_admin_team:owner_password': 'Changed the owner password', 'cbt_admin_team:self_password': 'Changed own password', 'cbt_admin_team:self_revoke': 'Signed out own session'
 };
 const actName = a => ACT[a.fn + ':' + a.act] || (a.fn.replace(/^cbt_admin_?/, '') || 'admin') + ' · ' + a.act.replace(/_/g, ' ');
-const permText = p => { const k = Object.keys(p || {}); if (!k.length) return 'No access yet'; return k.map(m => (AX.MOD_INFO[m] || { t: m }).t + (p[m] === 'manage' ? '' : ' (view)')).join(' · '); };
 const devIcon = d => /iphone|android|ipad/i.test(d || '') ? 'smartphone' : 'monitor';
 const isOnline = s => s.active && Date.now() - Date.parse(s.last_seen) < 180000;
 
@@ -57,17 +56,17 @@ async function load(force) {
 }
 
 AX.mod({
-  id: 'team', title: 'Team & access', short: 'Team', icon: 'team', group: 'Team & security', order: 10, perm: 'any',
+  id: 'team', title: 'Team', short: 'Team', icon: 'team', group: 'Team & security', order: 10, perm: 'any',
   sub: 'Who can use the admin console, what each person may do, and where it is signed in.',
   async render(ctx) {
     if (AX.session.legacy) {
-      ctx.head({ title: 'Team & access' });
+      ctx.head({ title: 'Team' });
       return AX.set(ctx.el, h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time database update needed', text: 'Run supabase_v35_admin_team.sql once in Supabase → SQL Editor. Then sign out and sign in again to add team members, choose their permissions, see where the panel is signed in and sign out any device.' })}</div>`);
     }
     if (!AX.isOwner()) return renderSelf(ctx);
     const tab = ctx.parts[0] || 'members';
-    ctx.head({ title: 'Team & access', sub: 'Give each person only the access they need. Every change is checked by the database and written to the activity log.',
-      tabs: [{ id: 'members', title: 'Members', icon: 'users' }, { id: 'sessions', title: 'Where signed in', icon: 'device' }, { id: 'activity', title: 'Activity log', icon: 'history' }, { id: 'alerts', title: 'Security alerts', icon: 'shield' }, { id: 'security', title: 'Password', icon: 'key' }], tab,
+    ctx.head({ title: ({ roles: 'Roles', activity: 'Activity log', alerts: 'Security' })[tab] || 'Team', sub: 'Give each person only the access they need. Every change is checked by the database and written to the activity log.',
+      tabs: [{ id: 'members', title: 'Members', icon: 'users' }, { id: 'roles', title: 'Roles & permissions', icon: 'shieldCheck' }, { id: 'sessions', title: 'Where signed in', icon: 'device' }, { id: 'activity', title: 'Activity log', icon: 'history' }, { id: 'alerts', title: 'Security alerts', icon: 'shield' }, { id: 'security', title: 'Password', icon: 'key' }], tab,
       actions: tab === 'members' ? h`<button class="btn pri" data-act="add">${icon('userPlus', 17)} Add member</button>` : tab === 'sessions' ? h`<button class="btn danger" data-act="outAll">${icon('logout', 16)} Sign out everyone else</button>` : '' });
     const ph = document.getElementById('ax-ph');
     if (ph && !ph.__w) { ph.__w = 1; AX.act(ph, { add: () => editMember(null, ctx), outAll: () => revokeAll(ctx) }); }
@@ -79,6 +78,7 @@ AX.mod({
     if (!r.ok) { AX.set(ctx.el, UI.errorBox(r, 'supabase_v35_admin_team.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     if (tab === 'sessions') return sessions(ctx);
     if (tab === 'activity') return activity(ctx);
+    if (tab === 'roles') return roles(ctx);
     members(ctx);
   },
   // owner only: serious security alerts not opened yet (supabase_v47_alerts_results.sql)
@@ -95,6 +95,16 @@ AX.mod({
 });
 AX.creates.push({ label: 'Team member', icon: 'userPlus', perm: ['owner'], run() { AX.go('team/members'); setTimeout(() => editMember(null, null), 250); } });
 
+/* ---------- roles & permissions (P12): what each ready-made role gives and what each member has now — read only ---------- */
+function roles(ctx) {
+  const lv = v => v === 'manage' ? h`<span class="pill pri">Full</span>` : v === 'view' ? h`<span class="pill">View</span>` : h`<span class="faint" aria-label="No access">—</span>`;
+  const cols = [...ROLES.map(r => ({ t: r.t, s: 'Ready-made role', p: r.p })), ...T.users.map(u => ({ t: u.name, s: '@' + u.username + (u.active ? '' : ' · off'), p: u.perms || {} }))];
+  AX.set(ctx.el, h`<div class="row wrap gap6 xs mut" style="margin-bottom:12px"><span class="pill pri">Full</span> view and change · <span class="pill">View</span> see only · — no access. The owner always has full access and cannot be removed, so the panel can never be locked out.</div>
+    <div class="tbl-wrap"><table class="tbl rp-tbl"><thead><tr><th>Area</th>${join(cols, c => h`<th><b>${c.t}</b><div class="xs mut" style="font-weight:450;text-transform:none;letter-spacing:0">${c.s}</div></th>`)}</tr></thead>
+      <tbody>${join(AX.MODS, m => h`<tr><td><b>${AX.MOD_INFO[m].t}</b><div class="xs mut">${AX.MOD_INFO[m].d}</div></td>${join(cols, c => h`<td>${lv(c.p[m])}</td>`)}</tr>`)}</tbody></table></div>
+    <p class="xs mut mt12">${icon('info', 13)} To change what a person can do, open Members → the person → Edit. Every change is checked by the database and written to the activity log.</p>`);
+}
+AX.css('team-roles', `.rp-tbl th,.rp-tbl td{white-space:nowrap}.rp-tbl td:first-child{white-space:normal;min-width:220px}`);
 /* ---------- members ---------- */
 function members(ctx) {
   const act = T.sessions.filter(s => s.active);

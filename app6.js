@@ -79,10 +79,6 @@ function trkSave(){const c=Object.assign({},TK);delete c._m;LS.set(trkKey(),c)}
 const trkId=()=>TK.nid++;
 function trkStats(w){let d=0,t=0;w.subjects.forEach(s=>{t+=s.tasks.length;d+=s.tasks.filter(x=>x.done).length});return{done:d,total:t,pct:t?Math.round(d*100/t):0}}
 const trkW=()=>trkLoad().weeks[TK.cur];
-function trkMini(){
-  const T=trkLoad(),w=T.weeks[T.cur],s=trkStats(w);
-  return `<div class="card mkcard" onclick="location.hash='#/t'"><span class="mki">${ic('target',22)}</span><div class="grow"><b>Study tracker</b><div class="sm mut">${s.total?esc(w.label)+' · '+s.done+'/'+s.total+' tasks done ('+s.pct+'%)':'Plan your weekly subjects and tasks'}</div></div>${ic('right',18)}</div>`;
-}
 function viewTracker(){
   trkLoad();TKS=-1;TKF='all';
   setApp('<div class="wrap" id="trk"></div>');setNav('tr');trkRender();
@@ -409,7 +405,7 @@ function sheet(h,id){
   const again=document.getElementById('layer').querySelector('.bsheet[data-id="'+id+'"]');
   $('#layer').innerHTML=`<div class="modal bsheet${again?' again':''}" data-id="${id||''}" onclick="if(event.target===this)closeModal()"><div class="box"><div class="shnd"></div><button class="shclose" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button>${h}</div></div>`;
 }
-IC.edit='<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>';
+IC.edit='<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>';
 const ACC={cyber:['Cyber Blue','linear-gradient(135deg,#22d3ee,#6366f1)'],green:['Emerald','linear-gradient(135deg,#059669,#34d399)'],royal:['Royal Purple','linear-gradient(135deg,#7c3aed,#c084fc)'],blue:['Classic Blue','linear-gradient(135deg,#1c5fe0,#3b9bff)'],rose:['Rose','linear-gradient(135deg,#e11d48,#fb7185)'],gray:['Slate','linear-gradient(135deg,#334155,#94a3b8)']};
 /* palette for design v2 (Aspiron Lux): Black → Gold, Yellow, Emerald; Light → Graphite, Gold, Blue Ice */
 const ACC2={gold:['Champagne gold','#c9a96e'],yellow:['Yellow','#e3c34d'],green:['Emerald','#5fb38a'],ice:['Blue ice','#9cc7e0'],grey:['Graphite','#8e8e93'],rose:['Rose','#d98b95']};
@@ -426,17 +422,6 @@ function openLook(only){
    <div class="pgrid">${Object.keys(A).map(a=>`<button class="accb ${ac===a?'on':''}" data-a="${a}" onclick="setAccent('${a}')"><i style="background:${A[a][1]}"></i><span>${A[a][0]}</span></button>`).join('')}</div>
    <p class="sm mut" style="margin:14px 0 0">Saved on this phone. Your tests, results and profile are not affected by the look.</p>`,'look');
 }
-/* switch between the new look and the old one. Only the look changes: no data is moved or deleted. */
-function setDesign(d){
-  const h=document.documentElement,v=d==='classic'?'classic':'v2';
-  LS.set('cbt_ds',v);
-  themeSwap(()=>{
-    h.dataset.ds=v;
-    h.dataset.accent=v==='v2'?(LS.get('cbt_accent_v2','gold')||'gold'):(LS.get('cbt_accent','cyber')||'cyber');
-    if(AUTH&&!INTEST&&document.body.classList.contains('hasnav'))setNav(navTab(location.hash||'#/'));
-    syncTheme();closeModal();openLook();
-  });
-}
 function pfField(k,l,t,ph,v){return `<label class="pfl">${l}</label><input class="pfi" id="pf_${k}" type="${t}" placeholder="${ph}" value="${esc(v||'')}" autocomplete="off">`}
 function openProfile(){
   const R=CAT?CAT.results||[]:[],P=pstats(R),o=pfGet(),nm=AUTH.name||'';
@@ -449,8 +434,8 @@ function openProfile(){
    <div class="kv"><div><b>${P.n}</b><span>Tests</span></div><div><b>${P.avg}%</b><span>Average</span></div><div><b>${P.streak}🔥</b><span>Streak</span></div></div>
    <div class="eyebrow" style="margin:16px 0 4px">Your details <span style="text-transform:none;letter-spacing:0">(all optional)</span></div>
    ${PF_F.map(f=>pfField(f[0],f[1],f[2],f[3],f[0]==='name'?(o.name||nm):o[f[0]])).join('')}
-   ${sel('pf_cls','Class',['Class 9','Class 10','Class 11','Class 12','Dropper','College'],o.cls)}
-   ${sel('pf_exam','Target exam',['NEET','JEE','CUET','Boards','Other'],o.exam)}
+   ${sel('pf_cls','Class',['Class 9','Class 10','Class 11','Class 12','Dropper'],o.cls)}
+   ${sel('pf_exam','Target exam',['NEET','JEE','CBSE','CUET'],o.exam)}
    <label class="pfl">About / goal</label><textarea class="pfi" id="pf_about" rows="2" placeholder="e.g. Aim for 650+ in NEET">${esc(o.about||'')}</textarea>
    <div class="sm mut" style="margin:8px 0 12px">Saved on this phone only.</div>
    <button class="btn block" onclick="pfSaveAll()">${ic('check')} Save profile</button>

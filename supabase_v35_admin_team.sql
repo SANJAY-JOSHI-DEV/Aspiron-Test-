@@ -15,7 +15,8 @@
 --  How it works: every public.cbt_admin… function is moved to cbt_private.<name>__core and a small wrapper with
 --  the same name and arguments takes its place. The wrapper notes which function/action is being called, runs
 --  the real function (which checks the password/session in cbt_private.admin_ok as before) and logs the change.
---  The old admin password keeps working exactly as before (it is the owner).
+--  The owner password opens the panel only through the sign-in (cbt_admin_login: page key + locks + two-step code),
+--  which gives a session; sent straight to any other admin function it opens nothing (audit 2026-12-01, A27-01).
 --
 --  Run in Supabase → SQL Editor after v34. Safe to run again.
 --  RUN IT AGAIN whenever another SQL file (re)creates a cbt_admin… function (for example after re-running
@@ -382,12 +383,16 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
     when 'cbt_admin_refer_min'      then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v53
     when 'cbt_admin_qbank'          then case when p_act in ('stats', 'list', 'get') then 'content:view' else 'content:manage' end   -- v55
     when 'cbt_admin_qotd'           then case when p_act = 'list' then 'content:view' else 'content:manage' end   -- v87: Question of the Day
+    when 'cbt_admin_qotd_add'       then case when p_act in ('series', 'test') then 'content:view' else 'content:manage' end   -- v93
     when 'cbt_admin_social'         then case when p_act = 'get' then 'messaging:view' else 'messaging:manage' end   -- v57
     when 'cbt_admin_store_look'     then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v61
     when 'cbt_admin_series_meta'    then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v64
+    when 'cbt_admin_series_extra'   then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v104
+    when 'cbt_admin_flash'          then case when p_act = 'list' then 'content:view' else 'content:manage' end   -- v106: Flash cards
     when 'cbt_admin_test_reviews'   then case when p_act = 'get' then 'reviews:view' else 'reviews:manage' end   -- v67
     when 'cbt_admin_series_posts'   then case when p_act = 'get' then 'content:view' else 'content:manage' end   -- v77
     when 'cbt_admin_doubts'         then case when p_act = 'get' then 'messaging:view' else 'messaging:manage' end   -- v87
+    when 'cbt_admin_delreq'         then case when p_act = 'get' then 'students:view' else 'students:manage' end   -- v102
     when 'cbt_admin_plans'          then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v90
     when 'cbt_admin_plan_access'    then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v91
     when 'cbt_admin_suspects'       then case when p_act = 'ok' then 'integrity:manage' else 'integrity:view' end   -- v68
@@ -522,6 +527,12 @@ begin
   -- two-step sign-in is on for the owner: the password alone opens nothing; only a sign-in (password + code) does
   if coalesce(current_setting('cbt.pwlogin', true), '') <> '1' and exists (select 1 from admin_totp where acct = 'owner' and enabled) then
     return 'need_2fa';
+  end if;
+  -- audit 2026-12-01 (A27-01): the bare owner password works ONLY through cbt_admin_login (which checks the admin page key,
+  -- the locks and two-step sign-in, and opens a session). Sent straight to any other admin function it opens nothing,
+  -- so the page key, "sign out everywhere" and the 12-hour re-check cannot be skipped (tests/db/break_it.sql 63a-63c)
+  if coalesce(current_setting('cbt.pwlogin', true), '') <> '1' then
+    return 'need_session';
   end if;
 
   -- (unchanged from v34) wrong passwords lock only the connection they come from

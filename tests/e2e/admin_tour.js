@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..', '..'), PORT = 8769, BASE = `http://127.0.0.1:${PORT}/`;
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = +process.env.E2E_PORT || 8769, BASE = `http://127.0.0.1:${PORT}/`;
 const SUPA = /SUPABASE_URL:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'))[1];
 const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const db = new Client();   // PGHOST / PGUSER / PGDATABASE … of the throw-away test database (tests/db/build.sh)
@@ -70,6 +70,7 @@ async function rpcRoute(route) {
   await q(`insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, payer, utr, paid_at, lang) values ('ASP-TOUR1', 'cccccccc-0000-0000-0000-000000000001', 'PHYSICS PRO TEST SERIES', 299, 'Tour Student', '9877700001', 'pending', 'Tour Student', '875931003890', now(), 'hi') on conflict do nothing`);
   await q(`insert into cbt_private.store_coupons (item_id, code, kind, value, active, starts_at, ends_at) select 'cccccccc-0000-0000-0000-000000000001', 'TOURLONG', 'flat', 100, true, now(), now() + interval '9 days' where not exists (select 1 from cbt_private.store_coupons where code = 'TOURLONG')`);
   await q(`update cbt_private.tests set opens_at = (extract(epoch from now() - interval '1 hour') * 1000)::bigint, closes_at = (extract(epoch from now() + interval '2 hours') * 1000)::bigint where id in ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000004')`);
+  await q(`delete from cbt_private.tests where title like 'Old mock %'`);   // earlier runs leave their 40 old tests behind: start from exactly 40
   await q(`insert into cbt_private.tests select (jsonb_populate_record(null::cbt_private.tests, to_jsonb(t) || jsonb_build_object('id', gen_random_uuid(), 'title', 'Old mock ' || g, 'opens_at', (extract(epoch from now() - (g || ' days')::interval) * 1000)::bigint, 'closes_at', (extract(epoch from now() - (g || ' days')::interval + interval '3 hours') * 1000)::bigint, 'result_at', null))).* from cbt_private.tests t, generate_series(1, 40) g where t.id = 'aaaaaaaa-0000-0000-0000-000000000001'`);
   STU = { paid: (await q(`select s.id from cbt_private.students s join cbt_private.series_access a on a.student_id = s.id where a.series_id = '11111111-1111-1111-1111-111111111111' limit 1`))[0].id };
   STU.free = (await q(`select id from cbt_private.students where id <> $1 limit 1`, [STU.paid]))[0].id;
@@ -95,12 +96,13 @@ async function rpcRoute(route) {
       const txt = await page.textContent('#ax-page');
       const ovf = vw.width < 500 && await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       ok(!/hit a problem/.test(txt) && !errs.length && !ovf, `${tag} #/${id}${errs.length ? ' errors: ' + errs.join(' | ') : ''}${ovf ? ' horizontal scroll' : ''}`);
-      if (id === 'tests' && vw.width < 500) { await page.click('#ax-more'); await page.waitForTimeout(500); await page.screenshot({ path: path.join(__dirname, 'shots', `more_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); 
-        await page.click('#ax-menu'); await page.waitForTimeout(500); await page.screenshot({ path: path.join(__dirname, 'shots', `menu_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
+      if (id === 'tests' && vw.width < 500) { await page.click('#ax-menu'); await page.waitForTimeout(500); await page.screenshot({ path: path.join(__dirname, 'shots', `more_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); 
+        /* phones: the ☰ button in the top bar is the whole menu (screenshot above) */ await page.screenshot({ path: path.join(__dirname, 'shots', `menu_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
       if (id === 'offers' && theme === 'light' && vw.width > 500) {   // wallet: add ₹200, then remove ₹50, through the real dialog
         const wal = async (dir, amt) => { await page.goto(BASE + 'cp-dt764twzf54s5m.html#/offers/refer'); await page.waitForSelector('[data-act=adj][data-m=""]'); await page.click('[data-act=adj][data-m=""]'); await page.waitForSelector('#af');
           await page.fill('#af [name=mobile]', '9866600001'); if (dir === 'remove') await page.click('#af [data-seg=dir] [data-v=remove]'); await page.fill('#af [name=amount]', amt); await page.fill('#af [name=note]', 'tour');
           if (dir === 'remove') await page.screenshot({ path: path.join(__dirname, 'shots', 'wallet_remove.png') }); await page.click('.modal [data-act=ok]'); await page.waitForTimeout(900); };
+        await q(`delete from cbt_private.wallet_txn where mobile = '9866600001'`);   // earlier runs leave their wallet entries behind: start from zero
         await wal('add', '200'); await wal('remove', '50');
         ok((await q(`select cbt_private.wallet_balance('9866600001') b`))[0].b === 150, tag + ' wallet: add ₹200 then remove ₹50 leaves ₹150');
       }
@@ -192,8 +194,10 @@ async function rpcRoute(route) {
       ok(JSON.stringify(tabsTxt) === '["Tests","Settings","Messages"]' && firstOk, tag + ' series page: tabs Tests / Settings / Messages, and the first test is on the first screen ' + JSON.stringify(tabsTxt) + ' ' + firstOk);
       ok((await page.$$eval('.ts-fold', a => a.length)) === 5 && (await page.$$eval('.ts-tr', a => a.length)) === 7 && (await page.$$('[data-act=newFolder]')).length === 1, tag + ' series page: every folder and test, New folder next to them');
       await sh('series_tests');
-      const cb = await page.$eval('#ax-crumb', e => ({ t: e.textContent, r: Math.max(...[...e.children].map(c => c.getBoundingClientRect().right)) }));
-      const sx = await page.$eval('#ax-search', e => e.getBoundingClientRect().left);
+      // every visible piece of the trail must end before the search button, unless (phone) it sits on its own row below it
+      const sb = await page.$eval('#ax-search', e => e.getBoundingClientRect()), sx0 = sb.left;
+      const cb = await page.$eval('#ax-crumb', (e, sb) => ({ t: e.textContent, over: [...e.children].map(c => c.getBoundingClientRect()).filter(r => r.width > 0).map(r => r.top >= sb.bottom - 1 ? Math.max(0, r.right - innerWidth) : Math.max(0, r.right - sb.left)).filter(d => d > 1) }), sb);
+      const sx = sx0; cb.r = sx + (cb.over.length ? Math.max(...cb.over) : 0);
       ok(/BIOLOGY PRO/.test(cb.t) && !(await page.$('#ax-crumb .cb-tab')) && cb.r <= sx + 1, tag + ' series page: the top trail names the series and stays clear of the search button ' + JSON.stringify(cb.t) + ' ' + Math.round(cb.r) + '/' + Math.round(sx));
       ok(!(await page.$('#ax-tabs a em')), tag + ' series page: no red number on the Tests tab');
       ok((await page.$$('#ax-ph [data-act=editS]')).length === 1, tag + ' series page: Edit is still in the header');
@@ -223,7 +227,7 @@ async function rpcRoute(route) {
       await page.evaluate(() => AX.cache.drop('qotd')); await page.goto(U('qotd')); await page.waitForSelector('.qd-day'); await page.waitForTimeout(400);
       ok(/Today/.test(await page.textContent('.qd-day.now')) && /Tour QOTD physics/.test(await page.textContent('.qd-day.now')) && /No answers yet/.test(await page.textContent('.qd-day.now')) && (await page.$$('.callout.ok')).length === 1, tag + ' question of the day: today is listed with its question and the "today has 1 question" note');
       await sh('qotd');
-      await page.click('#ax-ph [data-act=add]'); await page.waitForSelector('.qa-r'); await page.waitForTimeout(400);
+      await page.click('#ax-ph [data-act=add]'); await page.click('[data-act=way][data-w=bank]'); await page.waitForSelector('.qa-r'); await page.waitForTimeout(400);
       const rowsT = await page.$$eval('.qa-r', a => a.map(x => ({ off: x.classList.contains('off'), t: x.textContent })));
       ok(rowsT.length === 3 && rowsT.some(x => x.off && /picture/.test(x.t)), tag + ' question of the day: the add dialog lists the bank, a picture question is greyed out');
       await page.selectOption('#qa-s', 'phy'); await page.waitForTimeout(700);

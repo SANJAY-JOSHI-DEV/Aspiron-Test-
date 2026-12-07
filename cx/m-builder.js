@@ -105,7 +105,7 @@ AX.css('builder', `
 .bw-nav .sp{flex:1}
 .bw-fs{border:0;margin:0;padding:0;min-width:0}
 .bw-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.bw-chips button{height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line-2);background:var(--solid-2);font-size:12.5px;font-weight:650;color:var(--tx-2)}
+.bw-chips button{min-height:28px;padding:4px 11px;line-height:1.35;text-align:left;border-radius:14px;border:1px solid var(--line-2);background:var(--solid-2);font-size:12.5px;font-weight:650;color:var(--tx-2)}
 .bw-chips button:hover,.bw-chips button.on{border-color:var(--pri-line);color:var(--pri);background:var(--pri-soft)}
 .bw-sw{display:flex;flex-direction:column;gap:14px}
 .bq-tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -157,7 +157,7 @@ AX.css('builder', `
 .bp-ck .ci{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none}
 .bp-ck .ci.ok{background:var(--ok-soft);color:var(--ok)}.bp-ck .ci.warn{background:var(--warn-soft);color:var(--warn)}.bp-ck .ci.bad{background:var(--bad-soft);color:var(--bad)}
 .bp-done{text-align:center;padding:30px 18px}
-.bp-done .big{width:68px;height:68px;border-radius:22px;margin:0 auto 14px;display:grid;place-items:center;background:var(--grad-pri);color:var(--pri-ink);box-shadow:0 14px 34px color-mix(in srgb,var(--pri-2) 40%,transparent)}
+.bp-done .big{width:68px;height:68px;border-radius:22px;margin:0 auto 14px;display:grid;place-items:center;background:var(--grad-pri);color:var(--pri-ink)}
 .bp-done .big .ax-ic{width:32px;height:32px;stroke-width:2.2}
 .kr.diff{border-color:color-mix(in srgb,var(--warn) 60%,transparent);background:var(--warn-soft)}
 .kr .kh{margin-left:auto;font-size:11px;font-weight:800;color:var(--warn);white-space:nowrap}
@@ -170,7 +170,134 @@ AX.css('builder', `
 .bw-prev{font-size:13px;color:var(--tx-2);padding:10px 12px;border-radius:10px;background:var(--solid-2);border:1px solid var(--line);margin-bottom:10px;overflow-wrap:anywhere}
 @media (max-width:760px){.bw-two{grid-template-columns:1fr}}
 @media (max-width:900px){.ws-rail .step small{display:none}.ws-top .hide-ph{display:none}.ws-main{padding-bottom:140px}}
-@media (max-width:560px){.bq-hph{display:none}.bw-h h2{font-size:22px}.bw-nav .btn{flex:1}.qcard{padding:12px;gap:10px}.qcard .qn{width:30px;height:30px}}
+@media (max-width:560px){.bq-hph{display:none}.bw-h h2{font-size:22px}.bw-nav .sp{display:none}.bw-nav .btn.ghost{flex:none}.bw-nav .btn.pri{flex:1;min-width:0}.qcard{padding:12px;gap:10px}.qcard .qn{width:30px;height:30px}}
+
+/* ---------- redesign: the builder in the app's soft pastel + glass look ---------- */
+.ws{background:var(--canvas);background-image:var(--grad-side);background-attachment:fixed}
+.ws-top{margin:10px 12px 0;border-radius:22px;border:1px solid var(--mglass-brd,var(--line));background:var(--mglass,var(--glass));-webkit-backdrop-filter:var(--blur,blur(18px));backdrop-filter:var(--blur,blur(18px));box-shadow:0 10px 30px -20px rgba(20,20,40,.3);padding:10px 12px}
+.ws-top .ibtn[data-act=close]{width:40px;height:40px;border-radius:50%;background:var(--solid);border:1px solid var(--line-2)}
+.ws-top .bw-tt{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.ws-top .btn.pri{--h:40px;border-radius:999px;background:var(--ink);color:var(--on-ink);padding:0 16px;box-shadow:0 10px 22px -12px rgba(16,16,24,.55)}
+.ws-body{gap:0}
+.ws-rail{background:transparent;border:0;padding:14px 10px 14px 12px}
+.ws-rail .step{border-radius:16px;padding:8px 10px 8px 8px;margin-bottom:4px;color:var(--tx-2)}
+.ws-rail .step .n{width:30px;height:30px;border-radius:50%;background:var(--solid);border:1px solid var(--line-2);color:var(--mut);font-weight:700}
+.ws-rail .step.on{background:var(--ink);color:var(--on-ink)}
+.ws-rail .step.on .n{background:var(--on-ink);color:var(--ink);border-color:transparent}
+.ws-rail .step.on small{color:color-mix(in srgb,var(--on-ink) 65%,transparent)}
+.ws-rail .step.done .n{background:var(--p-grn);color:var(--p-grn-i);border-color:transparent}
+.ws-rail .step.bad .n{background:var(--p-yel);color:var(--p-yel-i);border-color:transparent}
+.bw-rf{border-radius:20px;background:var(--solid);border:1px solid var(--line);box-shadow:0 8px 24px -18px rgba(20,20,40,.25)}
+.ws-main{padding-top:20px}
+.ws .card{border-radius:24px;background:var(--solid);border:1px solid var(--line);box-shadow:0 10px 30px -22px rgba(20,20,40,.28),0 1px 2px rgba(20,20,40,.04);padding:18px}
+.ws .card-h h3{font-size:16px;font-weight:700}
+.ws .card-h>.ax-ic,.ws .card-h>svg{width:34px;height:34px;padding:8px;border-radius:12px;background:var(--p-lav);color:var(--p-lav-i);flex:none}
+.bw-h{margin:2px 0 18px}
+.bw-h h2{font-size:28px;font-weight:700;letter-spacing:-.025em}
+.bw-h p{font-size:14px;line-height:1.55}
+.ws .fld label{font-size:13px;font-weight:650;color:var(--tx-2)}
+.ws .inp{border-radius:16px;min-height:48px;background-color:var(--solid);border:1px solid var(--line-2);box-shadow:inset 0 1px 2px rgba(16,16,24,.03)}
+.ws .inp-wrap>.ax-ic,.ws .inp-wrap>svg{z-index:1}
+.ws .inp:focus{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 10%,transparent)}
+.bw-chips{gap:8px}
+.bw-chips button{min-height:34px;padding:6px 14px;border-radius:999px;background:var(--solid);border:1px solid var(--line-2);font-size:13px;font-weight:600;color:var(--tx-2);box-shadow:0 1px 2px rgba(16,16,24,.04)}
+.bw-chips button:hover{border-color:var(--faint);color:var(--tx);background:var(--solid)}
+.bw-chips button.on{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.bw-chips button .ax-ic{width:14px;height:14px;vertical-align:-2px}
+.ws .pill.pri{background:var(--p-lav);color:var(--p-lav-i)}
+.bw-lh{margin-bottom:14px}
+.bw-lg{width:46px;height:46px;border-radius:16px;background:var(--p-lav);color:var(--p-lav-i);font-size:20px}
+.bw-lg.hi{background:var(--p-pink);color:var(--p-pink-i)}
+.bw-src{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:2px}
+.bw-tile{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;border-radius:18px;border:1px solid transparent;background:var(--b,var(--solid-3));color:var(--tx);font-weight:650;font-size:14px;text-align:left;cursor:pointer;transition:transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
+.bw-tile:hover{transform:translateY(-1px);box-shadow:0 10px 22px -16px rgba(20,20,40,.4)}
+.bw-tile:active{transform:scale(.98)}
+.bw-tile[disabled]{opacity:.5;cursor:default;transform:none}
+.bw-ti{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#fff;color:var(--i,var(--pri));box-shadow:0 2px 6px -2px rgba(20,20,40,.15)}
+html[data-theme="dark"] .bw-ti{background:rgba(255,255,255,.1)}
+.bw-tile.t-lav{--b:var(--p-lav);--i:var(--p-lav-i)}.bw-tile.t-pink{--b:var(--p-pink);--i:var(--p-pink-i)}.bw-tile.t-blue{--b:var(--p-blue);--i:var(--p-blue-i)}.bw-tile.t-grn{--b:var(--p-grn);--i:var(--p-grn-i)}.bw-tile.t-yel{--b:var(--p-yel);--i:var(--p-yel-i)}
+.bw-type{--h:38px;border-radius:999px;background:var(--solid);border:1px dashed var(--faint);font-weight:600}
+.bw-prev{border-radius:14px;background:var(--solid-3);border:0}
+.bs-mode{gap:10px}
+.bs-mo{position:relative;padding:16px;border-radius:20px;border:1.5px solid transparent;background:var(--solid-3);gap:6px}
+.bs-mo .bs-mi{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:var(--solid);color:var(--tx-2);margin-bottom:4px}
+.bs-mo.on{background:var(--b);border-color:var(--i)}
+.bs-mo.t-lav{--b:var(--p-lav);--i:var(--p-lav-i)}.bs-mo.t-grn{--b:var(--p-grn);--i:var(--p-grn-i)}
+.bs-mo.on .bs-mi{color:var(--i)}
+.bs-mo.on svg{color:inherit}
+.bs-ck{position:absolute;top:14px;right:14px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line-2);background:var(--solid);color:transparent}
+.bs-mo.on .bs-ck{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.bs-ph .bd{border-radius:50%;background:var(--solid-3)}
+.bs-ph.on .bd{background:var(--ink);color:var(--on-ink)}
+.ws .callout{border-radius:18px}
+.ws .sw{padding:12px 14px;border-radius:16px;background:var(--solid-3)}
+.bw-nav{position:sticky;bottom:12px;z-index:6;margin-top:24px;padding:8px;border-radius:999px;border:1px solid var(--mglass-brd,var(--line));background:var(--mglass,var(--glass));-webkit-backdrop-filter:var(--blur,blur(18px));backdrop-filter:var(--blur,blur(18px));box-shadow:0 14px 34px -20px rgba(20,20,40,.45)}
+.bw-nav:not(:has(.btn.pri)){position:static;background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+.bs-mo:not(.on) .bs-ck svg{opacity:0}
+.bw-nav .btn{--h:48px;border-radius:999px;font-weight:650}
+.bw-nav .btn.ghost{background:transparent;border-color:transparent;padding:0 16px}
+.bw-nav .btn.pri{background:var(--ink);color:var(--on-ink);padding:0 22px;box-shadow:0 10px 22px -12px rgba(16,16,24,.55)}
+.ws .btn.pri:not(.sm):not(.xs){border-radius:999px}
+.qcard{border-radius:22px}
+.bq-opt{border-radius:16px}
+.kr{border-radius:14px;background:var(--solid)}
+.kr button{border-radius:50%}
+.bp-done .big{border-radius:50%;background:var(--p-grn);color:var(--p-grn-i)}
+@media (max-width:900px){
+  .ws-top{margin:8px 8px 0;border-radius:20px;padding:8px 10px}
+  .ws-rail{padding:10px 8px 6px;border:0;background:transparent}
+  .bw-ms{padding:10px 10px 8px;border-radius:22px;border:1px solid var(--mglass-brd,var(--line));background:var(--mglass,var(--glass));-webkit-backdrop-filter:var(--blur,blur(18px));backdrop-filter:var(--blur,blur(18px));box-shadow:0 10px 30px -22px rgba(20,20,40,.3)}
+  .bw-dots{display:flex;align-items:center;gap:6px}
+  .bw-d{flex:none;display:flex;align-items:center;gap:8px;height:38px;min-width:38px;padding:0;border-radius:999px;border:1px solid var(--line-2);background:var(--solid);color:var(--mut);font-weight:700;font-size:13px;justify-content:center;transition:background-color var(--std) var(--ease),color var(--std) var(--ease),flex-grow var(--std) var(--ease)}
+  .bw-dn{width:36px;height:36px;display:grid;place-items:center;flex:none}
+  .bw-d.on{flex:1;min-width:0;justify-content:flex-start;padding-right:14px;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+  .bw-d.on .bw-dn{width:28px;height:28px;margin-left:4px;border-radius:50%;background:var(--on-ink);color:var(--ink)}
+  .bw-dt{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .bw-d.ok{background:var(--p-grn);border-color:transparent;color:var(--p-grn-i)}
+  .bw-d.bad{background:var(--p-yel);border-color:transparent;color:var(--p-yel-i)}
+  .bw-ms-bar{height:4px;margin-top:10px;background:var(--solid-3)}
+  .bw-ms-bar i{background:var(--ink)}
+  .bw-ms-m{display:flex;justify-content:space-between;margin-top:6px;font-size:11.5px;font-weight:600;color:var(--mut)}
+  .ws-main{padding:12px 12px 40px}
+  .bw-nav{bottom:calc(10px + env(safe-area-inset-bottom))}
+}
+@media (max-width:560px){
+  .bw-h h2{font-size:24px}
+  .ws .card{padding:16px;border-radius:22px}
+  .bw-src{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .bw-tile{padding:12px 10px;font-size:13px;gap:8px}
+  .bw-ti{width:32px;height:32px;border-radius:10px}
+}
+/* help as (i) buttons, and side-by-side layout so one screen shows more */
+.bw-h h2{display:flex;align-items:center;gap:8px}
+.bw-i{width:28px;height:28px;flex:none;border-radius:50%;background:var(--solid);border:1px solid var(--line-2);color:var(--mut);vertical-align:middle;margin-left:6px}
+.bw-h .bw-i{width:30px;height:30px;margin-left:2px}
+.fld>label{display:flex;align-items:center;gap:4px}
+.fld>label .bw-i{width:22px;height:22px;margin-left:4px;border:0;background:var(--solid-3)}
+.fld>label .bw-i .ax-ic{width:13px;height:13px}
+label.sw>span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+label.sw .bw-i{width:24px;height:24px;margin:0;border:0;background:var(--solid)}
+.ws .sw{padding:10px 12px}
+.bw-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.bs-mode{grid-template-columns:1fr 1fr!important}
+.bs-mo span:not(.bs-ck):not(.bs-mi){font-size:12px;line-height:1.35}
+.ws .dtf .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (max-width:560px){
+  .ws .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+  .ws .fld:has(#bd-ser),.ws .fld:has(#bd-fol),.ws .fld:has(.dtf){grid-column:1/-1}
+  .ws .form-grid:has(#bd-pm){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ws .fld>label{font-size:12.5px}
+  .ws .dtf{padding:0 10px;gap:6px;font-size:13.5px}
+  .bs-mo{padding:12px}
+  .bs-mo .bs-mi{width:34px;height:34px;border-radius:12px}
+  .bs-mo b{font-size:14px}
+  .bs-ck{top:10px;right:10px;width:22px;height:22px}
+  .bw-src{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .bw-tile{align-items:center;text-align:center;padding:10px 4px;gap:6px;font-size:11.5px;line-height:1.2;border-radius:16px}
+  .bw-ti{width:32px;height:32px}
+  .bw-h{margin-bottom:14px}
+}
+@media (max-width:360px){.bw-src{grid-template-columns:repeat(2,minmax(0,1fr))}.bw-d{min-width:34px;height:34px}.bw-dn{width:32px;height:32px}}
 `);
 
 /* ---------- open / close ---------- */
@@ -331,10 +458,17 @@ function chrome() {
     4: nsol || hsol ? 'English ' + nsol + (hsol ? ' · हिंदी ' + hsol : '') : 'Optional',
     5: st.n ? (st.nb ? st.nb + ' to fix' : 'All look complete') : 'No questions yet',
     6: B.published && !B.dirty ? 'Published' : schedLine(m) };
-  AX.set(WS.querySelector('#bw-rail'), h`${join(STEPS, (x, i) => h`<button class="step ${B.step === i + 1 ? 'on' : ''} ${done[i + 1] && B.step !== i + 1 ? 'done' : ''} ${warn[i + 1] && B.step !== i + 1 && (i !== 0 || B.id) ? 'bad' : ''}" data-act="step" data-s="${i + 1}" ${B.step === i + 1 ? raw('aria-current="step"') : ''}>
+  B.sDone = done; B.sWarn = warn;
+  const nDone = STEPS.filter((x, i) => done[i + 1]).length, cur = STEPS[B.step - 1];
+  // phones and small tablets: one compact step bar (step n of 6, title, progress, back / all steps / next) instead of the sideways strip
+  const mStep = h`<div class="bw-ms"><div class="bw-dots" role="list">${join(STEPS, (x, i) => { const n = i + 1, on = B.step === n, bad = warn[n] && !on && (i !== 0 || B.id), ok = done[n] && !on && !bad;
+      return h`<button type="button" role="listitem" class="bw-d ${on ? 'on' : ''} ${ok ? 'ok' : ''} ${bad ? 'bad' : ''}" data-act="step" data-s="${n}" ${on ? raw('aria-current="step"') : ''} aria-label="Step ${n}: ${x.t}"><span class="bw-dn">${ok ? icon('check', 13) : n}</span>${on ? h`<span class="bw-dt">${x.t}</span>` : ''}</button>`; })}</div>
+    <div class="bw-ms-bar" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="${NSTEP}" aria-valuenow="${nDone}"><i style="width:${Math.round(nDone / NSTEP * 100)}%"></i></div><div class="bw-ms-m"><span>Step ${B.step} of ${NSTEP}</span><span>${nDone} of ${NSTEP} done</span></div></div>`;
+  void cur;
+  AX.set(WS.querySelector('#bw-rail'), h`${mStep}${join(STEPS, (x, i) => h`<button class="step ${B.step === i + 1 ? 'on' : ''} ${done[i + 1] && B.step !== i + 1 ? 'done' : ''} ${warn[i + 1] && B.step !== i + 1 && (i !== 0 || B.id) ? 'bad' : ''}" data-act="step" data-s="${i + 1}" ${B.step === i + 1 ? raw('aria-current="step"') : ''}>
       <span class="n">${done[i + 1] && B.step !== i + 1 ? icon('check', 14) : i + 1}</span><span class="st"><span>${x.t}</span><small>${sub[i + 1]}</small></span></button>`)}
     <div class="bw-rf rail-x"><dl class="kv"><dt>Questions</dt><dd class="num">${st.n}</dd><dt>To fix</dt><dd class="num" style="color:${st.nb ? 'var(--warn)' : 'var(--ok)'}">${st.nb || 'None'}</dd><dt>Max marks</dt><dd class="num">${fmt.num(st.max)}</dd><dt>Time</dt><dd>${+m.duration || 180} min</dd><dt>हिंदी</dt><dd class="num" style="color:${st.hiAll ? 'var(--ok)' : st.hiAny ? 'var(--warn)' : 'var(--mut)'}">${st.hiAny ? st.hiDone + ' / ' + st.n : 'Not added'}</dd></dl>
-      <div class="xs faint mt12">${B.ro ? 'You can look but not change this test.' : raw('<span class="kbd">Alt 1–6</span> steps · <span class="kbd">Ctrl S</span> save draft · <span class="kbd">Esc</span> close')}</div></div>`);
+      <div class="xs faint mt12">${B.ro ? 'You can look but not change this test.' : raw('<span class="kbd-hint"><span class="kbd">Alt 1–6</span> steps · <span class="kbd">Ctrl S</span> save draft · <span class="kbd">Esc</span> close</span>')}</div></div>`);
   savedText();
 }
 function go(n) {
@@ -349,10 +483,20 @@ function render() {
   chrome();
   const v = [vDetails, vPaper, vKey, vSol, vQuestions, vFinal][B.step - 1]();
   AX.set(WS.querySelector('#bw-in'), v);
+  tipify(WS.querySelector('#bw-in'));
   if (B.step === S_CHECK) fillList();
   if (B.step === S_KEY) wireKey();
 }
-const navBtns = (back, next, nextLabel) => h`<div class="bw-nav">${back ? h`<button class="btn ghost" data-act="step" data-s="${back}">${icon('arrowL', 16)} Back</button>` : ''}<span class="sp"></span>${next ? h`<button class="btn pri" data-act="step" data-s="${next}">${nextLabel || 'Continue'} ${icon('arrowR', 16)}</button>` : ''}</div>`;
+// help text → a small (i) button: tap (phones) or hover (computers) shows it; nothing is lost
+function tipBtn(text) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ph-tip bw-i'; b.setAttribute('data-tip', text); b.setAttribute('aria-label', 'About: ' + text.slice(0, 80)); b.innerHTML = AX.html(icon('info', 15)); return b; }
+function tipify(root) {
+  if (!root) return;
+  const txt = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  root.querySelectorAll('.bw-h > p').forEach(p => { const t = txt(p), h2 = p.parentElement.querySelector('h2'); if (t && h2) { h2.appendChild(tipBtn(t)); p.remove(); } });
+  root.querySelectorAll('.fld > .hint').forEach(n => { const t = txt(n), l = n.parentElement.querySelector(':scope > label'); if (t && l && !n.querySelector('a,button,input')) { l.appendChild(tipBtn(t)); n.remove(); } });
+  root.querySelectorAll('label.sw > span > span.xs.mut').forEach(n => { const t = txt(n); if (t) { n.replaceWith(tipBtn(t)); } });
+}
+const navBtns = (back, next, nextLabel) => h`<div class="bw-nav glass">${back ? h`<button class="btn ghost" data-act="step" data-s="${back}">${icon('arrowL', 16)} Back</button>` : ''}<span class="sp"></span>${next ? h`<button class="btn pri" data-act="step" data-s="${next}">${nextLabel || 'Continue'} ${icon('arrowR', 16)}</button>` : ''}</div>`;
 const sw = (name, on, label, hint) => h`<label class="sw"><input type="checkbox" data-m="${name}" ${on ? raw('checked') : ''}><i></i><span>${label}${hint ? h`<span class="xs mut" style="display:block;font-weight:500">${hint}</span>` : ''}</span></label>`;
 
 /* ---------- step 1: details ---------- */
@@ -370,11 +514,11 @@ function vDetails() {
   </div></div>
   <div class="card mt16"><div class="card-h">${icon('target')}<h3>Marking & time</h3><span class="grow"></span><span class="pill pri num">Max ${fmt.num(st.max)} marks</span></div>
     <div class="form-grid">
-      <div class="fld"><label for="bd-dur">Duration (minutes)</label><input class="inp num" id="bd-dur" type="number" inputmode="numeric" min="1" max="600" data-m="duration" value="${m.duration}">
+      <div class="fld full bw-dur"><label for="bd-dur">Duration (min)</label><input class="inp num" id="bd-dur" type="number" inputmode="numeric" min="1" max="600" data-m="duration" value="${m.duration}">
         <div class="bw-chips">${join([60, 90, 120, 180, 200], x => h`<button type="button" class="${+m.duration === x ? 'on' : ''}" data-act="dur" data-v="${x}">${x === 60 ? '1 h' : x === 90 ? '1 h 30' : x === 120 ? '2 h' : x === 180 ? '3 h' : '3 h 20'}</button>`)}</div></div>
-      <div class="fld"><label for="bd-ord">Order in the list</label><input class="inp num" id="bd-ord" type="number" inputmode="numeric" data-m="sort_order" value="${m.sort_order}"><div class="hint">Smaller numbers show first.</div></div>
-      <div class="fld"><label for="bd-pm">Marks for a correct answer</label><input class="inp num" id="bd-pm" type="number" step="0.25" inputmode="decimal" data-m="correct" value="${m.correct}"></div>
-      <div class="fld"><label for="bd-nm">Negative marks for a wrong answer</label><input class="inp num" id="bd-nm" type="number" step="0.25" inputmode="decimal" data-m="wrong" value="${m.wrong}"><div class="hint">Enter 1 for −1. Use 0 for no negative marking.</div></div>
+      <div class="fld"><label for="bd-ord">Order in list</label><input class="inp num" id="bd-ord" type="number" inputmode="numeric" data-m="sort_order" value="${m.sort_order}"><div class="hint">Smaller numbers show first.</div></div>
+      <div class="fld"><label for="bd-pm">Correct (+)</label><input class="inp num" id="bd-pm" type="number" step="0.25" inputmode="decimal" data-m="correct" value="${m.correct}"></div>
+      <div class="fld"><label for="bd-nm">Wrong (−)</label><input class="inp num" id="bd-nm" type="number" step="0.25" inputmode="decimal" data-m="wrong" value="${m.wrong}"><div class="hint">Enter 1 for −1. Use 0 for no negative marking.</div></div>
     </div>
     <div class="bw-chips mt12"><span class="xs mut" style="align-self:center;margin-right:4px">Presets</span><button type="button" data-act="preset" data-v="neet">NEET · 180 min · +4 / −1</button><button type="button" data-act="preset" data-v="jee">JEE · 180 min · +4 / −1</button><button type="button" data-act="preset" data-v="none">No negative</button></div></div>
   <div class="card mt16"><div class="card-h">${icon('settings')}<h3>Options</h3></div><div class="bw-sw">
@@ -411,6 +555,7 @@ function vQuestions() {
     <div class="card tight"><div class="bq-tb">
       <div class="inp-wrap search">${icon('search', 16)}<input class="inp sm" id="bq-find" type="search" placeholder="Find in questions…" value="${v.find}" autocomplete="off" aria-label="Find in questions"></div>
       ${B.ro ? '' : h`<button class="btn sm pri" data-act="qadd">${icon('plus', 15)} Add</button>
+      <button class="btn sm" data-act="repmodal">${icon('refresh', 15)} <span>Replace</span></button>
       <button class="btn sm" data-act="secmodal">${icon('layers', 15)} <span>Sections</span></button>
       <button class="ibtn sm line" data-act="qtools" aria-label="More tools">${icon('more', 17)}</button>`}
     </div>
@@ -484,6 +629,7 @@ function qMenu(el, i) {
     !B.ro && i > 0 && { label: 'Move up', icon: 'chevU', fn: () => moveQ(i, i - 1) },
     !B.ro && i < B.Q.length - 1 && { label: 'Move down', icon: 'chevD', fn: () => moveQ(i, i + 1) },
     !B.ro && { label: 'Move to number…', icon: 'sort', fn: async () => { const v = await UI.prompt({ title: 'Move question ' + (i + 1), label: 'New number (1 – ' + B.Q.length + ')', type: 'number', value: i + 1 }); if (v == null) return; const n = Math.max(1, Math.min(B.Q.length, parseInt(v, 10) || 1)) - 1; moveQ(i, n); } },
+    !B.ro && { label: 'Replace this question…', icon: 'refresh', fn: () => replaceModal(i + 1) },
     !B.ro && { label: 'Set section…', icon: 'layers', fn: () => setSection([i]) },
     { label: 'Copy question text', icon: 'copy', fn: async () => { if (await AX.u.copy(q.q + '\n' + q.options.map((o, j) => '(' + L[j] + ') ' + o).join('\n'))) UI.toast('Copied'); } },
     !B.ro && { sep: true },
@@ -509,6 +655,7 @@ async function setSection(idx) {
 }
 function qTools(el) {
   UI.menu(el, [
+    { label: 'Replace questions (EN + हिंदी + key + solution)', icon: 'refresh', fn: () => replaceModal() },
     { label: 'Find & replace', icon: 'search', fn: findModal },
     { label: B.view.selMode ? 'Stop selecting' : 'Select several', icon: 'checkCircle', fn: () => { B.view.selMode = !B.view.selMode; B.view.sel.clear(); fillList(); } },
     { label: 'Add more questions (import)', icon: 'upload', fn: () => go(S_Q) },
@@ -750,6 +897,103 @@ function explainModal(lang) {
     onClose() { refreshQ(); }
   });
 }
+/* ---------- replace questions: new English + हिंदी question, answer and solution for chosen numbers, in one go ---------- */
+// "41-45, 50" → [41,42,43,44,45,50] (only numbers this test has, each once)
+function numList(s, max) {
+  const out = [];
+  String(s || '').split(/[,\s]+/).forEach(p => { const m = p.match(/^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/); if (!m) return; const a = +m[1], b = m[2] ? +m[2] : a;
+    for (let n = Math.min(a, b); n <= Math.max(a, b) && out.length < 300; n++) if (n >= 1 && n <= max && !out.includes(n)) out.push(n); });
+  return out;
+}
+// pasted text that carries the real numbers (41., 42., 50.) is renumbered 1., 2., 3. so the readers take it; text already 1, 2, 3 stays
+function renum(text, nums) {
+  let t = String(text || '').replace(/\r/g, ''), pos = 0, hit = 0;
+  for (let i = 0; i < nums.length; i++) {
+    const re = new RegExp('^([ \\t]*(?:(?:Q(?:ues(?:tion)?)?|Sol(?:ution)?|Exp(?:lanation)?|Ans(?:wer)?)\\s*\\.?\\s*(?:no\\.?\\s*)?)?)' + nums[i] + '(?=\\s*[.):\\-–]|\\s+\\S)', 'gim');
+    re.lastIndex = pos; const m = re.exec(t); if (!m) break;
+    const lab = String(i + 1); t = t.slice(0, m.index) + m[1] + lab + t.slice(m.index + m[0].length); pos = m.index + m[1].length + lab.length; hit++;
+  }
+  return hit === nums.length ? t : String(text || '').replace(/\r/g, '');
+}
+function replaceModal(preset) {
+  if (!window.CBTParser) return UI.toast('The question reader did not load. Reload the page.', { tone: 'bad' });
+  const P = CBTParser, F = { nums: preset ? String(preset) : '', en: '', hi: '', key: '', sol: '', hsol: '' };
+  const hiT = t => P.normHi ? P.normHi(t) : t;
+  // everything read from the boxes, one entry per chosen number (null = that box is empty: the old one stays)
+  const read = () => {
+    const nums = numList(F.nums, B.Q.length), k = nums.length, R = { nums, en: [], hi: [], key: [], sol: [], hsol: [], solAns: [], warn: [] };
+    if (!k) return R;
+    if (F.en.trim()) { const qs = P.parse(renum(F.en, nums), '').questions; R.en = nums.map((n, i) => qs[i] && (qs[i].q || qs[i].options.some(Boolean)) ? qs[i] : null); if (qs.length !== k) R.warn.push('English: ' + qs.length + ' questions found for ' + k + ' numbers'); }
+    if (F.hi.trim()) { const qs = P.parse(renum(hiT(F.hi), nums), '').questions; R.hi = nums.map((n, i) => qs[i] && (qs[i].q || qs[i].options.some(Boolean)) ? qs[i] : null); if (qs.length !== k) R.warn.push('हिंदी: ' + qs.length + ' questions found for ' + k + ' numbers'); }
+    if (F.key.trim()) { const m = P.parseKey(hiKeyText(F.key)).map, real = nums.some(n => m[n] != null); R.key = nums.map((n, i) => { const v = real ? m[n] : m[i + 1]; return v == null ? null : v; }); }
+    const ex = (txt, hi) => { const r = P.parseExplain(renum(hi ? hiT(txt) : txt, nums)); return { s: nums.map((n, i) => r.map[i + 1] != null ? r.map[i + 1].replace(/\s*⟦IMG:\d+⟧\s*/g, ' ').trim() : null), a: nums.map((n, i) => r.ans[i + 1] != null ? r.ans[i + 1] : null) }; };
+    if (F.sol.trim()) { const r = ex(F.sol); R.sol = r.s; R.solAns = r.a; }
+    if (F.hsol.trim()) R.hsol = ex(F.hsol, true).s;
+    return R;
+  };
+  const ansOfR = (R, i) => R.key[i] != null ? R.key[i] : R.en[i] && R.en[i].answer != null ? R.en[i].answer : R.solAns[i] != null ? R.solAns[i] : null;
+  const sumHtml = () => {
+    const R = read(), k = R.nums.length;
+    if (!F.nums.trim()) return h`<div class="hint">Type the question numbers to replace, e.g. <span class="mono">41-45, 50</span>. Then paste only what changes — an empty box keeps the old one.</div>`;
+    if (!k) return h`<div class="callout warn">${icon('info')}<div class="sm">No valid numbers. This test has questions 1 – ${B.Q.length}.</div></div>`;
+    const any = (F.en + F.hi + F.key + F.sol + F.hsol).trim();
+    const yes = v => v ? h`<span class="pill ok">✓</span>` : h`<span class="mut">—</span>`;
+    return h`${R.warn.length ? h`<div class="callout warn">${icon('alert')}<div class="sm">${R.warn.join(' · ')}. Check that each question starts with its number.</div></div>` : ''}
+      <div class="tbl-wrap mt8"><table class="tbl sm"><thead><tr><th>Q</th><th>English</th><th>हिंदी</th><th>Answer</th><th>Solution</th><th>हिं Sol</th></tr></thead><tbody>
+      ${join(R.nums.slice(0, 60), (n, i) => { const a = ansOfR(R, i), old = B.Q[n - 1];
+        return h`<tr><td><b>${n}</b></td><td>${R.en[i] ? h`<span class="ell" style="max-width:180px;display:inline-block">${R.en[i].q.slice(0, 60) || '[options only]'}</span>` : yes(false)}</td><td>${yes(R.hi[i])}</td>
+          <td>${a != null ? h`<b>${L[a]}</b>${old.answer != null && old.answer !== a ? h` <span class="xs mut">was ${L[old.answer]}</span>` : ''}` : R.en[i] ? h`<span style="color:var(--warn)">needed</span>` : yes(false)}</td><td>${yes(R.sol[i] != null)}</td><td>${yes(R.hsol[i] != null)}</td></tr>`; })}
+      </tbody></table></div>${k > 60 ? h`<div class="xs mut">…and ${k - 60} more</div>` : ''}
+      ${any ? '' : h`<div class="hint mt8">Paste at least one box.</div>`}`;
+  };
+  const box = (id, lbl, ph, hi) => h`<div class="fld"><label for="rp-${id}">${lbl}</label><textarea class="inp ${id === 'key' ? 'mono' : ''}" id="rp-${id}" data-f="${id}" rows="${id === 'key' ? 2 : 5}" ${hi ? raw('lang="hi"') : ''} placeholder="${ph}"></textarea></div>`;
+  UI.modal({
+    title: 'Replace questions', sub: 'New question (English + हिंदी), answer and solution for the numbers you choose — all at once.', size: 'wide',
+    body: h`<div class="fld"><label for="rp-nums">Question numbers to replace</label><input class="inp" id="rp-nums" data-f="nums" value="${F.nums}" placeholder="e.g. 41-45, 50" autocomplete="off" inputmode="numeric"><div class="xs mut">This test has ${B.Q.length} questions. Paste the new ones in the same order, numbered 1, 2, 3 … or with their own numbers (41, 42 …).</div></div>
+      <div class="grid g2 mt12" style="align-items:start">
+        ${box('en', 'English questions', '1. New question …&#10;(A) …  (B) …  (C) …  (D) …&#10;2. …')}
+        ${box('hi', 'हिंदी questions', '1. नया प्रश्न …&#10;(अ) …  (ब) …  (स) …  (द) …', true)}
+        ${box('sol', 'English solutions', '1. (B) Because …&#10;2. …')}
+        ${box('hsol', 'हिंदी solutions', '1. क्योंकि …&#10;2. …', true)}
+      </div>
+      ${box('key', 'Answer key', '1. B  2. D  3. A …   or   41-B, 42-D …')}
+      <div class="callout info mt8">${icon('info')}<div class="xs">An empty box keeps the old one. A new English question clears that question’s old pictures, old solution and old हिंदी (they belonged to the old question) unless you paste new ones here. Students’ old scores do not change.</div></div>
+      <div class="mt12" id="rp-sum">${sumHtml()}</div>`,
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="rpgo">${icon('check', 16)} Replace</button>`,
+    onOpen(el, close) {
+      const sum = AX.u.debounce(() => AX.set(el.querySelector('#rp-sum'), sumHtml()), 250);
+      el.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.f; if (f) { F[f] = e.target.value; sum(); } });
+      setTimeout(() => { const x = el.querySelector(preset ? '#rp-en' : '#rp-nums'); if (x) x.focus(); }, 60);
+      AX.act(el, {
+        rpgo() {
+          const R = read(), k = R.nums.length;
+          if (!k) return UI.toast('Type the question numbers first, e.g. 41-45', { tone: 'warn' });
+          if (!(F.en + F.hi + F.key + F.sol + F.hsol).trim()) return UI.toast('Paste at least one box', { tone: 'warn' });
+          let n = 0, noAns = 0, hiCh = false, enCh = false;
+          R.nums.forEach((num, i) => {
+            const q = B.Q[num - 1], e = R.en[i], hq = R.hi[i], a = ansOfR(R, i); let ch = false;
+            if (e) { q.q = e.q; q.options = e.options.slice(); q.img = null; q.oimg = [null, null, null, null]; q.gap = false; enCh = ch = true;
+              if (R.sol[i] == null) { q.explanation = ''; q.eimg = null; }
+              if (q.hi) { if (!hq) { q.hi.q = ''; q.hi.options = ['', '', '', '']; } if (R.hsol[i] == null) q.hi.explanation = ''; hiCh = true; }
+              if (a == null) { q.answer = null; noAns++; } }
+            if (a != null && q.answer !== a) { q.answer = a; enCh = ch = true; }
+            if (R.sol[i] != null) { q.explanation = R.sol[i]; q.eimg = null; enCh = ch = true; }
+            if (hq || R.hsol[i] != null) { const x = q.hi || blankHi(); if (hq) { x.q = hq.q; x.options = hq.options.slice(); } if (R.hsol[i] != null) x.explanation = R.hsol[i]; q.hi = x; hiCh = ch = true; }
+            if (q.hi && hiEmpty(q.hi)) q.hi = null;
+            if (ch) n++;
+          });
+          if (!n) return UI.toast('Nothing to change: the boxes match what is there', { tone: 'warn' });
+          if (enCh) dirty(true); if (hiCh) dirtyHi();
+          close(); B.view = Object.assign(B.view, { filter: 'all', sec: null, find: '', page: 0 });
+          if (B.step === S_CHECK) refreshQ(); else go(S_CHECK);
+          UI.toast(fmt.plural(n, 'question') + ' replaced. Press “' + (B.id ? 'Update test' : 'Publish test') + '” in Time & publish to save it for students.', { ms: 7000, action: { label: 'Go there', fn: () => go(S_PUB) } });
+          if (noAns) UI.toast(fmt.plural(noAns, 'new question') + ' without an answer — set it in Answer key', { tone: 'warn', ms: 7000 });
+          setTimeout(() => jumpQ(R.nums[0] - 1), 300);
+        }
+      });
+    }
+  });
+}
 /* ---------- Hindi helpers ---------- */
 const blankHi = () => ({ q: '', options: ['', '', '', ''], explanation: '' });
 function enPaper() {
@@ -809,7 +1053,8 @@ function findModal() {
 /* ---------- step 2: questions — English paper | हिंदी paper ---------- */
 function vPaper() {
   const st = stats(), q0 = B.Q[0], dis = B.ro ? raw('disabled') : '';
-  const src = (k, ic, t, act) => h`<button class="btn sm" data-act="${act || 'imp'}" data-src="${k}" ${dis}>${icon(ic, 15)} ${t}</button>`;
+  const TONE = { paste: 'lav', pdf: 'pink', docx: 'blue', image: 'grn', json: 'yel' };
+  const src = (k, ic, t, act) => h`<button class="bw-tile t-${TONE[k]}" data-act="${act || 'imp'}" data-src="${k}" ${dis}><span class="bw-ti">${icon(ic, 18)}</span><span>${t}</span></button>`;
   const srcs = act => h`${src('paste', 'fileText', 'Paste text', act)}${src('pdf', 'pdf', 'PDF', act)}${src('docx', 'doc', 'Word', act)}${src('image', 'image', 'Photo', act)}${src('json', 'db', 'Old test file', act)}`;
   const h0 = B.Q.find(q => q.hi && q.hi.q);
   return h`<div class="bw-h"><h2>Questions</h2><p>Only the questions and options here. Put the <b>English paper</b> on the left; if Hindi-medium students also take this test, put the <b>हिंदी paper</b> on the right — the same questions in the same order (1, 2, 3 …). The answer key comes in step 3 and the solutions in step 4.</p></div>
@@ -817,12 +1062,12 @@ function vPaper() {
     <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg">A</span><div class="grow"><b>English paper</b><div class="xs mut">Needed</div></div>${st.n ? UI.pill(fmt.plural(st.n, 'question'), 'ok') : UI.pill('Not added', 'warn')}</div>
       ${q0 ? h`<div class="bw-prev"><b>1.</b> ${(q0.q || '[image]').slice(0, 150)}${q0.q.length > 150 ? '…' : ''}</div>` : ''}
       <div class="bw-src">${srcs()}</div>
-      <div class="row wrap gap6 mt8">${B.ro ? '' : h`<button class="btn xs ghost" data-act="qadd">${icon('plus', 13)} Type a question</button>`}${st.n ? h`<span class="xs mut">Adding again asks: after these, or replace them.</span>` : ''}</div></div>
+      <div class="row wrap gap6 mt12">${B.ro ? '' : h`<button class="btn sm bw-type" data-act="qadd">${icon('plus', 15)} Type a question</button>`}${st.n ? h`<span class="xs mut">Adding again asks: after these, or replace them.</span>` : ''}</div></div>
     <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg hi">अ</span><div class="grow"><b>हिंदी paper</b><div class="xs mut">Optional · for Hindi-medium students</div></div>${st.hiAny ? UI.pill(st.hiDone + ' of ' + st.n, st.hiAll ? 'ok' : 'warn') : UI.pill('Not added')}</div>
       ${!st.n ? h`<div class="callout info">${icon('info')}<div class="sm">Add the English paper first. The Hindi is matched to it by question number.</div></div>` : h`
         ${h0 ? h`<div class="bw-prev" lang="hi"><b>${B.Q.indexOf(h0) + 1}.</b> ${h0.hi.q.slice(0, 150)}${h0.hi.q.length > 150 ? '…' : ''}</div>` : ''}
         <div class="bw-src">${srcs('imphi')}</div>
-        <div class="row wrap gap6 mt8"><button class="btn xs ghost" data-act="hicopy">${icon('copy', 13)} Copy English paper (to translate)</button>${st.hiAny ? h`<span class="xs mut">Adding again asks: fill only the empty ones, or replace.</span>` : ''}</div>
+        <div class="row wrap gap6 mt12"><button class="btn sm bw-type" data-act="hicopy">${icon('copy', 15)} Copy English paper (to translate)</button>${st.hiAny ? h`<span class="xs mut">Adding again asks: fill only the empty ones, or replace.</span>` : ''}</div>
         ${st.hiAny && !st.hiAll ? h`<div class="xs mt8" style="color:var(--warn)">${fmt.plural(st.hiMiss, 'question')} still without Hindi. Until every question has Hindi, Hindi-medium students get this test in English. Fix them in step 5.</div>` : ''}`}</div>
   </div>
   <div class="callout info mt16">${icon('info')}<div class="sm"><b>What works best</b><br>Each question starts with its number (<span class="mono">1.</span> or <span class="mono">Q1.</span>), options are <span class="mono">(A)…(D)</span>, <span class="mono">(1)…(4)</span> or <span class="mono">(अ)…(द)</span>, and subject headings like <i>Physics</i> start a section. A key after the words “Answer key” is picked up too.</div></div>
@@ -883,11 +1128,19 @@ function phases(m) {
   else if (!m.closes_at) out.push({ ic: 'trophy', t: 'Result', d: m.practice ? 'Answers are shown during the test.' : 'Each student sees the score, rank and answer key as soon as they submit.', on: false, when: 'Straight away' });
   return out;
 }
+// live = a live end or result time, or a start still to come; a past start alone is only the date shown on the card
+const isLive = m => !!(m.closes_at || m.result_at || (m.opens_at && m.opens_at > Date.now()));
 function vSchedule() {
-  const m = B.meta, err = liveError(m), warn = liveWarn(m);
+  const m = B.meta, err = liveError(m), warn = liveWarn(m), live = isLive(m);
   return h`<div class="bw-h"><h2>Time & publish</h2><p>Choose when students can start and when the result comes (or leave it open any time), check the list, then publish. Times are as per this device.</p></div>
   <fieldset class="bw-fs" ${B.ro ? raw('disabled') : ''}>
-  <div class="card"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
+  <div class="card"><div class="card-h">${icon('send')}<h3>How do students get this test?</h3></div>
+    <div class="bs-mode" role="radiogroup" aria-label="Live or test list">
+      <button type="button" role="radio" aria-checked="${!!live}" class="bs-mo t-lav ${live ? 'on' : ''}" data-act="modeLive"><span class="bs-ck">${icon('check', 14)}</span><span class="bs-mi">${icon('live', 20)}</span><b>Live test</b><span>A fixed time window, live rank, result at a set time.</span></button>
+      <button type="button" role="radio" aria-checked="${!live}" class="bs-mo t-grn ${live ? '' : 'on'}" data-act="openNow"><span class="bs-ck">${icon('check', 14)}</span><span class="bs-mi">${icon('list', 20)}</span><b>Straight to the test list</b><span>No live. Students start it any time; result and answer key right after submitting.</span></button>
+    </div>
+    ${live ? '' : h`<div class="form-grid mt16" id="bs-f">${UI.dtField({ name: 'opens_at', label: 'Date shown to students (optional)', value: m.opens_at, placeholder: 'Not shown', title: 'Date shown on the test card', hint: 'Shown on the test card as “Held on …”. Use a past date, e.g. yesterday when a test is uploaded again. Empty = no date.', full: true })}</div>`}</div>
+  ${live ? h`<div class="card mt16"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
     <div class="bw-chips" style="margin:0 0 14px"><button type="button" data-act="fill">${icon('zap', 13)} Live till 9 PM, result 10 PM</button><button type="button" data-act="openNow">Open now · no live window</button>${m.closes_at && !m.result_at ? h`<button type="button" data-act="res1h">Result 1 h after live ends</button>` : ''}</div>
     <div id="bs-f" class="form-grid">
       ${UI.dtField({ name: 'opens_at', label: 'Opens at', value: m.opens_at, placeholder: 'Open now', title: 'When can students start?', hint: 'Empty = students can start as soon as you publish.' })}
@@ -895,7 +1148,8 @@ function vSchedule() {
       ${UI.dtField({ name: 'result_at', label: 'Result & answer key at', value: m.result_at, placeholder: 'Straight after submitting', title: 'When do results and the answer key show?', hint: 'Until then students only see “Submitted”.', full: true, min: m.closes_at || m.opens_at || undefined })}
     </div>
     ${err ? h`<div class="callout bad mt16">${icon('alert')}<div class="sm"><b>${err}</b></div></div>` : warn ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">${warn}</div></div>` : ''}
-  </div>
+    ${!m.closes_at ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">Set a <b>Live ends</b> time. Without it students see this as a normal test in the list, not live.</div></div>` : ''}
+  </div>` : ''}
   <div class="card mt16"><div class="card-h">${icon('zap')}<h3>Practice mode</h3></div>
     ${sw('practice', m.practice, 'Instant answers (practice)', 'After each question students see the correct answer and the explanation. Not for ranked live tests.')}
     ${m.practice && m.result_at ? h`<div class="callout bad mt12">${icon('alert')}<div class="sm">Practice tests show answers at once: clear the result time or turn practice off.</div></div>` : ''}
@@ -1062,6 +1316,7 @@ const findSoon = AX.u.debounce(() => { if (B && B.step === S_CHECK) fillList(); 
 const ACTS = {
   close: () => closeWs(),
   step: el => go(+el.dataset.s),
+  stepMenu(el) { UI.menu(el, STEPS.map((x, i) => ({ label: (i + 1) + '. ' + x.t, icon: B.step === i + 1 ? 'arrowR' : B.sDone && B.sDone[i + 1] ? 'check' : B.sWarn && B.sWarn[i + 1] ? 'alert' : x.i, hint: B.step === i + 1 ? 'Now' : B.sDone && B.sDone[i + 1] ? 'Done' : '', fn: () => go(i + 1) }))); },
   dur(el) { B.meta.duration = +el.dataset.v; dirty(); render(); },
   preset(el) { const v = el.dataset.v; if (v === 'none') B.meta.wrong = 0; else Object.assign(B.meta, { duration: 180, correct: 4, wrong: 1 }); dirty(); render(); },
   qadd: () => editQ(B.Q.length),
@@ -1104,8 +1359,10 @@ const ACTS = {
   async hicopy() { if (await AX.u.copy(enPaper())) UI.toast('English paper copied — translate it, keep the numbers, and paste it in “हिंदी paper”'); },
   expmodal: el => explainModal(el.dataset.l),
   secmodal: () => secModal(),
+  repmodal: () => replaceModal(),
   imp: el => doImport(el.dataset.src),
   fill() { liveFill(B.meta); dirty(); render(); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at)); },
+  modeLive() { if (!isLive(B.meta)) { if (B.meta.opens_at && B.meta.opens_at <= Date.now()) B.meta.opens_at = null; liveFill(B.meta); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
   openNow() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   clrTimes() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   res1h() { B.meta.result_at = B.meta.closes_at + 3600000; dirty(); render(); },

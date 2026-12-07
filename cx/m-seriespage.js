@@ -2,14 +2,14 @@
    Series page (new student design): for each test series its validity (starts / ends), the lines "This series
    includes", the upgrade plans (store items the student can move up to) and a short syllabus for each test; plus one
    banner shown on the Tests tab of every series page.
-   Server: cbt_admin_series_meta (supabase_v64_series_page.sql) · permission: Store (view = look, full = save)
+   Server: cbt_admin_series_meta (supabase_v64_series_page.sql) + cbt_admin_series_extra (supabase_v104_series_extra.sql) · permission: Store (view = look, full = save)
    ===================================================================== */
 (function () {
 'use strict';
 const { h, raw, icon, join, ui: UI } = AX;
 const can = () => AX.can('store', 'manage');
 const LINK_RE = /^(https:\/\/|#\/|store\.html#)[^\s"'<>\\]*$/;
-const ERR = { date: 'The end must be after the start.', upgrades: 'Pick at most 4 plans that are still in the store.', features: 'Too many lines (20 at most).', series: 'This series no longer exists.', link: 'That link does not look right', image: 'The picture is too big. Try a smaller one.' };
+const ERR = { date: 'The end must be after the start.', upgrades: 'Pick at most 4 plans that are still in the store.', features: 'Too many lines (20 at most).', series: 'This series no longer exists.', link: 'That link does not look right', image: 'The picture is too big. Try a smaller one.', video: 'The video link must start with https://', details: 'Too many lines in Other details (20 at most).', faq: 'Too many FAQs (12 at most).', material: 'Each study material needs a picture link starting with https:// (8 at most).' };
 
 AX.mod({
   id: 'seriespage', title: 'Series page', short: 'Series page', icon: 'layers', group: 'Sales & billing', order: 23, perm: 'store',
@@ -17,8 +17,9 @@ AX.mod({
   async render(ctx) {
     ctx.head({ title: 'Series page', sub: 'What students see when they open a test series in the new design: when it starts and ends, what it includes, the plans they can upgrade to, a syllabus for each test, and a banner on the Tests tab.' });
     AX.set(ctx.el, UI.skeleton(4));
-    const r = await AX.api.call('cbt_admin_series_meta', 'get');
+    const [r, xr] = await Promise.all([AX.api.call('cbt_admin_series_meta', 'get'), AX.api.call('cbt_admin_series_extra', 'get')]);
     if (!ctx.alive()) return;
+    const extraOk = !!(xr && xr.ok), extra = extraOk ? (xr.items || {}) : {};
     if (!r.ok) {
       AX.set(ctx.el, r.error === 'missing'
         ? h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time setup needed', text: 'Run supabase_v64_series_page.sql once in Supabase → SQL Editor, then supabase_v35_admin_team.sql again. Until then the series pages show no dates, plans or syllabus.' })}</div>`
@@ -43,6 +44,14 @@ AX.mod({
               <label class="check" style="flex:1 1 200px"><input type="checkbox" data-up="${it.id}" ${up.has(it.id) ? raw('checked') : ''} ${edit ? '' : raw('disabled')}><span>${it.title} <span class="xs mut">₹${it.price}${it.active ? '' : ' · hidden'}</span></span></label>
               <input class="inp" style="flex:1 1 160px" data-lab="${it.id}" maxlength="40" placeholder="Name shown (e.g. Pro)" value="${up.get(it.id) || ''}" ${edit ? '' : raw('disabled')}></div>`) : h`<span class="sm mut">No store items yet.</span>`}</div></div>
           ${edit ? h`<div class="row end"><button type="button" class="btn pri" data-act="sSave" data-sid="${s.id}">${icon('check', 16)} Save series</button></div>` : ''}
+          ${extraOk ? (() => { const e = extra[s.id] || {};
+            return h`<div class="col gap12"><div class="section-t">More on the Description tab</div>
+            ${AX.f.input({ name: 'video', label: 'Orientation video link (YouTube or any https link)', value: e.v || '', max: 300, inputmode: 'url', disabled: !edit, placeholder: 'https://youtu.be/…' })}
+            ${AX.f.textarea({ name: 'details', label: 'Other details (one per line, shown as a numbered list, 20 at most)', value: (e.d || []).join('\n'), rows: 5, placeholder: 'Two sets of faculty will be provided.\nPDF notes of every class are uploaded in the app.', disabled: !edit })}
+            ${AX.f.textarea({ name: 'faq', label: 'FAQs (one per line: Question || Answer, 12 at most)', value: (e.q || []).map(x => x.q + ' || ' + x.a).join('\n'), rows: 5, placeholder: 'Can I re-attempt a test? || Yes, once more after the first attempt.', disabled: !edit })}
+            ${AX.f.textarea({ name: 'material', label: 'Recommended study material (one per line: Title || picture link || open link (optional), 8 at most)', value: (e.m || []).map(x => [x.t, x.img, x.link].filter((v, i) => i < 2 || v).join(' || ')).join('\n'), rows: 4, placeholder: 'NEET Modules || https://…/modules.jpg || https://…/buy', disabled: !edit })}
+            ${edit ? h`<div class="row end"><button type="button" class="btn pri" data-act="xSave" data-sid="${s.id}">${icon('check', 16)} Save page details</button></div>` : ''}</div>`; })()
+            : h`<div class="callout info">${icon('info')}<div class="sm">Video, other details, FAQs and study material need <b>supabase_v104_series_extra.sql</b>: run it once in Supabase → SQL Editor, then supabase_v35_admin_team.sql again.</div></div>`}
           <div class="fld"><label>Syllabus of each test (shown under "View syllabus")</label>
             <div class="col gap12">${(s.tests || []).length ? join(s.tests, t => h`<div class="col gap8"><b class="sm">${t.title}</b>
               <textarea class="inp" rows="2" data-syl="${t.id}" maxlength="1500" placeholder="e.g. Mole concept, Atomic structure" ${edit ? '' : raw('disabled')}>${t.syllabus || ''}</textarea>
@@ -77,6 +86,20 @@ AX.mod({
         const features = String(d.features || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20);
         await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_meta', 'save_series', { series_id: sid, starts_at: d.starts_at || null, ends_at: d.ends_at || null, features, upgrades: ups });
           if (!x.ok) return UI.toast(ERR[x.error] || 'Could not save', { tone: 'bad' });
+          UI.toast('Saved. Students see it the next time they open the series.'); AX.emit('data:changed'); }); },
+      async xSave(btn) { const sid = btn.dataset.sid, f = ctx.el.querySelector(`[data-form="${sid}"]`), d = AX.f.read(f);
+        const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+        const video = String(d.video || '').trim();
+        if (video && !/^https:\/\/[^\s"'<>\\]+$/.test(video)) return UI.toast(ERR.video, { tone: 'bad' });
+        const details = lines(d.details).slice(0, 20);
+        const faq = lines(d.faq).map(l => { const i = l.indexOf('||'); return i < 0 ? null : { q: l.slice(0, i).trim(), a: l.slice(i + 2).trim() }; }).filter(x => x && x.q && x.a);
+        if (lines(d.faq).length && !faq.length) return UI.toast('Write each FAQ as: Question || Answer', { tone: 'bad' });
+        if (faq.length > 12) return UI.toast(ERR.faq, { tone: 'bad' });
+        const material = lines(d.material).map(l => { const p = l.split('||').map(x => x.trim()); return { t: p[0] || '', img: p[1] || '', link: p[2] || '' }; });
+        if (material.length > 8 || material.some(m => !/^https:\/\//.test(m.img) || (m.link && !/^https:\/\//.test(m.link)))) return UI.toast(ERR.material, { tone: 'bad' });
+        await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_extra', 'save', { series_id: sid, video, details, faq, material });
+          if (!x.ok) return UI.toast(ERR[x.error] || 'Could not save', { tone: 'bad' });
+          extra[sid] = { v: video, d: details, q: faq, m: material };
           UI.toast('Saved. Students see it the next time they open the series.'); AX.emit('data:changed'); }); },
       async tSave(btn) { const tid = btn.dataset.tid, ta = ctx.el.querySelector(`[data-syl="${tid}"]`);
         await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_meta', 'save_syllabus', { test_id: tid, syllabus: ta.value.trim() });

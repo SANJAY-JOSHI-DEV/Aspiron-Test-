@@ -149,13 +149,13 @@ async function browse(ctx) {
   const L = r.items || [], pages = Math.max(1, Math.ceil(r.total / 50)), m = can();
   B.sel = new Set([...B.sel].filter(id => L.some(x => x.id === id)));
   const sel = (k, inner) => h`<select class="inp sm" data-f="${k}">${inner}</select>`;
-  AX.set(ctx.el, h`<div class="card"><div class="grid g3">
+  AX.set(ctx.el, h`<div class="card qk-filt"><div class="grid g3">
       ${sel('s', h`<option value="">All subjects</option>${join(SUBS(), x => h`<option value="${x.id}" ${x.id === F.s ? raw('selected') : ''}>${x.name}</option>`)}`)}
       ${sel('c', F.s ? h`<option value="">All chapters</option><option value="-" ${F.c === '-' ? raw('selected') : ''}>— no chapter —</option>${join(SUBS().find(x => x.id === F.s).chapters, c => h`<option value="${c.id}" ${c.id === F.c ? raw('selected') : ''}>${c.name}</option>`)}` : h`<option value="">Choose a subject for chapters</option>`)}
       ${sel('l', h`<option value="">All levels</option>${opt(LV, F.l)}`)}${sel('y', h`<option value="">All types</option>${opt(TY, F.y)}`)}${sel('o', h`<option value="">All sources</option>${opt(SR, F.o)}`)}
       ${sel('on', h`<option value="">On and off</option><option value="1" ${F.on === '1' ? raw('selected') : ''}>Switched on</option><option value="0" ${F.on === '0' ? raw('selected') : ''}>Switched off</option>`)}</div>
     <div class="row mt8"><input class="inp sm grow" id="qk-q" placeholder="Search question text…" value="${F.q}"><button class="btn sm" data-act="find">${icon('search', 14)} Search</button></div></div>
-    ${m ? h`<div class="card mt12" id="qk-bulk"><div class="row wrap gap6"><b class="sm">${B.sel.size} selected</b><button class="btn sm ghost" data-act="all">Select page</button><span class="grow"></span>
+    ${m ? h`<div class="card mt12 qk-bulk" id="qk-bulk"><div class="row wrap gap6"><b class="sm">${B.sel.size} selected</b><button class="btn sm ghost" data-act="all">Select page</button><span class="grow"></span>
       <select class="inp sm" style="width:auto" data-b="level"><option value="">Set level…</option>${opt(LV, '')}</select><select class="inp sm" style="width:auto" data-b="qtype"><option value="">Set type…</option>${opt(TY, '')}</select><select class="inp sm" style="width:auto" data-b="source"><option value="">Set source…</option>${opt(SR, '')}</select>
       <button class="btn sm" data-act="off">Switch off</button><button class="btn sm" data-act="onq">Switch on</button><button class="btn sm danger" data-act="del">${icon('trash', 14)} Delete</button></div></div>` : ''}
     <div class="section-t">${fmt.plural(r.total, 'question')}${pages > 1 ? ' · page ' + (B.page + 1) + ' of ' + pages : ''}</div>

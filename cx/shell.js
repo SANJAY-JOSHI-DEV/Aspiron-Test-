@@ -7,8 +7,37 @@
 'use strict';
 const { h, raw, icon, join, ui: UI } = AX;
 const S = AX.session;
-const GROUPS = ['', 'Students & accounts', 'Tests & questions', 'Analytics', 'Content & storage', 'Sales & billing', 'Communication', 'Costs & integrations', 'Team & security'];
-let ATT = [], ATT_AT = 0, CUR = null, ROUTE_N = 0;
+/* ---------- menu: 7 sections. Every page appears once and opens an existing page (its #/ link).
+   Item: [title, link]. A link starting with '!' runs a shell action. The first item that opens a module names its section. ---------- */
+const DEPTS = [
+  ['Home', 'home', [['Command centre', '#/home'], ['Notifications', '!attention']]],
+  ['Students', 'users', [['All students', '#/students'], ['Verification', '#/students/verify'], ['Access requests', '#/students/requests'], ['Segments', '#/students/segments'], ['Access check', '#/access'], ['Deletion requests', '#/delreq']]],
+  ['Content', 'book', [['Test studio', '#/tests'], ['Calendar', '#/tests/calendar'], ['Question bank', '#/qbank'], ['PYQ bank', '#/pyq'], ['Flash cards', '#/flash'], ['Question of the day', '#/qotd']]],
+  ['Exams', 'live', [['Live monitor', '#/live'], ['Results', '#/results'], ['Analytics', '#/results/overview'], ['Question reports', '#/reports'], ['Integrity', '#/integrity']]],
+  ['Sales', 'store', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Store', '#/store'], ['Tests page', '#/look'], ['Series page', '#/seriespage'], ['Plans', '#/plans'], ['Coupons & refer', '#/offers'], ['Promotions', '#/promos']]],
+  ['Messages', 'megaphone', [['Broadcasts', '#/messages'], ['Push', '#/messages/push'], ['Doubts', '#/doubts'], ['Reviews', '#/reviews'], ['Test feedback', '#/testfb'], ['Social', '#/social']]],
+  ['Admin', 'settings', [['Team', '#/team'], ['Roles', '#/team/roles'], ['Activity log', '#/team/activity'], ['Security', '#/team/alerts'], ['Storage', '#/storage'], ['Billing & costs', '#/billing'], ['Settings', '#/settings']]]
+];
+const DSUB = { 'Home': 'Dashboard and what needs you', 'Students': 'Students, verification, access', 'Content': 'Tests, questions, PYQs, cards',
+  'Exams': 'Live tests, results, reports, integrity', 'Sales': 'Orders, payments, store, plans, coupons', 'Messages': 'Notices, push, doubts, reviews', 'Admin': 'Team, security, storage, settings' };
+const modOf = go => go && go[0] === '#' ? go.slice(2).split(/[/?]/)[0] : '';
+const itemOk = it => it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])]));
+// the sections this user can see: only those with at least one allowed page
+const depts = () => DEPTS.map(([name, ic, items], i) => { const L = items.filter(itemOk); return { i, name, ic, L }; }).filter(d => d.L.length);
+function regroup() {
+  // each module is named after the section of its first menu item (top-left trail, search results)
+  Object.values(AX.mods).forEach(m => { const d = DEPTS.find(x => x[2].some(it => modOf(it[1]) === m.id)); m.group = m.id === 'home' ? '' : d ? d[0] : 'Admin'; });
+}
+// the open item: the one whose link matches the address best
+function curItem() {
+  const hs = location.hash || '#/home', path = hs.split('?')[0]; let best = null, bl = -1;
+  DEPTS.forEach((d, di) => d[2].forEach(it => { const g = it[1]; if (!g || g[0] !== '#') return;
+    const gp = g.split('?')[0], score = g === hs ? 1000 : (path === gp || path.startsWith(gp + '/')) && !g.includes('?') ? gp.length : -1;
+    if (score > bl) { bl = score; best = { di, go: g }; } }));
+  return best;
+}
+const OPEN = new Set(AX.ls.get('cx_open', []));
+let ATT = [], ATT_AT = 0, CUR = null, ROUTE_N = 0, TABS = [], TITLE = '';
 
 /* ---------- owner profile (supabase_v72_owner_profile.sql): name, mobile, e-mail the owner typed in ---------- */
 let PROF = null;
@@ -23,7 +52,7 @@ async function loadProf() {
 AX.boot = async () => {
   // v13 redesign: light is the new default; a theme saved automatically by the old version is reset once
   if (!AX.ls.get('cx_th2', null)) { AX.ls.del('cx_theme'); AX.ls.set('cx_th2', 1); }
-  AX.theme.set(AX.ls.get('cx_theme', 'light'));
+  AX.theme.set(AX.theme.mode());
   if (!AX.url) { document.body.innerHTML = '<p style="padding:24px">config.js is missing.</p>'; return; }
   if (!S.load()) return login();
   splash();
@@ -55,9 +84,7 @@ const LOST = {
 function login(reason) {
   UI.closeAll(); window.onhashchange = null;
   const mode = AX.ls.get('cx_lmode', 'owner');
-  document.body.innerHTML = AX.html(h`<div class="lg-wrap"><aside class="lg-side" aria-hidden="true"><div class="in"><img src="admin-icon-192.png" alt="" width="56" height="56">
-    <h2>Run Aspiron from one place.</h2><p>Tests, students, orders, storage and costs — on your phone or computer.</p>
-    <ul><li>${icon('shield')} Two-step sign-in and private page key</li><li>${icon('history')} Every change is written to the activity log</li><li>${icon('lock')} Permissions checked on the server</li></ul></div></aside><form class="lg-card glass" id="lg" autocomplete="on" novalidate>
+  document.body.innerHTML = AX.html(h`<div class="lg-wrap"><form class="lg-card card" id="lg" autocomplete="on" novalidate>
     <div class="lg-mark"><img src="admin-icon-192.png" alt="Aspiron" width="56" height="56"></div>
     <div class="lg-t">Aspiron Control</div>
     <div class="lg-s">Sign in to the admin console</div>
@@ -67,7 +94,7 @@ function login(reason) {
       <div class="fld ${mode === 'owner' ? 'hide' : ''}" id="lgu"><label for="lg-u">Username</label><div class="inp-wrap">${icon('user')}<input class="inp" id="lg-u" name="u" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. ravi.k"></div></div>
       <div class="fld"><label for="lg-p">Password</label><div class="inp-wrap">${icon('key')}<input class="inp" id="lg-p" name="p" type="password" autocomplete="current-password" placeholder="Your password" style="padding-right:46px"><button type="button" class="ibtn sm suffix" data-eye aria-label="Show password">${icon('eye', 17)}</button></div></div>
       <div class="fld hide" id="lgo"><label for="lg-o">Code from your authenticator app</label><div class="inp-wrap">${icon('shield')}<input class="inp mono" id="lg-o" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="11" placeholder="6-digit code"></div><div class="hint">Lost your phone? Type one of your recovery codes instead.</div></div>
-      <label class="check"><input type="checkbox" id="lg-r" checked><span>Keep me signed in on this device<span class="xs mut" style="display:block">You can sign this device out any time from Team & access.</span></span></label>
+      <label class="check"><input type="checkbox" id="lg-r"><span>Keep me signed in on this device<span class="xs mut" style="display:block">Only on your own phone or computer. Off = signed out when this tab closes (safer). You can sign this device out any time from Team & access.</span></span></label>
       <div class="err sm" id="lg-e" role="alert" style="min-height:20px;color:var(--bad);font-weight:650"></div>
       <button class="btn pri lg block" id="lg-go" type="submit">${icon('arrowR')} Sign in</button>
     </div>
@@ -138,47 +165,57 @@ AX.signOut = async (all) => {
 
 /* ---------- app shell ---------- */
 function navItems() {
-  return Object.values(AX.mods).filter(m => m.nav && AX.allowed(m)).sort((a, b) => GROUPS.indexOf(a.group || '') - GROUPS.indexOf(b.group || '') || a.order - b.order);
+  return Object.values(AX.mods).filter(m => m.nav && AX.allowed(m));
 }
-// sections of the rail: group → [short name, icon]
-const SECT = { '': ['Home', 'home'], 'Students & accounts': ['Students', 'users'], 'Tests & questions': ['Tests', 'layers'], 'Analytics': ['Analytics', 'chart'],
-  'Content & storage': ['Storage', 'db'], 'Sales & billing': ['Sales', 'cart'], 'Communication': ['Messages', 'megaphone'], 'Costs & integrations': ['Costs', 'rupee'], 'Team & security': ['Security', 'shield'] };
-const groupOf = id => { const m = AX.mods[id]; return m ? m.group || '' : ''; };
-const sections = () => { const items = navItems(); return GROUPS.map(x => ({ g: x, L: items.filter(m => (m.group || '') === x) })).filter(x => x.L.length).map(x => Object.assign(x, { name: (SECT[x.g] || [x.g])[0], ic: (SECT[x.g] || [0, 'grid'])[1], n: x.L.reduce((t, m) => t + badgeOf(m.id), 0) })); };
 const nb = n => n ? h`<span class="nb">${n > 99 ? '99+' : n}</span>` : '';
-// side menu (computers): every section is a row; the open section shows its pages under it
-function railHtml(cur) {
-  const g = groupOf(cur);
-  return join(sections(), x => { const on = g === x.g, many = x.L.length > 1;
-    return h`<div class="ax-sec ${on ? 'on' : ''}"><a class="ax-sh" href="#/${x.L[0].id}" title="${x.g || 'Command centre'}"><span class="si">${icon(x.ic)}</span><span class="st">${x.g || 'Command centre'}</span>${on && many ? '' : nb(x.n)}${many ? icon(on ? 'chevD' : 'chevR', 15) : ''}</a>
-      ${on && many ? h`<div class="ax-sp">${join(x.L, m => h`<a class="${cur === m.id ? 'on' : ''}" href="#/${m.id}"><span class="st">${m.title}</span>${nb(badgeOf(m.id))}</a>`)}</div>` : ''}</div>`; });
+// a count shows once per module: on the first menu item that opens it
+const firstOf = id => { for (const d of DEPTS) for (const it of d[2]) if (modOf(it[1]) === id) return it; return null; };
+const itemBadge = it => { const id = modOf(it[1]); return id && firstOf(id) === it ? ATT.filter(a => a.badge && a.mod === id).reduce((s, a) => s + (a.count || 0), 0) : 0; };
+const deptBadge = d => d.L.reduce((s, it) => s + itemBadge(it), 0);
+const itemHtml = (it, cur, cls) => h`<a class="${cls} ${cur && cur.go === it[1] ? 'on' : ''}" href="${it[1][0] === '!' ? '#' : it[1]}" ${it[1][0] === '!' ? raw(`data-run="${it[1].slice(1)}"`) : ''}><span class="st">${it[0]}</span>${nb(itemBadge(it))}</a>`;
+// side menu (computers): one row per section; open sections list their pages
+function railHtml() {
+  const cur = curItem(), mini = matchMedia('(max-width:1100px)').matches || document.documentElement.classList.contains('side-mini');
+  return join(depts(), d => { const on = cur && cur.di === d.i, open = OPEN.has(d.name) || on, first = d.L.find(x => x[1] && x[1][0] === '#');
+    return h`<div class="ax-sec ${on ? 'on' : ''} ${open ? 'open' : ''}"><button type="button" class="ax-sh" data-dept="${d.name}" data-go="${first ? first[1] : ''}" ${mini ? raw(`data-tip="${AX.esc(d.name)}"`) : ''} aria-expanded="${open ? 'true' : 'false'}"><span class="si">${icon(d.ic)}</span><span class="st">${d.name}</span>${open ? '' : nb(deptBadge(d))}${icon(open ? 'chevD' : 'chevR', 15)}</button>
+      ${open ? h`<div class="ax-sp">${join(d.L, it => itemHtml(it, cur, ''))}</div>` : ''}</div>`; });
 }
-const PRIM = ['', 'Students & accounts', 'Tests & questions', 'Sales & billing'];   // the sections of the phone bottom bar
-// menu drawer (phones): one line per page, under the name of its section. all = every section; else only those not in the bottom bar
-function menuHtml(cur, all) {
-  return join(sections().filter(x => all || !PRIM.includes(x.g)), x => h`${x.g ? h`<div class="md-g">${x.g}</div>` : ''}
-    ${join(x.L, m => h`<a class="md-i ${cur === m.id ? 'on' : ''}" href="#/${m.id}"><span class="si">${icon(m.icon)}</span><span class="grow ell">${m.title}</span>${nb(badgeOf(m.id))}</a>`)}`);
+// full menu (phones, More): every section with its pages; tap a section to open or close it (remembered on this device).
+// q filters by page or section name; while searching, every match is shown open
+let MDOPEN = null;
+const mdOpen = () => { if (!MDOPEN) { const sv = AX.ls.get('cx_md_open', null), cur = curItem(); MDOPEN = new Set(Array.isArray(sv) ? sv : cur && depts()[cur.di] ? [depts().find(x => x.i === cur.di).name] : []); } return MDOPEN; };
+const TONES = ['lav', 'blue', 'vio', 'pink', 'yel', 'grn', 'lav'];
+function menuHtml(q) {
+  const cur = curItem(), s = String(q || '').trim().toLowerCase(), O = mdOpen();
+  const L = depts().map(d => ({ d, items: !s || d.name.toLowerCase().includes(s) ? d.L : d.L.filter(it => it[0].toLowerCase().includes(s)) })).filter(x => x.items.length);
+  if (!L.length) return h`<div class="empty" style="padding:28px 8px">${icon('search', 22)}<span class="sm">No page called “${q}”</span></div>`;
+  return join(L, ({ d, items }) => { const n = deptBadge(d), open = !!s || O.has(d.name);
+    return h`<section class="md-s t-${TONES[d.i % TONES.length]} ${open ? 'open' : ''} ${cur && cur.di === d.i ? 'cur' : ''}"><button type="button" class="md-g" data-mdg="${d.name}" aria-expanded="${open ? 'true' : 'false'}"><span class="md-gi">${icon(d.ic, 15)}</span><span class="grow"><b>${d.name}</b><small>${DSUB[d.name] || ''}</small></span>${n && !open ? nb(n) : ''}<span class="md-chev">${icon('chevD', 16)}</span></button>
+      ${open ? h`<div class="md-l">${join(items, it => itemHtml(it, cur, 'md-i'))}</div>` : ''}</section>`; });
 }
-function subHtml(cur) {
-  const g = groupOf(cur), L = navItems().filter(m => (m.group || '') === g);
-  return L.length < 2 ? '' : join(L, m => { const n = badgeOf(m.id); return h`<a class="${cur === m.id ? 'on' : ''}" href="#/${m.id}">${icon(m.icon, 16)}<span>${m.title}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; });
+// strip under the top bar (phones / tablets): the working pages of the open section
+function subHtml() {
+  const cur = curItem(); if (!cur) return '';
+  const d = depts().find(x => x.i === cur.di), L = d ? d.L.filter(it => it[1] && it[1][0] === '#') : [];
+  // the section's name first (phones), then each of its pages — tap one to switch
+  return L.length < 2 ? '' : h`<span class="sub-h">${icon(d.ic, 15)}<b>${d.name}</b></span><div class="sub-l">${join(L, it => { const n = itemBadge(it); return h`<a class="${cur.go === it[1] ? 'on' : ''}" href="${it[1]}" ${cur.go === it[1] ? raw('aria-current="page"') : ''}><span>${it[0]}</span>${n ? h`<em>${n > 99 ? '99+' : n}</em>` : ''}</a>`; })}</div>`;
 }
-function badgeOf(id) { return ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0); }
 function meCard() {
   const me = S.me || {};
   return h`<button class="ax-me" id="ax-me" aria-label="Account menu">${UI.avatar(me.name || 'Owner', me.username || 'owner', 'sm')}<div class="grow"><div class="b sm ell">${me.name || 'Owner'}</div><div class="xs mut ell">${me.owner ? (S.legacy ? 'Owner · basic sign-in' : 'Owner · full access') : 'Team · @' + (me.username || '')}</div></div>${icon('moreV', 16)}</button>`;
 }
 function start() {
+  regroup();
   document.body.innerHTML = AX.html(h`<div class="ax-app">
-    <aside class="ax-side"><a class="ax-brand" href="#/home" title="Aspiron Control"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Control</span></span></a>
-      <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div id="ax-mewrap">${meCard()}</div></aside>
+    <aside class="ax-side"><div class="ax-side-in"><div class="ax-brandrow"><a class="ax-brand" href="#/home" title="Aspiron Education"><span class="mk"><img src="admin-icon-192.png" alt="Aspiron" width="40" height="40"></span><span class="bn"><b>Aspiron</b><span>Education</span></span></a><button class="ibtn sm ax-collapse" id="ax-collapse" aria-label="Collapse the menu" data-tip="Collapse / expand the menu">${icon('sidebar', 17)}</button></div>
+      <nav class="ax-rail-nav" id="ax-nav" aria-label="Sections"></nav><div class="ax-foot"><button type="button" class="ax-fb" id="ax-shelp" data-tip="Help & shortcuts" aria-label="Help & shortcuts">${icon('info', 17)}<span>Help</span></button><a class="ax-fb" href="#/settings" data-tip="Settings" aria-label="Settings">${icon('settings', 17)}<span>Settings</span></a></div><div id="ax-mewrap">${meCard()}</div></div></aside>
     <div class="ax-main">
       <header class="ax-top glass"><button class="ibtn ax-menu-btn" id="ax-menu" aria-label="Menu: all sections">${icon('menu')}</button>
         <div class="crumb" id="ax-crumb"></div>
-        <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests…</span><span class="kbd">Ctrl K</span></button>
+        <button class="ax-sbtn" id="ax-search" aria-label="Search">${icon('search', 17)}<span>Search students, orders, tests, coupons…</span><span class="kbd">Ctrl K</span></button>
         <button class="ibtn" id="ax-new" aria-label="Create">${icon('plus')}</button>
         <button class="ibtn" id="ax-bell" aria-label="Needs attention">${icon('bell')}</button>
-        <button class="ibtn" id="ax-theme" aria-label="Theme">${icon(AX.theme.get() === 'dark' ? 'sun' : 'moon')}</button>
+        <button class="ibtn ax-help" id="ax-help" aria-label="Help" data-tip="Help & shortcuts">${icon('info')}</button>
         <button class="ax-prof" id="ax-prof" aria-label="Your profile">${UI.avatar((S.me || {}).name || 'Owner', (S.me || {}).username || 'owner', 'sm')}</button>
       </header>
       ${S.legacy ? h`<div class="callout gold" style="margin:14px 28px 0;border-radius:14px">${icon('info')}<div class="sm"><b>Team accounts and sign-in sessions are off.</b> Run <span class="mono">supabase_v35_admin_team.sql</span> once in Supabase → SQL Editor to add team members, permissions, the activity log and remote sign-out. Until then you are signed in with the password for this tab only.</div></div>` : ''}
@@ -186,17 +223,32 @@ function start() {
       <main class="ax-page" id="ax-page"></main>
     </div></div>
     <nav class="ax-bottom glass" id="ax-bottom" aria-label="Main"></nav>`);
+  document.documentElement.classList.toggle('side-mini', !!AX.ls.get('cx_mini', false));
   drawNav();
   const $ = id => document.getElementById(id);
   $('ax-search').onclick = palette;
-  $('ax-crumb').onclick = e => { if (e.target.closest('[data-act=back]')) goBack(); };
-  $('ax-new').onclick = e => createMenu(e.currentTarget);
+  $('ax-crumb').onclick = e => { const b = e.target.closest('[data-act=back]'); if (b) { e.preventDefault(); goBack(b.dataset.href); } };
+  $('ax-new').onclick = () => createSheet();
   $('ax-menu').onclick = () => navSheet(true);
   $('ax-prof').onclick = profile;
   $('ax-bell').onclick = e => attention(e.currentTarget);
-  $('ax-theme').onclick = () => { AX.theme.toggle(); AX.set($('ax-theme'), icon(AX.theme.get() === 'dark' ? 'sun' : 'moon')); };
-  document.querySelector('.ax-side').addEventListener('click', e => { if (e.target.closest('#ax-me')) profile(); });
-  window.onhashchange = route;
+  $('ax-help').onclick = help; $('ax-shelp').onclick = help;
+  $('ax-collapse').onclick = () => { const on = document.documentElement.classList.toggle('side-mini'); AX.ls.set('cx_mini', on); UI.tipHide && UI.tipHide(); drawNav(); };
+  document.querySelector('.ax-side').addEventListener('click', e => {
+    if (e.target.closest('#ax-me')) return profile();
+    const sh = e.target.closest('.ax-sh[data-dept]'); if (!sh) return;
+    // folded menu (tablet or collapsed): a section icon opens its first page; else it opens / closes the list
+    if (matchMedia('(max-width:1100px)').matches || document.documentElement.classList.contains('side-mini')) { if (sh.dataset.go) location.hash = sh.dataset.go; return; }
+    const n = sh.dataset.dept; OPEN.has(n) ? OPEN.delete(n) : OPEN.add(n); AX.ls.set('cx_open', [...OPEN]); drawNav();
+  });
+  document.addEventListener('click', e => { const r = e.target.closest && e.target.closest('[data-run]'); if (!r) return; e.preventDefault(); if (r.dataset.run === 'attention') { UI.closeAll(); attention(r); } });
+  $('ax-nav').addEventListener('keydown', e => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const L = [...$('ax-nav').querySelectorAll('.ax-sh, .ax-sp a')], i = L.indexOf(document.activeElement); if (!L.length) return;
+    e.preventDefault(); const j = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : Math.max(0, Math.min(L.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    L[j].focus();
+  });
+  window.onhashchange = () => route();
   // the installed app opens with ?app=control (its app id); keep the address short
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   if (!location.hash || location.hash === '#' || location.hash === '#/') history.replaceState(null, '', '#/home');
@@ -212,19 +264,47 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); }
   else if (e.key === '/' && !typing && !UI.top()) { e.preventDefault(); palette(); }
 });
+// one navigation, not two: menu pages that are already tabs of the open page are hidden in the side menu and the phone strip
+const normH = x => String(x || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+function applyDup(title) {
+  if (title != null) TITLE = title;
+  const own = new Set(TABS.flat().map(normH));
+  document.querySelectorAll('.ax-sub .sub-l a').forEach(a => a.classList.toggle('tabdup', own.has(normH(a.getAttribute('href')))));
+  // side menu: keep the page you are on (so you always see where you are), hide only its other tabs
+  let kept = false;
+  document.querySelectorAll('.ax-sp a').forEach(a => { const dup = own.has(normH(a.getAttribute('href'))), keep = dup && !kept && (a.classList.contains('on') || !document.querySelector('.ax-sp a.on')); if (keep) kept = true; a.classList.toggle('tabdup', dup && !keep); });
+  const sub = document.getElementById('ax-sub'), vis = sub ? [...sub.querySelectorAll('.sub-l a:not(.tabdup)')] : [];
+  if (sub && sub.querySelector('.sub-l')) sub.classList.toggle('hide', !vis.length);
+  // phones: the section strip already names this page; its title is then not repeated
+  const ci = curItem(), d = ci && depts().find(x => x.i === ci.di), ph = document.getElementById('ax-ph');
+  const names = d && vis.length ? [d.name].concat(vis.map(a => a.textContent)).map(x => x.trim().toLowerCase()) : [];
+  if (ph) ph.classList.toggle('dup', names.includes(String(TITLE).toLowerCase()));
+}
 function drawNav() {
-  const cur = CUR && CUR.mod;
   const nav = document.getElementById('ax-nav'); if (!nav) return;
-  AX.set(nav, railHtml(cur));
-  const sub = document.getElementById('ax-sub'), sh = subHtml(cur); AX.set(sub, sh); sub.classList.toggle('hide', !sh);
-  // phones: Home, Students, Tests, Sales open their section (its pages are the strip at the top); More = the other sections
-  const all = sections(), gcur = groupOf(cur), prim = PRIM.map(g => all.find(x => x.g === g)).filter(Boolean);
-  const rest = all.filter(x => !prim.includes(x)), moreOn = !prim.some(x => x.g === gcur);
-  AX.set('#ax-bottom', h`${join(prim, x => h`<a href="#/${x.L[0].id}" class="${x.g === gcur ? 'on' : ''}"><span class="bi">${icon(x.ic)}${nb(x.n)}</span><span class="bt">${x.name}</span></a>`)}<button id="ax-more" class="${moreOn ? 'on' : ''}" aria-label="More sections"><span class="bi">${icon('grid')}${nb(rest.reduce((t, x) => t + x.n, 0))}</span><span class="bt">More</span></button>`);
-  const more = document.getElementById('ax-more'); if (more) more.onclick = () => navSheet(false);
+  AX.set(nav, railHtml());
+  const sub = document.getElementById('ax-sub'), sh = subHtml(), sx = (sub.querySelector('.sub-l') || sub).scrollLeft;
+  AX.set(sub, sh); sub.classList.toggle('hide', !sh); (sub.querySelector('.sub-l') || sub).scrollLeft = sx;   // no swoosh back from the start
+  { // the open page is always in view in the sliding page row (phones), without moving the page itself
+    const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
+    if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
+  }
+  // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every section
+  const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
+  const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
+  const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
+  AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
+    <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
+    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || inAcad, badge('tests')) : ''}
+    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
+  // the ☰ button shows how much is waiting in the parts that are not in the bottom bar
+  const restN = ATT.filter(a => a.badge && !['students', 'tests', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0), mb = document.getElementById('ax-menu');
+  if (mb) AX.set(mb, h`${icon('menu')}${restN ? h`<span class="dot">${restN > 99 ? '99+' : restN}</span>` : ''}`);
+  const cr = document.getElementById('ax-create'); if (cr) cr.onclick = createSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
+  applyDup();
 }
 AX.redrawNav = drawNav;
 
@@ -244,8 +324,28 @@ setInterval(() => {
 const priv = on => { if (S.token && document.getElementById('ax-page')) document.body.classList.toggle('privacy', on); };
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
-function navSheet(all) {
-  UI.drawer({ title: all ? 'Menu' : 'More', size: all ? 'side left' : 'side', body: h`<nav class="ax-md" data-close aria-label="Pages">${menuHtml(CUR && CUR.mod, all)}</nav>` });
+function navSheet() {
+  const me = S.me || {}, th = AX.theme.mode();
+  UI.drawer({ title: 'Menu', size: 'side left md-drawer',
+    body: h`<div class="md-hero"><button type="button" class="md-me" id="md-me">${UI.avatar(me.name || 'Owner', me.username || 'owner')}<span class="grow" style="min-width:0"><b class="ell">${me.name || 'Owner'}</b><small class="ell">${me.owner ? 'Owner · full access' : 'Team · @' + (me.username || '')}</small></span>${icon('chevR', 16)}</button>
+        <div class="seg md-th" role="radiogroup" aria-label="Theme">${join([['light', 'sun', 'Light'], ['dark', 'moon', 'Dark'], ['system', 'monitor', 'Auto']], ([v, ic, l]) => h`<button type="button" data-th="${v}" class="${th === v ? 'on' : ''}" role="radio" aria-checked="${th === v ? 'true' : 'false'}">${icon(ic, 14)} ${l}</button>`)}</div></div>
+      <div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>
+      <div class="md-ft"><a class="btn" href="#/settings" data-close>${icon('settings', 16)} Settings</a><button type="button" class="btn" id="md-help">${icon('info', 16)} Help</button></div>`,
+    onOpen(el, close) {
+      const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
+      el.querySelector('.md-th').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; AX.theme.set(b.dataset.th); el.querySelectorAll('.md-th [data-th]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+      el.querySelector('#md-me').addEventListener('click', () => { close(); setTimeout(profile, 80); });
+      el.querySelector('#md-help').addEventListener('click', () => { close(); setTimeout(help, 80); });
+      q.addEventListener('input', () => AX.set(nav, menuHtml(q.value)));
+      q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = nav.querySelector('a.md-i'); if (a) { e.preventDefault(); a.click(); } } });
+      nav.addEventListener('click', e => { if (e.target.closest('a.md-i')) return close();
+        const g = e.target.closest('[data-mdg]'); if (!g || q.value.trim()) return;
+        const O = mdOpen(), n = g.dataset.mdg; if (O.has(n)) O.delete(n); else O.add(n);
+        AX.ls.set('cx_md_open', [...O]);
+        const y = el.querySelector('.m-b') || nav.parentElement, top = y ? y.scrollTop : 0;
+        AX.set(nav, menuHtml('')); if (y) y.scrollTop = top; const nb2 = nav.querySelector('[data-mdg="' + CSS.escape(n) + '"]'); if (nb2) nb2.focus({ preventScroll: true }); });
+      if (!UI.isPhone()) setTimeout(() => q.focus(), 60);
+    } });
 }
 // profile: who is signed in, and everything about the own account in one place
 function profile() {
@@ -304,76 +404,159 @@ async function heartbeat() {
 const NAV = [];
 // tab = {title, href} of the open tab (shown when the page has tabs), sub = name of an opened item (student, test…)
 function crumb(m, sub, tab) {
-  const back = m.id !== 'home' || CUR.parts.length ? h`<button type="button" class="ibtn sm line cb-back" data-act="back" aria-label="Back" title="Back">${icon('chevL', 16)}</button>` : '';
-  const grp = m.group ? h`<a href="#/home" class="cb-grp">${m.group}</a>${icon('chevR', 14)}` : '';
-  const sep = icon('chevR', 14), last = sub || (tab && tab.title);
-  if (!last) return h`${back}${grp}<b class="ell">${m.title}</b>`;
-  return h`${back}${grp}<a href="#/${m.id}" class="cb-mod">${m.title}</a>${sep}${sub && tab ? h`<a href="${tab.href}" class="cb-tab">${tab.title}</a>${sep}` : ''}<b class="ell">${last}</b>`;
+  // the first tab (or a tab named like the module) is the module's own page: it is not a level of its own
+  if (!sub && tab && (tab.title === m.title || (TABS[0] && tab.href === TABS[0][0]))) tab = null;
+  const sep = icon('chevR', 14), last = sub || (tab && tab.title) || m.title;
+  // logical parent of this page: the opened item's tab or module, else the module, else Home
+  let up = null;
+  if (sub) up = tab ? { t: tab.title, href: tab.href } : { t: m.title, href: '#/' + m.id };
+  else if (tab && tab.href !== '#/' + m.id) up = { t: m.title, href: '#/' + m.id };
+  else if (CUR.parts.length && m.id !== 'home') up = { t: m.title, href: '#/' + m.id };
+  const real = !!up;                                       // a parent inside the module (phone shows it as a row)
+  if (!up && m.id !== 'home') up = { t: m.group || 'Home', href: '#/home' };
+  const back = up ? h`<button type="button" class="ibtn sm line cb-back" data-act="back" data-href="${up.href}" aria-label="${'Back to ' + up.t}" title="${'Back to ' + up.t}">${icon('chevL', 16)}</button>` : '';
+  const grp = m.group && m.id !== 'home' ? h`<a href="#/home" class="cb-grp">${m.group}</a>${sep}` : '';
+  const trail = !sub && !tab ? h`${grp}<b class="ell" aria-current="page">${m.title}</b>`
+    : h`${grp}<a href="#/${m.id}" class="cb-mod">${m.title}</a>${sep}${sub && tab ? h`<a href="${tab.href}" class="cb-tab">${tab.title}</a>${sep}` : ''}<b class="ell" aria-current="page">${last}</b>`;
+  const row = real ? h`<a class="cb-up" href="${up.href}" data-act="back" data-href="${up.href}" aria-label="${'Back to ' + up.t}">${icon('chevL', 20)}<span class="ell">${up.t}</span></a>` : '';
+  return h`${back}<nav class="cb-trail" aria-label="Breadcrumb">${trail}</nav><span class="cb-ttl ell">${last}</span>${row}`;
 }
-function goBack() { if (NAV.length > 1) history.back(); else AX.go(CUR.mod !== 'home' && CUR.parts.length ? CUR.mod : 'home'); }
-function route() {
+// the phone top bar grows a second row only when the page has a parent: tell the CSS so sticky tabs sit below it
+function setCrumb(x) { AX.set('#ax-crumb', x); document.documentElement.classList.toggle('has-up', !!document.querySelector('#ax-crumb .cb-up')); }
+// back goes to the logical parent: real history when the previous page is that parent, else straight to it
+function goBack(href) {
+  if (!href) href = CUR.mod !== 'home' && CUR.parts.length ? '#/' + CUR.mod : '#/home';
+  if (NAV.length > 1 && NAV[NAV.length - 2] === href) history.back(); else location.hash = href;
+}
+function route(opt) {
+  const keep = !!(opt && opt.keep), y0 = keep ? scrollY : 0;   // keep = refresh the open page in place (after a change elsewhere)
   const p = AX.parseHash();
   let m = AX.mods[p.mod];
   if (!m) { history.replaceState(null, '', '#/home'); m = AX.mods.home; p.mod = 'home'; p.parts = []; }
   UI.closeAll();
   const n = ++ROUTE_N;
-  CUR = { mod: m.id, parts: p.parts, q: p.q };
+  const PREV = CUR;
+  const viaTab = TABS.some(t => t.includes(location.hash));   // opened from the page's own tab strip (it may be another module, e.g. Orders ↔ Payments)
+  CUR = { mod: m.id, parts: p.parts, q: p.q }; TABS = [];
   drawNav();
-  const hs = location.hash; if (NAV[NAV.length - 2] === hs) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
-  AX.set('#ax-crumb', crumb(m));
+  const hs = location.hash, wentBack = NAV[NAV.length - 2] === hs; if (wentBack) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
+  // which way the page slides in: deeper = from the right, back = from the left, another section = by its place in the menu
+  const secOf = id => depts().findIndex(d => d.L.some(it => it[1] && (it[1] === '#/' + id || it[1].startsWith('#/' + id + '/') || it[1].startsWith('#/' + id + '?'))));
+  const dir = !PREV ? '' : viaTab ? 'tab' : wentBack ? 'back' : PREV.mod === m.id ? (p.parts.length > PREV.parts.length ? 'fwd' : p.parts.length < PREV.parts.length ? 'back' : 'tab')
+    : (() => { const a = secOf(PREV.mod), b = secOf(m.id); return a < 0 || b < 0 || a === b ? 'tab' : b > a ? 'right' : 'left'; })();
+  setCrumb(crumb(m));
   const page = document.getElementById('ax-page');
-  page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
+  const same = !!(PREV && (PREV.mod === m.id || viaTab)), oldTabs = document.getElementById('ax-tabs'), tx = same && oldTabs ? oldTabs.scrollLeft : 0;
+  const oldBody = document.getElementById('ax-body'), holdH = oldBody ? Math.min(oldBody.offsetHeight, innerHeight) : 0;
+  if (!keep || !document.getElementById('ax-body')) {
+    page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
+    window.scrollTo(0, 0); page.classList.remove('enter'); page.dataset.dir = dir; page.toggleAttribute('data-same', same); void page.offsetWidth; page.classList.add('enter');
+    if (holdH) document.getElementById('ax-body').style.minHeight = holdH + 'px';   // the page below does not jump up while this one loads
+    clearTimeout(ENTER_T); ENTER_T = setTimeout(() => { if (n === ROUTE_N) { page.classList.remove('enter'); const b = document.getElementById('ax-body'); if (b) b.style.minHeight = ''; } }, 2600);
+  } else page.classList.remove('enter');
   const body = document.getElementById('ax-body');
-  window.scrollTo(0, 0); page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter');
   const ctx = {
     el: body, mod: m, parts: p.parts, q: p.q,
     alive: () => n === ROUTE_N,
     head(o) {
       if (n !== ROUTE_N) return;
-      AX.set('#ax-ph', h`<span class="ph-ic" aria-hidden="true">${icon(m.icon, 24)}</span><div class="pt"><h1>${o.title || m.title}</h1>${o.sub ? h`<p class="ps">${o.sub}</p>` : ''}</div>${o.actions ? h`<div class="pa">${o.actions}</div>` : ''}`);
+      AX.set('#ax-ph', h`<div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
+      if (tx) tb.scrollLeft = tx;   // same section: the tab strip stays where it was
+      { const on = tb.querySelector('a.on'); if (on && tb.scrollWidth > tb.clientWidth) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), c = tb.getBoundingClientRect(); if (r.left < c.left || r.right > c.right) tb.scrollTo({ left: Math.max(0, tb.scrollLeft + r.left - c.left - (tb.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' }); }); }
+      TABS = (o.tabs || []).filter(t => !t.perm || AX.can(...[].concat(t.perm))).map((t, i) => [t.href || '#/' + m.id + '/' + t.id].concat(i ? [] : '#/' + m.id));
+      applyDup(o.title || m.title);
       const ot = o.crumbTab !== false && o.tabs && o.tab != null && o.tabs.find(t => t.id === o.tab), tab = ot ? { title: ot.title, href: ot.href || '#/' + m.id + '/' + ot.id } : null;
-      if (o.crumb || tab) AX.set('#ax-crumb', crumb(m, o.crumb, tab));
+      if (o.crumb || tab) setCrumb(crumb(m, o.crumb, tab));
       document.title = (o.title || m.title) + ' · Aspiron Control';
     },
-    reload: () => route()
+    reload: () => route(),
+    refresh: () => route({ keep: true })
   };
   if (!AX.allowed(m)) { ctx.head({ title: m.title }); AX.set(body, UI.noAccess(m.title)); return; }
   ctx.head({ title: m.title, sub: m.sub });
-  AX.set(body, UI.skeleton(5));
-  Promise.resolve().then(() => m.render(ctx)).catch(err => {
-    console.error(err);
+  if (!keep) AX.set(body, UI.skeleton(5));
+  const unhold = () => { if (n === ROUTE_N) requestAnimationFrame(() => { body.style.minHeight = ''; }); };
+  Promise.resolve().then(() => m.render(ctx)).then(() => { unhold(); if (keep && n === ROUTE_N) scrollTo(0, y0); }).catch(err => {
+    console.error(err); unhold();
     if (n === ROUTE_N) AX.set(body, h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: 'This page hit a problem', text: String(err && err.message || err), action: h`<button class="btn sm" data-reload>${icon('refresh', 15)} Reload</button>` })}</div>`);
   });
 }
 AX.route = route;
 
-/* ---------- motion: numbers count up once, cards lean a little towards the pointer (computers only) ---------- */
-const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;
-new MutationObserver(() => {
-  if (CALM) return;
-  document.querySelectorAll('#ax-body .k-v:not([data-cu])').forEach(el => {
-    el.dataset.cu = 1;
-    const t = el.textContent, m = /^(\D*)([\d,]+)(\D*)$/.exec(t.trim()); if (!m) return;
-    const to = Number(m[2].replace(/,/g, '')); if (!(to > 0) || to > 1e9) return;
-    const t0 = performance.now(), step = now => { const k = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k < 1 ? m[1] + Math.round(to * e).toLocaleString('en-IN') + m[3] : t; if (k < 1 && el.isConnected) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  });
-}).observe(document.documentElement, { childList: true, subtree: true });
-if (FINE && !CALM) {
-  let last = null;
-  document.addEventListener('pointermove', e => {
-    const el = e.target.closest && e.target.closest('.kpi, .ax-page > .ph');
-    if (last && last !== el) { last.style.transform = ''; last = null; }
-    if (!el) return;
-    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5, a = el.classList.contains('ph') ? 2 : 6;
-    el.style.transform = `perspective(900px) rotateX(${(-y * a).toFixed(2)}deg) rotateY(${(x * a).toFixed(2)}deg) translateZ(0)`; last = el;
-  }, { passive: true });
-}
 AX.current = () => CUR;
+
+/* ---------- every page, every module: long guide boxes fold to one line (tap to read), tables become cards on phones ---------- */
+function tidy() {
+  document.querySelectorAll('.callout.info:not([data-tidy])').forEach(c => {
+    c.dataset.tidy = 1;
+    if ((c.textContent || '').trim().length < 110 || c.querySelector('input,select,textarea')) return;
+    c.classList.add('fold'); c.setAttribute('role', 'button'); c.setAttribute('aria-expanded', 'false'); c.tabIndex = 0;
+    c.insertAdjacentHTML('beforeend', '<span class="fold-ch" aria-hidden="true"></span>');
+  });
+  document.querySelectorAll('table.tbl tbody tr:not([data-tidy])').forEach(tr => {
+    tr.dataset.tidy = 1; const tb = tr.closest('table'); tb.classList.add('cardify');
+    const heads = [...tb.querySelectorAll('thead th')].flatMap(th => Array(+th.colSpan || 1).fill((th.textContent || '').trim()));
+    let i = 0; [...tr.children].forEach(td => { if (!td.hasAttribute('data-label') && heads[i]) td.setAttribute('data-label', heads[i]); i += +td.colSpan || 1; });
+  });
+}
+let ENTER_T = 0;
+// phones: the page title is big at the top; once it scrolls away the bar shows it small, on frosted glass
+addEventListener('scroll', () => { document.documentElement.classList.toggle('scrolled', scrollY > 56); }, { passive: true });
+// motion (premium skill): a black pill that slides between tabs, and numbers that count up on a page's first paint
+const THUMB = {}, RM = matchMedia('(prefers-reduced-motion: reduce)');
+function thumbs() {
+  const seen = {};
+  document.querySelectorAll('.ptabs:not(.hide), .seg, .s3-tabs').forEach(c => {
+    const base = (c.id || c.classList[0]) + ':' + (CUR && CUR.mod), nth = seen[base] = (seen[base] || 0) + 1;   // each switch on the page keeps its own place
+    const on = c.querySelector(':scope>.on, :scope>[aria-selected="true"]');
+    let t = c.querySelector(':scope>.thumb');
+    if (!on || !on.offsetWidth) { if (t) t.style.opacity = '0'; return; }
+    const key = base + ':' + nth, r = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+    const put = v => { t.style.setProperty('--x', v.x + 'px'); t.style.setProperty('--y', v.y + 'px'); t.style.setProperty('--w', v.w + 'px'); t.style.setProperty('--h', v.h + 'px'); };
+    if (!t) {
+      if (getComputedStyle(c).position === 'static') c.style.position = 'relative';   // the pill is placed against its own strip
+      t = document.createElement('span'); t.className = 'thumb'; t.setAttribute('aria-hidden', 'true'); c.prepend(t); c.classList.add('has-thumb');
+      const was = THUMB[key]; t.style.transition = 'none'; put(was || r); void t.offsetWidth; t.style.transition = '';
+    }
+    t.style.opacity = '1'; put(r); THUMB[key] = r;
+  });
+}
+function countUp() {
+  const page = document.getElementById('ax-page'); if (!page || !page.classList.contains('enter')) return;
+  page.querySelectorAll('.k-v:not([data-cu]), .pc-v:not([data-cu]), .s3-tile .v:not([data-cu]), [data-count]:not([data-cu])').forEach(el => {
+    el.dataset.cu = 1; if (RM.matches || navigator.webdriver || el.children.length) return;   // automated checks read the final number at once
+    const txt = el.textContent, m = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(\D*)$/.exec(txt.trim()); if (!m) return;
+    const to = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, comma = m[2].includes(',');
+    if (!(to > 0) || to > 1e9) return;
+    const fmt = v => m[1] + (comma ? v.toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec)) + m[3];
+    let last = fmt(0); el.textContent = last; const t0 = performance.now();
+    const tick = now => {
+      if (el.textContent !== last) return; // the page changed it: leave the new value alone
+      const p = Math.min((now - t0) / 1000, 1); last = p < 1 ? fmt(to * (1 - Math.pow(1 - p, 4))) : txt; el.textContent = last;
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+// a count badge pops when its number changes
+function bumps() {
+  document.querySelectorAll('.nb, .ibtn .dot, .ax-bottom .bi .nb').forEach(b => {
+    const v = b.textContent; if (b.dataset.v !== undefined && b.dataset.v !== v && !RM.matches) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    b.dataset.v = v;
+  });
+}
+const tidyLater = AX.u.debounce(() => { tidy(); thumbs(); countUp(); bumps(); }, 40);
+addEventListener('resize', AX.u.debounce(thumbs, 120));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.has-thumb')) requestAnimationFrame(() => requestAnimationFrame(thumbs)); });
+new MutationObserver(tidyLater).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('.callout.fold'); if (!c || e.target.closest('a,button,input,select,textarea,label')) return;
+  const on = c.classList.toggle('open'); c.setAttribute('aria-expanded', on ? 'true' : 'false');
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('fold')) { e.preventDefault(); e.target.click(); } });
 
 /* ---------- attention centre ---------- */
 async function refreshAttention() {
@@ -387,6 +570,8 @@ async function refreshAttention() {
 AX.refreshAttention = refreshAttention;
 AX.getAttention = () => ATT.slice();
 AX.on('data:changed', AX.u.debounce(refreshAttention, 800));
+const LIVE = ['home'];   // pages without their own listener: redrawn in place after a change made anywhere
+AX.on('data:changed', AX.u.debounce(() => { if (CUR && LIVE.includes(CUR.mod) && !CUR.parts.length && !UI.top() && !document.hidden) route({ keep: true }); }, 900));
 function attention(anchor) {
   const tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   UI.modal({
@@ -399,10 +584,65 @@ function attention(anchor) {
 }
 
 /* ---------- quick create ---------- */
-function createMenu(anchor) {
-  const list = AX.creates.filter(c => !c.perm || AX.can(...c.perm));
-  if (!list.length) return UI.toast('Nothing to create with your access', { tone: 'warn' });
-  UI.menu(anchor, [{ head: 'Create' }, ...list.map(c => ({ label: c.label, icon: c.icon, fn: c.run }))]);
+/* Create Centre (P03): one launcher for the + button (computers) and Create (+) (phones). Each action opens its existing form or page.
+   [title, icon, description, how] — how: {c: label of an AX.creates entry} · {m: module id to open} · {f: AX function, p: permission} */
+const CC = [
+  ['Academic', [['Create Test', 'fileText', 'Open the test editor', { c: 'New test' }], ['Create Test Series', 'layers', 'Name, price and dates for the app and the store', { c: 'New series' }],
+    ['Add Questions', 'list', 'Add a question to the question bank', { c: 'Bank question' }], ['Create Flashcards', 'book', 'Open Flash cards to write a deck', { m: 'flash' }],
+    ['Create Question of the Day', 'target', 'Open Question of the Day', { m: 'qotd' }]]],
+  ['Content', [['Upload Notes / PDF', 'upload', 'Choose a series, then upload to its Resources', { f: 'uploadResource', p: ['content', 'manage'] }],
+    ['Add Video / Learning Resource', 'link', 'Choose a series, then add a Google Drive link', { f: 'uploadResource', p: ['content', 'manage'] }],
+    ['Add PYQ Paper', 'file', 'A previous-year paper for the PYQ bank', { c: 'PYQ paper' }]]],
+  ['Student', [['Add Student', 'userPlus', 'Create a student and an access code', { c: 'Student' }]]],
+  ['Commerce', [['Create Coupon / Discount', 'percent', 'A coupon code for the store', { c: 'Coupon' }], ['Add Store Item', 'store', 'A card on the store page', { c: 'Store item' }],
+    ['Record a Payment', 'wallet', 'A payment received outside the store', { c: 'Payment' }], ['Create Promotion Link', 'link', 'A link that tracks sales for a promoter', { c: 'Promotion link' }]]],
+  ['Communication', [['Send Announcement', 'megaphone', 'A notice on students’ Home screen', { c: 'Notice' }], ['Send Push Notification', 'send', 'A notification on students’ phones', { c: 'Phone notification' }]]],
+  ['Team', [['Add Team Member', 'team', 'Give someone access to this panel', { c: 'Team member' }]]]
+];
+// the actions this person may use (others are hidden)
+function ccList() {
+  const used = new Set(), out = [];
+  CC.forEach(([g, L]) => L.forEach(([t, ic, d, how]) => {
+    let run = null;
+    if (how.c) { const c = AX.creates.find(x => x.label === how.c); if (c) used.add(c); if (c && (!c.perm || AX.can(...c.perm))) run = c.run; else return; }
+    else if (how.m) { const m = AX.mods[how.m]; if (!m || !AX.allowed(m)) return; run = () => AX.go(how.m); }
+    else if (how.f) { if (!AX[how.f] || (how.p && !AX.can(...how.p))) return; run = () => AX[how.f](); }
+    out.push({ g, t, ic, d, run });
+  }));
+  AX.creates.filter(c => !used.has(c) && (!c.perm || AX.can(...c.perm))).forEach(c => out.push({ g: 'Other', t: c.label, ic: c.icon || 'plus', d: '', run: c.run }));
+  return out;
+}
+const ccRecent = () => { const r = AX.ls.get('cx_cc_recent', []); return Array.isArray(r) ? r : []; };
+function createSheet() {
+  const L = ccList(); if (!L.some(x => x.run)) return UI.toast('Nothing to create with your access', { tone: 'warn' });
+  const rows = (q) => {
+    const s = String(q || '').trim().toLowerCase(), M = L.filter(x => !s || (x.t + ' ' + x.d + ' ' + x.g).toLowerCase().includes(s));
+    if (!M.length) return h`<div class="empty" style="padding:24px 8px">${icon('search', 22)}<span class="sm">No action matches “${q}”</span></div>`;
+    const rec = s ? [] : ccRecent().map(t => L.find(x => x.t === t && x.run)).filter(Boolean).slice(0, 3);
+    const groups = [...new Set(M.map(x => x.g))].map(g => [g, M.filter(x => x.g === g)]);
+    const row = (x, tn) => h`<button type="button" class="cc-r t-${tn}" data-t="${x.t}"><span class="si">${icon(x.ic, 18)}</span><span class="grow"><b>${x.t}</b>${x.d ? h`<small>${x.d}</small>` : ''}</span></button>`;
+    return h`${rec.length ? h`<div class="cc-g">Recently used</div><div class="cc-rec">${join(rec, x => h`<button type="button" class="cc-r cc-chip" data-t="${x.t}">${icon(x.ic, 15)}<b>${x.t}</b></button>`)}</div>` : ''}${join(groups, ([g, X], gi) => h`<div class="cc-g">${g}</div><div class="cc-grid">${join(X, x => row(x, TONES[gi % TONES.length]))}</div>`)}`;
+  };
+  UI.modal({ title: 'Create new', sub: 'Pick what to make — it opens the usual form.', size: 'cc-modal', foot: null,
+    body: h`<div class="inp-wrap search cc-q">${icon('search', 16)}<input class="inp" id="cc-q" type="search" placeholder="Search actions…" autocomplete="off" aria-label="Search actions"></div><div class="cc-list" id="cc-list" role="list">${rows('')}</div>`,
+    onOpen(el, close) {
+      const q = el.querySelector('#cc-q'), box = el.querySelector('#cc-list');
+      const go = b => { const x = L.find(y => y.t === b.dataset.t); if (!x || !x.run) return; AX.ls.set('cx_cc_recent', [x.t, ...ccRecent().filter(t => t !== x.t)].slice(0, 6)); close(); setTimeout(() => x.run(), 80); };
+      q.addEventListener('input', () => AX.set(box, rows(q.value)));
+      box.addEventListener('click', e => { const b = e.target.closest('button.cc-r'); if (b) go(b); });
+      el.addEventListener('keydown', e => {
+        const B = [...box.querySelectorAll('button.cc-r')], i = B.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!B.length) return; const j = i < 0 ? (e.key === 'ArrowDown' ? 0 : B.length - 1) : Math.max(0, Math.min(B.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); B[j].focus(); }
+        else if (e.key === 'Enter' && document.activeElement === q && B[0]) { e.preventDefault(); go(B[0]); }
+      });
+      if (!UI.isPhone()) setTimeout(() => q.focus(), 60);
+    } });
+}
+AX.createSheet = createSheet;
+function help() {
+  UI.modal({ title: 'Help & shortcuts', size: 'narrow',
+    body: h`<dl class="kv"><dt><span class="kbd">Ctrl K</span> or <span class="kbd">/</span></dt><dd>Search students, orders, tests and run commands</dd><dt><span class="kbd">Esc</span></dt><dd>Close a window</dd><dt>${icon('info', 14)} next to a title</dt><dd>What the page is for</dd><dt>${icon('bell', 14)}</dt><dd>Everything waiting for you</dd></dl>
+      <div class="col gap6 mt16"><a class="btn sm ghost" style="justify-content:flex-start" href="./" target="_blank" rel="noopener">${icon('external', 15)} Student website / app</a><a class="btn sm ghost" style="justify-content:flex-start" href="#/settings" data-close>${icon('settings', 15)} Settings · light or dark theme</a></div>` });
 }
 
 /* ---------- command palette ---------- */
@@ -415,7 +655,9 @@ function palette() {
   box.innerHTML = AX.html(h`<div class="ci">${icon('search', 20)}<input id="ck" placeholder="Search students, orders, tests, or type a command…" autocomplete="off" spellcheck="false"><button class="ibtn sm" data-close aria-label="Close">${icon('x')}</button></div><div class="cr" id="ckr"></div><div class="cf"><span><span class="kbd">↑↓</span> move</span><span><span class="kbd">Enter</span> open</span><span><span class="kbd">Esc</span> close</span></div>`);
   const inp = box.querySelector('#ck'), res = box.querySelector('#ckr');
   const base = () => {
-    const nav = navItems().map(m => ({ g: 'Go to', title: m.title, sub: m.group || '', icon: m.icon, go: '#/' + m.id }));
+    const nav = [];
+    depts().forEach(d => d.L.forEach(it => { if (it[1] && it[1][0] === '#') nav.push({ g: 'Go to', title: it[0], sub: d.name, icon: d.ic, go: it[1] }); }));
+    navItems().forEach(m => { if (!nav.some(x => modOf(x.go) === m.id)) nav.push({ g: 'Go to', title: m.title, sub: m.group || '', icon: m.icon, go: '#/' + m.id }); });
     const acts = AX.actions.concat(AX.creates).filter(a => !a.perm || AX.can(...a.perm)).map(a => ({ g: 'Actions', title: a.label, icon: a.icon || 'zap', run: a.run }));
     return { nav, acts };
   };

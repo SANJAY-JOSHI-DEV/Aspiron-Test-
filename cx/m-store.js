@@ -23,7 +23,7 @@ const clean40 = v => String(v || '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ')
 const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const TABS = [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'items', title: 'Items', icon: 'layers' }, { id: 'layout', title: 'Layout', icon: 'grid' },
   { id: 'explore', title: 'Explore pages', icon: 'compass' }, { id: 'soon', title: 'Coming soon', icon: 'bell' }, { id: 'settings', title: 'Payment settings', icon: 'settings' }];
-const T = { day: null, money: null, cf: '', dp: '30', tab: 'overview', cat: null, notify: undefined, demos: undefined, sched: undefined, view: null };
+const T = { plans: undefined, day: null, money: null, cf: '', dp: '30', tab: 'overview', cat: null, notify: undefined, demos: undefined, sched: undefined, view: null };
 const can = () => AX.can('store', 'manage');
 const D = () => S.cur || { items: [], orders: [], settings: {} };
 
@@ -120,13 +120,14 @@ const itemPayload = (x, over) => Object.assign({ id: x.id || '', title: x.title,
 
 /* ---------- shared pieces ---------- */
 const cover = (x, cls) => h`<div class="st-cv ${cls || ''}" style="--cc:${hex(x.color)}">${x.image ? h`<img src="${x.image}" alt="" loading="lazy">` : h`<span>${(String(x.title || '?').trim()[0] || '?').toUpperCase()}</span>`}</div>`;
-const courseTxt = c => c === 'neet' ? 'NEET' : c === 'jee' ? 'JEE' : 'NEET + JEE';
+const COURSES = { neet: 'NEET', jee: 'JEE', cbse: 'CBSE', cuet: 'CUET' };
+const courseTxt = c => COURSES[c] || 'Everyone';
 const storeLink = () => h`<div class="card st-link"><div class="row wrap"><span class="st-li">${icon('store', 20)}</span><div class="grow"><b>Your store page</b><div class="xs mut mono ell">${S.storeUrl()}</div></div>
   <div class="row gap6">${UI.copyBtn(S.storeUrl(), 'Copy')}<a class="btn xs ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 13)} Open</a></div></div></div>`;
 function courseChips() {
   if (!v32() || !D().items.length) return '';
   const cnt = c => D().items.filter(x => !c || !x.course || x.course === c).length;
-  return h`<div class="chips" role="tablist" aria-label="Show the series for">${join([['', 'All'], ['neet', 'NEET'], ['jee', 'JEE']], ([k, l]) => h`<button class="chip ${T.cf === k ? 'on' : ''}" data-act="cf" data-v="${k}">${l}<em>${cnt(k)}</em></button>`)}</div>`;
+  return h`<div class="chips" role="tablist" aria-label="Show the series for">${join([['', 'All'], ...Object.entries(COURSES)], ([k, l]) => h`<button class="chip ${T.cf === k ? 'on' : ''}" data-act="cf" data-v="${k}">${l}<em>${cnt(k)}</em></button>`)}</div>`;
 }
 
 /* ---------- page ---------- */
@@ -184,7 +185,15 @@ function overview(el) {
   const bySeries = Object.values(O.reduce((m, o) => { const k = o.item_title || '—'; const g = m[k] = m[k] || { t: k, n: 0, p: 0, v: 0 }; g.n++; if (S.seg(o) === 'done') { g.p++; g.v += Number(o.amount) || 0; } return m; }, {})).sort((a, b) => b.v - a.v || b.n - a.n);
   const DPL = { 1: 'Today', 7: '7 days', 30: '30 days', all: 'All time' };
   const funnel = [['Tapped Buy now', O.length, 'cart'], ['Paid + sent UTR', paidStep.length, 'wallet'], ['Approved & unlocked', done.length, 'checkCircle']];
-  AX.set(el, h`${req ? h`<a class="card st-banner" href="#/orders/req"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
+  // Commerce overview (P08): real counts; each opens the page where it is managed
+  const pubN = d.items.filter(x => x.active !== false).length, coup = O.filter(o => +o.coupon_off > 0), prodRev = done.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+  const cov = h`<div class="ov-strip">${join([['Published Products', fmt.num(pubN), 'layers', '#/store/items', 'of ' + d.items.length + ' on the store'],
+      ['Active Plans', T.plans === 'l' ? '…' : T.plans == null ? '—' : fmt.num(T.plans), 'crown', '#/plans', T.plans === 'l' ? 'loading' : T.plans == null ? 'plans not set up' : 'subscription plans'],
+      ['Orders', fmt.num(O.length), 'cart', '#/orders/all', DPL[T.dp]], ['Coupon Usage', fmt.num(coup.length), 'percent', '#/offers', coup.length ? fmt.inr(coup.reduce((s, o) => s + (+o.coupon_off || 0), 0)) + ' off' : DPL[T.dp]],
+      ['Product Revenue', fmt.inr(prodRev), 'rupee', '#/payments', 'approved orders · ' + DPL[T.dp]]],
+    ([l, v, ic, go, f]) => h`<a class="ov-c" href="${go}"><span class="si">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small><em>${f}</em></span></a>`)}</div>`;
+  if (T.plans === undefined) { T.plans = 'l'; AX.api.call('cbt_admin_plans', 'get', {}).then(r => { T.plans = r && r.ok ? (r.plans || []).filter(p => p.active).length : null; if (T.view && T.view.alive() && T.tab === 'overview') T.view.paint(); }); }
+  AX.set(el, h`${cov}${req ? h`<a class="card st-banner" href="#/orders/req"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
     <div class="row wrap between" style="margin-bottom:14px"><div class="chips">${join(['1', '7', '30', 'all'], k => h`<button class="chip ${T.dp === k ? 'on' : ''}" data-act="dp" data-v="${k}">${DPL[k]}</button>`)}</div></div>
     <div class="kpis">
       ${UI.kpi({ label: 'Money received · ' + (pick ? new Date(pick.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : DPL[T.dp]), value: fmt.inr(rev), icon: 'rupee', hero: true, foot: fmt.plural(revN, 'payment') + ' · all time ' + fmt.inr(money.reduce((a, x) => a + (x.amount || 0), 0)) })}
@@ -269,7 +278,7 @@ function preview(x, img) {
 }
 function placeFields(course, section, pre) {
   const S2 = sectionNames();
-  return h`<div class="fld"><label>Show for</label>${AX.f.seg({ name: 'course', value: course || '', options: [{ value: '', label: 'NEET + JEE' }, { value: 'neet', label: 'NEET only' }, { value: 'jee', label: 'JEE only' }] })}</div>
+  return h`<div class="fld"><label>Show for</label>${AX.f.seg({ name: 'course', value: course || '', options: [{ value: '', label: 'Everyone' }, ...Object.entries(COURSES).map(([value, l]) => ({ value, label: l + ' only' }))] })}</div>
     <div class="fld"><label for="${pre}-sec">Section — one row on the store</label><input class="inp" id="${pre}-sec" name="section" maxlength="40" list="${pre}-secl" autocomplete="off" value="${section || ''}" placeholder="e.g. Full syllabus"><datalist id="${pre}-secl">${join(S2, t => h`<option value="${t}">`)}</datalist>
       <div class="chips mt8">${join(S2.slice(0, 10), t => h`<button type="button" class="chip st-sp" data-sec="${t}">${t}</button>`)}</div></div>`;
 }
@@ -356,7 +365,7 @@ function editItem(x0) {
             const id = r.id || x.id; let warn = '';
             if (isNew && pendSched) { const s = await AX.api.rpc('cbt_admin_store_schedule', { p_item: id, p_data: pendSched.data, p_name: pendSched.name }); if (!s.ok) warn = 'Saved — but the schedule could not be uploaded. Open Edit and try again.'; }
             if (fillDesc && T.demos !== null) { const s = await AX.api.call('cbt_admin_store_explore', 'desc', { item: id, description: fillDesc }); if (!s.ok) warn = 'Saved — but the Explore page description could not be saved.'; }
-            if (v32() && (v.course !== (x0 ? x0.course || '' : '') || v.section !== (x0 ? x0.section || '' : ''))) { const s = await lay('place', { item: id, course: v.course || '', section: v.section || '' }); if (!s.ok) warn = s.error === 'missing' ? 'Saved — but run supabase_v32_store_layout.sql once in Supabase to set NEET / JEE and the section' : 'Saved — but NEET / JEE and the section could not be saved. Try again.'; }
+            if (v32() && (v.course !== (x0 ? x0.course || '' : '') || v.section !== (x0 ? x0.section || '' : ''))) { const s = await lay('place', { item: id, course: v.course || '', section: v.section || '' }); if (!s.ok) warn = s.error === 'missing' || s.error === 'course' ? (v.course === 'cbse' || v.course === 'cuet' ? 'Saved — but run supabase_v100_student_category.sql once in Supabase to set CBSE / CUET' : 'Saved — but run supabase_v32_store_layout.sql once in Supabase to set NEET / JEE and the section') : 'Saved — but NEET / JEE and the section could not be saved. Try again.'; }
             if (v.buy_on !== (x0 ? x0.buy_on !== false : true)) { const s = await AX.api.call('cbt_admin_store_launch', 'buy', { item: id, on: v.buy_on }); if (!s.ok) warn = s.error === 'missing' ? 'Saved — but run supabase_v31_store_soon.sql once in Supabase to turn Buy now off' : 'Saved — but Buy now could not be changed. Try again.'; }
             if (!!v.prebook !== (x0 ? x0.prebook === true : false)) { const s = await AX.api.call('cbt_admin_store_launch', 'prebook', { item: id, on: !!v.prebook }); if (!s.ok) warn = s.error === 'action' || s.error === 'missing' ? 'Saved — but run supabase_v54_prebook.sql once in Supabase to turn Pre-booking on' : 'Saved — but Pre-booking could not be changed. Try again.'; }
             close();
@@ -426,7 +435,7 @@ async function resync(btn) {
 function layout(el) {
   const m = can();
   if (!v32()) return AX.set(el, h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time setup for sections and NEET / JEE', text: 'Open Supabase → SQL Editor → New query, paste supabase_v32_store_layout.sql and press Run. Then refresh this page.' })}</div>`);
-  const G = groups().filter(g => g.items.some(visible)), named = groups().filter(g => g.k);
+  const G = groups().filter(g => g.items.some(visible)), named = G.filter(g => g.k);
   AX.set(el, h`<div class="row wrap between" style="margin-bottom:14px">${courseChips()}<span class="xs mut">${T.cf ? 'Showing what ' + T.cf.toUpperCase() + ' students see.' : 'Showing every series.'}</span></div>
     <div class="callout info sm" style="margin-bottom:16px">${icon('info', 16)}<div>Each <b>section</b> is one row on the store, top to bottom. Inside a row, series show <b>left → right</b> in the order below. Use the arrows to rearrange — changes save at once.</div></div>
     ${G.length ? h`<div class="col gap16">${join(G, g => { const vis = g.items.filter(visible), ni = named.indexOf(g);
@@ -452,7 +461,9 @@ async function move(id, dir) {
   const r = await lay('order', { ids: g.items.map(x => x.id) }); if (!r.ok) layErr(r);
 }
 async function secMove(k, dir) {
-  const list = groups().filter(g => g.k).map(g => g.name), i = list.findIndex(n => n.toLowerCase() === k), j = i + dir; if (i < 0 || j < 0 || j >= list.length) return;
+  // move among the rows that are on screen (NEET / JEE filter may hide others), then swap the same two in the full saved list
+  const shown = groups().filter(g => g.k && g.items.some(visible)), si = shown.findIndex(g => g.k === k), sj = si + dir; if (si < 0 || sj < 0 || sj >= shown.length) return;
+  const list = groups().filter(g => g.k).map(g => g.name), i = list.findIndex(n => n.toLowerCase() === k), j = list.findIndex(n => n.toLowerCase() === shown[sj].k); if (i < 0 || j < 0) return;
   [list[i], list[j]] = [list[j], list[i]]; D().settings.sections = list; T.view.paint();
   const r = await lay('sections', { list }); if (!r.ok) layErr(r);
 }
@@ -650,7 +661,7 @@ const CHG = { buy: el => setBuy(el, byId(el.dataset.id)) };
 AX.css('store', `
 .st-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:900px){.st-2{grid-template-columns:minmax(0,1fr)}}
-.st-banner{display:flex;align-items:center;gap:14px;margin-bottom:16px;color:var(--tx);text-decoration:none!important;border-color:color-mix(in srgb,var(--gold) 40%,var(--line));background:linear-gradient(100deg,var(--gold-soft),var(--solid) 60%)}
+.st-banner{display:flex;align-items:center;gap:14px;margin-bottom:16px;color:var(--tx);text-decoration:none!important;border-color:color-mix(in srgb,var(--gold) 40%,var(--line));background:var(--gold-soft)}
 .st-li{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);flex:none}
 .st-li.gold{background:var(--gold-soft);color:var(--gold)}
 .st-ch{padding:16px 16px 4px;margin:0}
@@ -660,9 +671,9 @@ AX.css('store', `
 .st-card:hover{border-color:var(--pri-line)}
 .st-card.off .st-top{opacity:.5;filter:grayscale(.6)}
 .st-top{position:relative}
-.st-cv{--cc:#2563eb;position:relative;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,color-mix(in srgb,var(--cc) 70%,#fff) 0%,var(--cc) 55%,color-mix(in srgb,var(--cc) 70%,#000) 100%);color:#fff}
+.st-cv{--cc:#2563eb;position:relative;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;background:color-mix(in srgb,var(--cc) 16%,var(--solid));color:var(--cc)}
 .st-cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.st-cv span{font-family:var(--font-display);font-size:44px;font-weight:600;opacity:.9;text-shadow:0 4px 18px rgba(0,0,0,.25)}
+.st-cv span{font-family:var(--font-display);font-size:44px;font-weight:600;opacity:.9}
 .st-cv.sm{width:52px;height:40px;aspect-ratio:auto;border-radius:10px;flex:none}
 .st-cv.sm span{font-size:18px}
 .st-cv.big{border-radius:14px 14px 0 0}
@@ -684,7 +695,7 @@ AX.css('store', `
 @media (max-width:860px){.st-ed{grid-template-columns:minmax(0,1fr)}.st-edp{position:static;order:0;max-width:320px;width:100%;margin:0 auto}}
 .st-sh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .st-sh .ax-ic{width:16px;height:16px;color:var(--pri)}
-.st-prev{position:relative;border-radius:16px;border:1px solid var(--line-2);background:var(--solid-2);overflow:hidden;box-shadow:var(--shadow)}
+.st-prev{position:relative;border-radius:16px;border:1px solid var(--line-2);background:var(--solid-2);overflow:hidden}
 .st-pb{position:absolute;right:10px;top:10px;padding:3px 10px;border-radius:999px;background:var(--grad-gold);color:#2a1d05;font-size:11.5px;font-weight:800}
 .st-pbody{padding:14px}
 .st-pf{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
@@ -699,7 +710,7 @@ AX.css('store', `
 .st-pk{align-items:flex-start}
 .st-pp{width:120px;flex:none}
 @media (max-width:560px){.st-pk{flex-wrap:wrap}.st-pp{width:100%;padding-left:28px}}
-.st-rh{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--glass-hi),transparent)}
+.st-rh{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--solid-2)}
 .st-ol{list-style:none;margin:0;padding:6px 0}
 .st-ol li{display:flex;align-items:center;gap:12px;padding:8px 16px;min-width:0}
 .st-ol li.off{opacity:.55}

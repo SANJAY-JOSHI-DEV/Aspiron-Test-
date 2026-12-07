@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..', '..'), PORT = 8768, BASE = `http://127.0.0.1:${PORT}/`;
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = +process.env.E2E_PORT || 8768, BASE = `http://127.0.0.1:${PORT}/`;
 const SUPA = /SUPABASE_URL:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'))[1];
 const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const db = new Client();   // PGHOST / PGUSER / PGDATABASE … of the throw-away test database (tests/db/build.sh)
@@ -255,6 +255,9 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(/expired/.test(await p.textContent('#er')) && !/error=/.test(p.url()), 'expired email link: clear message on the login screen');
   ok(!errs.length, 'no page errors (expired link) ' + errs.join(' | ')); await c.close();
   // the new design is the default: a student who never chose a design gets it right after signing in
+  // the new design asks for the class and exam first and cannot be skipped (tests/e2e/onboarding.js checks that): these
+  // students have chosen already, on their account, so the checks below start on Home
+  await q(`update cbt_private.students set keep = keep || '{"pf":{"cls":"Class 12","exam":"NEET"}}'::jsonb where mobile in ('9000000001','9000000002')`);
   await q(`update cbt_private.students set fail_count=0, locked_until=0, devices='{}' where mobile = '9000000002'`);
   { const c2 = await br.newContext({ viewport: { width: 390, height: 844 } }); const p2 = await c2.newPage(); const e2 = []; p2.on('pageerror', e => e2.push(e.message));
     await p2.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort()); await p2.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
@@ -381,7 +384,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     ok(an1 > 0 && an2 === an1, 'Series page: a tab tap plays the entrance once, nothing replays later (' + an1 + ', ' + an2 + ')');
     // announcement with a link button: [text](https://…) is a tap button, a plain https:// address stays a link, nothing else becomes HTML
     await q(`insert into cbt_private.series_posts (series_id, title, body) values ('11111111-1111-1111-1111-111111111111', 'Link news', $1)`, ['Join: [Telegram channel](https://t.me/abc?x=1&y=2) and https://example.com/plain [bad](javascript:alert(1)) <b>x</b>']);
-    await ev(() => { document.getElementById('v3host').shadowRoot.querySelector('[data-a="xt"][data-v="a"]').click(); }); await p10.waitForTimeout(1800);
+    await ev(() => { const r = document.getElementById('v3host').shadowRoot; (r.querySelector('[data-a="annOpen"]') || r.querySelector('[data-a="xt"][data-v="a"]')).click();   /* v104: announcements open from the bell on the series page */ }); await p10.waitForTimeout(1800);
     const lk = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('.ann3 a')].map(a => [a.className, a.textContent.trim(), a.getAttribute('href')]).concat([[r.querySelectorAll('.ann3 p b').length]]); });
     ok(lk[0][0] === 'ab' && lk[0][1] === 'Telegram channel' && lk[0][2] === 'https://t.me/abc?x=1&y=2' && lk[1][0] === '' && lk[1][2] === 'https://example.com/plain' && !lk.some(x => /javascript/.test(x[2] || '')) && lk[lk.length - 1][0] === 0, 'Announcements: [text](https://…) is a link button, a plain address stays a link, javascript: and HTML stay text (' + JSON.stringify(lk) + ')');
     ok(!e10.length, 'no page errors (folders, re-attempt) ' + e10.join(' | ')); await c10.close(); }

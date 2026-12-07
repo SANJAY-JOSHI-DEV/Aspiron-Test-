@@ -24,7 +24,6 @@ AX.esc = esc;
 AX.raw = s => new Safe(String(s == null ? '' : s));
 AX.h = (strs, ...vals) => { let o = strs[0]; for (let i = 0; i < vals.length; i++) o += val(vals[i]) + strs[i + 1]; return new Safe(o); };
 AX.join = (arr, fn) => new Safe((arr || []).map((x, i) => val(fn ? fn(x, i) : x)).join(''));
-AX.isSafe = v => v instanceof Safe;
 AX.html = v => val(v);                               // to a string (for innerHTML)
 AX.$ = (s, r) => (r || document).querySelector(s);
 AX.$$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -232,6 +231,10 @@ AX.data = {
   payments(force) { return AX.cache.get('payments', () => AX.api.call('cbt_admin_payments', 'get'), 30000, force); },
   store(force) { return AX.cache.get('store', () => AX.api.call('cbt_admin_store', 'get'), 30000, force); }
 };
+// one store for the money and people data: any change anywhere (payment approved, access unlocked, payment added, student edited)
+// makes the next read of all three fresh, so dashboard, students, payments, store and reports never show old numbers
+AX.on('data:changed', () => ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)));
+AX.on('orders:changed', x => { if (!(x && x.soft)) ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)); });
 // module-specific CSS, injected once: AX.css('orders', '.ocard{…}')
 AX.css = (id, text) => { if (document.getElementById('css-' + id)) return; const s = document.createElement('style'); s.id = 'css-' + id; s.textContent = text; document.head.appendChild(s); };
 
@@ -421,7 +424,7 @@ const I = AX.ICONS = {
   checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/>',
-  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
@@ -474,7 +477,6 @@ const I = AX.ICONS = {
   rupee: '<path d="M6 3h12M6 8h12M14 21 6 13h3a5 5 0 0 0 0-10"/>',
   percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
-  qr: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h3v4h-3"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
   undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
@@ -485,9 +487,21 @@ const I = AX.ICONS = {
 AX.icon = (name, size, cls) => AX.raw('<svg class="ax-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24"' + (size ? ' style="width:' + size + 'px;height:' + size + 'px"' : '') + ' aria-hidden="true">' + (I[name] || I.info) + '</svg>');
 
 /* ---------- theme ---------- */
+// Light, Dark or System. The choice is saved on this device in "cx_theme"; <html data-theme> is always the one in use.
+const DARKQ = matchMedia('(prefers-color-scheme: dark)');
+const THEMES = ['light', 'dark', 'system'];
+const paint = () => {
+  const el = document.documentElement, mode = AX.theme.mode(), t = mode === 'system' ? (DARKQ.matches ? 'dark' : 'light') : mode;
+  if (el.dataset.theme !== t) el.dataset.theme = t;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#080A14' : '#EEEBE6';
+  return t;
+};
 AX.theme = {
-  get() { return document.documentElement.dataset.theme || 'dark'; },
-  set(t) { document.documentElement.dataset.theme = t; AX.ls.set('cx_theme', t); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0f1012' : '#f5f5f3'; AX.emit('theme', t); },
+  mode() { const v = AX.ls.get('cx_theme', 'light'); return THEMES.includes(v) ? v : 'light'; },   // what the person chose
+  get() { return document.documentElement.dataset.theme || 'light'; },                              // what is showing: light | dark
+  apply: paint,
+  set(t) { if (!THEMES.includes(t)) t = 'light'; AX.ls.set('cx_theme', t); AX.emit('theme', paint()); },
   toggle() { AX.theme.set(AX.theme.get() === 'dark' ? 'light' : 'dark'); }
 };
+DARKQ.addEventListener('change', () => { if (AX.theme.mode() === 'system') AX.emit('theme', paint()); });
 })();

@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=113;
+const V3VER=152;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -79,7 +79,7 @@ const P={zup:'<path d="m7 12 5-5 5 5"/><path d="m7 18 5-5 5 5"/>',zdn:'<path d="
  play:'<path d="M7 4.5v15l12.5-7.5z"/>',pause:'<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',
  lock:'<rect x="4" y="11" width="16" height="10.5" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
  spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4"/><path d="M21 5h-4"/><path d="M5 17v4"/><path d="M7 19H3"/>',
- pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ pen:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
  mind:'<circle cx="12" cy="12" r="2.5"/><circle cx="4.5" cy="5.5" r="2"/><circle cx="19.5" cy="5.5" r="2"/><circle cx="4.5" cy="18.5" r="2"/><circle cx="19.5" cy="18.5" r="2"/><path d="m10.2 10.2-4.3-3.3"/><path d="m13.8 10.2 4.3-3.3"/><path d="m10.2 13.8-4.3 3.3"/><path d="m13.8 13.8 4.3 3.3"/>',
  cards:'<rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/>',
  calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
@@ -100,27 +100,30 @@ const P={zup:'<path d="m7 12 5-5 5 5"/><path d="m7 18 5-5 5 5"/>',zdn:'<path d="
  sigma:'<path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/>',
  atom:'<circle cx="12" cy="12" r="1.5"/><path d="M20.2 20.2c2-2-.3-7.6-5.3-12.5S4.4 1.8 2.4 3.8s.3 7.6 5.3 12.5 10.5 5.9 12.5 3.9z"/><path d="M15.7 15.7c5-5 7.4-10.5 5.4-12.5s-7.6.4-12.6 5.4-7.4 10.6-5.4 12.6 7.6-.4 12.6-5.5z"/>',
  ruler:'<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>',
- sigma:'<path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/>',
  chart:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
  medal:'<path d="M7.2 15 2.7 7.4A1 1 0 0 1 3 6.3l2-1.2a1 1 0 0 1 1.3.3L10 11"/><path d="m16.8 15 4.5-7.6a1 1 0 0 0-.3-1.1l-2-1.2a1 1 0 0 0-1.3.3L14 11"/><circle cx="12" cy="17" r="5"/>',
  percent:'<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/>'
 };
 
+P.sdown='<path d="m6 9 6 6 6-6"/>';
+P.dots='<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>';
+P.receipt='<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>';
+P.warn='<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>';
 P.drop='<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>';
 const ic=(n,w)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${w?` style="width:${w}px;height:${w}px"`:''}>${P[n]||''}</svg>`;
 
 /* ---------- theme engine: tokens live on the host element only, so the classic screens keep their own theme ---------- */
 const TK={bg:'--bg',bg2:'--bg2',s:'--surface',s2:'--surface2',ln:'--line',tx:'--tx',mt:'--mut',ft:'--faint',ink:'--ink',on:'--onInk',acc:'--acc',a1:'--acc1',a2:'--acc2',onA:'--onAcc',as:'--accSoft',h1:'--hero1',h2:'--hero2',glow:'--glow',ok:'--ok',warn:'--warn',err:'--err',nav:'--nav',hdr:'--hdr',pill:'--pill',scrim:'--scrim',logo:'--logo',logoE:'--logoE',sh:'--sh'};
 const TBASE={
- light:{bg:'#f5f5f3',bg2:'#ebebe8',s:'#ffffff',s2:'#f0f0ee',ln:'#e4e4e0',tx:'#17181b',mt:'#5e6066',ft:'#96989d',ink:'#1d1e22',on:'#ffffff',acc:'#85672c',a1:'#e6cf9a',a2:'#b08945',onA:'#1d1608',as:'#f4ecdc',h1:'#2b2d32',h2:'#111215',glow:'rgba(222,186,112,.32)',ok:'#2d7a58',warn:'#93661f',err:'#b3433d',nav:'rgba(255,255,255,.86)',hdr:'rgba(245,245,243,.84)',pill:'rgba(29,30,34,.07)',scrim:'rgba(12,12,14,.4)',logo:'#1d1e22',logoE:'#6b6d73',sh:'0 1px 2px rgba(20,20,24,.04),0 10px 30px -14px rgba(20,20,24,.14)'},
+ light:{bg:'#f5f5f3',bg2:'#ebebe8',s:'#ffffff',s2:'#f0f0ee',ln:'#e4e4e0',tx:'#17181b',mt:'#5e6066',ft:'#72757c',ink:'#1d1e22',on:'#ffffff',acc:'#85672c',a1:'#e6cf9a',a2:'#b08945',onA:'#1d1608',as:'#f4ecdc',h1:'#2b2d32',h2:'#111215',glow:'rgba(222,186,112,.32)',ok:'#2d7a58',warn:'#93661f',err:'#b3433d',nav:'rgba(255,255,255,.86)',hdr:'rgba(245,245,243,.84)',pill:'rgba(29,30,34,.07)',scrim:'rgba(12,12,14,.4)',logo:'#1d1e22',logoE:'#6b6d73',sh:'0 1px 2px rgba(20,20,24,.04),0 10px 30px -14px rgba(20,20,24,.14)'},
  dark:{bg:'#161719',bg2:'#0f1011',s:'#1e1f22',s2:'#27282c',ln:'#303135',tx:'#ededee',mt:'#a3a5aa',ft:'#8b8d92',ink:'#ededee',on:'#161719',acc:'#d6b878',a1:'#ecd6a4',a2:'#b8924c',onA:'#1a1408',as:'#2c271d',h1:'#2c2d32',h2:'#18191c',glow:'rgba(214,180,110,.22)',ok:'#6cc39b',warn:'#d9a55a',err:'#e07a74',nav:'rgba(30,31,34,.86)',hdr:'rgba(22,23,25,.82)',pill:'rgba(237,237,238,.09)',scrim:'rgba(0,0,0,.6)',logo:'#f2f2f3',logoE:'#a3a5aa',sh:'none'},
  black:{bg:'#000000',bg2:'#000000',s:'#0c0c0d',s2:'#161617',ln:'#222224',tx:'#ffffff',mt:'#a0a0a5',ft:'#8a8a8f',ink:'#ffffff',on:'#000000',acc:'#d6d6da',a1:'#f2f2f4',a2:'#a8a8ad',onA:'#000000',as:'#161618',h1:'#18181a',h2:'#050505',glow:'rgba(255,255,255,.08)',ok:'#5fbf93',warn:'#d6a352',err:'#e0716a',nav:'rgba(14,14,15,.9)',hdr:'rgba(0,0,0,.84)',pill:'rgba(255,255,255,.1)',scrim:'rgba(0,0,0,.72)',logo:'#ffffff',logoE:'#a0a0a5',sh:'none'}
 };
 const THEMES={
  light:{name:'Light',pals:{
   A:['Premium Gray',{},'Warm grays with champagne gold'],
-  B:['Pure Black & White',{bg:'#ffffff',bg2:'#f4f4f4',s2:'#f2f2f2',ln:'#e6e6e6',tx:'#000000',mt:'#4f4f4f',ft:'#8c8c8c',ink:'#000000',acc:'#000000',a1:'#3a3a3a',a2:'#000000',onA:'#ffffff',as:'#f0f0f0',h1:'#1c1c1c',h2:'#000000',glow:'rgba(255,255,255,.12)',logo:'#000000',logoE:'#4f4f4f',pill:'rgba(0,0,0,.07)'},'Only black and white, no colour'],
+  B:['Pure Black & White',{bg:'#ffffff',bg2:'#f4f4f4',s2:'#f2f2f2',ln:'#e6e6e6',tx:'#000000',mt:'#4f4f4f',ft:'#767676',ink:'#000000',acc:'#000000',a1:'#3a3a3a',a2:'#000000',onA:'#ffffff',as:'#f0f0f0',h1:'#1c1c1c',h2:'#000000',glow:'rgba(255,255,255,.12)',logo:'#000000',logoE:'#4f4f4f',pill:'rgba(0,0,0,.07)'},'Only black and white, no colour'],
   C:['Silver Mist',{bg:'#f3f4f6',bg2:'#e7e9ed',s:'#fcfcfd',s2:'#eceef1',ln:'#dfe2e6',tx:'#1f2228',mt:'#5d636d',ink:'#343941',acc:'#4f5866',a1:'#dde1e7',a2:'#97a0ad',onA:'#1f2228',as:'#e9ecf0',h1:'#3b4048',h2:'#1d2025',glow:'rgba(200,210,225,.35)',logo:'#343941',pill:'rgba(52,57,65,.08)'},'Cool silver, very calm'],
   D:['Blue Gray',{bg:'#f2f4f7',bg2:'#e6eaf0',s2:'#ebeff4',ln:'#dce2ea',tx:'#1a2230',mt:'#556072',ink:'#24324a',acc:'#3b5779',a1:'#bccde3',a2:'#6d8bb2',onA:'#121b29',as:'#e5ecf5',h1:'#2a3a55',h2:'#131b29',glow:'rgba(140,175,220,.35)',logo:'#24324a',pill:'rgba(36,50,74,.08)'},'Gray with a quiet slate blue'],
   E:['Soft Sage Gray',{bg:'#f3f5f2',bg2:'#e7ebe5',s2:'#ecf0ea',ln:'#dde3da',tx:'#1c231d',mt:'#59645b',ink:'#283429',acc:'#4a6650',a1:'#c6d8c5',a2:'#7f9a80',onA:'#152016',as:'#e5ede5',h1:'#2c3a2f',h2:'#141b15',glow:'rgba(170,205,165,.3)',logo:'#283429',pill:'rgba(40,52,41,.08)'},'Gray with soft green, easy on the eyes'],
@@ -277,7 +280,8 @@ function applyTheme(t,quick){if(!host)return;const mode=resolveMode(t.mode),pal=
   host.dataset.mode=mode;host.dataset.pal=pal;document.body.style.setProperty('--v3bg',tk.bg);
   /* the few classic pieces still in use (exam engine, its pop-ups) take the same colours: no old blue anywhere */
   if(quick){clearTimeout(docT);docT=setTimeout(()=>applyDoc(t),900)}else applyDoc(t)
-  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',tk.bg)}}
+  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',tk.bg)}
+  try{if(window.__lab3d&&window.__lab3d.theme&&document.getElementById('aspiron-3d-lab'))window.__lab3d.theme(l3Theme())}catch(e){}}
 /* the engine's own pages (exam, its pop-ups) read these on <html>; changing them restyles the whole document */
 let docT=0;
 function applyDoc(t){const mode=resolveMode(t.mode),tk=tkOf(t);
@@ -304,6 +308,16 @@ function closeLayer(fromBack){if(!layer)return;$('#app3').classList.remove('lay'
 function openSheet(h){sheet.onclick=null;sheet.innerHTML='<div class="grab"></div>'+h;sheet.scrollTop=0;openLayer(sheet)}
 /* keyboard: lift the sheet above the on-screen keyboard (visual viewport shrinks, fixed bottom does not).
    Only the sheet itself is scrolled (never the page), and only when the keyboard goes from closed to open. */
+/* v123: with a sheet or the menu open, the page behind stays still and never reacts to touches (no scroll through the sheet, no
+   flicker of the blur), and anything that starts typing behind it (the search box) closes the sheet at once. */
+try{const still=e=>{if(!layer)return;const el=e.target&&e.target.closest?e.target.closest('.sheet,.drawer'):null;
+   if(!el){e.cancelable&&e.preventDefault();return}
+   /* inside: only a part that can really scroll may scroll; otherwise the touch would pass to the page behind */
+   if(el.scrollHeight<=el.clientHeight+1&&!e.target.closest('input,textarea,select,[contenteditable],.chips'))e.cancelable&&e.preventDefault()};
+  root.addEventListener('touchmove',still,{passive:false});
+  root.addEventListener('wheel',e=>{if(!layer)return;if(!(e.target.closest&&e.target.closest('.sheet,.drawer')))e.preventDefault()},{passive:false});
+  root.addEventListener('focusin',e=>{if(!layer||layer!==sheet)return;const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!sheet.contains(t)&&!drawer.contains(t))closeLayer()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&layer)closeLayer()})}catch(e){}
 try{if(window.visualViewport){const vv=visualViewport;let kbUp=false,last=-1;
   const fit=()=>{try{if(!sheet.classList.contains('open'))return;const a=sheet.getRootNode().activeElement;if(!(a&&sheet.contains(a)&&/^(TEXTAREA|INPUT)$/.test(a.tagName)))return;
     sheet.scrollTop+=a.getBoundingClientRect().top-sheet.getBoundingClientRect().top-(sheet.clientHeight-a.offsetHeight)/2}catch(e){}};
@@ -313,7 +327,7 @@ try{if(window.visualViewport){const vv=visualViewport;let kbUp=false,last=-1;
 /* ---------- full-screen pages; the phone's back button closes them ---------- */
 let STK=[],scr,undT=0;
 const top=()=>STK[STK.length-1],scrOpen=()=>STK.length>0;
-function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.remove('solid');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
+function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
   $('#scrB').innerHTML=`<div class="scr-in${dir?' '+dir:''}">${v.html()}</div>`;v.after&&v.after();entr($('#scrB'))}
 /* Entrance: a tap (open a page, change a tab or a group) arms it; the first drawn content (no skeleton) within 2 s plays it
    once: cards rise one after another (the first 8 on screen), a series tab slides in from its side. Data that arrives
@@ -321,7 +335,7 @@ function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!
 let ENT=0,ENTD='';
 const arm=d=>{if(RM)return;ENT=Date.now();ENTD=d||''};
 const ENTS='.sp-pane>.tbar,.sp-pane>.promo,.sp-pane .stack>.tc3,.sp-pane .rs3,.rs3r,.sp-pane>.card,.sp-pane>.stack>.card,.sp-pane .ann3,.list>.card,.list>article,.tt2,.sec>.card,.scr-in>.card,.scr-in>.stack>.card';
-function entr(root){if(!ENT||!root)return;if(Date.now()-ENT>2000){ENT=0;return}if(root.querySelector('.sk'))return;ENT=0;
+function entr(root){if(!ENT||!root)return;if(Date.now()-ENT>2000){ENT=0;return}if(root.querySelector('.sk'))return;ENT=0;try{countUp(root)}catch(e){}
   const pane=root.querySelector('.sp-pane');if(pane&&ENTD){pane.style.setProperty('--tx',ENTD==='l'?'-16px':'16px');pane.classList.add('tabin')}ENTD='';
   const H=window.innerHeight;let i=0;root.querySelectorAll(ENTS).forEach(el=>{if(i>=8||el.classList.contains('rv')||(el.parentElement&&el.parentElement.closest('.ent')))return;
     if(el.getBoundingClientRect().top>H)return;el.style.setProperty('--e',i++);el.classList.add('ent')})}
@@ -333,7 +347,7 @@ function back(){if(!STK.length)return;history.back()}
 /* close every page first, wait for the browser history to settle, then run cb (so a hash change is never undone) */
 let afterUnwind=null;
 function unwind(cb){if(popIgnore){settled(()=>unwind(cb));return}if(!STK.length){cb();return}const n=STK.length;while(STK.length)pop();afterUnwind=cb;try{history.go(-n)}catch(e){const f=afterUnwind;afterUnwind=null;f()}}
-addEventListener('popstate',()=>{if(popIgnore){if(!--popIgnore)flushSettle();return}if(STY){stClose(false,true);return}if(layer){closeLayer(true);return}if(afterUnwind){const f=afterUnwind;afterUnwind=null;setTimeout(f,0);return}if(STK.length)pop()});
+addEventListener('popstate',()=>{if(document.getElementById('aspiron-3d-lab'))return;if(popIgnore){if(!--popIgnore)flushSettle();return}if(STY){stClose(false,true);return}if(layer){closeLayer(true);return}if(afterUnwind){const f=afterUnwind;afterUnwind=null;setTimeout(f,0);return}if(STK.length)pop()});
 function redraw(){const b=$('#scrB'),y=b.scrollTop;drawScr('');b.scrollTop=y}
 
 /* ---------- actions: one delegated handler ---------- */
@@ -353,7 +367,6 @@ function oldHash(h){closeLayer();unwind(()=>{toOld();if(location.hash===h)_route
 /* run a classic function that draws straight into the page (openReview …) */
 function oldRun(fn){closeLayer();unwind(()=>{toOld();lockHash=location.hash||'#/';try{fn()}catch(e){toNew();toast3('Could not open this. Please try again.')}})}
 /* a classic pop-up (modal) over the new design: nothing to switch */
-function oldModal(fn){closeLayer();try{fn()}catch(e){toast3('Could not open this. Please try again.')}}
 /* the catalog could not load (no internet): say so in the new look, with Try again */
 function netErr3(){if(!main)return;toNew();try{S.tab=tabOf(location.hash);main.dataset.tab=S.tab;syncDock()}catch(e){}main.innerHTML=`<div class="card empty net3"><span class="ti">${ic('wifiOff',26)}</span><b>You are offline</b><p>${navigator.onLine===false?'No internet connection. Check your data or Wi-Fi and try again.':'Could not reach Aspiron. Please try again in a moment.'}</p><button class="btn" data-a="retryNet">Try again</button></div>`}
 A.retryNet=()=>{main.innerHTML='<div class="card sk" style="height:220px;margin-top:8px"></div>';route()};
@@ -394,12 +407,52 @@ A.davM=()=>{const m=$('#dmenu');if(!m)return;if(m.classList.contains('open')){dm
 A.dmGo=el=>{dmClose();({profile:A.profile,settings:A.settings,out:A.setOut}[el.dataset.k]||(()=>{}))()};
 A.theme3=()=>{dmClose();openTheme()};
 addEventListener('keydown',e=>{if(e.key==='Escape')dmClose()});
-A.dk=el=>({pyq:()=>openPyq(),qb:()=>openQB(),gen:()=>openGen(),ranks:()=>openRanks(),hist:()=>A.hist(),mk:()=>openMistakes(),trk:()=>openTracker()}[el.dataset.k]||(()=>{}))();
+/* ================= FEATURES: one list, one way to open =================
+   Every place that opens a feature calls openF(key): Home (quick buttons and the tiles below), the menu, quick search,
+   Library, Tools, the computer's side buttons and the Ultra Learning cards on a series page. So a feature opens the SAME
+   page from everywhere: "Results" is always the Results page (Waiting, History, Leaderboard, Analysis, Mistakes),
+   "Test history" is always the history list, "3D models" is always the 3D Lab.
+   A NEW FEATURE: add ONE line here [name, icon, how it opens, words that name it (the Admin → Plans label too), open to all],
+   then put data-a="f" data-k="<key>" on any button. Do not write a second opener for it anywhere else.
+   "open to all" (1) = the feature checks the plan itself inside (3D Lab), so no plan wall is shown in front of it. */
+const FEAT={
+ results:['Results','results',()=>openResHub(),/^results?$|results? (&|and) ranks/i],
+ history:['Test history','hist',()=>A.hist(),/history|attempts?$/i],
+ ranks:['Ranks and leaderboards','podium',()=>openRanks(),/\brank|leaderboard/i],
+ pyq:['PYQ Analyzer','pyq',()=>openPyq(),/pyq|previous year/i],
+ qb:['Question bank','qb',()=>openQB(),/question bank|question practice/i],
+ gen:['Test generator','spark',()=>openGen(),/generator/i],
+ mistakes:['Mistake notebook','mistake',()=>openMistakes(),/mistake/i],
+ saved:['Saved questions','bookmark',()=>openSaved(),/saved q|bookmark/i],
+ tracker:['Study tracker','tracker',()=>openTracker(),/tracker/i],
+ notes:['Notes and PDFs','file',()=>openNotes(),/notes|\bpdf/i],
+ flash:['Flash cards','cards',()=>openFlash(),/flash/i],
+ doubts:['My doubts','doubt',()=>openDoubts(),/doubt/i],
+ lab3d:['3D Lab','atom',()=>openLab(),/\b3\s*-?d\b|3d|models?\b/i,1],
+ ptable:['Periodic table','atom',()=>push(ptView()),/periodic/i],
+ series:['My test series','layers',()=>A.mySeries(),/test series/i],
+ lvl:['Level Up and streak','medal',()=>openLevel(),/level up|streak/i],
+ league:['Weekly league','crown',()=>openXpBoard(),/league/i],
+ refer:['Refer and earn','gift',()=>openRefer(),/refer/i],
+ purchases:['My purchases','receipt',()=>A.purchases(),/purchase|receipt/i],
+ notif:['Notifications','mega',()=>A.bell(),/notification/i],
+ profile:['My profile','user',()=>A.profile(),/profile/i],
+ settings:['Settings','gear',()=>A.settings(),/^settings$/i],
+ theme:['Theme and colours','sun',()=>openTheme(),/theme/i],
+ help:['Help and contact','mail',()=>A.setHelp(),/help|contact/i]};
+/* older short names used by some buttons: they open the same feature */
+const FALIAS={hist:'history',mk:'mistakes',bm:'saved',trk:'tracker',dl:'notes',dbt:'doubts',xpb:'league',ultra3d:'lab3d'};
+const fKey=k=>FEAT[k]?k:(FEAT[FALIAS[k]]?FALIAS[k]:'');
+function openF(k){const f=FEAT[fKey(k)];if(!f)return false;try{f[2]()}catch(e){console.error(e);toast3('Could not open '+f[0]+'. Please try again.')}return true}
+/* the feature a name points to (an Ultra Learning row, a plan label): the first entry whose words match */
+const featOf=l=>Object.keys(FEAT).find(k=>FEAT[k][3]&&FEAT[k][3].test(String(l||'')))||'';
+A.f=el=>{hap(6);openF(el.dataset.k)};
+A.dk=el=>{openF(el.dataset.k)};
 /* ================= QUICK SEARCH (Ctrl/⌘ K or "/"): jump to any page, tool, test series or test ================= */
 const CK={el:null,i:0,L:[]};
 function ckAll(){const L=[];NAV.forEach(n=>L.push([n[1],'Page',n[2],()=>go(n[0])]));
-  [['PYQ Analyzer','pyq',()=>openPyq()],['Question bank','qb',()=>openQB()],['Test generator','spark',()=>openGen()],['Ranks and leaderboards','podium',()=>openRanks()],['Test history','hist',()=>A.hist()],['Mistake notebook','mistake',()=>openMistakes()],['Saved questions','bookmark',()=>openSaved()],['Study tracker','tracker',()=>openTracker()],['Notes and PDFs','file',()=>openNotes()],['Notifications','mega',()=>A.bell()],['Refer and earn','gift',()=>openRefer()],['My profile','user',()=>A.profile()],['My test series','layers',()=>A.mySeries()],['Settings','gear',()=>A.settings()],['Theme and colours','sun',()=>openTheme()],['Help and contact','mail',()=>A.setHelp()]].forEach(x=>L.push([x[0],'Page',x[1],x[2]]));
-  Object.keys(TOOLS).forEach(k=>TOOLS[k].forEach(t=>L.push([t[2],'Tool',t[1],()=>A.tool({dataset:{k:t[0]}})])));
+  Object.keys(FEAT).forEach(k=>L.push([FEAT[k][0],'Page',FEAT[k][1],()=>openF(k)]));
+  Object.keys(TOOLS).forEach(k=>TOOLS[k].forEach(t=>{if(!FEAT[t[0]])L.push([t[2],'Tool',t[1],()=>A.tool({dataset:{k:t[0]}})])}));
   try{(C().series||[]).forEach(x=>L.push([x.title,'Test series','layers',()=>openSeriesAny(x.id,'t')]));(C().tests||[]).forEach(t=>L.push([t.title,(sOf(t.series_id)||{}).title||'Test','tests',()=>A.test({dataset:{id:t.id}})]))}catch(e){}
   return L}
 function ckDraw(){const q=CK.el.querySelector('input').value.trim().toLowerCase().split(/\s+/).filter(Boolean),all=ckAll();
@@ -471,7 +524,7 @@ const stuMeta=()=>{const o=stuProf();return [o.exam,o.cls].filter(Boolean).join(
 let STORE=null,storeBusy=null;
 function loadStore(){if(STORE||storeBusy)return storeBusy;storeBusy=rpc('cbt_store',{},true).then(r=>{STORE=r&&r.ok?(r.items||[]):[];return STORE}).catch(()=>(STORE=[])).finally(()=>{storeBusy=null;if(S.tab==='test')drawT();else if(S.tab==='home')softRender()});return storeBusy}
 const storeUrl=x=>'store.html#p='+encodeURIComponent(x.id);
-const courseOf=x=>x.course==='jee'?'JEE':x.course==='neet'?'NEET':'';
+const courseOf=x=>({neet:'NEET',jee:'JEE',cbse:'CBSE',cuet:'CUET'})[x.course]||'';
 let NOTES=null;
 function loadNotes(){if(typeof annLoad!=='function')return Promise.resolve([]);return annLoad().then(a=>{NOTES=a||[];syncBell();return NOTES}).catch(()=>[])}
 const seenAt=()=>{try{return LS.get('cbt_ann_seen',0)}catch(e){return lsGet('cbt_ann_seen',0)}};
@@ -491,9 +544,10 @@ function hbRefLoad(){if(HBRL)return;HBRL=true;try{rfLoad(false).then(r=>{if(r&&r
 /* v106: XP and the streak come from Level Up (cbt_xp_me, or worked out on the phone until supabase_v97 is run) */
 function hbStats(){let R=[];try{R=allRes()}catch(e){}const st=stats(R);hbRefLoad();xpLoad();
   const m=xpMe(),xp=m.xp||0,sk=m.streak||0,k=n=>n>=10000?(Math.round(n/100)/10)+'k':fmtN(n);
-  const L=[['xp','xp',k(xp),'XP','XP points: '+fmtN(xp)+', level '+myLv().n+', '+myLv().name],['streak','flame',sk,'day'+(sk===1?'':'s'),sk+' day streak'],['prac','practice',k(st.tot||0),'Qs',fmtN(st.tot||0)+' questions practised']];
+  const cn=n=>n>=10000?esc3(k(n)):N(n);
+  const L=[['xp','xp',cn(xp),'XP','XP points: '+fmtN(xp)+', level '+myLv().n+', '+myLv().name],['streak','flame',cn(sk),'day'+(sk===1?'':'s'),sk+' day streak'],['prac','practice',cn(st.tot||0),'Qs',fmtN(st.tot||0)+' questions practised']];
   if(HBRF&&HBRF.ok)L.push(['ref','wallet',rfInr(HBRF.balance||0),'','Refer wallet: '+rfInr(HBRF.balance||0)]);
-  return `<span class="hb-st" role="list">${L.map((x,i)=>`<button class="hb-sc" role="listitem" data-a="hbGo" data-k="${x[0]}" style="--i:${i}" aria-label="${esc3(x[4])}">${ic(x[1],14)}<b>${esc3(String(x[2]))}</b>${x[3]?`<small>${x[3]}</small>`:''}</button>`).join('')}</span>`}
+  return `<span class="hb-st" role="list">${L.map((x,i)=>`<button class="hb-sc" role="listitem" data-a="hbGo" data-k="${x[0]}" style="--i:${i}" aria-label="${esc3(x[4])}">${ic(x[1],14)}<b>${x[0]==='ref'?esc3(String(x[2])):x[2]}</b>${x[3]?`<small>${x[3]}</small>`:''}</button>`).join('')}</span>`}
 A.hbGo=el=>{const k=el.dataset.k;if(k==='ref')openRefer();else if(k==='prac')A.hist();else if(k==='streak')skSheet();else openLevel()};
 function hbQd(){qdLoad();const G=QD.ok?qdGroups():[];if(!G.length)return `<div class="hb-q" id="hbTop"><div class="hb-h nq"><span class="hb-hl">${hbStats()}</span></div></div>`;const all=QD.items.length,dn=QD.items.filter(x=>x.done).length;
   return `<div class="hb-q still${QD.fresh?' pop':''}${HBO?' open':''}" id="qdBox"><div class="hb-h" data-a="qdTg"><span class="hb-hl"><small class="hb-k">QUESTIONS OF THE DAY</small>${hbStats()}</span>
@@ -512,7 +566,7 @@ function seriesHero(){const s=curSeries();
 const QK=[['res','Resources','resources'],['tests','All Tests','tests'],['doubts','My Doubts','doubt'],['results','Results','results']];
 function quickGrid(){const s=curSeries();if(!s)return '';
   return `<section class="qk" id="qkBox" aria-label="Shortcuts"><div class="qk-g" style="--n:${QK.length}">${QK.map((x,i)=>`<button class="qk-t" data-a="qk" data-k="${x[0]}" style="--i:${i}"><span class="qk-i">${ic(x[2],21)}</span><span class="qk-l">${x[1]}</span></button>`).join('')}</div></section>`}
-A.qk=el=>{const s=curSeries();if(!s)return;if(el.dataset.k==='doubts'){openDoubts();return}if(el.dataset.k==='results'){openResHub();return}A.openSD({dataset:{id:s.id,t:el.dataset.k==='res'?'r':'t'}})};
+A.qk=el=>{const k=el.dataset.k;if(k==='doubts'||k==='results'){openF(k);return}const s=curSeries();if(!s)return;A.openSD({dataset:{id:s.id,t:el.dataset.k==='res'?'r':'t'}})};
 let UPGB=false;   // one tap at a time; the page opens only if the student is still on Home with nothing open; the store after 2.5 s without the plans data
 /* v90: the plans page (Basic / Pro / Ultra) when the plans are set up; the series' upgrades or the store as before otherwise */
 A.upg=()=>{if(UPGB)return;UPGB=true;Promise.all([planLoad(),planMine()]).then(()=>{if(PL3.d){UPGB=false;openUpgrade();return}UPGB=false;upgOld()})};
@@ -578,9 +632,6 @@ function tick(first){let c=null;try{c=cdGet()}catch(e){}if(!c||!$('#cdBox'))retu
 function upList(){const cs=curSeries(),ok=new Set(cs?[cs.id]:[]),t0=nowMs();return (C().tests||[]).filter(t=>ok.has(t.series_id)).map(t=>({t,st:stOf(t)}))
   .filter(x=>['live','prog','held'].includes(x.st)||x.st==='wait')   // v86: 'held' = a live test already attempted: it stays on Home until its result time
   .sort((a,b)=>{const r=x=>['live','prog'].includes(x.st)?0:x.st==='held'?1:2;return (r(a)-r(b))||((a.t.opens_at||0)-(b.t.opens_at||0))})}
-function evRow(x){const t=x.t,live=['live','prog'].includes(x.st),when=t.opens_at||nowMs(),s=sOf(t.series_id);
-  return `<button class="evr" data-a="${x.st==='wait'?'openSD':'test'}" data-id="${esc3(x.st==='wait'?t.series_id:t.id)}">${live?`<span class="when lv3" role="img" aria-label="Live now"><i class="lv3-r"></i><i class="lv3-r"></i><span class="lv3-d"></span><b>LIVE</b></span>`:`<span class="when"><b>${new Date(when).getDate()}</b><small>${fD(when,{month:'short'})}</small></span>`}
-   <span style="min-width:0"><b>${esc3(t.title)}</b><small>${live?(x.st==='prog'?'You started this test':'Open now'):dayWord(when)+', '+fT(when)}, ${dur(t.duration||0)}</small></span>${live?'':stBadge(t)}</button>`}
 /* v80: the one test on Home as a card: a status pill (LIVE / LIVE TODAY / UPCOMING) with its times,
    the test's name and details, then Start now (live) or a ticking "Starts in" countdown with the alert bell */
 const cdTxt=ms=>{ms=Math.max(0,ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/36e5),m=Math.floor(ms%36e5/6e4),sc=Math.floor(ms%6e4/1e3),p=n=>String(n).padStart(2,'0');return d?`${d}d ${p(h)}h ${p(m)}m`:`${p(h)}:${p(m)}:${p(sc)}`};
@@ -614,13 +665,15 @@ A.heldInfo=el=>{const t=tOf(el.dataset.id),ra=t&&(liveTill(t)||t.result_at||t.cl
    <p class="hint">Your live result and rank stay as they are. Re-attempts are only for practice.</p></div><div class="sheet-ft"><button class="btn lg" style="width:100%" data-a="close">OK</button></div>`)};
 function evCard(x){if(x.st==='held')return evHeld(x);if(['live','prog'].includes(x.st))return evLive(x);
   const t=x.t,t0=nowMs(),op=t.opens_at||t0,today=day0(op)===day0(t0),s=sOf(t.series_id)||{},id=esc3(t.id),st=today?'today':'up';
-  const pill=today?'<span class="evp today"><i></i>LIVE TODAY</span>':'<span class="evp up"><i></i>UPCOMING</span>';
+  const pill=today?'<span class="evD-live"><i></i>LIVE TODAY</span>':'<span class="evD-live up"><i></i>UPCOMING</span>';
   const when=today?`Today, ${fT(op)}`:`${dayWord(op)}, ${fT(op)}`;
-  const meta=[esc3(s.title||''),t.questions?`${t.questions} questions`:'',dur(t.duration||0)].filter(Boolean).join(' · ');
+  const meta=[when,t.questions?`${t.questions} questions`:'',dur(t.duration||0)].filter(Boolean).join(' · ');
   const bell=typeof alOn==='function'?`<button class="evbell${alOn3(t.id)?' on':''}" data-a="alT" data-id="${id}" aria-label="${alOn3(t.id)?'Alert on':'Notify me'}" aria-pressed="${alOn3(t.id)}">${ic('bell',18)}</button>`:'';
-  return `<article class="card evc evA st-${st}"><div class="evc-top">${pill}${xpTag(t)}<span class="evw">${when}</span>${bell}</div>
-   <button class="evc-b" data-a="openSD" data-id="${esc3(t.series_id)}" data-t="t"><b>${esc3(t.title)}</b><small>${meta}</small></button>
-   <div class="evcd"><span>Starts in</span><b data-cd="${op}">${cdTxt(op-t0)}</b></div></article>`}
+  return `<article class="evD evU st-${st}"><i class="evD-glow" aria-hidden="true"></i>
+   <div class="evD-top"><span class="evD-l">${pill}${xpTag(t)}</span>${bell}</div>
+   <button class="evD-b" data-a="openSD" data-id="${esc3(t.series_id)}" data-t="t"><b>${esc3(t.title)}</b><small>${esc3(s.title||'')}</small></button>
+   <div class="evcd"><span>Starts in</span><b data-cd="${op}">${cdTxt(op-t0)}</b></div>
+   <small class="evD-t">${esc3(meta)}</small></article>`}
 function evTick(){const n1=nowMs();const L=root.querySelectorAll('[data-cd]');if(!L.length)return;let due=false;L.forEach(e=>{const ms=+e.dataset.cd-n1;if(ms<=0)due=true;e.textContent=cdTxt(ms)});if(due)softRender()}
 // v80: the heading follows the day: Upcoming Events before the test's day, Live Today on its day, Live Now while it runs
 const evHead=x=>{if(!x)return 'Upcoming Events';if(x.st==='held')return '<span class="evh ok"><i></i>Attempted</span>';const live=['live','prog'].includes(x.st),today=x.t.opens_at&&day0(x.t.opens_at)===day0(nowMs());
@@ -640,7 +693,7 @@ Object.assign(P,{
  zMk:'<circle class="d" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/>',
  zBm:'<path class="d" d="M6.5 3h11a1 1 0 0 1 1 1v17l-6.5-4.2L5.5 21V4a1 1 0 0 1 1-1z"/><path d="M6.5 3h11a1 1 0 0 1 1 1v17l-6.5-4.2L5.5 21V4a1 1 0 0 1 1-1z"/>',
  zRes:'<path class="d" d="M7 3.5h10V9a5 5 0 0 1-10 0z"/><path d="M7 3.5h10V9a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.8a2 2 0 0 0 0 4H7.2M17 5.5h2.2a2 2 0 0 1 0 4h-2.4"/><path d="M12 14v3.5M8 21h8M9.5 21l.6-3.5h3.8l.6 3.5"/>'});
-const ZONE=[['series','zSer','My Test Series'],['qb','zQb','Question Bank'],['pyq','zPyq','PYQ Analyzer'],['gen','zGen','Test Generator'],['dl','zNote','Notes & PDFs'],['mk','zMk','Mistakes'],['bm','zBm','Saved'],['hist','zRes','Results']];
+const ZONE=[['series','zSer','My Test Series'],['qb','zQb','Question Bank'],['pyq','zPyq','PYQ Analyzer'],['gen','zGen','Test Generator'],['notes','zNote','Notes & PDFs'],['mistakes','zMk','Mistakes'],['saved','zBm','Saved'],['results','zRes','Results']];
 function zone(){return `<section class="sec"><div class="sh"><h2>My study zone</h2></div><div class="card qgrid zgrid">
   ${ZONE.map((z,i)=>`<button class="qi zi" data-a="zone" data-k="${z[0]}" style="--zd:${i*35}ms"><span class="zt">${ic(z[1],24)}</span><span class="zl">${z[2]}</span></button>`).join('')}</div></section>`}
 function promoRail(id){let L=[];try{L=(typeof PROMO!=='undefined'&&PROMO)||[]}catch(e){}if(!L.length)return '';
@@ -648,9 +701,6 @@ function promoRail(id){let L=[];try{L=(typeof PROMO!=='undefined'&&PROMO)||[]}ca
    const body=img?`<img src="${esc3(bimg(img))}" alt="${esc3(x.title||'Offer')}">`:`<span class="bn-tx"><small class="gold">${esc3(x.label||'Aspiron')}</small><b>${esc3(x.title||'')}</b>${x.text?`<em>${esc3(x.text)}</em>`:''}</span>`;
    return `<a class="pbn${img?'':' hero'}" ${u?`href="${esc3(u)}"${/^https?:/i.test(u)?' target="_blank" rel="noopener noreferrer"':''}`:''}>${body}</a>`}).join('')}</div>
    ${L.length>1?`<div class="dots" id="${id}D" aria-hidden="true">${L.slice(0,6).map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}</section>`}
-function storeCard(x,cls){const off=x.mrp&&x.mrp>x.price?Math.round((1-x.price/x.mrp)*100):0,soon=x.buy_on===false&&!x.prebook;
-  return `<article class="card ${cls||'tc'}"><span class="tag">${[courseOf(x),esc3(x.section||'')].filter(Boolean).join(', ')||'Test series'}</span><h3>${esc3(x.title)}</h3>${x.subtitle?`<p class="mut" style="font-size:13px">${esc3(x.subtitle)}</p>`:''}
-   <div class="ft"><span class="price">${x.price?`<b>₹${fmtN(x.price)}</b>${off?`<s>₹${fmtN(x.mrp)}</s><span class="badge off">${off}% off</span>`:''}`:'<span class="free">Free</span>'}</span><a class="btn sm ${soon?'':'gold'}" href="${storeUrl(x)}">${soon?ic('bell',15)+'Notify me':x.prebook&&x.buy_on===false?'Pre-book':'Buy now'}</a></div></article>`}
 function trending(){if(!STORE){loadStore();return `<section class="sec"><div class="sh"><h2>Trending test series</h2></div><div class="card sk" style="height:190px"></div></section>`}loadExtras();return trendRail(true)}
 VIEW.home=()=>seriesHero()+quickGrid()+cdCard3()+upcoming()+zone()+trending();
 AFTER.home=()=>{tick(true);planMine();every(()=>{tick(false);evTick()},1000);autoRail('#trRail','#trDots')};
@@ -660,7 +710,7 @@ function autoRail(rs,ds){const c=$(rs);if(!c||!c.children.length)return;const do
   if(!RM)every(()=>{if(touched||document.hidden)return;c.scrollTo({left:((i+1)%c.children.length)*st(),behavior:'smooth'})},5000)}
 A.switchSeries=()=>openSheet(`<h2 id="sheetT">Switch test series</h2><p class="sub">Home, upcoming tests and the weekly schedule follow the series you pick.</p><div>${mine().map(s=>{const k=seriesStats(s);return `<button class="opt${s.id===(curSeries()||{}).id?' on':''}" data-a="pickSeries" data-id="${esc3(s.id)}"><div><b>${esc3(s.title)}</b><small>${s.is_free?'Free':'Premium'}, ${k.done} of ${k.n} tests attempted</small></div><span class="ck">${ic('check')}</span></button>`}).join('')}</div><button class="btn lg ghost" style="margin-top:12px" data-a="toStore">${ic('tests',16)}Get more test series</button>`);
 A.pickSeries=el=>{lsSet('cbt_v3_series',el.dataset.id);closeLayer();const b=$('#serBox');if(b){b.style.transition='opacity .2s';b.style.opacity=0}setTimeout(()=>{softRender();toast3('Switched to '+(curSeries()||{}).title)},200)};
-A.zone=el=>{const k=el.dataset.k;({study:()=>go('lib'),series:()=>A.mySeries(),dl:()=>openNotes(),hist:()=>A.hist(),mk:()=>openMistakes(),bm:()=>openSaved(),qb:()=>openQB(),pyq:()=>openPyq(),gen:()=>openGen()}[k]||(()=>{}))()};
+A.zone=el=>{const k=el.dataset.k;if(k==='study'){go('lib');return}openF(k)};
 A.test=el=>{const t=tOf(el.dataset.id);if(!t)return;if(t.locked){lockedSheet(t);return}oldRun(()=>openTest(t.id))};
 /* a locked test: what it is part of, and the way to unlock it (the series page with its price and Buy) */
 function lockedSheet(t){const s=sOf(t.series_id)||{},x=itemOfSeries(t.series_id),n=testsOf(t.series_id).length;
@@ -736,7 +786,7 @@ A.openNote=el=>{const n=(NOTES||[]).find(x=>String(x.id)===el.dataset.id);if(!n)
 async function noteImg(id){try{if(typeof ANNIMG!=='undefined'&&ANNIMG[id])return ANNIMG[id]}catch(e){}let r=null;try{r=await rpc('cbt_notice_img',{p_id:id})}catch(e){}const im=r&&r.ok&&imgOk(r.image)?r.image:null;try{if(im&&typeof ANNIMG!=='undefined')ANNIMG[id]=im}catch(e){}return im}
 
 /* ================= TESTS: store + my test series, the store's own data (photos, descriptions, reviews) ================= */
-const TQ={q:'',f:{e:[],c:[],s:[]},mf:'paid',cat:'all',sf:'all',xt:'d',tile:'',tf:'all',ts:'all',plan:null};
+const TQ={q:'',f:{e:[],c:[],s:[]},mf:'paid',cat:'all',sf:'all',xt:'d',tile:'',tf:'all',ts:'all',plan:null,all:false};
 let XD=null,SRV={},SCHD={},LANGS=new Set(),SMAP={},extrasBusy=null;
 function loadExtras(){if(extrasBusy||XD)return extrasBusy;const q=(fn,auth)=>rpc(fn,{},!auth).catch(()=>null);
   extrasBusy=Promise.all([q('cbt_store_explore'),q('cbt_store_reviews'),q('cbt_store_schedules'),q('cbt_store_langs'),q('cbt_store_map',true)]).then(([x,r,s,l,m])=>{
@@ -753,7 +803,12 @@ const preview=x=>{const sid=seriesOfItem(x.id);return sid&&(C().series||[]).some
 /* "bought" = a paid series that is unlocked for this student, ended or not (the app has no renew path). A free series
    (price 0, everyone is in it) stays in the store. STORE itself is not changed: explore, the locked sheet and Home read it as before. */
 const bought=x=>{const sid=seriesOfItem(x.id),s=sid&&(C().series||[]).find(v=>v.id===sid);return !!(s&&s.unlocked&&!s.is_free)};
-const shop=()=>(STORE||[]).filter(x=>!bought(x));
+const myCat=()=>{const p=stuProf();return {e:PF3.exam.includes(p.exam)?p.exam:'',c:PF3.cls.includes(p.cls)?p.cls:''}};
+const catOk=()=>{const m=myCat();return !!(m.e&&m.c)};
+const catTxt=()=>{const m=myCat();return [m.e&&(typeof goalName==='function'?goalName(m.e):m.e),m.c].filter(Boolean).join(' · ')};
+/* a series is for this student when its exam / class tags (Admin → Tests page; none = everyone) include theirs */
+const forMe=x=>{if(TQ.all)return true;const m=myCat(),g=tagsOf(x),has=(L,v)=>!v||!L.length||L.some(t=>String(t).toLowerCase()===v.toLowerCase());return has(g.e,m.e)&&has(g.c,m.c)};
+const shop=()=>(STORE||[]).filter(x=>!bought(x)&&forMe(x));
 const cats=()=>[...new Set(shop().map(x=>String(x.section||'').trim()).filter(Boolean))];
 const rvOf=x=>SRV[x.id]&&SRV[x.id].count?SRV[x.id]:null;
 const starRow=r=>`<span class="stars" aria-label="${(+r.avg).toFixed(1)} out of 5">${ic('star',13).replace('class="i"','class="i fill"')}<b>${(+r.avg).toFixed(1)}</b> <span class="mut">(${fmtN(r.count)})</span></span>`;
@@ -770,7 +825,7 @@ function actH(x){const sid=owned(x),soon=x.buy_on===false;
   return `<a class="btn sm gold" href="${buyHref(x)}">${soon?'Pre-book':x.price?'Buy now':'Get it free'}</a>`}
 
 /* ---------- the Tests page look (Admin → Tests page): poster, and the filter Exam / Class / Subject ---------- */
-const LOOK0={poster:'',link:'',exams:['NEET','JEE'],classes:['Class 11','Class 12','Dropper'],subjects:['Physics','Chemistry','Biology','Maths'],tags:{}};
+const LOOK0={poster:'',link:'',exams:['NEET','JEE','CBSE','CUET'],classes:['Class 9','Class 10','Class 11','Class 12','Dropper'],subjects:['Physics','Chemistry','Biology','Maths'],tags:{}};
 let LOOK=null,lookBusy=null;
 function loadLook(){if(LOOK||lookBusy)return lookBusy;lookBusy=rpc('cbt_store_look',{},true).then(r=>{LOOK=r&&r.ok?Object.assign({},LOOK0,r,{tags:r.tags||{}}):LOOK0}).catch(()=>{LOOK=LOOK0})
   .finally(()=>{lookBusy=null;if(S.tab==='test'&&!scrOpen())reposter()});return lookBusy}
@@ -788,6 +843,41 @@ function spass(x){const w=TQ.q.toLowerCase().split(/\s+/).filter(Boolean),h=[x.t
   const g=tagsOf(x);return ['e','c','s'].every(k=>!TQ.f[k].length||!g[k].length||g[k].some(v=>TQ.f[k].includes(v)))}
 const sorted=L=>L;
 const mpass=s=>{const w=TQ.q.toLowerCase().split(/\s+/).filter(Boolean),h=[s.title,s.description,testsOf(s.id).map(t=>t.title).join(' ')].join(' ').toLowerCase();return w.every(v=>h.includes(v))};
+
+/* ---------- the student's category on the Tests page: "For NEET · Class 12", Change, See all ---------- */
+A.catAll=()=>{TQ.all=true;drawT()};A.catMine=()=>{TQ.all=false;drawT()};
+/* ONE place to choose the exam goal (v121), the same on every path: Tests filter, Settings, menu, Profile.
+   Step 1 "Select your goal" (NEET, IIT-JEE, CBSE Boards, CUET) → step 2 "Select your class" (only the classes that make
+   sense for that exam). Tapping a class saves it at once, no Save button. Saved in the profile as exam + cls, as always. */
+const GOALS=[
+ {k:'NEET',t:'NEET',s:'Medical entrance',i:'steth',cls:['Class 11','Class 12','Dropper']},
+ {k:'JEE',t:'IIT-JEE',s:'Engineering entrance',i:'atom',cls:['Class 11','Class 12','Dropper']},
+ {k:'CBSE',t:'CBSE Boards',s:'Class 9 to 12 board exams',i:'book',cls:['Class 9','Class 10','Class 11','Class 12']},
+ {k:'CUET',t:'CUET',s:'University entrance',i:'target',cls:['Class 12','Dropper']}];
+const goalOf=k=>GOALS.find(g=>g.k===k);
+const goalName=k=>(goalOf(k)||{}).t||k;
+let GOD=null;
+function goalSheet(dir){const d=GOD,cur=myCat();let h,n=0;const st=()=>`style="--i:${n++}"`;
+  if(d.st===1){const row=g=>`<button type="button" class="gl-row${cur.e===g.k?' on':''}" data-a="goalPick" data-v="${g.k}" ${st()}><span class="ti g">${ic(g.i,20)}</span><span class="gl-t"><b>${g.t}</b><small>${g.s}</small></span>${ic('right',18)}</button>`;
+   h=`<h2 id="sheetT">Select your goal</h2><p class="sub">The app shows the test series and tips for this. Change it any time.</p>
+    ${catOk()?`<p class="gl-h">Your goal now</p><div class="gl-cur" ${st()}>${ic('check',18)}<b>${esc3(goalName(cur.e))} · ${esc3(cur.c)}</b></div>`:''}
+    <p class="gl-h">Popular exams</p><div class="gl-pop">${GOALS.slice(0,2).map(g=>`<button type="button" class="gl-t2${cur.e===g.k?' on':''}" data-a="goalPick" data-v="${g.k}" ${st()}><span class="ti g">${ic(g.i,22)}</span><b>${g.t}</b></button>`).join('')}</div>
+    <p class="gl-h">More exams</p><div class="gl-list">${GOALS.slice(2).map(row).join('')}</div>`}
+  else{const g=goalOf(d.exam);
+   h=`<div class="gl-top"><button type="button" class="gl-bk" data-a="goalBack" aria-label="Back">${ic('back',20)}</button><h2 id="sheetT">Select your class</h2></div><p class="gl-h">${esc3(g.t)}</p>
+    <div class="gl-list">${g.cls.map(c=>`<button type="button" class="gl-row${cur.e===g.k&&cur.c===c?' on':''}" data-a="goalCls" data-v="${c}" ${st()}><span class="ti g">${ic(g.i,20)}</span><span class="gl-t"><b>${c}</b></span>${ic('right',18)}</button>`).join('')}</div>`}
+  h=`<div class="gl-body ${dir||''}">${h}</div>`;
+  if(layer===sheet){sheet.innerHTML='<div class="grab"></div>'+h;sheet.scrollTop=0}else openSheet(h)}
+A.catEdit=()=>{GOD={st:1,exam:''};if(layer&&layer!==sheet)closeLayer();if(layer===sheet){closeLayer();setTimeout(goalSheet,RM?0:180)}else goalSheet()};
+A.goalPick=el=>{if(!goalOf(el.dataset.v))return;GOD={st:2,exam:el.dataset.v};hap(6);goalSheet(RM?'':'fwd')};
+A.goalBack=()=>{GOD={st:1,exam:''};goalSheet(RM?'':'bwd')};
+A.goalCls=el=>{const g=GOD&&goalOf(GOD.exam),c=el.dataset.v;if(!g||!g.cls.includes(c)||GOD.busy)return;GOD.busy=1;hap(8);
+  sheet.querySelectorAll('.gl-row').forEach(r=>r.classList.toggle('on',r===el));el.classList.add('pick');setTimeout(()=>goalSave(g,c),RM?0:280)};
+function goalSave(g,c){
+  const t=scrOpen()&&top();if(t&&t.key==='prof'&&PFD)pfForm();
+  try{pfSave(Object.assign({},stuProf(),{cls:c,exam:g.k}));if(typeof pfHdr==='function')pfHdr()}catch(e){toast3('Could not save. Please try again.');GOD.busy=0;return}
+  if(PFD){PFD.cls=c;PFD.exam=g.k}
+  TQ.all=false;closeLayer();toast3('Now showing '+catTxt());setTimeout(()=>{if(S.tab==='test')drawT();if(t&&t.key==='prof'&&PFD)redraw();softRender()},300)};
 
 /* ---------- top: the poster from Admin → Tests page, edge to edge, with the search on it and the two big buttons on its bottom ---------- */
 function tabs2(){const c=myCount(),n=shop().filter(x=>x.buy_on!==false).length;
@@ -855,7 +945,9 @@ addEventListener('scroll',()=>{if(!root||!main||pstRaf)return;if(S.tab!=='test'&
 addEventListener('resize',()=>{if(root&&S.tab==='test')pstSync(true)},{passive:true});
 
 /* ---------- store view ---------- */
-function offer3(){const L=shop().filter(x=>x.buy_on!==false&&x.price).sort((a,b)=>offPct(b)-offPct(a)).slice(0,3);if(L.length<2)return '';
+function offer3(){const ok=x=>x.buy_on!==false&&x.price,mine=shop().filter(ok).sort((a,b)=>offPct(b)-offPct(a)),ids=new Set(mine.map(x=>x.id));
+  // v119: the three offer cards always show: the student's own class/exam first, then the best offers from other categories (the category filter had left only one)
+  const more=(STORE||[]).filter(x=>!bought(x)&&ok(x)&&!ids.has(x.id)).sort((a,b)=>offPct(b)-offPct(a)),L=mine.concat(more).slice(0,3);if(L.length<2)return '';
   return `<section class="sec"><div class="off3">${L.map(x=>`<button class="o3" data-a="xp" data-id="${esc3(x.id)}"><span class="o3i">${ic('spark',20)}</span><b>${esc3(x.title)}</b><em>${offPct(x)?`${offPct(x)}% off, now ₹${fmtN(x.price)}`:`Now @ ₹${fmtN(x.price)}`}</em></button>`).join('')}</div></section>`}
 function iCard(x){const r=rvOf(x),soon=x.buy_on===false;
   return `<article class="card ic2"><button class="cv" data-a="xp" data-id="${esc3(x.id)}" aria-label="Explore ${esc3(x.title)}">${coverOf(x)}${offPct(x)?`<span class="badge off cvb">${offPct(x)}% off</span>`:''}${soon?'<span class="badge pro cvb">Coming soon</span>':x.badge?`<span class="badge pro cvb">${esc3(x.badge)}</span>`:''}</button>
@@ -895,11 +987,15 @@ A.tqClear=()=>{TQ.q='';$('#tq').value='';drawT();$('#tq').focus()};
 A.tClear=()=>{TQ.q='';TQ.f={e:[],c:[],s:[]};const q=$('#tq');if(q)q.value='';drawT()};
 A.cat=el=>{TQ.cat=el.dataset.v;drawT()};
 A.mf=el=>{TQ.mf=el.dataset.v;redraw()};
-A.tFilter=()=>{loadLook();const G=[['e','Exam',LK().exams],['c','Class',LK().classes],['s','Subject',LK().subjects]].filter(g=>g[2].length);
-  const draw=()=>{sheet.innerHTML=`<div class="grab"></div><h2 id="sheetT">Filter</h2><p class="sub">Pick your exam, class and subject.</p>
+A.tFilter=()=>{loadLook();const G=[['s','Subject',LK().subjects]].filter(g=>g[2].length);
+  /* v121: your exam goal sits at the top, one tap opens the goal picker; below it only Subject (exam and class are the goal) */
+  const mine=()=>`<button type="button" class="gl-cur gl-btn" data-a="catEdit"><span class="ti g">${ic('target',18)}</span><span class="gl-t"><small>${catOk()&&STORE!==null&&TQ.all?'Showing every test series':'Your exam goal'}</small><b>${catOk()?esc3(goalName(myCat().e)+' · '+myCat().c):'Choose your exam goal'}</b></span><span class="gl-ch">Change${ic('right',16)}</span></button>
+   ${catOk()&&STORE!==null?`<button class="lnk cat-all" data-ca>${TQ.all?'Show only my class and exam':'Show every test series'}</button>`:''}`;
+  const draw=()=>{sheet.innerHTML=`<div class="grab"></div><h2 id="sheetT">Filter</h2><p class="sub">Your exam goal and subject.</p>${mine()}
    ${G.map(([k,l,o])=>`<div class="fg"><h3>${l}</h3><div class="chips wrap">${o.map(v=>`<button class="${TQ.f[k].includes(v)?'on':''}" aria-pressed="${TQ.f[k].includes(v)}" data-fk="${k}" data-fv="${esc3(v)}">${esc3(v)}</button>`).join('')}</div></div>`).join('')}
    <div class="sheet-ft"><button class="btn ghost" data-fc>Clear</button><button class="btn" data-fa>Show ${(STORE||[]).filter(spass).length} test series</button></div>`};
   openSheet('');draw();sheet.onclick=e=>{const c=e.target.closest('[data-fk]');if(c){const a=TQ.f[c.dataset.fk],v=c.dataset.fv,i=a.indexOf(v);i>-1?a.splice(i,1):a.push(v);const y=sheet.scrollTop;draw();sheet.scrollTop=y;drawT();return}
+   if(e.target.closest('[data-ca]')){TQ.all=!TQ.all;draw();drawT();return}
    if(e.target.closest('[data-fc]')){TQ.f={e:[],c:[],s:[]};draw();drawT();return}if(e.target.closest('[data-fa]')){closeLayer();A.toList()}}};
 
 /* ---------- one test series page: photo, Description | Resources | Reviews, buy bar ---------- */
@@ -942,9 +1038,14 @@ function rvBlock(x){const r=x&&rvOf(x);if(!x)return `<div class="card empty"><sp
 function descBlock(x,s){const d=String((x&&XD&&XD[x.id]||{}).description||s&&s.description||'').trim(),F=(x&&x.features)||[];
   return `${x&&x.subtitle?`<p style="font-size:15px">${esc3(x.subtitle)}</p>`:''}
   ${x&&LANGS.has(x.id)?`<div class="card p" style="display:flex;gap:12px;align-items:center"><span class="ti g">${ic('book',19)}</span><span><b style="font-size:14.5px">Available in English and हिंदी</b><br><small class="mut">Choose your medium when you buy. Every test comes in that language.</small></span></div>`:''}
+  ${x&&!s?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Try before you buy</h2></div>${demoBlock(x)}</div>`:''}
   ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
   ${F.length?`<div class="card p stack" style="gap:10px"><b style="font-size:15px">What you get</b><div class="feat" style="margin:0">${F.map(f=>`<span>${ic('check')}${esc3(f)}</span>`).join('')}</div></div>`:''}
   ${!d&&!F.length&&!(x&&x.subtitle)?`<div class="card empty"><span class="ti">${ic('info',22)}</span><b>No description yet</b><p>Details about this series will appear here.</p></div>`:''}`}
+/* the free schedule and the two demo tests of a series on the store: anyone can open them before buying */
+function demoBlock(x){const f=SCHD[x.id],D=((XD||{})[x.id]||{}).demos||[];
+  const row=(ico,lab,t,ok)=>`<div class="row"><span class="ti${ok?' g':''}">${ic(ok?ico:'clock',19)}</span><span><b>${t}</b><small>${lab}</small></span>${ok?`<a class="btn sm ghost" href="${storeUrl(x).replace('#p=','#x=')}">Open</a>`:'<span class="badge n">Soon</span>'}</div>`;
+  return `<div class="card rows">${row('cal','Schedule',f?esc3(f.name||'Test schedule'):'Schedule coming soon',!!f)}${[1,2].map(n=>{const d=D.find(z=>z.slot===n)||{};return row('file',`Demo test ${n}`,esc3(d.title||`Demo test ${n}`),d.size>0)}).join('')}</div>`}
 function resBlock(x,sid){
   if(sid){const L=testsOf(sid),k=seriesStats(sOf(sid)),cnt=g=>L.filter(t=>grp(stOf(t))===g).length,shown=TQ.sf==='all'?L:L.filter(t=>grp(stOf(t))===TQ.sf),up=L.filter(t=>stOf(t)==='wait').sort((a,b)=>a.opens_at-b.opens_at).slice(0,4);
    return `<div class="nums"><div><b>${k.n}</b><small>Total</small></div><div><b>${k.done}</b><small>Attempted</small></div><div><b>${cnt('up')}</b><small>Upcoming</small></div></div>
@@ -952,19 +1053,17 @@ function resBlock(x,sid){
    <div class="chips" role="tablist">${SF.filter(f=>f[0]==='all'||cnt(f[0])).map(f=>`<button class="${TQ.sf===f[0]?'on':''}" data-a="sf" data-v="${f[0]}">${f[1]}<small>${f[0]==='all'?L.length:cnt(f[0])}</small></button>`).join('')}</div>
    <div class="list">${shown.length?shown.map(tRow).join(''):`<div class="card empty"><span class="ti">${ic('tests',22)}</span><b>No tests here</b><p>Pick another group above.</p></div>`}</div>
    <button class="btn lg ghost" data-a="oldSeries" data-id="${esc3(sid)}">${ic('file',16)}Folders, notes and PDFs</button>`}
-  const f=SCHD[x.id],D=((XD||{})[x.id]||{}).demos||[];
-  const row=(ico,lab,t,ok)=>`<div class="row"><span class="ti${ok?' g':''}">${ic(ok?ico:'clock',19)}</span><span><b>${t}</b><small>${lab}</small></span>${ok?`<a class="btn sm ghost" href="${storeUrl(x).replace('#p=','#x=')}">Open</a>`:'<span class="badge n">Soon</span>'}</div>`;
-  return `<div class="card rows">${row('cal','Schedule',f?esc3(f.name||'Test schedule'):'Schedule coming soon',!!f)}${[1,2].map(n=>{const d=D.find(z=>z.slot===n)||{};return row('file',`Demo test ${n}`,esc3(d.title||`Demo test ${n}`),d.size>0)}).join('')}</div>
+  return `${demoBlock(x)}
    <p class="hint">The full tests, results and solutions open after you get this series.</p>`}
 function seriesPage(o){const x=o.item,sid=o.sid,s=sid&&sOf(sid);return {t:(x||s||{}).title||'Test series',s:sid?(s&&s.is_free?'Free series':'Your test series'):'Explore',store:1,
-  html:()=>`<div class="xcv">${coverOf(x||{title:s&&s.title},sid?'Your test series':'')}</div>
+  html:()=>`<div class="xcv x3d">${coverOf(x||{title:s&&s.title},sid?'Your test series':'')}</div>
    <div class="stack" style="gap:8px"><span class="tag">${x?[courseOf(x),esc3(x.section||'')].filter(Boolean).join(', ')||'Test series':s&&s.is_free?'Free series':'Premium series'}</span><h2 style="font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.25">${esc3((x||s).title)}</h2>
     <div class="meta">${x&&rvOf(x)?starRow(rvOf(x)):''}${sid?`<span class="st ok">Enrolled</span>`:''}${x&&x.buy_on===false?'<span class="st gold">Coming soon</span>':''}</div></div>
    <div class="seg" role="tablist">${[['d','Description'],['r',sid?'Tests & resources':'Resources'],['v','Reviews']].map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}" data-a="xt" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
    <div class="stack" style="gap:14px;animation:rise .35s var(--out)">${TQ.xt==='d'?descBlock(x,s):TQ.xt==='r'?resBlock(x,sid):rvBlock(x)}</div>
    ${x&&!sid?`<div class="buybar"><span>${priceH(x)}</span>${actH(x)}</div>`:''}`}}
-A.xp=el=>{const x=(STORE||[]).find(i=>i.id===el.dataset.id);if(!x)return;loadExtras();loadMeta();const sid=owned(x)||preview(x);TQ.xt='d';TQ.sf='all';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(sid?ownedPage(sid):seriesPage({item:x,sid:null}))};
-A.openSD=el=>{const sid=el.dataset.id;if(!sOf(sid))return;loadExtras();loadMeta();if(STORE===null)loadStore();TQ.xt=el.dataset.t||'r';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(ownedPage(sid))};
+A.xp=el=>{const x=(STORE||[]).find(i=>i.id===el.dataset.id);if(!x)return;loadExtras();loadMeta();loadExt();const sid=owned(x)||preview(x);TQ.xt='d';TQ.sf='all';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(sid?ownedPage(sid):seriesPage({item:x,sid:null}))};
+A.openSD=el=>{const sid=el.dataset.id;if(!sOf(sid))return;loadExtras();loadMeta();loadExt();if(STORE===null)loadStore();TQ.xt=el.dataset.t||'r';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(ownedPage(sid))};
 A.xt=el=>{const o=UT.findIndex(t=>t[0]===TQ.xt),n=UT.findIndex(t=>t[0]===el.dataset.v);if(o!==n)arm(n<o?'l':'r');TQ.xt=el.dataset.v;redraw();requestAnimationFrame(()=>{try{const b=$('.utabs .on');if(b)b.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}})};
 A.sf=el=>{TQ.sf=el.dataset.v;redraw()};
 A.oldSeries=el=>openSeriesAny(el.dataset.id,'r');   // the series' folders, tests, notes and PDFs in the new design
@@ -976,6 +1075,11 @@ A.toStore=()=>{closeLayer();unwind(()=>{if(S.tab==='test'){scrollTo({top:0,behav
 let META=null,metaBusy=null;
 function loadMeta(){if(META||metaBusy)return metaBusy;metaBusy=rpc('cbt_series_meta',{},true).then(r=>{META=r&&r.ok?r:{series:{},syl:{},promo:'',promo_link:''}}).catch(()=>{META={series:{},syl:{},promo:'',promo_link:''}})
   .finally(()=>{metaBusy=null;if(scrOpen()&&top()&&(top().key==='my'||top().key==='sp'))redraw();if(S.tab==='test'&&!scrOpen()){const t=$('.tt2');t&&(t.outerHTML=tabs2())}});return metaBusy}
+/* v104: video, other details, FAQs and study material of a series (Admin → Series page); without the SQL they are simply left out */
+let EXT=null,extBusy=null;
+function loadExt(){if(EXT||extBusy)return extBusy;extBusy=rpc('cbt_series_extra',{},true).then(r=>{EXT=r&&r.ok?r:{series:{}}}).catch(()=>{EXT={series:{}}})
+  .finally(()=>{extBusy=null;if(scrOpen()&&top()&&top().key==='sp')redraw()});return extBusy}
+const EX=sid=>((EXT||{}).series||{})[sid]||{};
 const MT=sid=>((META||{}).series||{})[sid]||{};
 const expired=s=>{const e=MT(s.id).e;return !!(e&&e<nowMs())};
 const dLong=t=>fD(t,{day:'numeric',month:'short',year:'numeric'});
@@ -986,30 +1090,54 @@ const upgradesOf=sid=>(MT(sid).u||[]).map(u=>{const it=(STORE||[]).find(x=>x.id=
 /* ---------- My Test Series page ---------- */
 function myCount(){const L=mine(),live=L.filter(s=>!expired(s));return {paid:live.filter(s=>!s.is_free).length,free:live.filter(s=>s.is_free).length,exp:L.length-live.length,all:L.length,live:L.some(s=>seriesStats(s).live)}}
 function myCard(s){const k=seriesStats(s),it=itemOfSeries(s.id),up=upgradesOf(s.id).length,ex=expired(s);
-  return `<article class="card bc${ex?' dim':''}"><div class="bc-h"><h3>${esc3(s.title)}</h3>${k.live?'<span class="st live">Live</span>':`<span class="tag">${s.is_free?'Free':'Premium'}</span>`}</div>
-   <button class="bc-cv" data-a="openSD" data-id="${esc3(s.id)}" aria-label="Open ${esc3(s.title)}">${coverOf(it||{title:s.title},s.is_free?'Free series':'Premium series')}</button>
+  return `<article class="card bc${ex?' dim':''}"><div class="bc-h"><h3>${esc3(s.title)}</h3>${it?`<button class="bc-sh" data-a="shareSeries" data-id="${esc3(s.id)}" aria-label="Share ${esc3(s.title)}">${ic('share',18)}</button>`:''}</div>
+   <button class="bc-cv" data-a="openSD" data-id="${esc3(s.id)}" aria-label="Open ${esc3(s.title)}">${coverOf(it||{title:s.title},s.is_free?'Free series':'Premium series')}<span class="bc-bd">${it&&LANGS.has(it.id)?'Hindi + English':'English'}</span></button>
    ${validity(s.id)||`<p class="vd">${ic('tests',16)}<span><b>${k.done}</b> of <b>${k.n}</b> tests attempted</span></p>`}
    <div class="bc-ft"><button class="btn ghost" data-a="openSD" data-id="${esc3(s.id)}" data-t="d">${up&&!ex?ic('crown',16)+'Upgrade':'Details'}</button><button class="btn" data-a="openSD" data-id="${esc3(s.id)}">Open Test Series</button></div></article>`}
+/* Share button on a My Test Series card: the system share sheet (WhatsApp, Telegram...), or copy the message. Opens the series in the store. */
+A.shareSeries=async el=>{const s=sOf(el.dataset.id),it=s&&itemOfSeries(s.id);if(!it)return;
+  const url=location.origin+'/store.html#p='+encodeURIComponent(it.id),text=`${it.title} on ${CFG.SITE_NAME||'Aspiron Education'}. See details here:`;
+  if(navigator.share){try{await navigator.share({title:it.title,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text+' '+url);toast3('Link copied')}catch(e){toast3('Could not share. Please try again.')}};
 function myView(){const c=myCount(),L=mine().filter(s=>TQ.mf==='exp'?expired(s):!expired(s)&&(TQ.mf==='paid'?!s.is_free:s.is_free));
   return `<div class="seg" role="tablist">${[['paid','Paid',c.paid],['free','Free',c.free],['exp','Expired',c.exp]].map(t=>`<button role="tab" aria-selected="${t[0]===TQ.mf}" class="${t[0]===TQ.mf?'on':''}" data-a="mf" data-v="${t[0]}">${t[1]}<small>${t[2]}</small></button>`).join('')}</div>
   <div class="list">${L.length?L.map(myCard).join(''):`<div class="card empty"><span class="ti">${ic('layers',22)}</span><b>${TQ.mf==='exp'?'No expired test series':TQ.mf==='paid'?'No paid test series yet':'No free test series yet'}</b><p>${TQ.mf==='exp'?'Series whose time has ended show up here.':'Get one from the store and it shows up here.'}</p>${TQ.mf==='exp'?'':'<button class="btn sm" data-a="toStore">Open the store</button>'}</div>`}</div>`}
 function myPage(){return {t:'My Test Series',s:`${mine().length} enrolled`,key:'my',html:myView}}
-A.mySeries=()=>{TQ.tile='my';$$('.tt2 button').forEach(b=>b.classList.toggle('on',b.dataset.a==='mySeries'));const c=myCount();TQ.mf=c.paid||!c.free?'paid':'free';closeLayer();if(STORE===null)loadStore();loadExtras();loadMeta();if(top()&&top().key==='my')return;push(myPage())};
+A.mySeries=()=>{TQ.tile='my';$$('.tt2 button').forEach(b=>b.classList.toggle('on',b.dataset.a==='mySeries'));const c=myCount();TQ.mf=c.paid||!c.free?'paid':'free';closeLayer();if(STORE===null)loadStore();loadExtras();loadMeta();loadExt();if(top()&&top().key==='my')return;push(myPage())};
 
 /* ---------- the series page of a series the student has ---------- */
-const UT=[['d','Description'],['r','Resources'],['t','Tests'],['a','Announcements'],['v','Reviews']];
-function utabs(){return `<div class="utabs" role="tablist">${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}" data-a="xt" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`}
+const UT=[['d','Description'],['r','Resources'],['t','Tests'],['p','Ultra Learning'],['v','Reviews']];
+function utabs(){return `<div class="utabs" role="tablist">${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}${t[0]==='p'?' ult':''}" data-a="xt" data-v="${t[0]}">${t[0]==='p'?`<span class="ul-ic">${ic('crown',16)}</span><span class="ul-t">${t[1]}</span>`:t[1]}</button>`).join('')}</div>`}
 /* Description: photo, validity, plans (current + upgrades), what the series includes, about */
-function spDesc(sid){const s=sOf(sid),it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]),d=String((it&&XD&&XD[it.id]||{}).description||s.description||'').trim();
-  if(TQ.plan==null||TQ.plan>ups.length)TQ.plan=ups.length?1:0;const sel=TQ.plan?ups[TQ.plan-1]:null,inc=sel?(sel.it.features||[]):F;
-  return `<div class="xcv">${coverOf(it||{title:s.title},'Your test series')}</div>
-  ${validity(sid)?`<div class="card p">${validity(sid)}</div>`:''}
-  ${ups.length&&!expired(s)?`<div class="stack" style="gap:12px"><div class="sh" style="margin:0"><h2>Choose a plan</h2></div>
-   <div class="plans">${[{label:s.title,cur:1}].concat(ups).map((p,i)=>`<button class="plan${TQ.plan===i?' on':''}" data-a="plan" data-i="${i}" aria-pressed="${TQ.plan===i}"><b>${esc3(i?p.label:'Your plan')}</b><small>${i?`₹${fmtN(p.it.price)}`:'Current plan'}</small><i>${ic('check',14)}</i></button>`).join('')}</div>
-   ${inc.length?`<div class="card pinc"><p class="pinc-h">${esc3(sel?sel.label:s.title)} includes</p><div class="pinc-g">${inc.map(f=>`<span>${ic('star',15).replace('class="i"','class="i fill"')}${esc3(f)}</span>`).join('')}</div></div>`:''}</div>`:''}
-  ${F.length&&!(ups.length&&!sel)?`<div class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>This series includes</h2></div><div class="card rows">${F.map(f=>`<div class="row"><span class="ti g">${ic('star',17).replace('class="i"','class="i fill"')}</span><span><b style="font-weight:500">${esc3(f)}</b></span></div>`).join('')}</div></div>`:''}
-  ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
-  ${sel?`<div class="buybar"><span class="price"><b>₹${fmtN(sel.it.price)}</b>${offPct(sel.it)?`<s>₹${fmtN(sel.it.mrp)}</s><span class="badge off">${offPct(sel.it)}% off</span>`:''}</span><a class="btn gold" href="${buyHref(sel.it)}">Upgrade now</a></div>`:''}`}
+const featIc=f=>/schedul|planner|calendar/i.test(f)?'cal':/pdf|note|material|sheet|syllabus/i.test(f)?'file':/rank|leaderboard|all.?india|topper/i.test(f)?'trophy':/solution|analysis|report|progress|insight/i.test(f)?'chart':/doubt/i.test(f)?'doubt':/video/i.test(f)?'play':/test|mock|paper|exam|pyq/i.test(f)?'tests':'';
+const featRow=f=>{const i=featIc(f);return `<div class="row"><span class="ti g">${i?ic(i,17):ic('star',17).replace('class="i"','class="i fill"')}</span><span><b style="font-weight:500">${esc3(f)}</b></span></div>`};
+/* YouTube links get their own picture; any other https link is a plain video card */
+const ytId=u=>{const m=/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/.exec(String(u||''));return m?m[1]:''};
+const numL=i=>String(i+1).padStart(2,'0');
+/* Compare plan: what the student has and what each upgrade adds, side by side */
+A.spCmp=el=>{const sid=el.dataset.id,s=sOf(sid);if(!s)return;const it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]);
+  const cols=[{t:'Your plan',L:F}].concat(ups.map(u=>({t:u.label,L:u.it.features||[]}))),key=x=>String(x).trim().toLowerCase(),rows=[],seen=new Set();
+  cols.forEach(c=>c.L.forEach(x=>{if(!seen.has(key(x))){seen.add(key(x));rows.push(x)}}));
+  openSheet(`<h2 id="sheetT">Compare plans</h2><div class="card pl-tab" style="--n:${cols.length};margin-top:10px"><div class="pl-row pl-hd"><span class="pl-l">What you get</span>${cols.map(c=>`<span class="pl-c">${esc3(c.t)}</span>`).join('')}</div>
+   ${rows.length?rows.map(r=>`<div class="pl-row"><span class="pl-l">${esc3(r)}</span>${cols.map(c=>plCell(c.L.some(x=>key(x)===key(r))?'yes':'no')).join('')}</div>`).join(''):'<p class="hint" style="padding:14px">Plan details are coming soon.</p>'}</div>`)};
+function spDesc(sid){const s=sOf(sid),it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]),d=String((it&&XD&&XD[it.id]||{}).description||s.description||'').trim(),X=EX(sid);
+   if(TQ.plan==null||TQ.plan>ups.length)TQ.plan=ups.length?1:0;const sel=TQ.plan?ups[TQ.plan-1]:null,inc=sel?(sel.it.features||[]):F;
+   pdf3Ask();const k=seriesStats(s),G=resGroups(sid).slice(0,5),med=it&&LANGS.has(it.id)?'Hindi + English':'English',H=t=>`<div class="sh" style="margin:0"><h2>${t}</h2></div>`;
+   const vid=X.v&&/^https:\/\//.test(X.v)?X.v:'',yt=ytId(vid),det=Array.isArray(X.d)?X.d:[],mat=(Array.isArray(X.m)?X.m:[]).filter(x=>okImg(x.img)),faq=Array.isArray(X.q)?X.q:[];
+   return `<div class="xcv x3d">${coverOf(it||{title:s.title},'Your test series')}</div>
+   <div class="sgl"><div><span>${ic('tests',17)}</span><b>${k.n}</b><small>${k.n===1?'Test':'Tests'}</small></div><div><span>${ic('check',17)}</span><b>${k.done}</b><small>Attempted</small></div><div><span>${ic('book',17)}</span><b>${med==='English'?'English':'Hi + En'}</b><small>Medium</small></div></div>
+   ${validity(sid)?`<div class="card p">${validity(sid)}</div>`:''}
+   ${ups.length&&!expired(s)?`<div class="stack" style="gap:12px"><div class="sh sh-cmp" style="margin:0"><h2>Choose a plan</h2><button class="btn sm" data-a="spCmp" data-id="${esc3(sid)}">Compare plans</button></div>
+    <div class="plans">${[{label:s.title,cur:1}].concat(ups).map((p,i)=>`<button class="plan t${i%3}${TQ.plan===i?' on':''}" data-a="plan" data-i="${i}" aria-pressed="${TQ.plan===i}">${i?'':'<em class="ptag">Current</em>'}<b>${esc3(i?p.label:'Your plan')}</b><small>${i?`₹${fmtN(p.it.price)}`:'Active now'}</small><i>${ic('check',14)}</i></button>`).join('')}</div>
+    ${inc.length?`<div class="card pinc"><p class="pinc-h">${esc3(sel?sel.label:s.title)} includes</p><div class="pinc-g">${inc.map(f=>`<span>${ic('star',15).replace('class="i"','class="i fill"')}${esc3(f)}</span>`).join('')}</div></div>`:''}</div>`:''}
+   ${F.length&&!(ups.length&&!sel)?`<div class="stack" style="gap:10px">${H('This series includes')}<div class="card rows">${F.map(featRow).join('')}</div></div>`:''}
+   ${vid?`<div class="stack" style="gap:10px">${H('Orientation video')}<a class="vidc" href="${esc3(vid)}" target="_blank" rel="noopener noreferrer" aria-label="Watch the orientation video">${yt?`<img src="https://img.youtube.com/vi/${yt}/hqdefault.jpg" alt="" loading="lazy">`:''}<span class="vidc-p">${ic('play',26)}</span></a></div>`:''}
+   ${G.length?`<div class="stack" style="gap:10px">${H('Schedule, syllabus &amp; PDFs')}<div class="card rows">${G.map(g=>`<button class="row" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}"><span class="ti g">${ic(g.lk?'lock':rsIc(g),19)}</span><span><b style="font-weight:500">${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small></span>${ic('right',18)}</button>`).join('')}</div></div>`:''}
+   ${det.length?`<details class="card dtl" open><summary><b>Other details</b>${ic('down',18)}</summary><ol>${det.map((t,i)=>`<li><i>${numL(i)}</i><span>${esc3(t)}</span></li>`).join('')}</ol></details>`:''}
+   ${mat.length?`<div class="stack" style="gap:10px">${H('Recommended study material')}<div class="matg">${mat.map(x=>{const im=`<img src="${esc3(x.img)}" alt="${esc3(x.t||'Study material')}" loading="lazy">`;return /^https:\/\//.test(x.link||'')?`<a class="mat" href="${esc3(x.link)}" target="_blank" rel="noopener noreferrer">${im}</a>`:`<div class="mat">${im}</div>`}).join('')}</div></div>`:''}
+   ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
+   ${faq.length?`<div class="stack" style="gap:10px">${H('FAQs')}${faq.map(f=>`<details class="faq"><summary><b>${esc3(f.q)}</b>${ic('down',18)}</summary><p>${esc3(f.a)}</p></details>`).join('')}</div>`:''}
+   ${sel?`<div class="buybar"><span class="price"><b>₹${fmtN(sel.it.price)}</b>${offPct(sel.it)?`<s>₹${fmtN(sel.it.mrp)}</s><span class="badge off">${offPct(sel.it)}% off</span>`:''}</span><a class="btn gold" href="${buyHref(sel.it)}">Upgrade now</a></div>`:''}`}
 A.plan=el=>{TQ.plan=+el.dataset.i;redraw()};
 /* Resources: the series' files (schedule, syllabus, notes) grouped, each group opens its own list */
 /* Resources: one grid of folders. The admin's file folders (schedule, syllabus, notes) and test folders (answer keys of the
@@ -1080,17 +1208,92 @@ function spRev(sid){const it=itemOfSeries(sid),ok=sOk(sOf(sid));   // v89: a cle
    :`<section class="card rvw lk"><div class="rvw-t"><span class="rvw-i">${ic('lock',20)}</span><div><b>Reviews are for students of this series</b><small>You can read every review. Buy the series to write yours.</small></div></div></section>`}${rvBlock(it)}`}
 A.rvWrite=el=>{const s=sOf(el.dataset.id);if(s)rvAsk(s.id,s.title,true)};
 
-function ownedPage(sid){const s0=sOf(sid);return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',
+function ownedPage(sid){const s0=sOf(sid);return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',right:()=>spRight(sid),after:()=>{try{xpLoad();purLoad()}catch(e){}},
   html:()=>{const s=sOf(sid);if(!s)return `<div class="card empty"><b>This series is not available</b></div>`;
    const it=!sOk(s)&&itemOfSeries(sid);   // v77: not bought → limited view + buy bar
-   return utabs()+`<div class="stack sp-pane" style="gap:16px">${!sOk(s)?`<div class="card p lockn"><span class="ti">${ic('lock',18)}</span><span><b>You are exploring this series</b><small>The first test and the schedule are free. Buy the series to open every test, PDF and announcement.</small></span></div>`:''}${TQ.xt==='d'?spDesc(sid):TQ.xt==='r'?spRes(sid):TQ.xt==='t'?spTests(sid):TQ.xt==='a'?spAnn(sid):spRev(sid)}${it?`<div class="buybar"><span>${priceH(it)}</span>${actH(it)}</div>`:''}</div>`}}}
+   return utabs()+`<div class="stack sp-pane" style="gap:16px">${!sOk(s)?`<div class="card p lockn"><span class="ti">${ic('lock',18)}</span><span><b>You are exploring this series</b><small>The first test and the schedule are free. Buy the series to open every test, PDF and announcement.</small></span></div>`:''}${TQ.xt==='d'?spDesc(sid):TQ.xt==='r'?spRes(sid):TQ.xt==='t'?spTests(sid):TQ.xt==='p'?spPro(sid):spRev(sid)}${it?`<div class="buybar"><span>${priceH(it)}</span>${actH(it)}</div>`:''}</div>`}}}
+/* ---- top bar of a series page: SP points (the XP crystal and the number), the announcements bell, the three dots ---- */
+function spRight(sid){
+  return `<button class="ib ibp" data-a="annOpen" data-id="${esc3(sid)}" aria-label="Announcements">${ic('bell',22)}</button><button class="ib ibp" data-a="spMore" data-id="${esc3(sid)}" aria-label="More options" aria-haspopup="dialog">${ic('dots',22)}</button>`}
+A.annOpen=el=>{const s=sOf(el.dataset.id);if(!s)return;hap(6);push({t:'Announcements',s:s.title,key:'ann',html:()=>spAnn(s.id)})};
+/* the paid order (or free access) of this series in My purchases, for its receipt */
+function spOrderIx(sid){const it=itemOfSeries(sid),s=sOf(sid),ti=x=>String(x||'').trim().toLowerCase(),want=[it&&it.title,s&&s.title].filter(Boolean).map(ti);
+  return purAll().findIndex(o=>want.includes(ti(o.title)))}
+A.spMore=el=>{const sid=el.dataset.id,s=sOf(sid);if(!s)return;const ix=sOk(s)&&!s.is_free?spOrderIx(sid):-1,paid=sOk(s)&&!s.is_free;
+  const row=(i,t,d,a,x)=>`<button class="row" data-a="${a}" data-id="${esc3(sid)}"${x||''}><span class="ti g">${ic(i,19)}</span><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${ic('right',18)}</button>`;
+  openSheet(`<h2 id="sheetT">More</h2><div class="card rows" style="margin-top:8px">${row('share','Share test series','Send the link on WhatsApp or anywhere','spShare')}${row('xp',`<span class="ap-n">${fmtN(xpMe().xp||0)}</span> AP`,'Aura Points','spXp')}${paid?(ix>=0?row('receipt','Receipt','Your payment receipt for this series','spReceipt',` data-i="${ix}"`):row('receipt','Receipt','Open My purchases','purchases')):''}</div>`)};
+A.spShare=el=>{closeLayer();A.shareSeries(el)};
+A.spXp=()=>{closeLayer();openLevel()};
+A.spReceipt=el=>{closeLayer();A.purOpen(el)};
+
+/* ---- Ultra Learning: what the Pro and Ultra plans add (the compare list the admin keeps in Admin → Plans). Pick Pro or Ultra,
+   every feature is its own card and opens the feature; a feature the student's plan does not have shows the plan sheet,
+   a trial (demo) feature opens for a try. ---- */
+/* the card opens the same feature as the Library and Tools (the FEATURES list), matched by its name */
+const ulFn=l=>{const k=featOf(l);return k?()=>openF(k):null};
+const plV=(x,k)=>String((x||{})[k]||'').trim().toLowerCase();
+A.ulPick=el=>{TQ.ul=el.dataset.v;const b=$('#scrB'),y=b.scrollTop;redraw();b.scrollTop=y};
+A.ulOpen=el=>{const x=((PL3.d||{}).rows||[]).find(r=>r.label===el.dataset.l);if(!x)return;const cur=myPlan(),v=plV(x,cur),fk=featOf(x.label);
+  /* a feature that checks the plan inside (3D Lab) opens for everyone, exactly as from the Library */
+  if(fk&&FEAT[fk][4]){hap(6);openF(fk);return}
+  if(!v||v==='no'){const need=['basic','pro','ultra'].find(k=>PLR[k]>PLR[cur]&&plV(x,k)&&plV(x,k)!=='no')||el.dataset.k;planWall({need,title:x.label});return}
+  const f=ulFn(x.label);if(f){hap(6);f();return}
+  featSoon(x.label,x.info)};
+/* a plan feature with no page yet (a new label the admin added in Plans): one friendly sheet; add it to FEAT when its page exists */
+function featSoon(label,info){openSheet(`<div class="lk3"><span class="lk3i">${ic(featIc(label)||'spark',26)}</span><h2 id="sheetT">${esc3(label)}</h2>${info?`<p class="sub" style="white-space:pre-wrap">${esc3(info)}</p>`:''}<p class="sub">This feature is being prepared. It will open right here as soon as it is ready.</p></div><div class="sheet-ft"><button class="btn" data-a="close">Okay</button></div>`)}
+function spPro(sid){const d=PL3.d;
+  if(!d){if(PL3.off)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Ultra Learning is coming soon</b><p>The extra features of the Pro and Ultra plans will appear here.</p></div>`;
+    planLoad().then(()=>{if(top()&&top().key==='sp'&&TQ.xt==='p')redraw()});return '<div class="card sk" style="height:56px"></div><div class="card sk" style="height:96px"></div><div class="card sk" style="height:64px"></div>'}
+  const cur=myPlan(),ks=['pro','ultra'].filter(k=>plOf(k));if(!ks.length)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Ultra Learning is coming soon</b><p>The extra features will appear here.</p></div>`;
+  if(!ks.includes(TQ.ul))TQ.ul=ks.includes('pro')&&PLR[cur]<PLR.pro?'pro':ks[ks.length-1];
+  const k=TQ.ul,p=plOf(k),pv={pro:'basic',ultra:'pro'}[k],have=PLR[cur]>=PLR[k],off=plOff(p);   // only what this plan ADDS to the one below it
+  const L=(d.rows||[]).filter(x=>{const v=plV(x,k);return v&&v!=='no'&&v!==plV(x,pv)});
+  return `<div class="seg ulseg" role="tablist">${ks.map(q=>`<button role="tab" aria-selected="${q===k}" class="${q===k?'on':''}" data-a="ulPick" data-v="${q}">${ic('crown',14)}${esc3(plTitle(q))}</button>`).join('')}</div>
+   <div class="ulh"><div><b>${esc3(p.title)}</b><small>Everything in ${esc3(plName(pv))}, plus</small></div>${have?'<em>Your plan</em>':`<button class="btn gold sm" data-a="lbrUp" data-k="${k}">Upgrade${p.price!=null?' · '+rupee(p.price):''}</button>`}</div>
+   <div class="ulg">${L.length?L.map(x=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),fk=featOf(x.label),lock=!(fk&&FEAT[fk][4])&&(!mine||mine==='no'),trial=mine==='demo',ico=featIc(x.label)||'spark';
+     return `<button class="ulc${lock?' lk':''}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><span class="ti g">${ic(ico,19)}</span><span><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span>${trial?'<em class="ulc-t">Trial</em>':''}${lock?ic('lock',17):ic('right',18)}</button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
+   <button class="btn lg ghost blk" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>`}
+/* ================= FLASH CARDS (an Ultra Learning feature; decks are written in Admin → Flash cards, supabase_v106) =================
+   The list of decks, then one deck: tap the card to flip it, "Again" or "Got it" moves on, and at the end the student can
+   study only the cards that need another look. The plan is checked on the server (cbt_flash_decks / cbt_flash_deck). */
+const FL={d:null,err:'',deck:null,order:[],i:0,res:{},flip:false};
+function flErr(r){return r&&r.error==='plan'?'plan':(r&&r.status===404?'soon':'fail')}
+function flLoad(){rpc('cbt_flash_decks',{}).then(r=>{if(r&&r.ok){FL.d=r.items||[];FL.err=''}else FL.err=flErr(r)}).catch(()=>{FL.err='fail'}).then(()=>{if(top()&&top().key==='flash')redraw()})}
+function openFlash(){closeLayer();FL.d=null;FL.err='';push(flashView());flLoad()}
+function flashView(){return {t:'Flash cards',s:'Quick revision',key:'flash',html:()=>{
+  if(FL.err==='plan')return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>Flash cards come with Ultra</b><p>Upgrade to flip through decks made by your teachers.</p><button class="btn gold" data-a="lbrUp" data-k="ultra">See plans</button></div>`;
+  if(FL.err)return `<div class="card empty"><span class="ti">${ic('cards',22)}</span><b>${FL.err==='soon'?'Flash cards are coming soon':'Could not load the decks'}</b><p>${FL.err==='soon'?'This part is being set up. Please check again later.':'Check your internet and try again.'}</p>${FL.err==='soon'?'':'<button class="btn" data-a="flRetry">Try again</button>'}</div>`;
+  if(!FL.d)return '<div class="card sk" style="height:72px"></div><div class="card sk" style="height:72px"></div><div class="card sk" style="height:72px"></div>';
+  if(!FL.d.length)return `<div class="card empty"><span class="ti">${ic('cards',22)}</span><b>No decks yet</b><p>Flash cards made by your teachers will appear here.</p></div>`;
+  return `<div class="stack" style="gap:10px">${FL.d.map(x=>`<button class="ulc" data-a="flOpen" data-id="${esc3(x.id)}"><span class="ti g">${ic('cards',19)}</span><span><b>${esc3(x.title)}</b><small>${x.subject?esc3(x.subject)+' · ':''}${x.n} card${x.n===1?'':'s'}</small></span>${ic('right',18)}</button>`).join('')}</div>`}}}
+A.flRetry=()=>{FL.err='';FL.d=null;redraw();flLoad()};
+function flDeckView(){return {t:(FL.deck&&FL.deck.title)||'Flash cards',s:(FL.deck&&FL.deck.subject)||'',key:'fld',html:()=>{
+  if(FL.err==='plan')return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>Flash cards come with Ultra</b><p>Upgrade to flip through decks made by your teachers.</p><button class="btn gold" data-a="lbrUp" data-k="ultra">See plans</button></div>`;
+  if(FL.err)return `<div class="card empty"><span class="ti">${ic('info',22)}</span><b>Could not open this deck</b><p>Check your internet and open it again.</p></div>`;
+  if(!FL.deck)return '<div class="card sk" style="height:300px"></div>';
+  const C=FL.deck.cards||[],n=FL.order.length;
+  if(FL.i>=n){const k=FL.order.filter(ix=>FL.res[ix]===1).length,re=n-k;
+    return `<div class="card p flend"><span class="ti g">${ic('check',24)}</span><h2>Deck finished</h2><p>You knew <b>${k}</b> of <b>${n}</b> cards.</p><div class="stack" style="gap:10px;width:100%">${re?`<button class="btn gold blk" data-a="flAgain">Study the ${re} to review</button>`:''}<button class="btn ${re?'ghost ':''}blk" data-a="flAll">Study all ${C.length} again</button></div></div>`}
+  const c=C[FL.order[FL.i]]||{f:'',b:''};
+  return `<div class="stack" style="gap:14px"><div class="flp"><i style="width:${Math.round(FL.i/n*100)}%"></i></div><p class="flc-n">Card ${FL.i+1} of ${n}</p>
+   <button class="flc${FL.flip?' on':''}" data-a="flFlip" aria-label="Flip the card"><span class="flc-in"><span class="flc-f"><small>Question</small><b>${esc3(c.f)}</b><em>Tap to flip</em></span><span class="flc-b"><small>Answer</small><b>${esc3(c.b)}</b></span></span></button>
+   <div class="flb"><button class="btn ghost" data-a="flStep" data-v="0">${ic('x',16)}Again</button><button class="btn gold" data-a="flStep" data-v="1">${ic('check',16)}Got it</button></div>
+   <div class="flb sm"><button class="btn ghost sm" data-a="flPrev"${FL.i?'':' disabled'}>Previous</button><button class="btn ghost sm" data-a="flShuf">Shuffle</button></div></div>`}}}
+A.flOpen=el=>{FL.deck=null;FL.err='';FL.i=0;FL.res={};FL.flip=false;FL.order=[];push(flDeckView());
+  rpc('cbt_flash_deck',{p_id:el.dataset.id}).then(r=>{if(r&&r.ok){FL.deck=r;FL.order=(r.cards||[]).map((_,i)=>i)}else FL.err=flErr(r)||'fail'}).catch(()=>{FL.err='fail'}).then(()=>{if(top()&&top().key==='fld')redraw()})};
+A.flFlip=()=>{FL.flip=!FL.flip;const c=$('.flc');if(c)c.classList.toggle('on',FL.flip);hap(4)};
+A.flStep=el=>{FL.res[FL.order[FL.i]]=+el.dataset.v;FL.i++;FL.flip=false;redraw()};
+A.flPrev=()=>{if(FL.i>0){FL.i--;FL.flip=false;redraw()}};
+A.flShuf=()=>{for(let i=FL.order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[FL.order[i],FL.order[j]]=[FL.order[j],FL.order[i]]}FL.i=0;FL.res={};FL.flip=false;redraw()};
+A.flAgain=()=>{FL.order=FL.order.filter(ix=>FL.res[ix]!==1);FL.i=0;FL.res={};FL.flip=false;redraw()};
+A.flAll=()=>{FL.order=(FL.deck.cards||[]).map((_,i)=>i);FL.i=0;FL.res={};FL.flip=false;redraw()};
 /* v77: Announcements, only for students who have the series (the server refuses everyone else) */
 const ANN3={};
 function lockBox(t,d){return `<div class="card empty"><span class="ti">${ic('lock',22)}</span><b>${t}</b><p>${d}</p></div>`}
 function spAnn(sid){const s=sOf(sid);
   if(!sOk(s))return lockBox('Announcements are for enrolled students','Buy this series to get its announcements: schedule changes, tips and important notices.');
   const a=ANN3[sid];
-  if(a===undefined){ANN3[sid]=null;rpc('cbt_series_posts',{p_series:sid}).then(r=>{ANN3[sid]=r&&r.ok?(r.items||[]):(r&&r.error==='locked'?'locked':'err');if(top()&&top().key==='sp')redraw()}).catch(()=>{ANN3[sid]='err';if(top()&&top().key==='sp')redraw()})}
+  if(a===undefined){ANN3[sid]=null;rpc('cbt_series_posts',{p_series:sid}).then(r=>{ANN3[sid]=r&&r.ok?(r.items||[]):(r&&r.error==='locked'?'locked':'err');if(top()&&['sp','ann'].includes(top().key))redraw()}).catch(()=>{ANN3[sid]='err';if(top()&&['sp','ann'].includes(top().key))redraw()})}
   if(!a)return '<div class="card sk" style="height:90px"></div><div class="card sk" style="height:90px"></div>';
   if(a==='locked')return lockBox('Announcements are for enrolled students','Buy this series to get its announcements.');
   if(a==='err'){delete ANN3[sid];return `<div class="card empty"><span class="ti">${ic('info',22)}</span><b>Could not load</b><p>Check your internet and open this tab again.</p></div>`}
@@ -1122,15 +1325,15 @@ function focusView(){return {t:'Focus timer',s:'Study without breaks, then rest'
 const TOOLS={
  study:[['focus','timer','Focus timer','Timed study sessions'],['planner','cal','Study tracker','Your weekly plan and tasks'],['cd','target','Exam countdown','Days to your exam']],
  exam:[['marks','calc','Marks calculator','+4 / −1 scoring'],['rank','medal','NEET rank estimator','Marks to an expected rank'],['pct','percent','JEE percentile to rank','Estimate your JEE Main rank']],
- sci:[['ptable','atom','Periodic table','Full chapter, trends, 3D'],['sci','sigma','Scientific calculator','sin, log, powers'],['conv','ruler','Unit converter','SI and common units'],['const','list','Physical constants','Values for numericals']]};
-function toolTile(t){const v={planner:`<b>${weekItems(TI()).length}</b>tests today`,cd:`<b>${cdDays()}</b>${typeof cdDays()==='number'?'days left':'your exam date'}`,marks:`<b>${MK.c*4-MK.w}</b>last score`,rank:'Sample curve',pct:'Simple formula',ptable:'118 elements',sci:'Degrees or radians',conv:'6 categories',const:'16 constants'}[t[0]]||'';
+ sci:[['lab3d','layers','3D Lab','Models for every chapter'],['ptable','atom','Periodic table','Full chapter, trends, 3D'],['sci','sigma','Scientific calculator','sin, log, powers'],['conv','ruler','Unit converter','SI and common units'],['const','list','Physical constants','Values for numericals']]};
+function toolTile(t){const v={planner:`<b>${weekItems(TI()).length}</b>tests today`,cd:`<b>${cdDays()}</b>${typeof cdDays()==='number'?'days left':'your exam date'}`,marks:`<b>${MK.c*4-MK.w}</b>last score`,rank:'Sample curve',pct:'Simple formula',ptable:'118 elements',lab3d:'88 models',sci:'Degrees or radians',conv:'6 categories',const:'16 constants'}[t[0]]||'';
   return `<button class="card tl" data-a="tool" data-k="${t[0]}"><span class="ti g">${ic(t[1],21)}</span><span><b>${t[2]}</b><small>${t[3]}</small></span><span class="v">${v}</span></button>`}
 VIEW.tools=()=>`<div class="pt"><div><h1>Tools</h1><p>Helpers for study, exams and numericals</p></div></div>
   <button class="hero ftile tap" data-a="tool" data-k="focus"><span class="mini"><svg viewBox="0 0 62 62"><circle class="tr" cx="31" cy="31" r="28"/><circle class="pg" id="ftMini" cx="31" cy="31" r="28" stroke-dasharray="${FM.toFixed(1)}"/></svg><span data-ft="t"></span></span>
    <span><b>Focus timer</b><small class="mut">Today: <span data-ft="done"></span> done, <span data-ft="min"></span> min focused</small></span><span class="btn sm onhero">${ic('play',14)}Open</span></button>
   ${[['study','Study'],['exam','Exam'],['sci','Science']].map(([k,h])=>`<section class="sec"><div class="sh"><h2>${h}</h2><span class="aside">${TOOLS[k].length} tools</span></div><div class="tg">${TOOLS[k].filter(t=>t[0]!=='focus').map(toolTile).join('')}</div></section>`).join('')}`;
 AFTER.tools=ftPaint;
-A.tool=el=>{const k=el.dataset.k;({focus:()=>push(focusView()),planner:A.oldTracker,cd:A.cdEdit,marks:()=>push(marksView()),rank:()=>push(rankView()),pct:()=>push(pctView()),ptable:()=>push(ptView()),sci:()=>push(sciView()),conv:()=>push(convView()),const:()=>push(constView())}[k])()};
+A.tool=el=>{const k=el.dataset.k;({focus:()=>push(focusView()),planner:A.oldTracker,cd:A.cdEdit,marks:()=>push(marksView()),rank:()=>push(rankView()),pct:()=>push(pctView()),ptable:()=>openF('ptable'),lab3d:()=>openF('lab3d'),sci:()=>push(sciView()),conv:()=>push(convView()),const:()=>push(constView())}[k])()};
 
 /* marks calculator */
 const MKP={NEET:{n:180,r:4,w:1},'JEE Main':{n:75,r:4,w:1},Custom:{n:100,r:4,w:1}};
@@ -1174,6 +1377,22 @@ function ptView(){if(window.__ptView)return window.__ptView(PTAPI);
     ()=>{const i=STK.indexOf(v);if(i<0)return;v.s='';v.html=()=>`<div class="card empty"><span class="ti">${ic('wifiOff',26)}</span><b>Could not load the periodic table</b><p>Check your internet connection and try again.</p><button class="btn" data-a="ptRetry">Try again</button></div>`;if(i===STK.length-1)redraw()});
   return v}
 A.ptRetry=()=>{if(!STK.length)return;STK[STK.length-1]=ptView();redraw()};
+
+/* 3D Lab: a separate full-screen app in its own files (lab3d-models.js, lab3d.js), fetched the first time it is opened.
+   It keeps its own pages and Back button. Everyone can open it; the plan decides what is unlocked inside (Ultra = all). */
+const L3V=5;let l3Load=null;
+function l3Files(){return l3Load||(l3Load=['lab3d-models.js','lab3d.js'].reduce((p,f)=>p.then(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=f+'?v='+L3V;s.onload=ok;s.onerror=()=>{s.parentNode&&s.parentNode.removeChild(s);no()};document.head.appendChild(s)})),Promise.resolve()).then(()=>{if(!window.__lab3d)throw 0}).catch(e=>{l3Load=null;throw e}))}
+function openLab(){closeLayer();settled(()=>{if(!window.__lab3d)toast3('Opening 3D Lab…');
+  Promise.resolve().then(()=>planMine()).catch(()=>{}).then(()=>l3Files()).then(()=>window.__lab3d.open({plan:myPlan(),theme:l3Theme(),cat:myCat(),goals:GOALS.map(g=>({k:g.k,t:g.t,cls:g.cls.slice()})),saveCat:l3SaveCat,onClose:l3Closed,upgrade:()=>A.lbrUp({dataset:{k:'ultra'}})}),()=>toast3('Could not open 3D Lab. Check your internet connection and try again.'))})}
+A.lab3d=()=>{hap(6);openLab()};
+/* the Lab follows the app's theme: the same colour tokens and font as the app itself */
+const L3VARS=Object.values(TK).concat(['--heroTx','--heroMut','--heroLine','--r','--f','--ease','--out','--spring']);
+/* the Lab's filter is the student's goal: a change there is saved like the goal picker does, and the app redraws once the Lab closes */
+let l3Dirty=false;
+function l3SaveCat(e,c){const g=goalOf(e);if(!g||!g.cls.includes(c))return false;try{pfSave(Object.assign({},stuProf(),{cls:c,exam:g.k}));if(typeof pfHdr==='function')pfHdr()}catch(x){return false}
+  if(typeof PFD!=='undefined'&&PFD){PFD.cls=c;PFD.exam=g.k}TQ.all=false;l3Dirty=true;return true}
+function l3Closed(){if(!l3Dirty)return;l3Dirty=false;try{if(STK.length)STALE3=true;else{if(S.tab==='test')drawT();softRender()}}catch(x){}}
+function l3Theme(){try{const cs=getComputedStyle($('#app3')),o={};L3VARS.forEach(k=>{const v=cs.getPropertyValue(k).trim();if(v)o[k]=v});return {vars:o,mode:host.dataset.mode||'light'}}catch(e){return null}}
 
 /* scientific calculator */
 const CAL={ex:'',res:'0',deg:true};
@@ -1229,7 +1448,7 @@ const LMOD=[
  {k:'dbt',h:'#/doubts',ic:'doubt',t:'My doubts',d:'Your doubts on test questions and the answers.',grp:'revise'},
  {k:'notes',h:'#/notes',ic:'file',t:'Notes & PDFs',d:'Notes and PDFs added to your test series.',grp:'material',n:pdfCount},
  {k:'trk',h:'#/trk',ic:'cal',t:'Study tracker',d:'Your weekly plan, tasks and study hours.',grp:'material'}];
-const LULTRA=[['target','Question practice','Topic-wise sets by level'],['cards','Flash cards','Quick revision with flip cards'],['atom','3D models','Molecules, cells and the periodic table in 3D']];
+const LULTRA=[['target','Question practice','Topic-wise sets by level','qb'],['cards','Flash cards','Quick revision with flip cards','flash'],['atom','3D models','Molecules, cells, fields and waves in 3D','lab3d']];
 const LSOON=[['book','Books and NCERT reader','Read NCERT and reference books inside the app'],['pen','Handwritten notes and DPPs','Chapter-wise notes and daily practice problems'],['dl','Download manager','Save permitted material for offline reading']];
 /* v91: the student's plan and what is left of each feature. The server decides (supabase_v91_plan_access.sql);
    while the owner keeps the locks off, everything stays open and the Library only shows the plan of each feature. */
@@ -1259,12 +1478,12 @@ function libHome(){const P=LMOD.filter(m=>m.grp==='practice'),R=LMOD.filter(m=>m
     return `<article class="${i?'card':'hero'} pm"><div class="pm-h"><span class="ti${i?' g':''}" ${i?'':'style="background:rgba(255,255,255,.1);color:var(--heroTx)"'}>${ic(m.ic,22)}</span><div><b>${m.t}${lbrTag(f)}</b><small>${m.d}</small></div></div>${f?lbrMeter(a):`<div class="inc">${m.tags.map(t=>`<span>${t}</span>`).join('')}</div>`}
     ${lk?`<button class="btn gold blk" data-a="lbrUp" data-k="${esc3(f.need||f.min||'pro')}">${ic('crown',16)}Upgrade to ${esc3(plName(f.need||f.min||'pro'))}</button>`:`<button class="btn ${i?'ghost':'onhero'} blk" data-a="lmod" data-h="${m.h}">${m.cta}</button>`}</article>`}).join('')}</div></section>
   <section class="sec"><div class="sh"><h2>Revise and track</h2></div><div class="card rows">${R.map(m=>{const n=m.n?m.n():null;return `<button class="row" data-a="lmod" data-h="${m.h}"><span class="ti g">${ic(m.ic,20)}</span><span><b>${m.t}</b><small>${m.d}</small></span>${n?`<span class="badge n">${n}</span>`:ic('right',18)}</button>`}).join('')}</div></section>
-  <section class="sec"><div class="sh"><h2>With Ultra</h2><span class="aside">Coming soon</span></div><div class="lgrid">${LULTRA.map(s=>`<div class="card lt lbr-u"><span class="ti">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Soon</span></span></div>`).join('')}</div></section>
+  <section class="sec"><div class="sh"><h2>With Ultra</h2><span class="aside">Open to try</span></div><div class="lgrid">${LULTRA.map(s=>s[3]?`<button class="card lt lbr-u tap" data-a="f" data-k="${s[3]}"><span class="ti g">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Open</span></span></button>`:`<div class="card lt lbr-u"><span class="ti">${ic(s[0],20)}</span><div><b style="font-size:15px">${s[1]}</b><small>${s[2]}</small></div><span class="n"><span class="lbr-tag k-ultra">Ultra</span><span>Soon</span></span></div>`).join('')}</div></section>
   <section class="sec"><div class="sh"><h2>Coming soon</h2><span class="aside">Being built</span></div><div class="card rows">${LSOON.map(s=>`<div class="row"><span class="ti">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="badge pro">Soon</span></div>`).join('')}</div></section>`}
 function libResults(){const w=LQ.q.toLowerCase().trim(),SO=LULTRA.concat(LSOON);const M=LMOD.filter(m=>(m.t+' '+m.d).toLowerCase().includes(w)),S2=SO.filter(s=>(s[1]+' '+s[2]).toLowerCase().includes(w));
   return `<section class="sec"><div class="sh"><h2>${M.length+S2.length} ${M.length+S2.length===1?'result':'results'}</h2><button class="lnk" data-a="lqClear">Clear</button></div>
   ${M.length?`<div class="card rows">${M.map(m=>`<button class="row" data-a="lmod" data-h="${m.h}"><span class="ti g">${ic(m.ic,20)}</span><span><b>${m.t}${lbrTag(plFeat(m.f))}</b><small>${m.d}</small></span>${ic('right',18)}</button>`).join('')}</div>`:''}
-  ${S2.length?`<div class="card rows">${S2.map(s=>`<div class="row"><span class="ti">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>Coming soon</small></span><span></span></div>`).join('')}</div>`:''}
+  ${S2.length?`<div class="card rows">${S2.map(s=>s[3]?`<button class="row" data-a="${s[3]}"><span class="ti g">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>${s[2]}</small></span>${ic('right',18)}</button>`:`<div class="row"><span class="ti">${ic(s[0],20)}</span><span><b>${s[1]}</b><small>Coming soon</small></span><span></span></div>`).join('')}</div>`:''}
   ${M.length+S2.length?'':`<div class="card empty"><span class="ti">${ic('search',22)}</span><b>Nothing found</b><p>Try “questions”, “PYQ”, “notes” or “mistakes”.</p></div>`}</section>`}
 VIEW.lib=()=>`<div class="pt"><div><h1>Library</h1><p>Practice, revision and study material</p></div></div>
   <div class="search"><label class="sbox">${ic('search',19)}<input id="lq" type="search" autocomplete="off" placeholder="Search practice, notes or questions" value="${esc3(LQ.q)}" aria-label="Search the library"><button class="clr" data-a="lqClear" aria-label="Clear search"${LQ.q?'':' hidden'}>${ic('x',17)}</button></label></div>
@@ -1273,7 +1492,7 @@ function drawL(){const b=$('#lBody');if(!b)return;b.innerHTML=LQ.q.trim()?libRes
 AFTER.lib=()=>{const q=$('#lq');q.addEventListener('input',()=>{LQ.q=q.value;drawL()});planLoad().then(()=>planMine(true)).then(()=>{if(S.tab==='lib'&&!LQ.q)drawL()}).catch(()=>{});try{if(typeof loadPdfs==='function'&&pdfCount()===null)loadPdfs().then(()=>{if(S.tab==='lib'&&!LQ.q)drawL()})}catch(e){}};
 A.lbrUp=el=>{const k=el.dataset.k;planLoad().then(()=>{if(PL3.d)openUpgrade(k);else upgOld()})};
 A.lqClear=()=>{LQ.q='';const q=$('#lq');if(q)q.value='';drawL()};
-A.lmod=el=>{const h=el.dataset.h,f={'#/b':openSaved,'#/m':openMistakes,'#/notes':openNotes,'#/qb':openQB,'#/gen':openGen,'#/pyq':()=>openPyq(),'#/doubts':openDoubts,'#/trk':openTracker}[h];if(f)f();else oldHash(h)};
+A.lmod=el=>{const h=el.dataset.h,k={'#/b':'saved','#/m':'mistakes','#/notes':'notes','#/qb':'qb','#/gen':'gen','#/pyq':'pyq','#/doubts':'doubts','#/trk':'tracker'}[h];if(!(k&&openF(k)))oldHash(h)};
 
 /* ================= ANALYTICS: from the student's own results (cbt_catalog.results) ================= */
 const AN={per:'all',chart:'marks',table:false};
@@ -1517,11 +1736,12 @@ function notesView(){return {t:'Notes & PDFs',s:'Study material of your test ser
   return S.map(s=>`<div class="stack" style="gap:10px"><p class="gh">${esc3(s.title)}</p><div class="card rows">${s.files.map(f=>`<button class="row" data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="${f.link?1:0}" aria-label="${fileAria(f)} ${esc3(f.title||f.name)}"><span class="ti g">${ic(f.kind==='schedule'?'cal':f.kind==='syllabus'?'list':'file',19)}</span><span><b>${esc3(f.title||f.name)}</b><small>${({schedule:'Schedule',syllabus:'Syllabus',notes:'Notes'})[f.kind]||'File'}</small></span>${fileIc(f)}</button>`).join('')}</div></div>`).join('')
    +(T.length?`<div class="stack" style="gap:10px"><p class="gh">Notes of tests</p><div class="card rows">${T.map(t=>`<div class="row"><span class="ti g">${ic('file',19)}</span><span><b>${esc3(PDF3[t.id].label||t.title)}</b><small>${esc3(t.title)}, Google Drive</small></span><button class="btn sm" data-a="pdfOpen" data-id="${esc3(t.id)}" aria-label="Open or download">${ic('dl',15)}Open</button></div>`).join('')}</div></div>`:'')}}}
 const pdfLinkOk=u=>typeof u==='string'&&u.length<=500&&/^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/.test(u);
-function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim()}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
+function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim(),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfLinkOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
 // v88: a Google Drive PDF opens a small sheet: View, or Download straight from Google (nothing is stored on our side)
 A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLinkOk(p.url)){toast3('PDF not available');return}
-  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(p.label||(t&&t.title)||'PDF')}</h2><p class="sub">${t&&p.label&&p.label!==t.title?esc3(t.title)+' · ':''}Opens in Google Drive</p>
-  <div class="g2" style="margin-top:14px;grid-template-columns:1fr 1fr"><a class="btn ghost" href="${esc3(p.url)}" target="_blank" rel="noopener noreferrer">${ic('eye',16)}View</a><a class="btn" href="${esc3(pdfDl3(p.url))}" target="_blank" rel="noopener noreferrer">${ic('dl',16)}Download</a></div>`)};
+  const L=[{url:p.url,label:p.label||''}].concat(p.extra||[]),many=L.length>1;
+  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(many?((t&&t.title)||'PDFs'):(p.label||(t&&t.title)||'PDF'))}</h2><p class="sub">${many?L.length+' PDFs · ':(t&&p.label&&p.label!==t.title?esc3(t.title)+' · ':'')}Opens in Google Drive</p>
+  ${L.map((x,k)=>`${many?`<div style="font-weight:700;margin:16px 0 8px">${esc3(x.label||'PDF '+(k+1))}</div>`:''}<div class="g2" style="margin-top:${many?0:14}px;grid-template-columns:1fr 1fr"><a class="btn ghost" href="${esc3(x.url)}" target="_blank" rel="noopener noreferrer">${ic('eye',16)}View</a><a class="btn" href="${esc3(pdfDl3(x.url))}" target="_blank" rel="noopener noreferrer">${ic('dl',16)}Download</a></div>`).join('')}`)};
 // v68: direct download of a Google Drive / Docs file
 const pdfDl3=u=>{let m=/\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u)||/[?&]id=([A-Za-z0-9_-]{10,})/.exec(u);
   if(m&&/^https:\/\/drive\.google\.com\//.test(u))return 'https://drive.google.com/uc?export=download&id='+m[1];
@@ -1628,33 +1848,73 @@ A.prMaster=async el=>{el.disabled=true;const ok=await mkMaster(PR.q[PR.i]);if(ok
 /* ================= PROFILE, SETTINGS, EXAM COUNTDOWN, HELP and SIGN OUT in the new design =================
    The data stays where it always was: profile cbt_pf_<mobile> and countdown cbt_cd_<mobile> on the phone, which the
    app also keeps on the student's account (cbt_keep, v56) on every save; sound cbt_snd; notifications cbt_np. */
-const PF3={cls:['Class 9','Class 10','Class 11','Class 12','Dropper','College'],exam:['NEET','JEE','CUET','Boards','Other'],
+/* the student's category: class and target exam. Asked on the first open (cannot be skipped), changed any time in
+   Profile, Settings → Class and exam, the menu, or the bar on the Tests page. The Tests page shows that category's series. */
+const PF3={cls:['Class 9','Class 10','Class 11','Class 12','Dropper'],exam:['NEET','JEE','CBSE','CUET'],
   f:[['name','Full name','text','Your name','name'],['email','Email','email','name@example.com','email'],['phone','Alternate phone','tel','Optional','tel'],['school','School / Coaching','text','School or coaching name','organization'],['city','City','text','Your city','address-level2']]};
 let PFD=null;
 function pfAv(sz){const o=stuProf();return o.photo&&/^data:image\//.test(o.photo)?`<img src="${esc3(o.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">`:`<b style="font-size:${Math.round(sz*.4)}px">${initial()}</b>`}
-function profileView(){return {t:'My profile',s:'Your details and progress',key:'prof',html:()=>{const o=PFD,R=allRes(),st=stats(R),nm=(o.name||(AUTH&&AUTH.name)||'').trim();
-  return `<section class="pfh"><label class="pfa${isDr()?' dr':''}" for="pfFile" aria-label="Change photo">${pfAv(92)}${isDr()?`<i class="pfa-st">${ic('steth',18)}</i>`:''}<span class="pfc">${ic('pen',14)}</span></label><input id="pfFile" type="file" accept="image/*" hidden>
-    <div class="pfn"><b>${nmH(nm||'Student',isDr())}</b><small>+91 ${esc3(typeof maskMob==='function'&&AUTH?maskMob(AUTH.mobile):'')}</small><button class="pflv" data-a="lvl">${crest(myLv().i,22)}Level ${myLv().n} · ${esc3(myLv().name)}</button>${isDr()?`<span class="pfgs">${ic('steth',14)}Golden Stethoscope</span>`:''}${stuProf().photo?'<button class="lnk" data-a="pfRm">Remove photo</button>':''}</div>
-    <div class="pfs"><div><b>${fmtN(xpNow())}</b><small>XP</small></div><div><b>${st.avg!=null?Math.round(st.avg):0}%</b><small>Average</small></div><div><b>${xpMe().streak||0}</b><small>Day streak</small></div></div></section>
-   <form class="card pff" id="pfForm" autocomplete="on" onsubmit="return false">
-    ${PF3.f.map(f=>`<label class="fl"><span>${f[1]}</span><input class="inp" name="${f[0]}" type="${f[2]}" placeholder="${f[3]}" autocomplete="${f[4]}" maxlength="80" value="${esc3(f[0]==='name'?nm:(o[f[0]]||''))}"></label>`).join('')}
-    <div class="fl"><span>Class</span><div class="chips wrap">${PF3.cls.map(c=>`<button type="button" class="${o.cls===c?'on':''}" aria-pressed="${o.cls===c}" data-a="pfPick" data-k="cls" data-v="${c}">${c}</button>`).join('')}</div></div>
-    <div class="fl"><span>Target exam</span><div class="chips wrap">${PF3.exam.map(c=>`<button type="button" class="${o.exam===c?'on':''}" aria-pressed="${o.exam===c}" data-a="pfPick" data-k="exam" data-v="${c}">${c}</button>`).join('')}</div></div>
-    <label class="fl"><span>About or goal</span><textarea class="inp" name="about" rows="3" maxlength="300" placeholder="e.g. Aim for 650+ in NEET">${esc3(o.about||'')}</textarea></label>
-    <p class="hint" style="margin:0">All optional. Saved to your account, so it comes back on any phone.</p></form>
-   <div class="buybar"><span class="mut" style="font-size:13px">Changes are saved when you tap Save</span><button class="btn" data-a="pfSave">${ic('check',16)}Save profile</button></div>`},
-  after:()=>{const f=$('#pfFile');f&&f.addEventListener('change',()=>pfPhoto(f))}}}
-A.profile=()=>{PFD=Object.assign({},stuProf());closeLayer();push(profileView())};
-const pfForm=()=>{const F=$('#pfForm');if(!F)return;PF3.f.forEach(f=>{const i=F.querySelector(`[name="${f[0]}"]`);if(i)PFD[f[0]]=i.value.trim()});const a=F.querySelector('[name=about]');if(a)PFD.about=a.value.trim()};
-A.pfPick=el=>{pfForm();PFD[el.dataset.k]=PFD[el.dataset.k]===el.dataset.v?'':el.dataset.v;redraw()};
-A.pfSave=()=>{pfForm();const o=Object.assign({},stuProf(),PFD);if(AUTH&&o.name===(AUTH.name||'').trim())delete o.name;
+/* v130: ONE calm profile page. A dark hero with the photo, name and three plain numbers; the details slide over it as you
+   scroll (the hero fades and the photo + name move up into the top bar). Details are read-only; "Edit" opens a sheet. */
+const pfHint='<i class="pf3-no">Not added</i>';
+const pfDob=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+function profileView(){return {t:'My profile',s:'',key:'prof',bleed:1,right:()=>`<button class="ib" data-a="pfMore" aria-label="More options" aria-haspopup="dialog">${ic('dots',20)}</button>`,html:()=>{
+  const o=stuProf(),R=allRes(),st=stats(R),nm=(o.name||(AUTH&&AUTH.name)||'').trim()||'Student',v=x=>x?esc3(x):pfHint,row=(k,x)=>`<div class="pf3-r"><span>${k}</span><b>${x}</b></div>`;
+  return `<section class="pf3" style="--p:0"><div class="pf3-hero"><i class="pfh2-gl"></i><div class="pf3-in">
+    <label class="pf3-ava${isDr()?' dr':''}" for="pfFile" aria-label="Change photo"><span class="pf3-img">${pfAv(96)}</span>${isDr()?`<i class="pfa-st">${ic('steth',16)}</i>`:''}<span class="pf3-pen">${ic('pen',13)}</span></label>
+    <b class="pf3-n">${nmH(nm,isDr())}</b><small class="pf3-p">+91 ${esc3(typeof maskMob==='function'&&AUTH?maskMob(AUTH.mobile):'')}</small>
+    <button class="pflv" data-a="lvl">${crest(myLv().i,20)}Level ${myLv().n} · ${esc3(myLv().name)}</button>${isDr()?`<span class="pfgs">${ic('steth',14)}Golden Stethoscope</span>`:''}
+    <div class="pf3-st"><div><b>${fmtN(xpNow())}</b><small>XP</small></div><div><b>${st.avg!=null?Math.round(st.avg):0}%</b><small>Average</small></div><div><b>${xpMe().streak||0}</b><small>Day streak</small></div></div>
+   </div></div>
+   <div class="pf3-sheet">
+    <div class="pf3-c"><div class="pf3-h"><h3>Personal details</h3><button class="pf3-ed" data-a="pfEdit">${ic('pen',14)}Edit</button></div>
+     ${row('Name',esc3(nm))}${row('Mobile number','+91 '+esc3(AUTH?AUTH.mobile:''))}${row('E-mail',v(o.email))}${row('Gender',v(o.gender))}${row('Date of birth',v(pfDob(o.dob)))}${row('State',v(o.state))}${row('City / Village / Town',v(o.city))}</div>
+    <div class="pf3-c"><div class="pf3-h"><h3>More about you</h3><button class="pf3-ed" data-a="pfEdit">${ic('pen',14)}Edit</button></div>
+     ${row('School / Coaching',v(o.school))}${row('Parent / Guardian',v(o.parent))}${row('Dream college',v(o.dream))}${o.phone?row('Alternate phone',esc3(o.phone)):''}${o.about?row('About or goal',esc3(o.about)):''}</div>
+    <div class="pf3-c"><div class="pf3-h"><h3>Exam goal</h3><button class="pf3-ed" data-a="catEdit">${ic('target',14)}Change</button></div>
+     ${row('Preparing for',o.exam&&o.cls?esc3(goalName(o.exam)+' · '+o.cls):pfHint)}</div>
+    <p class="hint" style="text-align:center">Saved to your account, so it comes back on any phone.</p>
+   </div></section><input id="pfFile" type="file" accept="image/*" hidden>`},
+  after:()=>{const f=$('#pfFile');f&&f.addEventListener('change',()=>pfPhoto(f));const b=$('#scrB');if(!b.dataset.pf){b.dataset.pf=1;b.addEventListener('scroll',pfScroll,{passive:true})}pfScroll()},
+  leave:()=>{scr.classList.remove('pfmini')}}}
+/* the photo and name move up into the top bar as the details cover the hero */
+const PFM={on:false};
+function pfScroll(){const t=top();if(!t||t.key!=='prof')return;const b=$('#scrB'),y=b.scrollTop,p=Math.max(0,Math.min(1,y/190)),R=$('.pf3');if(R)R.style.setProperty('--p',p.toFixed(3));
+  const on=p>=.9;scr.classList.toggle('solid',on);if(on===PFM.on&&scr.classList.contains('pfmini')===on)return;PFM.on=on;scr.classList.toggle('pfmini',on);
+  const h=$('#scrT');if(h){if(on){const o=stuProf();h.innerHTML=`<span class="pf3-mt">${avatar('pf3-mav')}<b>${esc3((o.name||(AUTH&&AUTH.name)||'Student').trim())}</b></span>`}else h.textContent='My profile'}}
+A.profile=()=>{PFD=Object.assign({},stuProf());closeLayer();PFM.on=false;push(profileView())};
+const pfForm=()=>{};
+const IN_ST=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
+const IN_CT=['Agra','Ahmedabad','Ajmer','Aligarh','Allahabad (Prayagraj)','Alwar','Amritsar','Aurangabad','Bareilly','Bengaluru','Bhilai','Bhilwara','Bhopal','Bhubaneswar','Bikaner','Chandigarh','Chennai','Coimbatore','Dehradun','Delhi','Dhanbad','Faridabad','Ghaziabad','Gorakhpur','Guwahati','Gurugram','Gwalior','Hyderabad','Indore','Jabalpur','Jaipur','Jalandhar','Jammu','Jamshedpur','Jhunjhunu','Jodhpur','Kanpur','Kochi','Kolkata','Kota','Kozhikode','Lucknow','Ludhiana','Madurai','Meerut','Mumbai','Mysuru','Nagpur','Nashik','Navi Mumbai','Noida','Patna','Pune','Raipur','Rajkot','Ranchi','Sikar','Srinagar','Surat','Thane','Thiruvananthapuram','Udaipur','Vadodara','Varanasi','Vijayawada','Visakhapatnam'];
+const FOF=(n,l,v,x)=>`<label class="fo"><span>${l}</span><input name="${n}" ${x||''} maxlength="80" value="${esc3(v||'')}"></label>`;
+function pfEditHtml(){const o=stuProf(),nm=(o.name||(AUTH&&AUTH.name)||'').trim(),sp=nm.indexOf(' '),fn=sp<0?nm:nm.slice(0,sp),ln=sp<0?'':nm.slice(sp+1).trim(),g=o.gender||'';
+  return `<h2 id="sheetT" style="text-align:center;margin-bottom:14px">Edit profile</h2><div class="fo-g">
+   <div class="fo-2">${FOF('fn','First name',fn,'autocomplete="given-name" placeholder="First name"')}${FOF('ln','Last name',ln,'autocomplete="family-name" placeholder="Last name"')}</div>
+   ${FOF('email','E-mail',o.email,'type="email" autocomplete="email" placeholder="name@example.com"')}
+   <div class="fo fo-ph"><span>Mobile number</span><div><b>+91</b><em>${esc3(AUTH?AUTH.mobile:'')}</em><button type="button" class="lnk" data-a="setHelp">Change</button></div></div>
+   <div class="fo-gd" role="radiogroup" aria-label="Gender">${['Male','Female'].map(x=>`<button type="button" class="${g===x?'on':''}" role="radio" aria-checked="${g===x}" data-gd="${x}"><i></i>${x}</button>`).join('')}</div>
+   <div class="fo-2">${FOF('state','State',o.state,'list="dlSt" autocomplete="off" placeholder="Choose or type"')}${FOF('city','City',o.city,'list="dlCt" autocomplete="off" placeholder="Choose or type"')}</div>
+   <datalist id="dlSt">${IN_ST.map(x=>`<option value="${x}">`).join('')}</datalist><datalist id="dlCt">${IN_CT.map(x=>`<option value="${x}">`).join('')}</datalist>
+   <label class="fo"><span>Date of birth</span><input name="dob" type="date" min="1960-01-01" max="${new Date().toISOString().slice(0,10)}" value="${esc3(o.dob||'')}"></label>
+   <p class="fo-t">Optional</p>
+   ${FOF('school','School or coaching',o.school,'autocomplete="organization" placeholder="School or coaching name"')}
+   <div class="fo-2">${FOF('parent','Parent / Guardian',o.parent,'placeholder="Name"')}${FOF('dream','Dream college',o.dream,'placeholder="e.g. AIIMS Delhi"')}</div>
+   <label class="fo"><span>About or goal</span><textarea name="about" rows="2" maxlength="300" placeholder="e.g. Aim for 650+ in NEET">${esc3(o.about||'')}</textarea></label>
+   ${o.photo?'<button class="lnk" data-a="pfRm" style="align-self:center">Remove photo</button>':''}</div>
+   <button class="btn lg" data-a="pfSave" style="margin-top:16px">Update details</button>`}
+A.pfEdit=()=>{openSheet(pfEditHtml());
+  sheet.onclick=e=>{const b=e.target.closest('[data-gd]');if(!b)return;const on=b.classList.contains('on');sheet.querySelectorAll('[data-gd]').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-checked','false')});if(!on){b.classList.add('on');b.setAttribute('aria-checked','true')}}};
+A.pfSave=()=>{const o=Object.assign({},stuProf());sheet.querySelectorAll('input[name],textarea[name]').forEach(i=>{o[i.name]=i.value.trim()});
+  const g=sheet.querySelector('[data-gd].on');o.gender=g?g.dataset.gd:'';
+  o.name=((o.fn||'')+' '+(o.ln||'')).trim();delete o.fn;delete o.ln;if(!o.name||(AUTH&&o.name===(AUTH.name||'').trim()))delete o.name;
   if(o.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)){toast3('Please check your email');return}
+  if(o.dob&&(o.dob>new Date().toISOString().slice(0,10)||o.dob<'1940-01-01')){toast3('Please check your date of birth');return}
   try{pfSave(o);if(typeof pfHdr==='function')pfHdr()}catch(e){toast3('Could not save. Please try again.');return}
-  toast3('Profile saved');back();setTimeout(()=>softRender(),350)};
-A.pfRm=()=>{const o=Object.assign({},stuProf());delete o.photo;try{pfSave(o)}catch(e){}PFD=Object.assign(PFD||{},{photo:undefined});delete PFD.photo;redraw();toast3('Photo removed')};
+  closeLayer();toast3('Profile saved');if(top()&&top().key==='prof'){PFM.on=false;redraw()}setTimeout(()=>softRender(),350)};
+A.pfRm=()=>{const o=Object.assign({},stuProf());delete o.photo;try{pfSave(o);if(typeof pfHdr==='function')pfHdr()}catch(e){}closeLayer();if(top()&&top().key==='prof'){PFM.on=false;redraw()}toast3('Photo removed')};
 function pfPhoto(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{const im=document.createElement('img');im.onload=()=>{const S=256,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),m=Math.min(im.width,im.height);
-    g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);const o=Object.assign({},stuProf());o.photo=c.toDataURL('image/jpeg',.82);try{pfSave(o)}catch(e){}pfForm();PFD.photo=o.photo;redraw();toast3('Photo updated')};
+    g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);const o=Object.assign({},stuProf());o.photo=c.toDataURL('image/jpeg',.82);try{pfSave(o);if(typeof pfHdr==='function')pfHdr()}catch(e){}PFM.on=false;redraw();toast3('Photo updated')};
    im.onerror=()=>toast3('Could not read this picture');im.src=r.result};r.readAsDataURL(f)}
 
 /* ---------- exam countdown editor ---------- */
@@ -1687,10 +1947,11 @@ const standalone3=()=>{try{return isStandalone()}catch(e){return false}};
 function setRow(i,t,d,a,right){return `<button class="row" data-a="${a}"><span class="ti g">${ic(i,19)}</span><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${right||ic('right',18)}</button>`}
 const tgl=on=>`<span class="tgl${on?' on':''}" aria-hidden="true"><i></i></span>`;
 function settingsView(){return {t:'Settings',s:'Your account and the app',key:'set',html:()=>{let c=null;try{c=cdGet()}catch(e){}
-  return `<div class="stack" style="gap:10px"><p class="gh">Account</p><div class="card rows">${setRow('user','Profile','Name, photo, class and target exam','profile')}${setRow('target','Exam countdown',c?esc3(c.name)+', '+dS(c.date):'Set your exam date','cdEdit')}${setRow('sun','Theme and colours',esc3(themeLabel()),'setTheme')}</div></div>
+  return `<div class="stack" style="gap:10px"><p class="gh">Account</p><div class="card rows">${setRow('user','Profile','Name, photo, class and target exam','profile')}${setRow('book','Class and exam',catOk()?esc3(catTxt()):'Not chosen yet','catEdit')}${setRow('target','Exam countdown',c?esc3(c.name)+', '+dS(c.date):'Set your exam date','cdEdit')}${setRow('receipt','My purchases','Your orders and receipts','purchases')}${setRow('sun','Theme and colours',esc3(themeLabel()),'setTheme')}</div></div>
   <div class="stack" style="gap:10px"><p class="gh">App</p><div class="card rows">${setRow('bell','Phone notifications',npOn3()?'On, new notices appear on your phone':'Get new notices on your phone','setNp',tgl(npOn3()))}${setRow('mega','Opening sound',sndOn3()?'On, a soft sound with the opening animation':'Off, the app opens silently','setSnd',tgl(sndOn3()))}${standalone3()?'':setRow('dl','Install the app','Open it from your home screen, full screen','setInstall')}</div></div>
   <div class="stack" style="gap:10px"><p class="gh">Help</p><div class="card rows">${setRow('mail','Chat with support','WhatsApp or Telegram','setHelp')}${setRow('info','About us','','setAbout')}${setRow('file','Terms and conditions','','setTerms')}${setRow('file','Privacy policy','','setPrivacy')}${setRow('file','Refund policy','','setRefund')}</div></div>
-  <button class="btn lg ghost danger3" data-a="setOut">${ic('out',17)}Sign out</button>`}}}
+  <div class="stack" style="gap:10px"><p class="gh">Additional settings</p><div class="card rows">${setRow('trash','Account deletion','Remove your account and data permanently','delAcc')}</div></div>
+  <button class="btn lg ghost danger3" data-a="setOut">${ic('out',17)}Log out</button>`}}}
 A.settings=()=>{closeLayer();push(settingsView())};
 A.setTheme=()=>openTheme();
 A.setSnd=()=>{const on=!sndOn3();try{LS.set('cbt_snd',on)}catch(e){}toast3(on?'Opening sound on':'Opening sound off');redraw()};
@@ -1706,8 +1967,206 @@ function legalPage(t,fn){const raw=grabSheet(fn),i=raw.indexOf('<div class="lega
 A.setAbout=()=>legalPage('About us',()=>openAbout());
 A.setTerms=()=>legalPage('Terms and conditions',()=>openTerms());
 A.setHelp=()=>{let b='';try{SUPMSG='';b=supBtns()}catch(e){}openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('mail',22)}</span><h2 id="sheetT">Chat with support</h2><p class="sub">Our student support team replies on chat. Choose where you want to talk.</p><div class="sup3">${b}</div><p class="hint" style="text-align:center">Chat only. Calls are not available.</p>${socH()?`<p class="hsoc-t">Follow us</p><div class="hsoc">${socH()}</div>`:''}`)};
-A.setOut=()=>openSheet(`<span class="ti" style="margin-bottom:12px">${ic('out',22)}</span><h2 id="sheetT">Sign out?</h2><p class="sub">Your tests, results and notes stay on your account. Sign in again with your mobile number any time.</p><div class="sheet-ft"><button class="btn ghost" data-a="close">Cancel</button><button class="btn danger3" data-a="setOutGo">Sign out</button></div>`);
+A.setOut=()=>openSheet(`<span class="ti" style="margin-bottom:12px">${ic('out',22)}</span><h2 id="sheetT">Do you want to log out?</h2><p class="sub">Your tests, results and notes stay on your account. Log in again with your mobile number any time.</p><div class="sheet-ft"><button class="btn ghost" data-a="close">Cancel</button><button class="btn danger3" data-a="setOutGo">Log out</button></div>`);
 A.setOutGo=()=>{closeLayer();unwind(()=>{try{doSignOut()}catch(e){location.reload()}})};
+
+/* ================= MY PURCHASES, RECEIPT and ACCOUNT DELETION (supabase_v101_orders_delete.sql) =================
+   My purchases lists the student's own PAID store orders (free ones too). An order opens as a receipt that "prints"
+   out of a small machine; Download / Share make a picture of the receipt on the phone (nothing is sent anywhere).
+   Account deletion is a REQUEST that the team handles; the app never deletes anything by itself. */
+const PUR={d:null,at:0,busy:0,err:'',sel:-1};
+function purLoad(force){if(PUR.busy||(PUR.d&&!force&&Date.now()-PUR.at<60000))return;PUR.busy=1;
+  rpc('cbt_my_orders',{}).then(r=>{if(r&&r.ok&&r.v101){PUR.d=r;PUR.at=Date.now();PUR.err=''}else PUR.err=r&&r.status===404?'soon':'fail'}).catch(()=>{PUR.err='fail'})
+   .then(()=>{PUR.busy=0;const k=top()&&top().key;if(k==='pur'||k==='del')redraw()})}
+const purD=t=>{if(!t)return 'Earlier';try{return new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}catch(e){return ''}};
+const purP=o=>o.amount>0?rupee(o.amount):'Free';
+const isFr=o=>!(o.amount>0);
+/* paid and free orders, and series the team gave (v103), newest first; a grant from before v103 has no date */
+const purAll=()=>{const d=PUR.d;if(!d)return [];const f=(d.free||[]).map(x=>({code:x.code,title:x.title,amount:0,list:0,coupon:'',off:0,wallet:0,at:x.at||0,given:1}));
+  return (d.orders||[]).concat(f).sort((a,b)=>(b.at||0)-(a.at||0))};
+function purView(){return {t:'My purchases',s:'Your orders and receipts',key:'pur',html:()=>{const d=PUR.d;
+  if(!d)return PUR.err?`<div class="card empty"><span class="ti g">${ic('receipt',22)}</span><b>${PUR.err==='soon'?'Receipts are coming soon':'Could not load your purchases'}</b><p class="mut">${PUR.err==='soon'?'This part is being set up. Please check again later.':'Check your internet and try again.'}</p><button class="btn" data-a="purRetry">Try again</button></div>`
+    :`<div class="stack">${'<div class="card sk" style="height:86px"></div>'.repeat(4)}</div>`;
+  if(!purAll().length)return `<div class="card empty"><span class="ti g">${ic('receipt',22)}</span><b>No purchases yet</b><p class="mut">Test series you buy or get free from the store show up here, with a receipt for each.</p><a class="btn" href="store">Open the store</a></div>`;
+  return `<div class="stack pur">${purAll().map((o,i)=>`<button class="card pur-c" data-a="purOpen" data-i="${i}"><span class="pur-i">${ic('receipt',20)}</span><span class="pur-t"><em class="pur-ok${isFr(o)?' fr':''}">${ic('check',11)}${isFr(o)?'Free access':'Success'}</em><b>${esc3(o.title||'Test series')}</b><small>${purD(o.at)} · <span class="${o.amount>0?'':'pur-fr'}">${purP(o)}</span></small></span>${ic('right',18)}</button>`).join('')}</div>`},
+  after:()=>purLoad()}}
+A.purchases=()=>{closeLayer();push(purView())};
+A.purRetry=()=>{PUR.err='';PUR.d=null;redraw();purLoad(true)};
+A.purOpen=el=>{PUR.sel=+el.dataset.i;RCP.st='print';RCP.busy=0;push(rcpView())};
+const curO=()=>purAll()[PUR.sel];
+/* v140: the receipt printer. A small POS printer sits UNDER the receipt; the slip rises out of its slot line by line,
+   header first, like a real one, and the phone ticks for every printed line. Then pull it sideways: it bends at the
+   cutter, tears off, follows your finger anywhere, and you drop it on Download. Nothing redraws the page: the paper
+   window closes in place once the slip is saved. RCP.st: print -> ready -> torn -> saved ("Print again" starts over). */
+const RCP={st:'print',t:[],raf:0,anim:null,busy:0};
+const rcClr=()=>{RCP.t.forEach(clearTimeout);RCP.t=[];cancelAnimationFrame(RCP.raf);RCP.raf=0;if(RCP.anim){try{RCP.anim.cancel()}catch(e){}RCP.anim=null}};
+const rcT=(f,ms)=>RCP.t.push(setTimeout(f,ms));
+const buzz=p=>{try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}};
+const P_HAND='<path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>';
+const purDT=t=>{if(!t)return 'Earlier';try{return new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return purD(t)}};
+const rcVia=o=>o.given?'Given by the Aspiron team':o.via?(o.via==='UPI'&&o.ref?'UPI ··'+o.ref:o.via):'';
+/* a barcode made from the receipt number (looks like the real thing; it is not meant to be scanned) */
+function rcBars(code){let x=0,r='';const s='*'+String(code||'')+'*';for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);for(let k=0;k<4;k++){const w=1+((c>>k)&1)+((c>>(k+3))&1);r+=`<rect x="${x}" width="${w}" height="30"/>`;x+=w+1+((c>>(k+1))&1)}}
+  return `<svg viewBox="0 0 ${x} 30" preserveAspectRatio="none" aria-hidden="true">${r}</svg>`}
+function rcSlip(o){const CF=window.CBT_CONFIG||{},site=esc3(CF.SITE_NAME||'Aspiron Education'),web=esc3(String(CF.SHORT_URL||'').replace(/^https?:\/\//,'').replace(/\/$/,'')),fr=isFr(o),
+    nm=(PUR.d&&PUR.d.name)||(AUTH&&AUTH.name)||'',em=stuProf().email||'',L=(k,v)=>v?`<div class="sl-r"><span>${k}</span><b>${v}</b></div>`:'';
+  return `<div class="sl-hd"><img src="icon-192.png" alt=""><b>${site}</b>${web?`<small>${web}</small>`:''}<em>${fr?'ACCESS RECEIPT':'PAYMENT RECEIPT'}</em></div>
+   <i class="sl-dash"></i><div class="sl-ok"><span>${ic('check',12)}</span>${fr?'FREE ACCESS ADDED':'PAYMENT SUCCESSFUL'}</div><b class="sl-amt">${purP(o)}</b>
+   <i class="sl-dash"></i>${L('Receipt no.',esc3(o.code))}${L('Date &amp; time',purDT(o.at))}${L('Billed to',esc3(nm))}${L('Mobile',AUTH?'+91 '+esc3(maskMob(AUTH.mobile)):'')}${L('E-mail',esc3(em))}${L(fr?'Access':'Paid via',esc3(rcVia(o)))}
+   <i class="sl-dash"></i><div class="sl-it"><span>ITEM</span><span>QTY</span><span>AMOUNT</span></div>
+   <div class="sl-it b"><span>${esc3(o.title||'Test series')}</span><span>1</span><span>${o.list>0?rupee(o.list):'Free'}</span></div>
+   <i class="sl-dash"></i>${o.off>0||o.wallet>0?L('Subtotal',o.list>0?rupee(o.list):'Free'):''}${o.off>0?L('Coupon'+(o.coupon?' '+esc3(o.coupon):''),'− '+rupee(o.off)):''}${o.wallet>0?L('Wallet used','− '+rupee(o.wallet)):''}
+   <div class="sl-tot"><span>${fr?'TOTAL':'TOTAL PAID'}</span><b>${purP(o)}</b></div><p class="sl-w">${fr?'Given free of charge':'Rupees '+rcWords(o.amount)+' only'}</p>
+   <i class="sl-dash"></i><div class="sl-bc">${rcBars(o.code)}<small>${esc3(o.code)}</small></div>
+   <p class="sl-ft">Thank you for learning with us!<br>Computer generated receipt · no signature needed</p>`}
+const rcMach=()=>`<div class="pm" aria-hidden="true"><span class="pm-slot"><i class="pm-teeth"></i><i class="pm-stub"></i></span>
+  <span class="pm-face"><span class="pm-glass"><i class="pm-roll"></i></span><span class="pm-lcd"><b class="pm-txt">PRINTING</b><i class="pm-dots">...</i></span><span class="pm-led"></span></span></div>`;
+function rcSect(o){const saved=RCP.st==='saved';
+  return `<section class="rcp" data-st="${saved?'saved':'print'}"><div class="rcp-stage">${saved?'':`<div class="rcp-win"><div class="rcp-paper">${rcSlip(o)}<i class="rcp-zz"></i><span class="rcp-fg" aria-hidden="true"><svg viewBox="0 0 24 24">${P_HAND}</svg></span></div></div>`}${rcMach()}</div>
+   <p class="rcp-tip" aria-live="polite"></p>
+   ${saved?rcDoneHtml():`<button class="rcp-dz" data-a="rcDl"><span class="rcp-dz-i">${ic('dl',22)}</span><span class="rcp-dz-t"><b>Download receipt</b><small class="a">or drop the receipt here</small><small class="b">Drop it here</small></span></button>`}</section>`}
+const rcDoneHtml=()=>`<div class="rcp-done"><span class="rcp-nk">${ic('check',22)}</span><b>Receipt downloaded</b><small>It is saved on your phone, in Downloads / Files.</small>
+   <div class="rcp-b"><button class="btn lg" data-a="rcDl">${ic('dl',17)}Download</button><button class="btn lg ghost" data-a="rcSh">${ic('share',17)}Share</button></div><button class="lnk" data-a="rcAgain">Print it again</button></div>`;
+function rcpView(){return {t:'Order details',s:'',key:'rcp',html:()=>{const o=curO();if(!o)return '<div class="card empty"><b>Order not found</b></div>';
+  return `${rcSect(o)}
+   <div class="card p rcp-help"><div><b>Need help?</b><small>Get in touch with us for support.</small></div><button class="btn sm" data-a="setHelp">Chat with us</button></div>`},
+  after:()=>rcpInit(),leave:()=>{rcClr();RCP.busy=0;buzz(0)}}}
+const rcR=()=>$('.rcp'),rcP=()=>{const R=rcR();return R&&R.querySelector('.rcp-paper')},rcB=()=>$('.rcp-dz');
+function rcSet(st,tip){const R=rcR();if(!R)return;RCP.st=st;R.dataset.st=st;const l=R.querySelector('.pm-txt');if(l)l.textContent={print:'PRINTING',ready:'TEAR HERE',torn:'DROP IT',saved:'SAVED ✓'}[st]||'';
+  const tp=R.querySelector('.rcp-tip');if(tp)tp.textContent=tip||''}
+/* printing: the slip rises from the slot at one steady speed; one phone tick for each line as it comes out */
+function rcpInit(){rcClr();const R=rcR(),P=rcP();if(!R)return;if(RCP.st==='saved'){rcSet('saved');return}
+  rcSet('print');if(!P)return;
+  const H=P.offsetHeight||460,T=Math.max(2200,Math.min(3600,H*6)),D=RM?0:380;
+  const ready=()=>{RCP.anim=null;P.style.transform='';rcSet('ready','Pull the receipt sideways to tear it off');buzz([30,60,20]);rcDrag(R,P);rcFit()};
+  if(RM||!P.animate){ready();return}
+  P.style.transform='translateY(101%)';
+  rcT(()=>{const lines=[...P.querySelectorAll('.sl-hd,.sl-ok,.sl-amt,.sl-r,.sl-it,.sl-tot,.sl-w,.sl-bc,.sl-ft')].map(el=>Math.round(el.offsetTop/H*T)).sort((a,b)=>a-b);
+    const pat=[0];let at=0;lines.forEach(t=>{if(pat.length>1&&t-at<70)return;pat.push(Math.max(0,t-at),18);at=t+18});if(pat.length>1)buzz(pat);
+    P.style.transform='';RCP.anim=P.animate([{transform:'translateY(101%)'},{transform:'translateY(0)'}],{duration:T,easing:'linear',fill:'backwards'});
+    RCP.anim.onfinish=ready},D)}
+/* keep the Download button on screen once the slip is out, so the slip can be dropped on it */
+function rcFit(){const B=rcB(),S=$('#scrB');if(!B||!S)return;const b=B.getBoundingClientRect(),lim=innerHeight-14;if(b.bottom>lim)S.scrollBy({top:b.bottom-lim,behavior:RM?'auto':'smooth'})}
+/* pull: while attached the slip bends at the cutter; past ~75 px it tears and then follows the finger freely.
+   The pivot (transform-origin) moves to the finger without any jump: the offset is corrected so nothing moves on screen. */
+function rcDrag(R,P){const S=$('#scrB');let g=null,x=0,y=0,r=0,k=1,ox=P.offsetWidth/2,oy=P.offsetHeight;
+  const put=()=>{P.style.transformOrigin=`${ox.toFixed(1)}px ${oy.toFixed(1)}px`;P.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(2)}deg) scale(${k.toFixed(3)})`};
+  const pivot=(nx,ny)=>{const dx=ox-nx,dy=oy-ny,a=r*Math.PI/180,c=Math.cos(a),s=Math.sin(a);x+=dx-k*(c*dx-s*dy);y+=dy-k*(s*dx+c*dy);ox=nx;oy=ny;put()};
+  const local=(cx,cy)=>{const a=P.getBoundingClientRect();return [(cx-a.left)*P.offsetWidth/a.width,(cy-a.top)*P.offsetHeight/a.height]};
+  const hit=(cx,cy)=>{const B=rcB();if(!B)return false;const b=B.getBoundingClientRect();return cx>b.left-26&&cx<b.right+26&&cy>b.top-30&&cy<b.bottom+26};
+  const loop=()=>{if(!g)return;const h=hit(g.cx,g.cy);if(!h){if(g.cy>innerHeight-36)S.scrollTop+=6;else if(g.cy<84)S.scrollTop-=6}
+    const tx=g.x0+(g.cx-g.gx),ty=g.y0+(g.cy-g.gy)+(S.scrollTop-g.s0),px=x;x+=(tx-x)*.38;y+=(ty-y)*.38;
+    r+=((Math.max(-16,Math.min(16,(x-px)*1.5)))-r)*.16;k+=((h?.34:.62)-k)*.2;put();const B=rcB();if(B&&h!==B.classList.contains('hot')){B.classList.toggle('hot',h);if(h)buzz(14)}
+    RCP.raf=requestAnimationFrame(loop)};
+  const grab=e=>{const l=local(e.clientX,e.clientY);pivot(l[0],l[1]);g.x0=x;g.y0=y;g.gx=e.clientX;g.gy=e.clientY;g.s0=S.scrollTop;P.classList.add('lift');R.classList.add('hold');RCP.raf=requestAnimationFrame(loop)};
+  P.addEventListener('pointerdown',e=>{if(RCP.busy||(RCP.st!=='ready'&&RCP.st!=='torn'))return;R.classList.add('touched');P.style.transition='';
+    g={id:e.pointerId,gx:e.clientX,gy:e.clientY,cx:e.clientX,cy:e.clientY,x0:x,y0:y,s0:S.scrollTop};try{P.setPointerCapture(e.pointerId)}catch(z){}
+    if(RCP.st==='torn'){buzz(10);grab(e)}});
+  P.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;g.cx=e.clientX;g.cy=e.clientY;if(RCP.st!=='ready')return;
+    const dx=e.clientX-g.gx,dy=e.clientY-g.gy;r=Math.max(-11,Math.min(11,dx*.085));y=Math.max(-10,Math.min(4,dy*.12));x=0;put();
+    if(Math.hypot(dx,dy)>76){rcTorn();grab(e)}});
+  const end=e=>{if(!g||(e&&e.pointerId!==g.id))return;const cx=g.cx,cy=g.cy;g=null;cancelAnimationFrame(RCP.raf);P.classList.remove('lift');R.classList.remove('hold');const B=rcB();if(B)B.classList.remove('hot');
+    if(RCP.st==='ready'){P.style.transition='transform .45s cubic-bezier(.2,1.4,.4,1)';x=y=r=0;put();rcT(()=>{P.style.transition=''},460);return}
+    if(RCP.st==='torn'){if(hit(cx,cy)){rcSave();return}
+      pivot(P.offsetWidth/2,P.offsetHeight/2);void P.offsetWidth;P.style.transition='transform .55s cubic-bezier(.2,1.25,.35,1)';x=0;y=-14;r=-2.5;k=1;put();/* rests just above the cutter */buzz(8);rcT(()=>{P.style.transition=''},560);const B2=rcB();if(B2)B2.classList.add('beckon')}};
+  P.addEventListener('pointerup',end);P.addEventListener('pointercancel',end);
+  RCP.drag={tilt:d=>{r=d;put()},centre:()=>pivot(P.offsetWidth/2,P.offsetHeight/2),get:()=>({x,y,r,k})}}
+function rcTorn(){const P=rcP();if(!P)return;P.classList.add('torn');rcSet('torn','Hold it and drop it on Download ↓');buzz([45,25,30])}
+/* into Download: the slip is sucked into the button, the button bounces, the paper window closes in place */
+function rcSave(){const R=rcR(),P=rcP(),B=rcB();if(!R||!P||!B||RCP.busy||RCP.st==='saved')return;RCP.busy=1;cancelAnimationFrame(RCP.raf);
+  if(RCP.anim){try{RCP.anim.finish()}catch(e){}}
+  const go=()=>{if(RCP.drag)RCP.drag.centre();const d=RCP.drag?RCP.drag.get():{x:0,y:0,r:0},a=P.getBoundingClientRect(),b=B.getBoundingClientRect(),dx=b.left+b.width/2-(a.left+a.width/2),dy=b.top+b.height/2-(a.top+a.height/2);
+    R.classList.add('fly');B.classList.remove('beckon','hot');
+    if(RM){rcDone();return}
+    void P.offsetWidth;P.style.transition='transform .52s cubic-bezier(.55,0,.85,.25),opacity .4s ease-in .14s';P.style.transform=`translate(${d.x+dx}px,${d.y+dy}px) rotate(${d.r+22}deg) scale(.06)`;P.style.opacity='0';
+    rcT(rcDone,520)};
+  if(RCP.st==='torn')go();else{/* not torn yet (Download tapped): a quick tear first */
+    P.style.transition='transform .14s ease-out';if(RCP.drag)RCP.drag.tilt(-5);rcT(()=>{rcTorn();P.style.transition='';go()},150)}}
+function rcDone(){const R=rcR();buzz([20,70,35]);RCP.busy=0;if(!R)return;R.classList.remove('hold');rcSet('saved');
+  const W=R.querySelector('.rcp-win');if(W){const h=W.offsetHeight;W.style.height=h+'px';void W.offsetHeight;W.classList.add('shut');W.style.height='0px';rcT(()=>{W.remove()},520)}
+  const Z=R.querySelector('.rcp-dz');if(Z)Z.remove();
+  if(!R.querySelector('.rcp-done'))R.insertAdjacentHTML('beforeend',rcDoneHtml());
+  const o=curO();if(o)rcFile(o)}
+A.rcFly=()=>rcSave();
+A.rcAgain=()=>{const o=curO(),R=rcR();if(!o||!R)return;rcClr();RCP.busy=0;RCP.st='print';R.outerHTML=rcSect(o);rcpInit()};
+/* the receipt as a picture, drawn on the phone: a proper invoice with the brand logo (config.js → INVOICE can add an address, GSTIN and email) */
+const rcWords=n=>{n=Math.floor(+n||0);if(!n)return 'Zero';const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const t=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:''),h=x=>x>99?a[Math.floor(x/100)]+' Hundred'+(x%100?' '+t(x%100):''):t(x);let r='';
+  const cr=Math.floor(n/1e7),lk=Math.floor(n%1e7/1e5),th=Math.floor(n%1e5/1e3),re=n%1e3;if(cr)r+=h(cr)+' Crore ';if(lk)r+=t(lk)+' Lakh ';if(th)r+=t(th)+' Thousand ';if(re)r+=h(re);return r.trim()};
+const rcLogo=()=>new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='icon-192.png'});
+async function rcDraw(o){const CF=window.CBT_CONFIG||{},IV=CF.INVOICE||{},site=CF.SITE_NAME||'Aspiron Education',web=String(CF.SHORT_URL||'').replace(/^https?:\/\//,'').replace(/\/$/,''),sup=String(CF.SUPPORT_URL||'').replace(/^https?:\/\//,'');
+  const logo=await rcLogo(),pf=stuProf(),nm=(PUR.d&&PUR.d.name)||(AUTH&&AUTH.name)||'',mob=AUTH?'+91 '+AUTH.mobile:'',em=pf.email||'';
+  const W=800,M=44,F='-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',INK='#17181b',MUT='#6b6d73',LN='#d9d9d6',GOLD='#b08945';
+  const tots=[['Subtotal',o.list>0?rupee(o.list):'Free']];if(o.off>0)tots.push(['Coupon'+(o.coupon?' ('+o.coupon+')':''),'- '+rupee(o.off)]);if(o.wallet>0)tots.push(['Wallet used','- '+rupee(o.wallet)]);
+  const fl=[];if(IV.address)fl.push(String(IV.address));const gm=[];if(IV.gstin)gm.push('GSTIN: '+IV.gstin);if(IV.email)gm.push(IV.email);if(gm.length)fl.push(gm.join('   |   '));
+  const bh=Math.max(150,46+(4+(rcVia(o)?1:0))*34-16),H=150+30+bh+20+40+150+tots.length*44+130+240+fl.length*30+60,K=2,c=document.createElement('canvas');c.width=W*K;c.height=H*K;const g=c.getContext('2d');g.scale(K,K);
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+  const T=(t,x,y,font,col,al)=>{g.font=font;g.fillStyle=col;g.textAlign=al||'left';g.fillText(t,x,y)};
+  const fit=(t,max,font)=>{g.font=font;t=String(t);while(g.measureText(t).width>max&&t.length>3)t=t.slice(0,-2);return t};
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  /* header band with the logo */
+  g.fillStyle='#1d1e22';g.fillRect(0,0,W,138);g.fillStyle=GOLD;g.fillRect(0,138,W,5);
+  if(logo){g.save();rr(M,30,78,78,18);g.clip();g.drawImage(logo,M,30,78,78);g.restore()}
+  const tx=logo?M+98:M;T(site,tx,70,'700 32px '+F,'#fff');T(web||'',tx,102,'500 20px '+F,'rgba(255,255,255,.65)');
+  T(isFr(o)?'ACCESS RECEIPT':'PAYMENT RECEIPT',W-M,66,'700 22px '+F,'#e6cf9a','right');T('No. '+o.code,W-M,100,'500 20px '+F,'rgba(255,255,255,.8)','right');
+  /* billed to / receipt details */
+  let y=178;const bw=(W-2*M-20)/2,det=[['Receipt no.   '+o.code,'600 22px '+F,INK],['Date   '+purDT(o.at),'500 22px '+F,MUT]];
+  if(rcVia(o))det.push([(isFr(o)?'Access   ':'Paid via   ')+rcVia(o),'500 22px '+F,MUT]);det.push([isFr(o)?'Status   Free access':'Status   Paid','700 22px '+F,'#1f9d55']);
+  [[M,'BILLED TO',[[nm,'700 26px '+F,INK],[mob,'500 22px '+F,MUT],[em,'500 22px '+F,MUT]]],[M+bw+20,'RECEIPT DETAILS',det]].forEach(bx=>{
+    g.strokeStyle=LN;g.lineWidth=1.5;rr(bx[0],y,bw,bh,12);g.stroke();T(bx[1],bx[0]+20,y+32,'700 16px '+F,GOLD);let yy=y+68;bx[2].forEach(l=>{if(l[0]){T(fit(l[0],bw-40,l[1]),bx[0]+20,yy,l[1],l[2]);yy+=34}})});
+  y+=bh+36;
+  /* the table */
+  const cx=[M,M+64,W-M-290,W-M-230,W-M-120,W-M],tw=W-2*M;g.fillStyle='#1d1e22';rr(M,y,tw,48,8);g.fill();
+  [['Sr.',cx[0]+32,'center'],['Description',cx[1]+14,'left'],['Qty',(cx[2]+cx[3])/2,'center'],['Rate',cx[4]-14,'right'],['Amount',cx[5]-16,'right']].forEach(h=>T(h[0],h[1],y+31,'600 19px '+F,'#fff',h[2]));
+  y+=48;g.strokeStyle=LN;g.lineWidth=1.5;g.strokeRect(M,y,tw,92);[cx[1],cx[2],cx[3],cx[4]].forEach(x=>{g.beginPath();g.moveTo(x,y);g.lineTo(x,y+92);g.stroke()});
+  const pr=o.list>0?rupee(o.list):'Free';
+  T('1',cx[0]+32,y+54,'500 21px '+F,INK,'center');T(fit(o.title||'Test series',cx[2]-cx[1]-28,'600 21px '+F),cx[1]+14,y+40,'600 21px '+F,INK);T('Digital test series access',cx[1]+14,y+68,'500 16px '+F,MUT);
+  T('1',(cx[2]+cx[3])/2,y+54,'500 21px '+F,INK,'center');T(pr,cx[4]-14,y+54,'500 20px '+F,INK,'right');T(pr,cx[5]-16,y+54,'600 21px '+F,INK,'right');
+  y+=92+34;
+  /* totals */
+  const tx0=W-M-330;tots.forEach(r=>{T(r[0],tx0,y+26,'500 21px '+F,MUT);T(r[1],W-M,y+26,'600 21px '+F,INK,'right');g.strokeStyle=LN;g.beginPath();g.moveTo(tx0,y+42);g.lineTo(W-M,y+42);g.stroke();y+=44});
+  g.fillStyle='#f4ecdc';rr(tx0-14,y+6,344,58,10);g.fill();T(isFr(o)?'Total':'Total paid',tx0,y+44,'700 24px '+F,INK);T(purP(o),W-M-14,y+44,'700 28px '+F,INK,'right');
+  /* PAID stamp and the amount in words */
+  g.save();g.translate(M+110,y+34);g.rotate(-.2);g.strokeStyle='rgba(31,157,85,.85)';g.fillStyle='rgba(31,157,85,.9)';g.lineWidth=5;rr(-78,-34,156,68,12);g.stroke();g.lineWidth=2;rr(-70,-27,140,54,8);g.stroke();T(isFr(o)?'FREE':'PAID',0,13,'800 38px '+F,'rgba(31,157,85,.9)','center');g.restore();
+  y+=64+78;T(isFr(o)?'Note':'Amount in words',M,y,'700 16px '+F,GOLD);T(isFr(o)?'This test series was given free of charge.':'Rupees '+rcWords(o.amount)+' Only',M,y+30,'600 21px '+F,INK);
+  y+=90;g.strokeStyle=GOLD;g.lineWidth=2;g.beginPath();g.moveTo(M,y);g.lineTo(W-M,y);g.stroke();
+  T('Thank you for learning with '+site+'.',W/2,y+42,'600 21px '+F,INK,'center');
+  let fy=y+78;fl.forEach(l=>{T(fit(l,W-2*M,'500 18px '+F),W/2,fy,'500 18px '+F,MUT,'center');fy+=30});
+  T('This is a computer generated receipt and does not need a signature.',W/2,fy+4,'500 17px '+F,MUT,'center');
+  T([web,sup].filter(Boolean).join('   |   '),W/2,fy+32,'500 17px '+F,MUT,'center');
+  return new Promise(res=>c.toBlob(b=>res(b),'image/png'))}
+const rcName=o=>'receipt-'+String(o.code||'order').replace(/[^\w-]/g,'')+'.png';
+async function rcFile(o){try{const b=await rcDraw(o);if(!b)throw 0;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=rcName(o);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast3('Receipt downloaded')}catch(e){toast3('Could not make the receipt. Please try again.')}}
+/* before it is saved, Download tears the slip and drops it in (that saves the file); afterwards it just saves it again */
+A.rcDl=async el=>{const o=curO();if(!o||el.disabled)return;if(RCP.st!=='saved'){rcSave();return}el.disabled=true;await rcFile(o);el.disabled=false};
+A.rcSh=async el=>{const o=curO();if(!o||el.disabled)return;el.disabled=true;try{const b=await rcDraw(o);if(!b)throw 0;const f=new File([b],rcName(o),{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Payment receipt'})}else A.rcDl({disabled:false})}catch(e){if(!e||e.name!=='AbortError')toast3('Could not share the receipt')}el.disabled=false};
+
+/* ---------- profile: the three-dot menu ---------- */
+A.pfMore=()=>openSheet(`<h2 id="sheetT">More</h2><div class="card rows" style="margin-top:8px">${setRow('receipt','My purchases','Orders and receipts','purchases')}${setRow('target','Exam countdown','','cdEdit')}${setRow('gear','Settings','','settings')}${setRow('mail','Chat with support','','setHelp')}${setRow('trash','Account deletion','','delAcc')}</div><button class="btn lg ghost danger3" data-a="setOut" style="margin-top:12px">${ic('out',17)}Log out</button>`);
+
+/* ---------- account deletion: read the warning, confirm, send the request ---------- */
+const DELW=['I have another account','I no longer need it','Too many notifications','Privacy concerns','Something else'];const DEL={why:'',busy:0};
+function delView(){return {t:'Account deletion',s:'',key:'del',html:()=>{const at=PUR.d&&PUR.d.delete_at;
+  if(at)return `<div class="sp-pane stack"><div class="card p del-c ok"><span class="del-i ok">${ic('check',30)}</span><h2>Request submitted</h2><p>We received your request on ${purD(at)}. Your account and data will be deleted within 24 hours.</p>
+    <p class="mut">Changed your mind? You can withdraw it any time before it is done.</p></div>
+    <div class="buybar"><span class="mut" style="font-size:13px">You are still signed in</span><button class="btn ghost" data-a="delCancel">Withdraw request</button></div></div>`;
+  return `<div class="sp-pane stack"><div class="card p del-c"><span class="del-i">${ic('warn',30)}</span><h2>Please read this carefully!</h2><p>You are about to submit a request for us to permanently close your ${esc3(((window.CBT_CONFIG||{}).SITE_NAME)||'Aspiron Education')} account and delete your data.</p></div>
+    <div class="del-n">Note: Account closure is a permanent action.</div>
+    <ul class="del-l"><li>Your profile, results, XP, streak and notes will be removed.</li><li>Test series you bought will no longer be available.</li><li>Purchases are not refunded.</li></ul>
+    <div class="buybar del-b"><button class="btn ghost" data-a="delGo">Okay, continue</button><button class="btn" data-a="back">No, cancel</button></div></div>`},after:()=>purLoad()}}
+A.delAcc=()=>{closeLayer();push(delView())};
+A.delGo=()=>{DEL.why='';openSheet(`<span class="ti" style="margin-bottom:12px;color:var(--err)">${ic('warn',22)}</span><h2 id="sheetT">Delete your account?</h2><p class="sub">This cannot be undone once our team completes it. Tell us why you are leaving (optional).</p>
+  <div class="chips wrap">${DELW.map(w=>`<button data-dw="${esc3(w)}">${w}</button>`).join('')}</div>
+  <label class="fl" style="margin-top:14px"><span>Type DELETE to confirm</span><input class="inp" id="delT" autocomplete="off" autocapitalize="characters" placeholder="DELETE"></label>
+  <div class="sheet-ft"><button class="btn ghost" data-a="close">Cancel</button><button class="btn danger3" id="delB" data-a="delSend" disabled>Submit request</button></div>`);
+  sheet.onclick=e=>{const w=e.target.closest('[data-dw]');if(w){DEL.why=DEL.why===w.dataset.dw?'':w.dataset.dw;sheet.querySelectorAll('[data-dw]').forEach(b=>b.classList.toggle('on',b.dataset.dw===DEL.why))}};
+  const t=sheet.querySelector('#delT'),b=sheet.querySelector('#delB');t.addEventListener('input',()=>{b.disabled=t.value.trim().toUpperCase()!=='DELETE'})};
+A.delSend=async el=>{if(DEL.busy||el.disabled)return;DEL.busy=1;el.disabled=true;let r=null;try{r=await rpc('cbt_delete_request',{p_reason:DEL.why})}catch(e){}DEL.busy=0;
+  if(r&&r.ok){PUR.d=Object.assign(PUR.d||{orders:[],v101:true},{delete_at:r.delete_at||Date.now()});closeLayer();toast3('Request submitted');if(top()&&top().key==='del')redraw()}
+  else{el.disabled=false;toast3(r&&r.status===404?'This is not available yet. Please chat with support.':r&&r.error==='busy'?'Please wait a little and try again':'Could not send the request. Please try again.')}};
+A.delCancel=async el=>{if(DEL.busy)return;DEL.busy=1;el.disabled=true;let r=null;try{r=await rpc('cbt_delete_cancel',{})}catch(e){}DEL.busy=0;
+  if(r&&r.ok){if(PUR.d)PUR.d.delete_at=null;toast3('Request withdrawn');if(top()&&top().key==='del')redraw()}else{el.disabled=false;toast3('Could not withdraw. Please try again.')}};
 /* "turn on notifications" help in the new look: the same steps as the classic npHelp (app9.js), shown in a v3 sheet
    while the new design is on screen; the classic one is used everywhere else */
 if(typeof npHelp==='function'){const _nh=npHelp;npHelp=function(kind){
@@ -1803,7 +2262,7 @@ A.rsBm=async el=>{const i=+el.dataset.i,tid=RS3.rec.test_id,on=!RS3.bm.has(i);on
   clearOld('bm');try{if(typeof BM!=='undefined'&&BM){on?BM.add(tid+':'+i):BM.delete(tid+':'+i)}}catch(e){}toast3(on?'Saved':'Removed from saved')};
 /* the result is not out yet (live tests): when it will be */
 function heldOpen(title,at){push({t:'Test submitted',s:'',key:'held',html:()=>`<section class="rsh held"><span class="ti g">${ic('check',26)}</span><h2>Test submitted</h2>${title?`<p><b>${esc3(title)}</b></p>`:''}<p>Your answers are saved. Your result, rank and answer key will show after</p><b class="held-at">${at?fD(at,{weekday:'short',day:'numeric',month:'short'})+', '+fT(at):'the test closes'}</b></section>
-  <div class="card rs-note">${ic('bell',18)}<span>We will show the result here in Test history as soon as it is out.</span></div><button class="btn lg" data-a="back">Done</button>`})}
+  <div class="card rs-note">${ic('bell',18)}<span>We will show the result here in Test history as soon as it is out.</span></div><button class="btn lg held-done" data-a="back">Done</button>`})}
 /* while answers are being sent, the classic loading page shows: hide the "New design" pill there */
 (function(){const f=window.sendPending;if(typeof f!=='function')return;
   window.sendPending=function(){try{host&&host.setAttribute('data-busy','1')}catch(e){}
@@ -1812,7 +2271,7 @@ function heldOpen(title,at){push({t:'Test submitted',s:'',key:'held',html:()=>`<
 /* after a test is submitted in the new design, show its result (or "result after …") here instead of the classic page */
 (function(){const v3now=()=>document.body.classList.contains('v3on');
   ['showResult','showHeld'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=function(){const r=f.apply(this,arguments);
-    if(v3now()){try{const args=arguments,R=(typeof RV!=='undefined'&&RV)||null;toNew();if(typeof loadCat==='function')loadCat(true).then(()=>{if(!scrOpen())softRender();else STALE3=true}).catch(()=>{});
+    if(v3now()){try{const args=arguments,R=(typeof RV!=='undefined'&&RV)||null;toNew();if(typeof loadCat==='function')loadCat(true).then(()=>{try{xpLoad(true)}catch(e){}if(!scrOpen())softRender();else STALE3=true}).catch(()=>{});
       if(n==='showResult'&&R&&R.result){let tt='';try{const T0=(typeof CAT!=='undefined'&&CAT&&CAT.tests||[]).find(x=>x.id===R.result.test_id);tt=T0?T0.title:''}catch(e){}rsOpen(R.result,R.review,tt||(typeof CURPEND!=='undefined'&&CURPEND&&CURPEND.title)||'')}else if(n==='showHeld')heldOpen(args[0],args[1])}catch(e){console.error(e)}}
     return r}})})();
 
@@ -2689,7 +3148,7 @@ function rhLb(){const b=RK3.ov;
 function rhAna(){const R=allRes();
   if(!R.length)return `<div class="rh-e"><span class="ti">${ic('chart',22)}</span><b>Nothing to analyse yet</b><p>Attempt a test to see your scores and trend.</p></div>`;
   const P=R.map(rawPct),avg=Math.round(P.reduce((a,b)=>a+b,0)/P.length*10)/10,L=P.slice(-8),mx=Math.max(20,...L.map(Math.abs));
-  return `<div class="rh-st"><div><b>${R.length}</b><small>Attempts</small></div><div><b>${Math.max(0,avg)}%</b><small>Average</small></div><div><b>${Math.max(0,Math.max(...P))}%</b><small>Best</small></div></div>
+  return `<div class="rh-st"><div><b>${N(R.length)}</b><small>Attempts</small></div><div><b>${N(Math.max(0,avg),Number.isInteger(avg)?0:1)}%</b><small>Average</small></div><div><b>${N(Math.max(0,Math.max(...P)),Number.isInteger(Math.max(...P))?0:1)}%</b><small>Best</small></div></div>
    <div class="rh-ch" aria-label="Your last ${L.length} scores">${L.map((p,i)=>`<span style="--h:${Math.max(4,Math.abs(p)/mx*100).toFixed(0)}%"${i===L.length-1?' class="on"':''}><i>${Math.max(0,Math.round(p))}</i></span>`).join('')}</div>
    <button class="btn ghost blk" data-a="tab" data-tab="stats">${ic('chart',16)}Open Analytics</button>`}
 function rhMk(){return `<div class="rh-e"><span class="ti">${ic('mistake',22)}</span><b>Mistake notebook</b><p>Every wrong and skipped question from your tests, to revise before the exam.</p></div>
@@ -2818,8 +3277,29 @@ function lvWhenFree(fn){const t0=Date.now();clearInterval(LVW);const ok=()=>{try
   if(ok()){setTimeout(fn,500);return}LVW=setInterval(()=>{if(ok()){clearInterval(LVW);setTimeout(fn,500)}else if(Date.now()-t0>180000)clearInterval(LVW)},1200)}
 function cuRun(box){if(!box)return;box.querySelectorAll('[data-cu]').forEach(el=>{const to=+el.dataset.cu||0;if(RM||to<=0){el.textContent=fmtN(to);return}
   const t0=performance.now(),dur=Math.min(1400,500+to/8);const f=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=fmtN(Math.round(to*e));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
-function xpPill(n){if(!root||n<=0)return;const p=document.createElement('div');p.className='xp-pill';p.innerHTML=`${ic('spark',16)}<b>+${fmtN(n)} XP</b><small>earned</small>`;
-  root.appendChild(p);p.addEventListener('click',()=>{p.remove();openLevel()});setTimeout(()=>p.classList.add('out'),2600);setTimeout(()=>p.remove(),3200)}
+/* XP earned: a pill pops up at the bottom, flies up to the XP number at the top of Home, the number bumps and counts up.
+   It waits until the "Test submitted" screen is closed and Home is showing; without the XP chip it stays a small pill at the top. */
+function xpPill(n,tries){if(!root||n<=0)return;tries=tries||0;
+  const chip=S.tab==='home'&&!scrOpen()&&!layer?root.querySelector('.hb-sc[data-k="xp"]'):null;
+  if(!chip&&tries<150&&(scrOpen()||layer||S.tab!=='home')){setTimeout(()=>xpPill(n,tries+1),1200);return}
+  const p=document.createElement('div');p.className='xp-pill';p.innerHTML=`${ic('xp',16)}<b>+${fmtN(n)} XP</b><small>earned</small>`;
+  root.appendChild(p);p.addEventListener('click',()=>{p.remove();openLevel()});
+  const r=chip&&chip.getBoundingClientRect();
+  if(!chip||RM||!p.animate||r.bottom<0||r.top>innerHeight){setTimeout(()=>p.classList.add('out'),2600);setTimeout(()=>p.remove(),3200);return}
+  p.classList.add('fly');p.innerHTML=`<i class="xhex">${ic('xp',16)}</i><b>+${fmtN(n)} XP</b>`;
+  const w=p.offsetWidth,h=p.offsetHeight,x0=innerWidth/2-w/2,y0=innerHeight-170-h,x1=r.left+r.width/2-w/2,y1=r.top+r.height/2-h/2,
+    b=chip.querySelector('b'),to=xpNow(),from=Math.max(0,to-n),k=v=>v>=10000?(Math.round(v/100)/10)+'k':fmtN(v),
+    ease=u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,sw=(x1<innerWidth/2?-1:1)*Math.min(70,innerWidth*.16);   // a gentle curve, not a straight line
+  p.style.left='0px';p.style.top='0px';if(b)b.textContent=k(from);
+  const T=4200,K=[],pt=(x,y,sc,o,off)=>K.push({transform:`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${sc})`,opacity:o,offset:off});
+  pt(x0,y0+36,.6,0,0);pt(x0,y0-4,1.07,1,.13);pt(x0,y0,1,1,.2);pt(x0,y0-6,1,1,.36);   // rises in softly, rests, floats a little
+  for(let q=1;q<=30;q++){const u=q/30,e=ease(u),cx=(x0+x1)/2+sw,cy=(y0+y1)/2,   // then glides up to the XP number, shrinking
+    x=(1-e)*(1-e)*x0+2*(1-e)*e*cx+e*e*x1,y=(1-e)*(1-e)*(y0-6)+2*(1-e)*e*cy+e*e*y1;pt(x,y,1-.58*e,u>.9?(1-u)*8+.2:1,.36+.56*u)}
+  pt(x1,y1,.3,0,1);
+  const a=p.animate(K,{duration:T,easing:'linear',fill:'forwards'});
+  const land=()=>{if(!chip.isConnected)return;chip.classList.add('xp-hit');setTimeout(()=>chip.classList.remove('xp-hit'),1300);
+    const t0=performance.now(),d=Math.min(2400,900+n*7),f=t=>{const q=Math.min(1,(t-t0)/d);if(b&&b.isConnected)b.textContent=k(Math.round(from+(to-from)*(1-Math.pow(1-q,3))));if(q<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+  setTimeout(land,T*.9);a.onfinish=()=>p.remove()}
 
 /* ---- climb celebration: rays, the new crest, confetti (not in lite mode / reduced motion) ---- */
 function lvCelebrate(i,last){if(!root)return;const L=lvAt(i+1),dr=i===DR3,lite=document.documentElement.hasAttribute('data-lite');
@@ -2929,7 +3409,7 @@ function lvStory(start){const L=myLv();
    {c:'#d99a2b',k:'10 LEVELS',h:'From Aspirant to Dr.',p:'Each level has its own crest. At Level 10 a golden <span class="drp">Dr.</span> shines before your name, with the Golden Stethoscope.',
     art:`<div class="sa-crests">${LVL3.map((_,j)=>`<span style="--i:${j}">${crest(j,j===DR3?62:46)}</span>`).join('')}</div>`},
    {c:'#8a63e8',k:'HOW YOU CLIMB',h:'Two keys open the next level',p:'1. Your total XP reaches the level’s <b>XP Mark</b>.<br>2. You finish the week in the <b>Climb zone</b>.<br>Both done on Sunday night = one level up!',
-    art:`<div class="sa-keys"><span class="k1">${ic('spark',26)}<b>XP Mark</b></span><em>+</em><span class="k2">${ic('zup',26)}<b>Climb zone</b></span><i class="sa-eq">${ic('right',18)}</i><span class="k3">${crest(Math.min(DR3,L.i+1),58)}</span></div>`}
+    art:`<div class="sa-keys"><span class="k1">${ic('xp',26)}<b>XP Mark</b></span><em>+</em><span class="k2">${ic('zup',26)}<b>Climb zone</b></span><i class="sa-eq">${ic('right',18)}</i><span class="k3">${crest(Math.min(DR3,L.i+1),58)}</span></div>`}
   ],{label:'How Level Up works',auto:6500,start:start||0,last:'Let’s climb',done:()=>lsSet('cbt_v3_lvintro',1)})}
 A.lvHow=el=>lvStory(+(el&&el.dataset&&el.dataset.s)||0);
 A.skHow=()=>{closeLayer();setTimeout(streakStory,250)};
@@ -2937,7 +3417,9 @@ A.skHow=()=>{closeLayer();setTimeout(streakStory,250)};
 /* XP on a test card: what this student gets for each right answer here */
 function xpTag(t){if(!t)return '';const n=nowMs(),a=t.attempts||0,live=!t.practice&&!!t.closes_at&&n<=t.closes_at;
   const v=live&&!a?3:a===0?2:a===1?1:0;if(!v)return '';
-  return `<span class="xpt${v===3?' hot':''}" title="XP for every right answer">${ic('spark',12)}${v} XP<small>/right</small>${v===3?'<em>Live</em>':''}</span>`}
+  const q=+t.questions||0;   // total XP this test can give = questions x XP per right answer (live 3, first 2, re-attempt 1)
+  if(!q)return `<span class="xpt${v===3?' hot':''}" title="XP for every right answer">${ic('xp',12)}${v} XP<small>/right</small></span>`;
+  return `<span class="xpt${v===3?' hot':''}" title="${q} questions x ${v} XP = ${q*v} XP">${ic('xp',12)}${fmtN(q*v)} XP</span>`}
 
 /* ---- a row that slides left-right, with ‹ › buttons ---- */
 const carH=(id,inner)=>`<div class="car"><div class="car-t" id="${id}" data-noswipe>${inner}</div></div>`;
@@ -2970,12 +3452,6 @@ function lvHero(m){const L=myLv(),r=lgMine();
    <button class="lvh2-lg" data-a="xpBoard" data-p="lg"><span>${lg}</span><em>${ic('clock',12)}${cdTo(lgEnds())}${ic('right',14)}</em></button>
    ${lvKeys(m,L,r)}
    <nav class="lvh2-n">${[['How it works','lvHow',''],['How to climb','lvHow','6'],['Earn XP','lvHow','2'],[`Awards ${awCount(m)}/${AW3.length}`,'lvAw','']].map(x=>`<button data-a="${x[1]}"${x[2]?` data-s="${x[2]}"`:''}>${x[0]}</button>`).join('')}</nav></section>`}
-function lvParts(m){const p=m.parts||{},L=[['Live tests',p.live,'#ef7a73'],['First attempts',p.first,'#6c86f5'],['Re-attempts',p.re,'#b9bbc1'],['Full test bonus',p.bonus,'#f0c24f'],['Practice questions',p.practice,'#4cc8bf']],tot=Math.max(1,L.reduce((a,x)=>a+(x[1]||0),0));
-  return `<section class="card lvw"><div class="lvw-h"><div><small>THIS WEEK</small><b><span data-cu="${m.week_xp||0}">${fmtN(m.week_xp||0)}</span> XP</b></div><button class="btn sm ghost" data-a="xpBoard" data-p="lg">${ic('trophy',15)}My league</button></div>
-   <small class="lvw-k">Where your ${fmtN(m.xp||0)} XP came from</small><div class="lvw-bar">${L.map(x=>x[1]?`<i style="--w:${(x[1]/tot*100).toFixed(2)}%;background:${x[2]}"></i>`:'').join('')}</div>
-   <div class="lvw-l">${L.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]}<b>${fmtN(x[1]||0)}</b></span>`).join('')}</div>
-   <div class="lvw-n"><div><b>${fmtN(m.tests||0)}</b><small>Tests</small></div><div><b>${fmtN(m.live||0)}</b><small>Live</small></div><div><b>${fmtN((m.attempted||0)+(m.practice||0))}</b><small>Questions</small></div></div>
-   ${m.local?'<p class="hint">Practice questions start counting once the server update is in.</p>':''}</section>`}
 function lvAwards(m){const L=awList(m),on=L.filter(a=>a.on).length,first=L.findIndex(a=>!a.on);
   return `<section class="sec" id="lvAwS"><div class="sh car-h"><h2>Awards <small>${on}/${L.length}</small></h2>${carNav('awCar','award')}</div>
    ${carH('awCar',L.map((a,i)=>`<button class="awc t${a.tier}${a.on?' on':''}${i===first?' nx':''}" data-a="awOpen" data-k="${a.k}" style="--i:${i}" aria-label="${esc3(a.name)}${a.on?', earned':', locked'}">
@@ -2986,16 +3462,9 @@ function lvRoad(m){const cur=myLv().i;
    ${carH('lvCar',LVL3.map((L,i)=>{const st=i<cur?'done':i===cur?'cur':'lock';
      return `<div class="lrc ${st}${i===DR3?' dr':''}" style="--c1:${L[3]};--c2:${L[4]}">${st==='cur'?'<i class="lrc-beam"></i>':''}<span class="lrc-c">${crest(i,i===DR3?86:74)}</span>
        <small>LEVEL ${i+1}</small><b>${i===DR3?'<span class="drp">Dr.</span> ':''}${esc3(L[1])}</b><p>${esc3(L[2])}</p>
-       <span class="lrc-m${(m.xp||0)>=L[0]?' ok':''}">${ic((m.xp||0)>=L[0]?'check':'spark',12)}${i?fmtN(L[0])+' XP':'Start'}</span>
+       <span class="lrc-m${(m.xp||0)>=L[0]?' ok':''}">${ic((m.xp||0)>=L[0]?'check':'xp',12)}${i?fmtN(L[0])+' XP':'Start'}</span>
        <em>${st==='cur'?'You are here':st==='done'?`${ic('check',13)}Passed`:i===cur+1?((m.xp||0)>=L[0]?'Climb this week':`${fmtN(L[0]-(m.xp||0))} XP to the mark`):`${i-cur} climbs away`}</em><span class="lrc-pd"></span></div>`}).join(''))}
    <p class="hint">Each level needs two keys: its XP Mark (total XP) and a Climb-zone finish in your weekly league. One level per week at most, so Dr. needs 20,000 XP and at least 9 good weeks.</p></section>`}
-function lvZones(){const L=myLv();return `<section class="sec"><div class="sh"><h2>How you climb</h2></div><div class="card lgw">
-   <div class="lgw-k"><div><span>${ic('spark',18)}</span><b>XP Mark</b><small>Total XP from tests and practice. Each level has its mark.</small></div><em>+</em><div><span>${ic('zup',18)}</span><b>Climb zone</b><small>Top third of your weekly league with ${LG_MIN}+ XP.</small></div></div>
-   <p>Every Monday you play in a league of up to 45 students at your level, from every Aspiron test series. You join with your first XP of the week. On Sunday night the league is ranked by the XP earned in the week:</p>
-   ${['up','ready','stay','down'].map(z=>`<div class="lgw-z ${z}"><span>${ic(ZN3[z][1],18)}</span><div><b>${ZN3[z][0]}</b><small>${z==='up'?`Top third (15 of 45), ${LG_MIN}+ XP and the XP Mark reached: next week one level up`:z==='ready'?'Top third, but the XP Mark is not reached yet: you keep your level and climb once you have it':z==='stay'?'The middle third: same level next week':'Bottom third (15 of 45): one level down'}</small></div></div>`).join('')}
-   <p class="hint">Level 1 has no Drop zone and Level 10 has no Climb zone. The golden Dr. title stays once you reach Level 10.</p></div></section>`}
-function lvWays(){return `<section class="sec"><div class="sh"><h2>How to earn XP</h2></div><div class="card lvx">${XPWAYS.map((x,i)=>`<div class="lvx-i" style="--i:${i}"><span class="ti">${ic(x[0],18)}</span><div><b>${x[1]}</b><small>${x[3]}</small></div><em>${x[2]}</em></div>`).join('')}
-   <p class="hint">Right answers only. XP from a live test shows once its result is out. Tests flagged for cheating give no XP.</p></div></section>`}
 function levelView(){return {t:'Level Up',s:'',key:'lvl',bleed:1,right:()=>`<button class="ib" data-a="xpBoard" data-p="lg" aria-label="My league">${ic('trophy',20)}</button>`,
   html:()=>{const m=xpMe();return `<div class="stack lvp">${lvHero(m)}${skCard(m)}${lvRoad(m)}${lvAwards(m)}</div>`},
   after:()=>{const b=$('#scrB');if(!b.dataset.bl){b.dataset.bl=1;b.addEventListener('scroll',()=>scr.classList.toggle('solid',!!(top()&&top().bleed)&&b.scrollTop>150),{passive:true})}carSync({lvCar:'.lrc.cur',awCar:'.awc.nx'});if(!XP3.cu){XP3.cu=1;cuRun(b);if(!lsGet('cbt_v3_lvintro',0))setTimeout(()=>{if(top()&&top().key==='lvl'&&!STY)lvStory()},650)}}}}
@@ -3111,7 +3580,7 @@ A.rfShare=async()=>{if(!RF3||!RF3.code)return;const t=rfText(RF3.code);if(naviga
 A.rfWa=()=>{if(!RF3||!RF3.code)return;const w=window.open('https://wa.me/?text='+encodeURIComponent(rfText(RF3.code)),'_blank','noopener,noreferrer');if(w)w.opener=null};
 V3H.push([/^#\/refer$/,()=>openRefer()]);
 /* every other classic address opens its page in the new design (links in notices, notifications, shared links) */
-function openSeriesAny(sid,tab){const s=sOf(sid);if(!s){go('test');return}loadExtras();loadMeta();if(STORE===null)loadStore();TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();
+function openSeriesAny(sid,tab){const s=sOf(sid);if(!s){go('test');return}loadExtras();loadMeta();loadExt();if(STORE===null)loadStore();TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();
   TQ.xt=sOk(s)?(tab||'t'):'d';push(ownedPage(sid))}
 V3H.push([/^#\/s\/([^/?#]+)$/,m=>openSeriesAny(decodeURIComponent(m[1]),'t')],
   [/^#\/f\/([^/?#]+)$/,m=>{const f=((C().folders)||[]).find(x=>x.id===decodeURIComponent(m[1]));if(f)openSeriesAny(f.series_id,'t');else go('test')}],
@@ -3119,36 +3588,56 @@ V3H.push([/^#\/s\/([^/?#]+)$/,m=>openSeriesAny(decodeURIComponent(m[1]),'t')],
   [/^#\/h\/.+$/,()=>A.hist()],[/^#\/(series|my)$/,()=>A.mySeries()],
   [/^#\/lib$/,()=>go('lib')],[/^#\/me$/,()=>go('stats')]);
 
-/* ================= FIRST-TIME SETUP in the new design =================
-   Shown once per student on this phone (cbt_v3_onb_<mobile>) when the profile has no class or target exam yet:
-   welcome, class and target exam (saved in the classic profile cbt_pf_<mobile>, which is kept on the account by
-   cbt_keep), then notifications and install. Skip closes it for good; everything can be changed later in Profile. */
-const OB={st:0,d:null,el:null};
+/* ================= FIRST-TIME SETUP in the new design (cannot be skipped) =================
+   Shown after sign-in while the profile has no class or target exam from the lists in PF3 (cbt_pf_<mobile>, kept on
+   the account by cbt_keep, so a new phone does not ask again). Five steps: welcome, how the app works, class, exam,
+   then "all set" with notifications and install. There is no Skip until the class and exam are saved; on every app
+   open (and on every page) it comes back until they are. Everything can be changed later (Profile, Settings, menu,
+   the bar on the Tests page). */
+const OB={st:0,d:null,el:null,t:0};
 const obKey=()=>'cbt_v3_onb_'+((AUTH&&AUTH.mobile)||'');
-function maybeOnb(){try{if(!AUTH||INTEST||OB.el||lsGet(obKey(),0)||layer||scrOpen()||document.body.classList.contains('v3old'))return;const p=stuProf();if(p.cls&&p.exam){lsSet(obKey(),1);return}openOnb()}catch(e){}}
-function obStep(){const d=OB.d,nm=String((AUTH&&AUTH.name)||'').trim().split(' ')[0]||'there';
-  if(OB.st===0)return `<div class="ob-art">${ic('spark',34)}</div><small class="ob-k">WELCOME</small><h1>Hi ${esc3(nm)}, let’s set up your study space</h1><p>Two quick choices so your tests, schedule and tips fit you. It takes 20 seconds.</p>`;
-  if(OB.st===1)return `<small class="ob-k">STEP 1 OF 2</small><h1>About you</h1><p>We use this to show the right series and tips.</p>
-    <div class="fl"><span>Your class</span><div class="chips wrap">${PF3.cls.map(c=>`<button class="${d.cls===c?'on':''}" aria-pressed="${d.cls===c}" data-ob="cls" data-v="${c}">${c}</button>`).join('')}</div></div>
-    <div class="fl"><span>Target exam</span><div class="chips wrap">${PF3.exam.map(c=>`<button class="${d.exam===c?'on':''}" aria-pressed="${d.exam===c}" data-ob="exam" data-v="${c}">${c}</button>`).join('')}</div></div>`;
+const OBN=5;
+const OBC={'Class 9':['9','Foundation'],'Class 10':['10','Boards year'],'Class 11':['11','Starting the race'],'Class 12':['12','Final year'],'Dropper':['D','Repeat year']};
+const OBE={NEET:['steth','Medical'],JEE:['atom','Engineering'],CBSE:['book','Board exams'],CUET:['target','University entrance']};
+function maybeOnb(){try{clearTimeout(OB.t);if(!AUTH||OB.el||document.body.classList.contains('v3old'))return;
+  if(catOk()){lsSet(obKey(),1);return}
+  /* the profile from the account is still on its way, or a test / page is open: look again a little later */
+  const kb=typeof KEEP!=='undefined'&&KEEP&&KEEP.busy;
+  if(INTEST||kb||layer||scrOpen()){OB.t=setTimeout(maybeOnb,kb?700:1500);return}
+  openOnb()}catch(e){}}
+function obStep(){const d=OB.d,nm=String((AUTH&&AUTH.name)||'').trim().split(' ')[0]||'there',k=`<small class="ob-k">STEP ${OB.st} OF ${OBN-1}</small>`;
+  if(OB.st===0)return `<div class="ob-hero"><span class="ob-orb ob-o1"></span><span class="ob-orb ob-o2"></span><span class="ob-orb ob-o3"></span><div class="ob-art">${ic('spark',38)}</div></div>
+    <small class="ob-k">WELCOME TO ASPIRON</small><h1>Hi ${esc3(nm)}, let’s set up your study space</h1>
+    <p>A quick tour, then two choices: your class and your exam. The app shows the test series, tips and ranks made for you.</p>`;
+  if(OB.st===1)return `${k}<h1>How the app works</h1><p>Everything you need for your exam, in one place.</p>
+    <div class="ob-guide">${[['layers','Test series','Full syllabus, chapter-wise and mock tests in the real exam pattern'],['trophy','Live tests and All-India rank','Attempt with everyone at the same time and see where you stand'],['chart','Result analysis','Score, accuracy and time for each subject, and a mistake notebook'],['pyq','PYQ and question bank','Past year questions, chapter by chapter, to practise any time']].map((g,i)=>`<div class="ob-g" style="--i:${i}"><span class="ti g">${ic(g[0],20)}</span><span><b>${g[1]}</b><small>${g[2]}</small></span></div>`).join('')}</div>`;
+  if(OB.st===3)return `${k}<h1>Which class are you in?</h1><p>Tap one. You can change it later.</p>
+    <div class="ob-tiles cls" role="radiogroup" aria-label="Your class">${(goalOf(d.exam)||{cls:PF3.cls}).cls.map((c,i)=>`<button role="radio" class="ob-t${d.cls===c?' on':''}" aria-checked="${d.cls===c}" data-ob="cls" data-v="${c}" style="--i:${i}"><span class="ob-n">${OBC[c][0]}</span><b>${c}</b><small>${OBC[c][1]}</small><i class="ob-ck">${ic('check',14)}</i></button>`).join('')}</div>`;
+  if(OB.st===2)return `${k}<h1>What are you preparing for?</h1><p>Your test series and ranks follow this exam.</p>
+    <div class="ob-tiles ex" role="radiogroup" aria-label="Target exam">${PF3.exam.map((c,i)=>`<button role="radio" class="ob-t${d.exam===c?' on':''}" aria-checked="${d.exam===c}" data-ob="exam" data-v="${c}" style="--i:${i}"><span class="ti g">${ic(OBE[c][0],22)}</span><b>${esc3(goalName(c))}</b><small>${OBE[c][1]}</small><i class="ob-ck">${ic('check',14)}</i></button>`).join('')}</div>`;
   const np=npOn3(),inst=standalone3();
-  return `<small class="ob-k">STEP 2 OF 2</small><h1>Never miss a test</h1><p>Get an alert when a test goes live and when your result is out.</p>
+  return `<div class="ob-done"><span class="ob-ring">${ic('check',34)}</span></div><small class="ob-k">ALL SET</small><h1>Your app is ready for ${esc3(goalName(d.exam))} · ${esc3(d.cls)}</h1>
+    <p>Turn on alerts so you never miss a live test or a result.</p>
     <div class="card rows ob-rows"><button class="row" data-ob="np"><span class="ti g">${ic('bell',20)}</span><span><b>Phone notifications</b><small>${np?'On. You are all set.':'Test alerts, results and notices'}</small></span><span class="sw${np?' on':''}" aria-hidden="true"></span></button>
      ${inst?'':`<button class="row" data-ob="inst"><span class="ti g">${ic('dl',20)}</span><span><b>Install the app</b><small>Open it from your home screen</small></span>${ic('right',18)}</button>`}</div>`}
-function obDraw(dir){const el=OB.el;if(!el)return;const last=OB.st===2,ok=OB.st!==1||(OB.d.cls&&OB.d.exam);
-  el.innerHTML=`<div class="ob-in"><div class="ob-top"><div class="ob-dots">${[0,1,2].map(i=>`<i class="${i===OB.st?'on':i<OB.st?'done':''}"></i>`).join('')}</div><button class="ob-skip" data-ob="skip">${last?'Close':'Skip'}</button></div>
-   <div class="ob-b ${dir||''}">${obStep()}</div>
-   <div class="ob-ft">${OB.st?'<button class="btn ghost" data-ob="back">Back</button>':''}<button class="btn ${OB.st===0?'gold lg':''}" data-ob="next"${ok?'':' disabled'}>${OB.st===0?'Let’s start':last?'Finish':'Continue'}${ic('right',16)}</button></div></div>`}
-function openOnb(){const p=stuProf();OB.d={cls:p.cls||'',exam:p.exam||''};OB.st=0;
+function obDraw(dir){const el=OB.el;if(!el)return;const last=OB.st===OBN-1,ok=OB.st===2?!!OB.d.exam:OB.st===3?!!OB.d.cls:true;
+  el.innerHTML=`<div class="ob-in"><div class="ob-top"><div class="ob-dots" aria-hidden="true">${[...Array(OBN)].map((_,i)=>`<i class="${i===OB.st?'on':i<OB.st?'done':''}"></i>`).join('')}</div>${last?'<button class="ob-skip" data-ob="skip">Close</button>':'<span class="ob-need">Takes 1 minute</span>'}</div>
+   <div class="ob-b ${dir||''}" aria-live="polite">${obStep()}</div>
+   <div class="ob-ft">${OB.st?'<button class="btn ghost" data-ob="back">Back</button>':''}<button class="btn ${OB.st===0||last?'gold lg':''}" data-ob="next"${ok?'':' disabled'}>${OB.st===0?'Let’s start':last?'Go to my dashboard':OB.st===1?'Got it':'Continue'}${ic('right',16)}</button></div></div>`}
+function obNext(){if(OB.st===2&&!OB.d.exam||OB.st===3&&!OB.d.cls)return;
+  if(OB.st===3){try{pfSave(Object.assign({},stuProf(),{cls:OB.d.cls,exam:OB.d.exam}));if(typeof pfHdr==='function')pfHdr()}catch(err){toast3('Could not save. Please try again.');return}lsSet(obKey(),1);TQ.all=false}
+  if(OB.st===OBN-1){obClose(true);return}OB.st++;obDraw(RM?'':'fwd')}
+function openOnb(){const p=stuProf();OB.d={cls:PF3.cls.includes(p.cls)?p.cls:'',exam:PF3.exam.includes(p.exam)?p.exam:p.exam==='Boards'?'CBSE':''};OB.st=0;
   const el=document.createElement('div');el.className='ob3';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Set up your study space');OB.el=el;root.querySelector('#app3').appendChild(el);obDraw('');
   requestAnimationFrame(()=>el.classList.add('open'));
   el.addEventListener('click',async e=>{const b=e.target.closest('[data-ob]');if(!b)return;const k=b.dataset.ob;
-    if(k==='cls'||k==='exam'){OB.d[k]=b.dataset.v;obDraw('');return}
-    if(k==='skip'){obClose(OB.st===2);return}
+    /* a tile: tick it, then move on by itself after a short beat */
+    if(k==='cls'||k==='exam'){OB.d[k]=b.dataset.v;if(k==='exam'&&OB.d.cls&&!(goalOf(OB.d.exam).cls.includes(OB.d.cls)))OB.d.cls='';hap(8);el.querySelectorAll(`[data-ob="${k}"]`).forEach(t=>{const on=t===b;t.classList.toggle('on',on);t.setAttribute('aria-checked',on)});
+      const nx=el.querySelector('[data-ob="next"]');nx&&(nx.disabled=false);const st=OB.st;setTimeout(()=>{if(OB.el&&OB.st===st)obNext()},RM?0:420);return}
+    if(k==='skip'){if(catOk())obClose(true);return}
     if(k==='back'){OB.st=Math.max(0,OB.st-1);obDraw(RM?'':'bwd');return}
-    if(k==='next'){if(OB.st===1){if(!OB.d.cls||!OB.d.exam)return;try{pfSave(Object.assign({},stuProf(),{cls:OB.d.cls,exam:OB.d.exam}));if(typeof pfHdr==='function')pfHdr()}catch(err){}}
-      if(OB.st===2){obClose(true);return}OB.st++;obDraw(RM?'':'fwd');return}
-    if(k==='np'){try{await npToggle()}catch(err){}setTimeout(()=>{if(OB.el&&OB.st===2)obDraw('')},400);return}
+    if(k==='next'){obNext();return}
+    if(k==='np'){try{await npToggle()}catch(err){}setTimeout(()=>{if(OB.el&&OB.st===OBN-1)obDraw('')},400);return}
     if(k==='inst'){try{A.setInstall()}catch(err){}}})}
 /* ================= "TWO QUICK THINGS" on every app open (new design) =================
    Install the app and turn on phone notifications: only what is still missing is shown (the classic setupNeed:
@@ -3166,17 +3655,17 @@ const suAgain=()=>setTimeout(async()=>{try{const n=await setupNeed();if(!n.lengt
 A.suInst=()=>{closeLayer();setTimeout(()=>{A.setInstall()},200)};
 A.suNp=async()=>{let r='denied';try{const N=window.Notification;r=N?N.permission:'denied';if(r==='default')r=await N.requestPermission()}catch(e){}
   if(r==='granted'){try{npEnable()}catch(e){}hap(8);suAgain()}else{closeLayer();setTimeout(()=>npHelp(r==='denied'?'blocked':'ask'),200)}};
-function obClose(done){lsSet(obKey(),1);const el=OB.el;OB.el=null;if(!el)return;setTimeout(maybeSetup,900);el.classList.remove('open');setTimeout(()=>el.remove(),RM?0:420);if(done)toast3('All set. You can change these in your profile.');try{softRender()}catch(e){}}
+function obClose(done){if(!catOk())return;lsSet(obKey(),1);const el=OB.el;OB.el=null;if(!el)return;setTimeout(maybeSetup,900);el.classList.remove('open');setTimeout(()=>el.remove(),RM?0:420);if(done)toast3('All set. You can change these in your profile.');try{softRender()}catch(e){}}
 
 /* ================= MENU: the classic menu's look (profile on top, grouped list, NEW tags, Logout last) =================
    About two thirds of the screen wide, the page behind blurred, and the items come in one after another from the top. */
 A.menu=()=>{const u=unread();let n=0;const web=!standalone3();
   const mi=(i,t,k,on,extra,cls)=>`<button class="mi${on?' on':''}${cls||''}${n<14?' ma':''}" data-a="m" data-k="${k}" style="--i:${n++}">${ic(i)}<span>${t}</span>${extra||''}</button>`;
   const nw='<em class="mnew">NEW</em>',gh=t=>`<p class="mgh${n<14?' ma':''}" style="--i:${n++}">${t}</p>`;
-  drawer.innerHTML=`<div class="mtop ma" style="--i:${n++}"><button class="mx" data-a="close" aria-label="Close menu">${ic('x',18)}</button><span class="mavw${isDr()?' dr':''}">${avatar('mav')}${isDr()?`<i class="mav-st">${ic('steth',16)}</i>`:''}</span><b>${stuNameH()}</b><button class="mlv" data-a="m" data-k="lvl">${crest(myLv().i,18)}Level ${myLv().n} · ${esc3(myLv().name)}</button><small>${esc3(stuMeta())}</small><button class="mvp" data-a="m" data-k="profile">View Profile <span aria-hidden="true">→</span></button></div>
+  drawer.innerHTML=`<div class="mtop ma" style="--i:${n++}"><button class="mx" data-a="close" aria-label="Close menu">${ic('x',18)}</button><span class="mavw${isDr()?' dr':''}">${avatar('mav')}${isDr()?`<i class="mav-st">${ic('steth',16)}</i>`:''}</span><b>${stuNameH()}</b><button class="mlv" data-a="m" data-k="lvl">${crest(myLv().i,18)}Level ${myLv().n} · ${esc3(myLv().name)}</button><button class="mcat" data-a="m" data-k="cat">${esc3(catOk()?catTxt():'Choose class and exam')}${ic('pen',12)}</button><button class="mvp" data-a="m" data-k="profile">View Profile <span aria-hidden="true">→</span></button></div>
   <div class="mlist">${gh('Study')}${mi('home','Home','home',S.tab==='home')}${mi('tests','Test Series','series',S.tab==='test')}${mi('lib','Library','lib',S.tab==='lib')}${mi('pyq','PYQ Analysis','pyq',0,nw)}${mi('qb','Question Bank','qb',0,nw)}${mi('spark','Test Generator','gen',0,nw)}
-   ${gh('My progress')}${mi('medal','Level Up & Streak','lvl',0,nw)}${mi('crown','Weekly League','xpb',0,nw)}${mi('podium','Results & Ranks','ranks')}${mi('hist','Test History','history')}${mi('mistake','Mistake Notebook','mistakes')}${mi('bookmark','Saved Questions','saved')}${mi('tracker','Study Tracker','tracker')}
-   ${gh('Explore')}${mi('store','Store','store')}${mi('gift','Refer & Earn','refer')}${mi('bell','Notifications','notif',0,u?`<em class="mcnt">${u}</em>`:'')}${mi('hourglass','Exam Countdown','cd')}
+   ${gh('My progress')}${mi('medal','Level Up & Streak','lvl',0,nw)}${mi('crown','Weekly League','xpb',0,nw)}${mi('podium','Results & Ranks','results')}${mi('hist','Test History','history')}${mi('mistake','Mistake Notebook','mistakes')}${mi('bookmark','Saved Questions','saved')}${mi('tracker','Study Tracker','tracker')}
+   ${gh('Explore')}${mi('store','Store','store')}${mi('gift','Refer & Earn','refer')}${mi('receipt','My Purchases','purchases')}${mi('bell','Notifications','notif',0,u?`<em class="mcnt">${u}</em>`:'')}${mi('hourglass','Exam Countdown','cd')}
    ${gh('Help & settings')}${mi('sun','Theme Settings','theme',0,`<em class="mval">${THEMES[resolveMode(TH.mode)].name}</em>`)}${mi('gear','Settings','settings')}${mi('info','About Us','about')}${mi('mail','Contact Us','contact')}
    ${web?gh('Policies')+mi('file','Terms & Conditions','terms')+mi('file','Privacy Policy','privacy')+mi('file','Refund Policy','refund'):''}
    ${socH()?gh('Follow us')+`<div class="msoc" style="--i:${n++}">${socH()}</div>`:''}
@@ -3184,10 +3673,11 @@ A.menu=()=>{const u=unread();let n=0;const web=!standalone3();
   /* the list is built and laid out first; the slide starts on the next frame, so its first frame is never the heavy one */
   drawer.scrollTop=0;void drawer.offsetHeight;if(RM)openLayer(drawer);else requestAnimationFrame(()=>requestAnimationFrame(()=>openLayer(drawer)))};
 A.m=el=>{const k=el.dataset.k;closeLayer();
-  const M={lvl:openLevel,xpb:()=>openXpBoard(),profile:A.profile,theme:openTheme,home:()=>go('home'),series:()=>go('test'),lib:()=>go('lib'),pyq:()=>openPyq(),qb:()=>openQB(),gen:()=>openGen(),ranks:()=>openRanks(),refer:()=>openRefer(),store:()=>{location.href='store'},history:A.hist,mistakes:()=>openMistakes(),saved:()=>openSaved(),tracker:()=>openTracker(),notif:A.bell,cd:A.cdEdit,
-   settings:A.settings,about:A.setAbout,terms:A.setTerms,privacy:()=>window.open('privacy','_blank','noopener'),refund:()=>window.open('refund','_blank','noopener'),contact:A.setHelp,
+  /* features open through openF (the FEATURES list), so the menu opens the same page as Home and search */
+  const M={cat:()=>A.catEdit(),home:()=>go('home'),series:()=>go('test'),lib:()=>go('lib'),store:()=>{location.href='store'},cd:A.cdEdit,
+   about:A.setAbout,terms:A.setTerms,privacy:()=>window.open('privacy','_blank','noopener'),refund:()=>window.open('refund','_blank','noopener'),contact:A.setHelp,
    logout:A.setOut};
-  setTimeout(()=>{(M[k]||(()=>{}))()},140)};
+  setTimeout(()=>{if(M[k])M[k]();else openF(k)},140)};
 
 /* ---------- theme page: preview live, apply to keep, reset to default ---------- */
 function themeHtml(){const mode=resolveMode(THP.mode),P=THEMES[mode].pals,cur=P[THP.pal[mode]]?THP.pal[mode]:'A',tk=tkOf(THP),art=ART[THP.art]?THP.art:'none',fnt=FONTS[THP.font]?THP.font:'geist';
@@ -3331,7 +3821,6 @@ function cwArm(){if(cwArmed||!root)return;cwArmed=true;
 const hap=ms=>{try{navigator.vibrate&&navigator.vibrate(ms||8)}catch(e){}};
 const tabIx=()=>Math.max(0,NAV.findIndex(n=>n[0]===S.tab));
 let SWD='',swGhost=null;
-function swTo(i,dir){if(i<0||i>=NAV.length||NAV[i][0]===S.tab)return false;SWD=dir||'';hap(8);go(NAV[i][0]);return true}
 function hScroller(el){for(let e=el;e&&e!==main;e=e.parentElement){if(e.closest&&e.closest('[data-noswipe],input,textarea,select,[contenteditable]'))return true;
   if(e.scrollWidth>e.clientWidth+4){const o=getComputedStyle(e).overflowX;if(o==='auto'||o==='scroll')return true}}return false}
 function swipeInit(){if(swipeInit.done)return;swipeInit.done=true;
@@ -3406,12 +3895,12 @@ route=async function(){
   if(!CAT||Date.now()-CATAT>30000){if(!CAT)main.innerHTML='<div class="card sk" style="height:220px;margin-top:8px"></div><div class="card sk" style="height:160px"></div><div class="card sk" style="height:200px"></div>';
     const ok=await loadCat(!!CAT);if(!ok){if(AUTH)netErr3();return}if(INTEST||!AUTH)return}
   if(NOTES===null)loadNotes();
-  const tab=tabOf(h),changed=tab!==S.tab||!main.children.length||main.querySelector('.sk');S.tab=tab;syncDock();if(changed)scrollTo(0,0);render(changed);if(tab==='home'&&!goThen)setTimeout(maybeOnb,1100);if(tab==='home'&&!goThen)setTimeout(maybeSetup,1700);
+  const tab=tabOf(h),changed=tab!==S.tab||!main.children.length||main.querySelector('.sk');S.tab=tab;syncDock();if(changed)scrollTo(0,0);render(changed);if(!goThen)setTimeout(maybeOnb,tab==='home'?1100:600);if(tab==='home'&&!goThen)setTimeout(maybeSetup,1700);
   if(goThen){const f=goThen;goThen=null;setTimeout(f,0)}};
 if(typeof login==='function'){const _login=login;login=function(){document.body.classList.remove('v3on','v3old');return _login.apply(this,arguments)}}
 if(typeof cdRefresh==='function'){const _cdr=cdRefresh;cdRefresh=function(){const r=_cdr.apply(this,arguments);if(booted&&document.body.classList.contains('v3on')&&!document.body.classList.contains('v3old')&&(S.tab==='home'||S.tab==='tools'))softRender();return r}}
 window.v3BackNew=()=>{document.body.classList.remove('x3ins');A.backNew()};
-window.v3Enable=function(){lsSet('cbt_v3',true);return;if(typeof AUTH==='undefined'||!AUTH)return;boot();document.body.classList.add('v3on');toNew();S.tab='';if(!isNewHash(location.hash||'#/'))location.hash='#/';else route();setTimeout(()=>toast3('Welcome to the new design. Switch back any time from the menu.'),600)};
+window.v3Enable=function(){lsSet('cbt_v3',true)};
 window.v3Disable=function(){lsSet('cbt_v3',true)};
 /* already signed in and the new design chosen: take over the first screen */
 if(v3On()&&typeof AUTH!=='undefined'&&AUTH&&!INTEST){boot();document.body.classList.add('v3on');route()}
@@ -3551,7 +4040,7 @@ draw=function(){if(!on()||!T||!P)return _draw.apply(this,arguments);
      <div class="x3os">${q.options.map(opt).join('')}</div>${pracFb(q,a)}
      ${a!=null&&!T.practice?'<button class="x3clr" onclick="clr()">Clear response</button>':''}</section>
     <aside class="x3side"><div class="x3who"><span>${esc(((AUTH&&AUTH.name)||'?').trim()[0].toUpperCase())}</span><div><b>${esc((AUTH&&AUTH.name)||'')}</b><small>Candidate</small></div></div>${xPal()}<button class="x3sub blk" onclick="submitAsk()">Submit test</button></aside></div>
-   <footer class="x3f">${lock?'':`<button class="x3nav" ${P.cur===0?'disabled':''} onclick="go(${P.cur-1})" aria-label="Previous question">${ic('left',20)}</button>`}
+   <footer class="x3f">${lock?'':`<button class="x3nav" ${P.cur===0?'disabled':''} onclick="go(${P.cur-1})" aria-label="Previous question">${ic('back',20)}</button>`}
     <button class="x3pb" onclick="pal(true)" aria-label="Question palette">${ic('grid',18)}<span>${done}/${n}</span></button>
     <button class="x3mn" onclick="markNext()">${ic('flag',16)}<span>Mark &amp; Next</span></button>
     <button class="x3sn" onclick="saveNext()"><span>${P.cur===n-1?'Save':'Save &amp; Next'}</span>${ic('right',18)}</button></footer>
@@ -3579,7 +4068,7 @@ if(typeof gDraw==='function'&&typeof gSt==='function'){const _gd=gDraw;
        <div class="x3os">${(q.options||[]).map((o,i)=>`<button class="x3op${a===i?' sel':''}" onclick="gSel(${i})" aria-pressed="${a===i}"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`).join('')}</div>
        ${a!=null?'<button class="x3clr" onclick="gClr()">Clear response</button>':''}</section>
       <aside class="x3side"><div class="x3who"><span>${esc(((AUTH&&AUTH.name)||'?').trim()[0].toUpperCase())}</span><div><b>${esc((AUTH&&AUTH.name)||'')}</b><small>Candidate</small></div></div>${gPal3()}<button class="x3sub blk" onclick="gAsk()">Submit test</button></aside></div>
-     <footer class="x3f"><button class="x3nav" ${GP.cur===0?'disabled':''} onclick="gGo(${GP.cur-1})" aria-label="Previous question">${ic('left',20)}</button>
+     <footer class="x3f"><button class="x3nav" ${GP.cur===0?'disabled':''} onclick="gGo(${GP.cur-1})" aria-label="Previous question">${ic('back',20)}</button>
       <button class="x3pb" onclick="gPalT(true)" aria-label="Question palette">${ic('grid',18)}<span>${done}/${n}</span></button>
       <button class="x3mn" onclick="gMarkNext()">${ic('flag',16)}<span>Mark &amp; Next</span></button>
       <button class="x3sn" onclick="gSaveNext()"><span>${GP.cur===n-1?'Save':'Save &amp; Next'}</span>${ic('right',18)}</button></footer>

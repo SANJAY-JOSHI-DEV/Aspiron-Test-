@@ -16,15 +16,16 @@ function loadPdfs(force){
   if(pdfBusy)return pdfBusy;
   pdfBusy=rpc('cbt_test_pdfs',{}).then(r=>{
     const o={};
-    if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(idOk(k)&&x&&pdfOk(x.url))o[k]={url:x.url,label:String(x.label||'')}}
+    if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(idOk(k)&&x&&pdfOk(x.url))o[k]={url:x.url,label:String(x.label||''),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}
     PDFS=o;PDFAT=Date.now();return o;
   }).catch(()=>(PDFS=PDFS||{})).finally(()=>{pdfBusy=null});
   return pdfBusy;
 }
-function openPdf(id){   // v88: View, or Download straight from Google Drive (nothing is stored on our side)
+function openPdf(id){   // v88: View, or Download straight from Google Drive (nothing is stored on our side); v108: several links
   const p=PDFS&&PDFS[id];if(!p||!pdfOk(p.url))return toast('PDF not available');
-  modal(`<div class="logo" style="background:var(--ok)">${ic('check',24)}</div><h2>${esc(p.label||'PDF')}</h2><p class="mut" style="margin:6px 0 14px">Opens in Google Drive</p>
-   <div class="row"><a class="btn soft" style="flex:1;text-decoration:none" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${ic('eye')} View</a><a class="btn" style="flex:1;text-decoration:none" href="${esc(pdfDlUrl(p.url))}" target="_blank" rel="noopener noreferrer">${ic('download')} Download</a></div>
+  const L=[{url:p.url,label:p.label||''}].concat(p.extra||[]),many=L.length>1;
+  modal(`<div class="logo" style="background:var(--ok)">${ic('check',24)}</div><h2>${many?L.length+' PDFs':esc(p.label||'PDF')}</h2><p class="mut" style="margin:6px 0 14px">Opens in Google Drive</p>
+   ${L.map((x,k)=>`${many?`<div style="font-weight:700;margin:12px 0 6px">${esc(x.label||'PDF '+(k+1))}</div>`:''}<div class="row"><a class="btn soft" style="flex:1;text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${ic('eye')} View</a><a class="btn" style="flex:1;text-decoration:none" href="${esc(pdfDlUrl(x.url))}" target="_blank" rel="noopener noreferrer">${ic('download')} Download</a></div>`).join('')}
    <button class="btn ghost block" style="margin-top:10px" onclick="closeModal()">Close</button>`);
 }
 /* v68: a direct download link for a Google Drive / Docs file (falls back to the normal link) */
