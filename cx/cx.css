@@ -228,7 +228,7 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:36px;background
 .inp::placeholder{color:var(--faint)}
 .inp.sm{height:32px;font-size:13px}
 .inp-wrap{position:relative;display:flex;align-items:center}
-.inp-wrap>.ax-ic{position:absolute;left:12px;color:var(--mut);pointer-events:none}
+.inp-wrap>.ax-ic{position:absolute;left:12px;z-index:1;color:var(--mut);pointer-events:none}
 .inp-wrap>.ax-ic~.inp{padding-left:38px}
 .inp-wrap>.suffix{position:absolute;right:4px}
 .search .inp{border-radius:var(--r-1)}
@@ -1426,6 +1426,23 @@ html[data-theme="dark"] .dx-sum{box-shadow:0 14px 30px -18px rgba(0,0,0,.8)}
   .dx-sum b{font-size:20px}
   .modal:has(.dx) .m-f .btn.pri{flex:1}
 }
+/* page header: secondary actions are round icon buttons (name in the tooltip); the main action keeps its words */
+.ph .pa{gap:8px}
+.ph .pa .btn.ico{width:var(--h);padding:0;gap:0;border-radius:50%;background:var(--solid);border:1px solid var(--line-2);color:var(--tx-2);box-shadow:0 1px 2px rgba(16,16,24,.05)}
+.ph .pa .btn.ico:hover{color:var(--tx);border-color:var(--faint)}
+.ph .pa .btn.ico .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ph .pa .btn.ico svg,.ph .pa .btn.ico .ax-ic{width:18px;height:18px}
+@media (max-width:759px){.ph:not(.dup) .pa:not(:has(.btn.pri)){width:auto;margin-left:auto;flex-wrap:nowrap}.ph:not(.dup) .pt{min-width:0;flex:1}}
+/* bar charts: room for the day names under the bars and for the gridline numbers on the right; gridlines behind the bars */
+.bars{--bb:24px;--bt:20px;padding:var(--bt) var(--gw,30px) var(--bb) 0}
+.bars .bc{height:100%;gap:0}
+.bars .bl{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:7px;line-height:1}
+.bars .gl{z-index:0;right:0;border-top-color:color-mix(in srgb,var(--line-2) 70%,transparent)}
+.bars .gl i{right:0;top:-7px;background:transparent;padding:0;font-size:10.5px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
+.bars .gl.avg{z-index:0;border-top-color:color-mix(in srgb,var(--pri) 45%,transparent)}
+.bars .bval{margin-bottom:4px;font-size:11px;font-weight:650;color:var(--tx-2)}
+.bars .bv{max-width:34px}
+.bars .bv.zero{height:6px!important;border-radius:4px;opacity:.8}
 /* time wheels: hour · minute · AM/PM on a 3D drum, a glass band marks the chosen row */
 .dx .tim{display:flex;flex-direction:column}
 .dx .tim .dx-wh{margin-block:auto}

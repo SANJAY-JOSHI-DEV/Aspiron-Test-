@@ -74,7 +74,12 @@ textarea.im-key{flex:none;height:76px;min-height:0}
 .imq-ed input.inp{height:34px;padding:0 10px}
 .imq-eo{display:flex;align-items:center;gap:6px}
 .imq-eo>b{width:16px;color:var(--mut);flex:none}
-.im-sum{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;font-size:13px;color:var(--tx-2)}
+.im-sum{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--tx-2)}
+.im-sum .im-x{display:none}
+.im-c{display:inline-flex;align-items:baseline;gap:4px;padding:5px 10px;border-radius:999px;background:var(--solid-3);white-space:nowrap}
+.im-c.ok b{color:var(--ok)}.im-c.warn{background:var(--warn-soft,var(--p-yel))}.im-c.warn b{color:var(--warn)}
+.im-fh .btn.xs{border-radius:999px}
+.im-fh .im-ib{width:32px;padding:0}
 .im-sum b{color:var(--tx);font-weight:600}
 .im-sum i{font-style:normal;color:var(--faint)}
 .im-foot{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;width:100%}
@@ -560,7 +565,7 @@ AX.importQuestions = (o = {}) => new Promise(res => {
     <div id="im-st" class="im-st hide" role="status"></div>
     <div class="im-wrap" id="im-wrap" data-tab="paste">
       <section class="im-pane im-p-in" aria-label="Paste">
-        <div class="im-fh"><label for="im-raw">${HI ? 'हिंदी paper' : 'Question paper'}</label><button type="button" class="btn xs ghost" data-act="clip" title="Paste from the clipboard">${icon('copy', 13)} Paste</button><button type="button" class="btn xs ghost" data-act="expand" data-f="raw" aria-label="Full screen">${icon('external', 13)}</button><button type="button" class="btn xs ghost" data-act="clear">${icon('x', 13)} Clear</button></div>
+        <div class="im-fh"><label for="im-raw">${HI ? 'हिंदी paper' : 'Question paper'}</label><button type="button" class="btn xs ghost" data-act="clip" title="Paste from the clipboard">${icon('copy', 13)} Paste</button><button type="button" class="btn xs ghost" data-act="expand" data-f="raw" aria-label="Full screen" title="Full screen">${icon('external', 13)}</button><button type="button" class="btn xs ghost im-ib" data-act="clear" title="Clear" aria-label="Clear">${icon('trash', 14)}</button></div>
         <textarea class="inp im-ta im-raw" id="im-raw" spellcheck="false" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? 'हिंदी paper यहाँ paste करें, जैसे:\n\n1. कोशिका का ऊर्जा केंद्र कौन सा है?\n(अ) केंद्रक  (ब) माइटोकॉन्ड्रिया  (स) राइबोसोम  (द) लाइसोसोम\n\n2. …' : 'Paste the paper here, for example:\n\n1. Which of these is a scalar quantity?\n(A) Force  (B) Velocity  (C) Work  (D) Momentum\n\n2. …'}">${S.raw}</textarea>
         ${HI ? '' : h`<div class="im-fh"><label for="im-key">Answer key <span class="faint">(only if it is separate)</span></label><button type="button" class="btn xs ghost" data-act="expand" data-f="key" aria-label="Full screen">${icon('external', 13)}</button></div>
         <textarea class="inp im-ta im-key" id="im-key" spellcheck="false" placeholder="1. B  2. D  3. A …   or   1-2, 2-4 …   or   BDACB…">${S.key}</textarea>`}
@@ -611,8 +616,9 @@ AX.importQuestions = (o = {}) => new Promise(res => {
         A line like <i>Physics</i> or <i>Section A</i> starts a subject.${HI ? '' : h`<br>A key after “Answer key” in the same text is found by itself.`}</div>`;
   const footHtml = () => {
     const s = stats();
-    const sum = HI ? h`<b>${s.n}</b> हिंदी questions <i>·</i> English paper: <b>${EN.length}</b> <i>·</i> <b style="color:${s.prob ? 'var(--warn)' : 'var(--ok)'}">${s.prob}</b> ${s.prob === 1 ? 'problem' : 'problems'}`
-      : h`<b>${s.n}</b> ${s.n === 1 ? 'question' : 'questions'} <i>·</i> <b>${s.ans}</b> with ${s.ans === 1 ? 'answer' : 'answers'} <i>·</i> <b style="color:${s.prob ? 'var(--warn)' : 'var(--ok)'}">${s.prob}</b> ${s.prob === 1 ? 'problem' : 'problems'}`;
+    const pb = h`<span class="im-c ${s.prob ? 'warn' : 'ok'}"><b>${s.prob}</b> ${s.prob === 1 ? 'problem' : 'problems'}</span>`;
+    const sum = HI ? h`<span class="im-c"><b>${s.n}</b> हिंदी</span><i class="im-x"> · </i><span class="im-c"><b>${EN.length}</b> English</span><i class="im-x"> · </i>${pb}`
+      : h`<span class="im-c"><b>${s.n}</b> ${s.n === 1 ? 'question' : 'questions'}</span><i class="im-x"> · </i><span class="im-c"><b>${s.ans}</b> with ${s.ans === 1 ? 'answer' : 'answers'}</span><i class="im-x"> · </i>${pb}`;
     const lab = HI ? 'Add Hindi to ' + fmt.plural(Math.min(s.n, EN.length), 'question') : (mode === 'replace' && o.existing ? 'Replace with ' : 'Add ') + fmt.plural(s.n, 'question');
     return h`<div class="im-foot"><div class="im-sum" id="im-sum" role="status">${sum}</div><span class="sp"></span>
       ${o.existing ? h`<div class="seg" id="im-mode" title="${HI ? fmt.plural(o.existing, 'question') + ' already have Hindi' : 'This test already has ' + fmt.plural(o.existing, 'question')}"><button type="button" class="${mode === 'append' ? 'on' : ''}" data-act="mode" data-v="append">${HI ? 'Fill only the empty ones' : 'Add after them'}</button><button type="button" class="${mode === 'replace' ? 'on' : ''}" data-act="mode" data-v="replace">${HI ? 'Replace all Hindi' : 'Replace them'}</button></div>` : ''}
