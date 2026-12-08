@@ -325,15 +325,16 @@ const priv = on => { if (S.token && document.getElementById('ax-page')) document
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
 function navSheet() {
-  const me = S.me || {}, th = AX.theme.mode();
+  const me = S.me || {}, dk = AX.theme.get() === 'dark';
   UI.drawer({ title: 'Menu', size: 'side left md-drawer',
-    body: h`<div class="md-hero"><button type="button" class="md-me" id="md-me">${UI.avatar(me.name || 'Owner', me.username || 'owner')}<span class="grow" style="min-width:0"><b class="ell">${me.name || 'Owner'}</b><small class="ell">${me.owner ? 'Owner · full access' : 'Team · @' + (me.username || '')}</small></span>${icon('chevR', 16)}</button>
-        <div class="seg md-th" role="radiogroup" aria-label="Theme">${join([['light', 'sun', 'Light'], ['dark', 'moon', 'Dark'], ['system', 'monitor', 'Auto']], ([v, ic, l]) => h`<button type="button" data-th="${v}" class="${th === v ? 'on' : ''}" role="radio" aria-checked="${th === v ? 'true' : 'false'}">${icon(ic, 14)} ${l}</button>`)}</div></div>
+    body: h`<div class="md-hero md-top"><button type="button" class="md-me" id="md-me">${UI.avatar(me.name || 'Owner', me.username || 'owner')}<span class="grow" style="min-width:0"><b class="ell">${me.name || 'Owner'}</b><small class="ell">${me.owner ? 'Owner · full access' : 'Team · @' + (me.username || '')}</small></span>${icon('chevR', 15)}</button>
+        <button type="button" class="md-tt" id="md-tt" aria-label="Switch to ${dk ? 'light' : 'dark'} theme" title="Theme">${icon(dk ? 'sun' : 'moon', 18)}</button></div>
       <div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>
       <div class="md-ft"><a class="btn" href="#/settings" data-close>${icon('settings', 16)} Settings</a><button type="button" class="btn" id="md-help">${icon('info', 16)} Help</button></div>`,
     onOpen(el, close) {
       const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
-      el.querySelector('.md-th').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; AX.theme.set(b.dataset.th); el.querySelectorAll('.md-th [data-th]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+      const tt = el.querySelector('#md-tt');   // one button: sun in dark mode, moon in light mode
+      tt.addEventListener('click', () => { AX.theme.toggle(); const d = AX.theme.get() === 'dark'; AX.set(tt, icon(d ? 'sun' : 'moon', 18)); tt.setAttribute('aria-label', 'Switch to ' + (d ? 'light' : 'dark') + ' theme'); try { navigator.vibrate && navigator.vibrate(6); } catch (e) {} });
       el.querySelector('#md-me').addEventListener('click', () => { close(); setTimeout(profile, 80); });
       el.querySelector('#md-help').addEventListener('click', () => { close(); setTimeout(help, 80); });
       q.addEventListener('input', () => AX.set(nav, menuHtml(q.value)));
@@ -515,7 +516,7 @@ function tidy() {
 }
 let ENTER_T = 0;
 // phones: the page title is big at the top; once it scrolls away the bar shows it small, on frosted glass
-addEventListener('scroll', () => { document.documentElement.classList.toggle('scrolled', scrollY > 56); }, { passive: true });
+addEventListener('scroll', () => { const d = document.documentElement.classList; d.toggle('scrolled', scrollY > 56); d.toggle('scrolled-1', scrollY > 2); }, { passive: true });   // scrolled-1: the top bar's glass fades in at once, so nothing slides under bare buttons
 // motion (premium skill): a black pill that slides between tabs, and numbers that count up on a page's first paint
 const THUMB = {}, RM = matchMedia('(prefers-reduced-motion: reduce)');
 function thumbs() {
