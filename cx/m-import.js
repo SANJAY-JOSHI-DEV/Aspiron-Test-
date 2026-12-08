@@ -75,6 +75,7 @@ textarea.im-key{flex:none;height:76px;min-height:0}
 .imq-eo{display:flex;align-items:center;gap:6px}
 .imq-eo>b{width:16px;color:var(--mut);flex:none}
 .im-sum{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--tx-2)}
+.im-sum .im-x{display:none}
 .im-c{display:inline-flex;align-items:baseline;gap:4px;padding:5px 10px;border-radius:999px;background:var(--solid-3);white-space:nowrap}
 .im-c.ok b{color:var(--ok)}.im-c.warn{background:var(--warn-soft,var(--p-yel))}.im-c.warn b{color:var(--warn)}
 .im-fh .btn.xs{border-radius:999px}
@@ -616,8 +617,8 @@ AX.importQuestions = (o = {}) => new Promise(res => {
   const footHtml = () => {
     const s = stats();
     const pb = h`<span class="im-c ${s.prob ? 'warn' : 'ok'}"><b>${s.prob}</b> ${s.prob === 1 ? 'problem' : 'problems'}</span>`;
-    const sum = HI ? h`<span class="im-c"><b>${s.n}</b> हिंदी</span><span class="im-c"><b>${EN.length}</b> English</span>${pb}`
-      : h`<span class="im-c"><b>${s.n}</b> ${s.n === 1 ? 'question' : 'questions'}</span><span class="im-c"><b>${s.ans}</b> with ${s.ans === 1 ? 'answer' : 'answers'}</span>${pb}`;
+    const sum = HI ? h`<span class="im-c"><b>${s.n}</b> हिंदी</span><i class="im-x"> · </i><span class="im-c"><b>${EN.length}</b> English</span><i class="im-x"> · </i>${pb}`
+      : h`<span class="im-c"><b>${s.n}</b> ${s.n === 1 ? 'question' : 'questions'}</span><i class="im-x"> · </i><span class="im-c"><b>${s.ans}</b> with ${s.ans === 1 ? 'answer' : 'answers'}</span><i class="im-x"> · </i>${pb}`;
     const lab = HI ? 'Add Hindi to ' + fmt.plural(Math.min(s.n, EN.length), 'question') : (mode === 'replace' && o.existing ? 'Replace with ' : 'Add ') + fmt.plural(s.n, 'question');
     return h`<div class="im-foot"><div class="im-sum" id="im-sum" role="status">${sum}</div><span class="sp"></span>
       ${o.existing ? h`<div class="seg" id="im-mode" title="${HI ? fmt.plural(o.existing, 'question') + ' already have Hindi' : 'This test already has ' + fmt.plural(o.existing, 'question')}"><button type="button" class="${mode === 'append' ? 'on' : ''}" data-act="mode" data-v="append">${HI ? 'Fill only the empty ones' : 'Add after them'}</button><button type="button" class="${mode === 'replace' ? 'on' : ''}" data-act="mode" data-v="replace">${HI ? 'Replace all Hindi' : 'Replace them'}</button></div>` : ''}
