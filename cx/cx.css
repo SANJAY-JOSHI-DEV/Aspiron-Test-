@@ -1426,6 +1426,29 @@ html[data-theme="dark"] .dx-sum{box-shadow:0 14px 30px -18px rgba(0,0,0,.8)}
   .dx-sum b{font-size:20px}
   .modal:has(.dx) .m-f .btn.pri{flex:1}
 }
+/* phone top bar: four equal round buttons, the profile is the avatar itself (never stretched into an oval) */
+@media (max-width:759px){
+  .ax-top{gap:8px}
+  .ax-top>.ibtn,.ax-top>.ax-sbtn,.ax-top>.ax-prof{width:42px;height:42px;min-width:42px;flex:0 0 42px;aspect-ratio:1/1;padding:0;margin:0;border-radius:50%;place-items:center;justify-content:center;color:var(--tx)}
+  .ax-top .ax-sbtn>span{display:none}
+  .ax-top>.ibtn svg,.ax-top>.ax-sbtn svg{width:20px;height:20px;color:var(--tx);stroke-width:1.9}
+  .ax-top .ax-prof{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .ax-top .ax-prof .av{width:42px;height:42px;min-width:42px;aspect-ratio:1/1;border-radius:50%;font-size:14px;font-weight:700;box-shadow:0 0 0 2px var(--mglass-brd),0 4px 14px -8px rgba(30,30,60,.3)}
+  .ax-top .ibtn .dot{top:-3px;right:-3px;min-width:12px;height:18px;padding:0 5px;border-radius:9px;font-size:10.5px;font-weight:700;border:2px solid var(--canvas)}
+}
+/* menu sheet: calm and neutral; a part opens into a plain list of its pages */
+.ax-md .md-s,.ax-md .md-s.t-blue,.ax-md .md-s.t-vio,.ax-md .md-s.t-pink,.ax-md .md-s.t-yel,.ax-md .md-s.t-grn{background:transparent}
+.ax-md .md-s.open,.ax-md .md-s.cur{background:var(--solid-2)}
+.ax-md .md-gi,.ax-md .md-s.open .md-gi,.ax-md .md-s.cur .md-gi{width:36px;height:36px;border-radius:12px;background:var(--solid-3);color:var(--tx-2);box-shadow:none}
+.ax-md .md-s.cur .md-gi{background:var(--ink);color:var(--on-ink)}
+.ax-md .md-g b{font-size:15px;font-weight:650}
+.ax-md .md-s.open .md-g small,.ax-md .md-s.cur .md-g small{color:var(--mut);opacity:1}
+.ax-md .md-l{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0 12px 0 29px;padding:2px 0 12px 16px;border-left:1.5px solid var(--line-2)}
+.ax-md .md-i{min-height:40px;padding:0 12px;border-radius:12px;background:transparent;box-shadow:none;font-size:14px;font-weight:550;color:var(--tx-2)}
+.ax-md .md-i:hover,.ax-md .md-i:active{background:var(--hover);color:var(--tx);transform:none}
+.ax-md .md-i.on{background:var(--solid);color:var(--tx);font-weight:700;box-shadow:0 1px 2px rgba(16,16,24,.06)}
+.ax-md .md-i .st{flex:1}
+html[data-theme="dark"] .ax-md .md-i.on{background:rgba(255,255,255,.08)}
 /* page header: secondary actions are round icon buttons (name in the tooltip); the main action keeps its words */
 .ph .pa{gap:8px}
 .ph .pa .btn.ico{width:var(--h);padding:0;gap:0;border-radius:50%;background:var(--solid);border:1px solid var(--line-2);color:var(--tx-2);box-shadow:0 1px 2px rgba(16,16,24,.05)}

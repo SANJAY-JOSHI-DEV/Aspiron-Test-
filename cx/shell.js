@@ -297,9 +297,9 @@ function drawNav() {
     <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
     ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || inAcad, badge('tests')) : ''}
     ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
-  // the ☰ button shows how much is waiting in the parts that are not in the bottom bar
-  const restN = ATT.filter(a => a.badge && !['students', 'tests', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0), mb = document.getElementById('ax-menu');
-  if (mb) AX.set(mb, h`${icon('menu')}${restN ? h`<span class="dot">${restN > 99 ? '99+' : restN}</span>` : ''}`);
+  // the ☰ button carries no count: the bell shows the total, and the menu shows each part's count once it is open
+  const mb = document.getElementById('ax-menu');
+  if (mb) AX.set(mb, icon('menu'));
   const cr = document.getElementById('ax-create'); if (cr) cr.onclick = createSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
