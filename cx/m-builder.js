@@ -336,6 +336,23 @@ html[data-theme="dark"] .ws .card{box-shadow:0 12px 32px -22px rgba(0,0,0,.6)}
 }
 @media (max-width:560px){.bw-pre{padding:10px}.bw-pre b{font-size:13.5px}.bw-pre small{font-size:11px}}
 @media (prefers-reduced-motion:reduce){.bw-fb,.bw-fold{transition:none}}
+/* round 9: tidy action rows */
+.ws textarea.mono::placeholder{font-family:var(--font);letter-spacing:0;line-height:1.6}
+.bw-lp textarea{min-height:96px}
+.bw-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.bw-act .btn{--h:42px;border-radius:999px;padding:0 18px;font-weight:600;background:var(--solid);max-width:100%}
+.bw-act .btn>span,.bw-act .btn{white-space:normal;text-align:left;line-height:1.25}
+.bw-tq{margin:0 0 16px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.bw-tq .bw-pre b{display:flex;align-items:center;gap:6px}
+.bw-tq .bw-pre b .ax-ic{width:14px;height:14px}
+.bp-row{display:flex;gap:10px;align-items:center}
+.bp-row .bp-go{flex:1;min-width:0;border-radius:999px;--h:52px}
+.bp-row .bp-back{flex:none;--h:52px;border-radius:999px;padding:0 16px}
+.ws .card>.bw-sw:only-of-type{margin-top:2px}
+.bs-mo b{font-size:15px;line-height:1.3}
+.bs-mo span:not(.bs-ck):not(.bs-mi){color:var(--tx-2)}
+.ws .kv{gap:10px 16px}
+
 `);
 
 /* ---------- open / close ---------- */
@@ -837,12 +854,12 @@ function vKey() {
     <div class="row wrap gap6 mt8"><span class="hint grow" id="${id}-c">Matched by question number.</span><button class="btn sm ${id === 'kt' ? 'pri' : ''}" data-act="${act}">${icon('check', 15)} Apply</button></div>`}</div>`;
   return h`<div class="bw-h"><h2>Answer key</h2><p>Each question has <b>one correct answer for both English and हिंदी</b> (question 1 in English and in Hindi is the same question). Paste the English key; if the Hindi paper has its own key, paste it on the right — it is checked against the English one.</p></div>
   <div class="bw-two">
-    ${box('kt', 'kapply', 'English answer key', '1. B   2. D   3. A   4. C …   or 1-2, 2-4, 3-1 …', 'Sets the answers')}
-    ${box('kth', 'kapplyhi', 'हिंदी answer key', '1. B  2. D …  or  1. (ब)  2. (द) …', hn ? fmt.plural(hn, 'answer') + ' from the Hindi paper' : 'Optional · only checks')}
+    ${box('kt', 'kapply', 'English answer key', '1. B  2. D  3. A  4. C …\nor  1-2, 2-4, 3-1 …', 'Sets the answers')}
+    ${box('kth', 'kapplyhi', 'हिंदी answer key', '1. B  2. D …\nor  1. (ब)  2. (द) …', hn ? fmt.plural(hn, 'answer') + ' from the Hindi paper' : 'Optional · only checks')}
   </div>
   ${df.length ? h`<div class="callout warn mt16">${icon('alert')}<div class="sm"><b>${fmt.plural(df.length, 'question')} where the Hindi key is different:</b> ${df.slice(0, 12).map(i => (i + 1) + ' (EN ' + L[B.Q[i].answer] + ' · हिं ' + L[B.hiKey[i]] + ')').join(', ')}${df.length > 12 ? ' …' : ''}. Tap the correct letter below for each (that settles it) — if many differ, the Hindi paper may have the questions in another order.</div></div>`
     : hn ? h`<div class="callout ok mt16">${icon('checkCircle')}<div class="sm">The Hindi key matches the English key${st.na ? ' (questions without an answer were filled from it)' : ''}.</div></div>` : ''}
-  <div class="card mt16"><div class="card-h">${icon('key')}<h3>${B.ro ? 'Answers' : 'Answers · tap to change'}</h3><span class="grow"></span><span class="pill ${c === st.n ? 'ok' : 'warn'}" id="kcount">${c} of ${st.n} answered</span></div>
+  <div class="card mt16"><div class="card-h">${icon('key')}<h3>Answers</h3><span class="grow"></span><span class="pill ${c === st.n ? 'ok' : 'warn'}" id="kcount">${c} of ${st.n} answered</span></div>
     ${B.ro ? '' : h`<p class="sm mut" style="margin:-4px 0 10px">Tap the correct letter. It is saved at once; tap again to clear.</p>`}
     <div class="kg">${join(B.Q, keyRow)}</div></div>
   ${navBtns(S_Q, S_SOL, 'Next: Solutions')}`;
@@ -862,9 +879,9 @@ function vSol() {
   return h`<div class="bw-h"><h2>Solutions <span class="pill">Optional</span></h2><p>Students see the solutions with the answer key after the result (and at once in practice mode). Each solution starts with its question number: <span class="mono">1.</span> <span class="mono">Sol. 1</span> …</p></div>
   <div class="bw-two">
     <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg">A</span><div class="grow"><b>English solutions</b><div class="xs mut">${ne ? ne + ' of ' + st.n + ' questions' : 'Not added'}</div></div>${UI.pill(ne + ' / ' + st.n, ne === st.n ? 'ok' : ne ? 'warn' : '')}</div>
-      <div class="bw-src"><button class="btn sm" data-act="expmodal" ${B.ro ? raw('disabled') : ''}>${icon('upload', 15)} Paste or upload solutions</button></div></div>
+      <div class="bw-act"><button class="btn sm" data-act="expmodal" ${B.ro ? raw('disabled') : ''}>${icon('upload', 15)} Paste or upload solutions</button></div></div>
     <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg hi">अ</span><div class="grow"><b>हिंदी solutions</b><div class="xs mut">${st.hiAny ? (nh ? nh + ' of ' + st.n + ' questions' : 'Not added — Hindi students then see the English solution') : 'Add the Hindi paper first (step 2)'}</div></div>${st.hiAny ? UI.pill(nh + ' / ' + st.n, nh === st.n ? 'ok' : nh ? 'warn' : '') : ''}</div>
-      <div class="bw-src">${st.hiAny ? h`<button class="btn sm" data-act="expmodal" data-l="hi" ${B.ro ? raw('disabled') : ''}>${icon('upload', 15)} Paste or upload हिंदी solutions</button>` : h`<button class="btn sm ghost" data-act="step" data-s="${S_Q}">${icon('arrowL', 15)} Add the Hindi paper</button>`}</div></div>
+      <div class="bw-act">${st.hiAny ? h`<button class="btn sm" data-act="expmodal" data-l="hi" ${B.ro ? raw('disabled') : ''}>${icon('upload', 15)} Paste or upload हिंदी solutions</button>` : h`<button class="btn sm ghost" data-act="step" data-s="${S_Q}">${icon('arrowL', 15)} Add the Hindi paper</button>`}</div></div>
   </div>
   <div class="xs mut mt12">You can also type or fix one solution inside each question in step 5 (Check & edit).</div>
   ${navBtns(S_KEY, S_CHECK, 'Next: Check & edit')}`;
@@ -1185,7 +1202,7 @@ function vSchedule() {
     </div>
     ${live ? '' : h`<div class="form-grid mt16" id="bs-f">${UI.dtField({ name: 'opens_at', label: 'Date shown to students (optional)', value: m.opens_at, placeholder: 'Not shown', title: 'Date shown on the test card', hint: 'Shown on the test card as “Held on …”. Use a past date, e.g. yesterday when a test is uploaded again. Empty = no date.', full: true })}</div>`}</div>
   ${live ? h`<div class="card mt16"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
-    <div class="bw-chips" style="margin:0 0 14px"><button type="button" data-act="fill">${icon('zap', 13)} Live till 9 PM, result 10 PM</button><button type="button" data-act="openNow">Open now · no live window</button>${m.closes_at && !m.result_at ? h`<button type="button" data-act="res1h">Result 1 h after live ends</button>` : ''}</div>
+    <div class="bw-pg bw-tq"><button type="button" class="bw-pre t-lav" data-act="fill"><b>${icon('zap', 14)} Tonight</b><small>Live till 9 PM · result 10 PM</small></button><button type="button" class="bw-pre t-grn" data-act="openNow"><b>${icon('list', 14)} Open now</b><small>No live window</small></button>${m.closes_at && !m.result_at ? h`<button type="button" class="bw-pre t-blue" data-act="res1h"><b>${icon('clock', 14)} +1 h result</b><small>1 h after live ends</small></button>` : ''}</div>
     <div id="bs-f" class="form-grid">
       ${UI.dtField({ name: 'opens_at', label: 'Opens at', value: m.opens_at, placeholder: 'Open now', title: 'When can students start?', hint: 'Empty = students can start as soon as you publish.' })}
       ${UI.dtField({ name: 'closes_at', label: 'Live ends', value: m.closes_at, placeholder: 'No end', title: 'Live ends — no new start after', hint: 'No new start after this time. Empty = never closes.', min: m.opens_at || undefined })}
@@ -1195,7 +1212,7 @@ function vSchedule() {
     ${!m.closes_at ? h`<div class="callout warn mt16">${icon('info')}<div class="sm">Set a <b>Live ends</b> time. Without it students see this as a normal test in the list, not live.</div></div>` : ''}
   </div>` : ''}
   <div class="card mt16"><div class="card-h">${icon('zap')}<h3>Practice mode</h3></div>
-    ${sw('practice', m.practice, 'Instant answers (practice)', 'After each question students see the correct answer and the explanation. Not for ranked live tests.')}
+    <div class="bw-sw">${sw('practice', m.practice, 'Instant answers (practice)', 'After each question students see the correct answer and the explanation. Not for ranked live tests.')}</div>
     ${m.practice && m.result_at ? h`<div class="callout bad mt12">${icon('alert')}<div class="sm">Practice tests show answers at once: clear the result time or turn practice off.</div></div>` : ''}
   </div></fieldset>
   <div class="card mt16"><div class="card-h">${icon('eye')}<h3>What students will see</h3></div>
@@ -1240,11 +1257,11 @@ function vPublish() {
         ${B.id ? h`<dt>Attempts</dt><dd>${B.results}</dd>` : ''}</dl></div>
       ${B.ro ? h`<div class="callout info">${icon('lock')}<div class="sm">View access only — you cannot publish.</div></div>` : h`<div class="card glass" id="bp-box">
         ${B.id && !B.qDirty ? h`<div class="xs mut" style="margin-bottom:10px">Questions are unchanged, so only the details and schedule${B.hiDirty ? ' and the Hindi text' : ''} will be saved.</div>` : B.id && B.results ? h`<div class="callout warn" style="margin-bottom:12px">${icon('info')}<div class="xs">${fmt.plural(B.results, 'student')} already attempted it. Their scores stay. If you removed or reordered questions, old question reports may point to a different question.</div></div>` : ''}
-        <button class="btn pri lg block" data-act="publish" ${blockers ? raw('disabled') : ''}>${icon('send', 18)} ${B.id ? 'Update test' : 'Publish test'}</button>
+        <div class="bp-row"><button class="btn ghost bp-back" data-act="step" data-s="${S_CHECK}" aria-label="Back to Check & edit">${icon('arrowL', 16)} Back</button><button class="btn pri lg bp-go" data-act="publish" ${blockers ? raw('disabled') : ''}>${icon('send', 18)} ${B.id ? 'Update test' : 'Publish test'}</button></div>
         <div id="bp-prog" class="hide mt12"><div class="progress"><i style="width:0%"></i></div><div class="xs mut mt8" id="bp-st"></div></div>
         ${blockers ? h`<div class="xs mut mt8" style="text-align:center">Fix the red items first.</div>` : ''}</div>`}
     </div></div>
-  ${navBtns(S_CHECK, 0)}`;
+  ${B.ro ? navBtns(S_CHECK, 0) : ''}`;
 }
 // the Hindi line of the checklist
 function hiCheck(ck, st) {

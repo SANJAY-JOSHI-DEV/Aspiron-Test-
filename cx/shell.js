@@ -428,6 +428,16 @@ function goBack(href) {
   if (!href) href = CUR.mod !== 'home' && CUR.parts.length ? '#/' + CUR.mod : '#/home';
   if (NAV.length > 1 && NAV[NAV.length - 2] === href) history.back(); else location.hash = href;
 }
+// page-header buttons other than the main one show just their icon (the name stays as the tooltip and for screen readers)
+function iconify(pa) {
+  if (!pa) return;
+  pa.querySelectorAll('.btn:not(.pri)').forEach(b => {
+    if (b.classList.contains('ico') || !b.querySelector('svg, .ax-ic')) return;
+    const name = [...b.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join('').trim(); if (!name) return;
+    [...b.childNodes].forEach(x => { if (x.nodeType === 3 && x.textContent.trim()) { const s = document.createElement('span'); s.className = 'bl'; s.textContent = x.textContent.trim(); x.replaceWith(s); } });
+    b.classList.add('ico'); if (!b.title) b.title = name; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', name);
+  });
+}
 function route(opt) {
   const keep = !!(opt && opt.keep), y0 = keep ? scrollY : 0;   // keep = refresh the open page in place (after a change elsewhere)
   const p = AX.parseHash();
@@ -461,6 +471,7 @@ function route(opt) {
     head(o) {
       if (n !== ROUTE_N) return;
       AX.set('#ax-ph', h`<div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
+      iconify(document.querySelector('#ax-ph .pa'));
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
