@@ -3018,6 +3018,38 @@ delete from public.cbt_banners where id in ('11611611-0000-0000-0000-00000000011
 update public.cbt_store_items set image = '' where id = 'cccccccc-0000-0000-0000-000000000001';
 update cbt_private.store_look set poster = '' where id = 1;
 
+-- ===== 117. security audit: "New code" also unjoins a login joined with the old code (supabase_v117) =====
+reset role;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.117"}', false);
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000117','Link Reset','9000000117','approved','s117',cbt_private.hash_code('s117','OLDC1170'));
+insert into auth.users(id,email,email_confirmed_at) values
+  ('a0000000-0000-0000-0000-000000000117','taker117@example.com',now()), ('a0000000-0000-0000-0000-000000000118','real117@example.com',now());
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000117"}', false);
+select public.student_link('9000000117','OLDC1170','dev-take0117')->>'ok' as l117 \gset
+select set_config('request.jwt.claims', '', false);
+-- the student signs in with the old code: the automatic bcrypt upgrade of the code must not unjoin the login
+select public.cbt_login('9000000117','OLDC1170','dev-real0117')->>'ok' as c117 \gset
+select pg_temp.chk('117a a code upgrade on sign-in keeps the joined login (normal use)', :'l117' = 'true' and :'c117' = 'true'
+  and (select auth_uid from cbt_private.students where mobile = '9000000117') = 'a0000000-0000-0000-0000-000000000117'
+  and (select salt from cbt_private.students where mobile = '9000000117') like 'b1$%');
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow117 \gset
+select public.cbt_admin(:'ow117','student_code','{"id":"bbbbbbbb-0000-0000-0000-000000000117"}')->>'code' as nc117 \gset
+select public.cbt_admin(:'ow117','student_devices_reset','{"id":"bbbbbbbb-0000-0000-0000-000000000117"}')->>'ok' as dr117 \gset
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000117"}', false);
+select pg_temp.chk('117b after "New code" a login joined with the old code gets no token and cannot join again with the old code',
+  length(:'nc117') >= 6 and :'dr117' = 'true' and public.student_signin('dev-take0117')->>'error' = 'not_linked'
+  and public.student_link('9000000117','OLDC1170','dev-take0117')->>'error' = 'invalid'
+  and (select auth_uid from cbt_private.students where mobile = '9000000117') is null);
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000118"}', false);
+select pg_temp.chk('117c the real student joins their own login with the new code, then the login alone signs in',
+  public.student_link('9000000117', :'nc117', 'dev-real0117')->>'ok' = 'true'
+  and left(public.student_signin('dev-real0117')->>'token', 4) = 'st1.');
+select set_config('request.jwt.claims', '', false);
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000117';
+delete from auth.users where id in ('a0000000-0000-0000-0000-000000000117', 'a0000000-0000-0000-0000-000000000118');
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
 -- ===== report =====
 \t off
 \a
