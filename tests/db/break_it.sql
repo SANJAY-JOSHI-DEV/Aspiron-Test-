@@ -3325,6 +3325,26 @@ delete from cbt_private.wallet_txn where note = 'Mover 126';
 delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000129';
 delete from cbt_private.vacated_mobiles where mobile in ('9000000130');
 
+-- ===== 127. security audit: My purchases never shows a deleted student's orders to the next holder of the number (supabase_v127) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000131','Old Holder','9000000131','approved','s131',cbt_private.hash_code('s131','OLDH1310'));
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at) values
+  ('ASP-O127A', 'cccccccc-0000-0000-0000-000000000001', 'Old holder series', 499, 'Old Holder', '9000000131', 'paid', now() - interval '10 days');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000131';
+update cbt_private.vacated_mobiles set at = now() - interval '5 days' where mobile = '9000000131';
+-- the new person buys in the store (before an account is made for them), then is approved on the same number
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at) values
+  ('ASP-O127B', 'cccccccc-0000-0000-0000-000000000001', 'New holder series', 299, 'New Holder', '9000000131', 'paid', now() - interval '1 day');
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000132','New Holder','9000000131','approved','s132',cbt_private.hash_code('s132','NEWH1320'));
+select public.cbt_my_orders('9000000131','NEWH1320','dev-new13200')::text as mo127 \gset
+select pg_temp.chk('127a the next holder of a deleted student''s number does not see that student''s orders; their own store order shows',
+  :'mo127' like '%"ok": true%' and :'mo127' not like '%ASP-O127A%' and :'mo127' like '%ASP-O127B%', left(:'mo127', 200));
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000132';
+delete from public.cbt_store_orders where code in ('ASP-O127A', 'ASP-O127B');
+delete from cbt_private.vacated_mobiles where mobile = '9000000131';
+
 -- ===== report =====
 \t off
 \a
