@@ -29,7 +29,10 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           set -euo pipefail
-          id=$(gh api "repos/${{ github.repository }}/actions/workflows/db-backup.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+          # only a backup made by this repository's own schedule or "Run workflow" button (never a pull request or a fork)
+          id=$(gh api "repos/${{ github.repository }}/actions/workflows/db-backup.yml/runs?status=success&per_page=30" \
+            --jq '[.workflow_runs[] | select((.event == "schedule" or .event == "workflow_dispatch")
+                    and .head_repository.full_name == "${{ github.repository }}")][0].id')
           [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::No successful backup run found"; exit 1; }
           echo "RUN_ID=$id" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -53,6 +56,11 @@ jobs:
           f=$(find "${{ runner.temp }}/bk" -type f -name '*.dump.gpg' | head -1)
           [ -n "$f" ] || { echo "::error::No .dump.gpg in the artifact"; exit 1; }
           printf '%s' "$PASS" > "$W/p"
+          # the file must really be locked with a password (a password packet, then encrypted data); a plain,
+          # unlocked file would also pass "gpg -d", so it is refused here
+          pk=$( { gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$W/p" --list-packets "$f" 2>/dev/null || true; } | grep '^:' | head -2 | cut -d: -f2 | tr '\n' '|' || true)
+          case "$pk" in "symkey enc packet|encrypted data packet|"|"symkey enc packet|aead encrypted packet|") ;;
+            *) echo "::error::The backup file is not locked with a password: refused"; exit 1 ;; esac
           gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$W/p" -d -o "$W/db.dump" "$f" || { echo "::error::Could not unlock the backup (wrong BACKUP_PASSWORD?)"; exit 1; }
           rm -f "$W/p"
           $B/createdb restore
