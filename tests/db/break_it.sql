@@ -3117,6 +3117,75 @@ select pg_temp.chk('119f a normal "sign out a phone" still works (normal use)',
 delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000119', 'bbbbbbbb-0000-0000-0000-000000000120');
 select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
 
+-- ===== 120. security audit: a practice test's answer key stays on the server until the answer is locked (supabase_v120) =====
+reset role;
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+delete from cbt_private.rate_hits;
+insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice,closes_at,result_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000120','22222222-2222-2222-2222-222222222222','Practice key on lock',30,
+   '[{"q":"Q1","options":["a","b","c","d"],"answer":2,"explanation":"E1","eimg":"https://x/e1.png"},{"q":"Q2","options":["a","b","c","d"],"answer":1,"explanation":"E2"}]',2,true,true,null,null),
+  ('aaaaaaaa-0000-0000-0000-000000000121','22222222-2222-2222-2222-222222222222','Practice key held',30,
+   '[{"q":"Q1","options":["a","b","c","d"],"answer":0}]',1,true,true,null,(extract(epoch from now() + interval '1 day') * 1000)::bigint);
+set role anon;
+select pg_temp.close_open('9000000001');
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')::text as s120 \gset
+select pg_temp.chk('120a practice start: no answer, explanation or solution picture is sent to the phone',
+  (:'s120')::jsonb->>'ok' = 'true' and jsonb_array_length((:'s120')::jsonb->'test'->'questions') = 2
+  and not (((:'s120')::jsonb->'test'->'questions')::text ~ '"(answer|explanation|eimg)"'), left(:'s120', 300));
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',0,3)::text as c120a \gset
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',0,2)::text as c120b \gset
+select pg_temp.chk('120b checking an answer locks it and only then gives that question''s key and solution',
+  (:'c120a')::jsonb->>'ok' = 'true' and ((:'c120a')::jsonb->>'choice')::int = 3 and ((:'c120a')::jsonb->>'answer')::int = 2
+  and (:'c120a')::jsonb->>'explanation' = 'E1' and (:'c120a')::jsonb->>'eimg' = 'https://x/e1.png', :'c120a');
+select pg_temp.chk('120c after the key is shown the locked answer cannot be changed (a second check keeps the first choice)',
+  ((:'c120b')::jsonb->>'choice')::int = 3 and ((:'c120b')::jsonb->>'answer')::int = 2, :'c120b');
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')::text as s120r \gset
+select pg_temp.chk('120d resume: the locked answer and its key come back; an unanswered question still has no key',
+  (:'s120r')::jsonb->'session'->'locked' = '{"0":3}'::jsonb
+  and ((:'s120r')::jsonb->'test'->'questions'->0->>'answer')::int = 2
+  and not ((:'s120r')::jsonb->'test'->'questions'->1 ? 'answer'), left(:'s120r', 400));
+select pg_temp.chk('120e checks are refused for a wrong question or option, a wrong code, and a test with no open attempt',
+  public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',2,0)->>'error' = 'bad_request'
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,4)->>'error' = 'bad_request'
+  and public.cbt_check('9000000001','WRONG999','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,1)->>'ok' = 'false'
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121',0,0)->>'error' = 'no_session');
+-- the phone (or a forged request) sends the right answer for question 1 instead of the locked wrong one
+select public.cbt_submit('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120','{"0":2,"1":1}','cid-120')::text as u120 \gset
+reset role;
+select pg_temp.chk('120f submit grades the locked answer, not the one the phone sends afterwards',
+  (select answers->>'0' = '3' and correct = 1 and wrong = 1 from cbt_private.results where client_id = 'cid-120'), left(:'u120', 300));
+select pg_temp.chk('120g ... and the practice attempt still ranks and earns test XP as before',
+  exists (select 1 from cbt_private.test_ranks('aaaaaaaa-0000-0000-0000-000000000120') where o_student = 'bbbbbbbb-0000-0000-0000-00000000000a')
+  and (select sum(o_xp) from cbt_private.xp_rows('bbbbbbbb-0000-0000-0000-00000000000a')
+        where o_at = (select created_at from cbt_private.results where client_id = 'cid-120')) = 2);
+-- a practice test whose key waits for its result time: no key at the start and no key from a check
+set role anon;
+select pg_temp.close_open('9000000001');
+select pg_temp.chk('120h a practice test with a future result time gives no key at the start or from a check',
+  not ((public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121')->'test'->'questions')::text ~ '"answer"')
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121',0,0)->>'error' = 'hidden');
+select pg_temp.close_open('9000000001');
+-- the server's auto-submit (time over, answers saved on the server) also grades the locked answer
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')->>'ok' as s120b \gset
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,0)->>'ok' as c120c \gset
+select public.cbt_save('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120','{"0":2,"1":1}','cid-120b')->>'ok' as v120b \gset
+reset role;
+update cbt_private.sessions set ends_at = ends_at - 3600000, started_at = started_at - 3600000
+ where not submitted and test_id = 'aaaaaaaa-0000-0000-0000-000000000120';
+select cbt_private.autosubmit('bbbbbbbb-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000120') as a120 \gset
+select pg_temp.chk('120i the server''s auto-submit also grades the locked answer, not a later saved one',
+  :'s120b' = 'true' and :'c120c' = 'true' and :'v120b' = 'true' and :'a120' = '1'
+  and (select answers->>'1' = '0' and answers->>'0' = '2' from cbt_private.results where client_id = 'cid-120b'));
+-- XP and ranks earned in the past are unchanged: an old practice attempt (key shown at the start) still counts
+insert into cbt_private.results(student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,late,created_at) values
+  ('bbbbbbbb-0000-0000-0000-00000000000b','aaaaaaaa-0000-0000-0000-000000000120','Practice key on lock',40,40,10,0,0,30,'{"0":2}',false,'2026-01-01 10:00:20+00');
+select pg_temp.chk('120j past practice attempts keep their rank and their XP exactly as before',
+  exists (select 1 from cbt_private.test_ranks('aaaaaaaa-0000-0000-0000-000000000120') where o_student = 'bbbbbbbb-0000-0000-0000-00000000000b' and o_rank = 1)
+  and (select sum(o_xp) from cbt_private.xp_rows('bbbbbbbb-0000-0000-0000-00000000000b') where o_at = '2026-01-01 10:00:20+00') = 30);
+delete from cbt_private.results where test_id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+delete from cbt_private.sessions where test_id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+delete from cbt_private.tests where id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+
 -- ===== report =====
 \t off
 \a
