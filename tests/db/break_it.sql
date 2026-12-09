@@ -3345,6 +3345,20 @@ delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-00000000013
 delete from public.cbt_store_orders where code in ('ASP-O127A', 'ASP-O127B');
 delete from cbt_private.vacated_mobiles where mobile = '9000000131';
 
+-- ===== 128. security audit: a social link cannot hide another site behind "user@" (supabase_v128, config.js) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow128 \gset
+select pg_temp.chk('128a "https://instagram.com:@evil.example/" (a user name, the browser opens evil.example) is refused',
+  not cbt_private.social_url_ok('instagram', 'https://instagram.com:@evil.example/login')
+  and not cbt_private.social_url_ok('instagram', 'https://www.instagram.com:x@evil.example/')
+  and public.cbt_admin_social(:'ow128','save','{"links":[{"platform":"instagram","url":"https://instagram.com:@evil.example/login","shown":true}]}')->>'error' = 'url');
+select pg_temp.chk('128b normal links (www., a port, @channel in the path, a query) still pass (normal use)',
+  cbt_private.social_url_ok('instagram', 'https://www.instagram.com/yourpage/')
+  and cbt_private.social_url_ok('instagram', 'https://instagram.com:443/yourpage')
+  and cbt_private.social_url_ok('youtube', 'https://www.youtube.com/@channel')
+  and cbt_private.social_url_ok('facebook', 'https://facebook.com?id=1')
+  and cbt_private.social_url_ok('instagram', 'https://WWW.Instagram.com/x'));
+
 -- ===== report =====
 \t off
 \a
