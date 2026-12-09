@@ -3213,6 +3213,22 @@ delete from cbt_private.gen_tests where student_id = 'bbbbbbbb-0000-0000-0000-00
 delete from cbt_private.qbank where id in ('12121212-0000-0000-0000-000000000001', '12121212-0000-0000-0000-000000000002');
 delete from cbt_private.tests where id = 'aaaaaaaa-0000-0000-0000-000000000122';
 
+-- ===== 122. security audit: the number-change history is cut for a member without Contacts (supabase_v122) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow122 \gset
+select public.cbt_admin_team(:'ow122','user_save','{"name":"View 122","username":"view122","password":"Tr7k-9mQz-pL122","perms":{"students":"view"}}')->>'ok' as u122 \gset
+select public.cbt_admin_login('view122','Tr7k-9mQz-pL122','V')->>'token' as vt122 \gset
+insert into cbt_private.mobile_changes (student_id, old_mobile, new_mobile, by_who)
+  values ('bbbbbbbb-0000-0000-0000-00000000000a', '9812345122', '9000000001', 'test');
+select public.cbt_admin_edit(:'vt122','info','{"id":"bbbbbbbb-0000-0000-0000-00000000000a"}')::text as e122 \gset
+select public.cbt_admin_edit(:'ow122','info','{"id":"bbbbbbbb-0000-0000-0000-00000000000a"}')::text as o122 \gset
+select pg_temp.chk('122a a member without Contacts sees the old and new numbers of a number change cut (98•••••122)',
+  :'u122' = 'true' and :'e122' like '%"ok": true%' and :'e122' not like '%9812345122%' and :'e122' not like '%9000000001%'
+  and :'e122' like '%"old": "98•••••122"%', :'e122');
+select pg_temp.chk('122b the owner still sees them in full (normal use)', :'o122' like '%"old": "9812345122"%' and :'o122' like '%"new": "9000000001"%');
+delete from cbt_private.mobile_changes where old_mobile = '9812345122';
+delete from cbt_private.admin_users where username = 'view122';
+
 -- ===== report =====
 \t off
 \a

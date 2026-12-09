@@ -320,9 +320,10 @@ revoke all on function cbt_private.adm_hmac1(bytea, bytea), cbt_private.adm_rand
 -- ---------- v73: contact details (phone, e-mail) are cut for team members without the "contacts" permission ----------
 -- Works on the finished answer of any admin function: every "…mobile" / "phone" value that is a 10-digit number becomes
 -- 98•••••210 and every "…email" value becomes ab•••@domain. The real value never leaves the database for them.
+-- v122: also "old" / "new" (the number-change history of cbt_admin_edit 'info')
 create or replace function cbt_private.mask_contacts(j jsonb) returns jsonb language sql immutable as $$
   select regexp_replace(regexp_replace(j::text,
-    '("(?:[a-z_]*mobile|phone)": ")([0-9]{2})[0-9]{5}([0-9]{3})"', '\1\2•••••\3"', 'g'),
+    '("(?:[a-z_]*mobile|phone|old|new)": ")([0-9]{2})[0-9]{5}([0-9]{3})"', '\1\2•••••\3"', 'g'),
     '("[a-z_]*email": ")([^"@\\]{1,2})[^"@\\]*@([^"\\]*)"', '\1\2•••@\3"', 'g')::jsonb
 $$;
 revoke all on function cbt_private.mask_contacts(jsonb) from public, anon, authenticated;
