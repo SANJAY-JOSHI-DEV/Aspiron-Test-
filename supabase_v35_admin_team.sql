@@ -356,7 +356,8 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
     when 'cbt_admin_pyq'            then case when p_act in ('list', 'papers', 'get', 'reports', 'free_get', 'dups', 'audit') then 'content:view' else 'content:manage' end   -- v93: + get, reports, free_get, dups, audit
     when 'cbt_admin_series_cover'   then case when p_act = 'get' then 'content:view' else 'content:manage' end
     when 'cbt_admin_series_msg'     then case when p_act = 'get' then 'any' else 'content:manage' end   -- v40
-    when 'cbt_admin_lang'           then case when p_act in ('overview', 'orders') then 'any' when p_act = 'test_get' then 'content:view'
+    when 'cbt_admin_lang'           then case when p_act = 'overview' then 'any' when p_act = 'orders' then 'store:view'   -- v123: orders = Store view
+                                              when p_act = 'test_get' then 'content:view'
                                               when p_act = 'student_get' then 'students:view' when p_act = 'student_set' then 'students:manage'
                                               else 'content:manage' end   -- v41
     when 'cbt_admin_cheat'          then case when p_act = 'get' then 'integrity:view' else 'integrity:manage' end

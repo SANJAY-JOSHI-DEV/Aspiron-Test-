@@ -3229,6 +3229,21 @@ select pg_temp.chk('122b the owner still sees them in full (normal use)', :'o122
 delete from cbt_private.mobile_changes where old_mobile = '9812345122';
 delete from cbt_private.admin_users where username = 'view122';
 
+-- ===== 123. security audit: the language page's order codes need Store view (supabase_v123) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow123 \gset
+select public.cbt_admin_team(:'ow123','user_save','{"name":"Nothing 123","username":"none123","password":"Tr7k-9mQz-pL123","perms":{}}')->>'ok' as u123a,
+       public.cbt_admin_team(:'ow123','user_save','{"name":"Store 123","username":"store123","password":"Tr7k-9mQz-pL124","perms":{"store":"view"}}')->>'ok' as u123b \gset
+select public.cbt_admin_login('none123','Tr7k-9mQz-pL123','N')->>'token' as nt123 \gset
+select public.cbt_admin_login('store123','Tr7k-9mQz-pL124','S')->>'token' as st123 \gset
+select pg_temp.chk('123a a member with no permissions cannot list the store order codes; overview still opens for everyone',
+  :'u123a' = 'true' and public.cbt_admin_lang(:'nt123','orders','{}')->>'error' = 'forbidden'
+  and public.cbt_admin_lang(:'nt123','overview','{}')->>'ok' = 'true');
+select pg_temp.chk('123b a member with Store view (and the owner) still get the list (normal use)',
+  :'u123b' = 'true' and public.cbt_admin_lang(:'st123','orders','{}')->>'ok' = 'true'
+  and public.cbt_admin_lang(:'ow123','orders','{}')->>'ok' = 'true');
+delete from cbt_private.admin_users where username in ('none123', 'store123');
+
 -- ===== report =====
 \t off
 \a
