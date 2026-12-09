@@ -3244,6 +3244,20 @@ select pg_temp.chk('123b a member with Store view (and the owner) still get the 
   and public.cbt_admin_lang(:'ow123','orders','{}')->>'ok' = 'true');
 delete from cbt_private.admin_users where username in ('none123', 'store123');
 
+-- ===== 124. security audit: the wallet moves with a number change (supabase_v124) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000124','Wallet Mover','9000000124','approved','s124',cbt_private.hash_code('s124','WALL1240'));
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000124', 200, 'admin', 'test 124'), ('9812300124', 50, 'admin', 'left on a number');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000124', '9000000125', 'admin', true), '') as mv124 \gset
+select pg_temp.chk('124a after a number change the wallet is on the new number; the old number has nothing to spend',
+  :'mv124' = '' and cbt_private.wallet_balance('9000000125') = 200 and cbt_private.wallet_balance('9000000124') = 0, :'mv124');
+select pg_temp.chk('124b a student cannot move to a number that still has wallet money',
+  cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000124', '9812300124', 'student', false) = 'taken'
+  and (select mobile from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000124') = '9000000125');
+delete from cbt_private.wallet_txn where note in ('test 124', 'left on a number');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000124';
+
 -- ===== report =====
 \t off
 \a
