@@ -88,6 +88,17 @@ async function seriesCover(sid) {
   const x = await AX.api.call('cbt_admin_store', 'series_cover', { id: sid });
   return x.ok && x.cover ? x.cover : '';
 }
+// One place to make a series is Test studio: a store item with a series gets its name, description, points and photo from it.
+const V117 = 'Run supabase_v117_free_on_store.sql once in Supabase to put free series on the store';
+const priceTxt = x => +x.price > 0 ? fmt.inr(x.price) : 'Free';
+async function metaOf() {   // the series' own points (Test studio), by series id; {} if that part is not set up
+  const m = await AX.api.call('cbt_admin_series_meta', 'get').catch(() => null);
+  return m && m.ok ? Object.fromEntries((m.series || []).map(z => [z.id, z])) : {};
+}
+function seriesCopy(s, x, mm) {
+  const a = auto(s), mf = mm && mm[s.id] && (mm[s.id].f || []).length ? mm[s.id].f : null;
+  return { title: s.title, subtitle: String(s.description || '').trim().slice(0, 200), features: mf || (x && (x.features || []).length ? x.features : a.features), description: a.description };
+}
 // JPEG on white, longest side ≤ maxW, shrunk until ≤ 260 000 chars (same as the old panel)
 function compress(src, maxW, q) {
   return new Promise(res => {
@@ -138,7 +149,7 @@ AX.mod({
     T.tab = TABS.some(t => t.id === ctx.parts[0]) ? ctx.parts[0] : 'overview';
     const tab = T.tab, m = can();
     ctx.head({ title: 'Store', sub: 'What students see on the store page — series, prices, photos, layout and payment details — and how it sells.', tabs: TABS, tab,
-      actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Preview store</a>${m && tab === 'items' ? h`<button class="btn" data-act="pick">${icon('zap', 16)} Add from your series</button><button class="btn pri" data-act="add">${icon('plus', 16)} Add item</button>` : ''}` });
+      actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Preview store</a>${m && tab === 'items' ? h`<button class="btn pri" data-act="pick">${icon('zap', 16)} Add from your series</button><button class="btn" data-act="add">${icon('plus', 16)} Add manually</button>` : ''}` });
     const ph = document.getElementById('ax-ph');
     if (ph) AX.act(ph, { pick: () => pickSeries(), add: () => editItem(null) });
     const d = await loadAll(tab === 'overview');
@@ -154,7 +165,7 @@ AX.mod({
   },
   search(q) {
     const r = S.cur; if (!r || !r.items) return [];
-    return r.items.filter(x => String(x.title || '').toLowerCase().includes(q)).slice(0, 5).map(x => ({ g: 'Store', title: x.title, sub: fmt.inr(x.price) + (x.active === false ? ' · hidden' : ''), icon: 'store', run: () => { AX.go('store/items'); setTimeout(() => editItem(x), 350); }, go: '#/store/items' }));
+    return r.items.filter(x => String(x.title || '').toLowerCase().includes(q)).slice(0, 5).map(x => ({ g: 'Store', title: x.title, sub: priceTxt(x) + (x.active === false ? ' · hidden' : ''), icon: 'store', run: () => { AX.go('store/items'); setTimeout(() => editItem(x), 350); }, go: '#/store/items' }));
   }
 });
 AX.creates.push({ label: 'Store item', icon: 'store', perm: ['store', 'manage'], async run() { AX.go('store/items'); await loadAll(false); setTimeout(() => editItem(null), 300); } });
@@ -222,12 +233,12 @@ function overview(el) {
 /* ---------- Items ---------- */
 function itemCard(x) {
   const w = waiting(x).length, sc = T.sched && T.sched[x.id], ser = x.series_id && series(x.series_id), n = sold(x), m = can();
-  const off = x.mrp && x.mrp > x.price ? Math.round((x.mrp - x.price) * 100 / x.mrp) : 0;
+  const off = +x.price > 0 && x.mrp && x.mrp > x.price ? Math.round((x.mrp - x.price) * 100 / x.mrp) : 0;
   return h`<article class="card pad0 st-card ${x.active === false ? 'off' : ''}">
     <div class="st-top">${cover(x)}<div class="st-tags">${x.active === false ? UI.pill('Hidden', '') : ''}${x.buy_on === false ? UI.pill('Coming soon', 'warn') : ''}${x.buy_on === false && x.prebook ? UI.pill('Pre-booking', 'ok') : ''}${x.badge ? UI.pill(x.badge, 'gold') : ''}</div></div>
     <div class="st-b">
       <div><b class="st-tt">${x.title}</b>${x.subtitle ? h`<div class="xs mut st-sub">${x.subtitle}</div>` : ''}</div>
-      <div class="row gap6 wrap"><span class="st-price">${fmt.inr(x.price)}</span>${x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}${off ? UI.pill(off + '% off', 'ok') : ''}</div>
+      <div class="row gap6 wrap"><span class="st-price">${priceTxt(x)}</span>${+x.price > 0 && x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}${off ? UI.pill(off + '% off', 'ok') : ''}</div>
       <div class="st-meta">${v32() ? h`<span>${icon('target', 13)} ${courseTxt(x.course)}</span>` : ''}${x.section ? h`<span>${icon(secIcon(x.section), 13)} ${x.section}</span>` : ''}<span>${icon('list', 13)} ${fmt.plural((x.features || []).length, 'feature')}</span>${sc ? h`<span>${icon('calendar', 13)} Schedule</span>` : ''}<span>${icon('checkCircle', 13)} ${n} sold</span>${w ? h`<span class="st-w">${icon('bell', 13)} ${w} waiting</span>` : ''}</div>
       <div class="xs ${ser ? 'mut' : ''}">${x.series_id ? h`${icon('unlock', 13)} Unlocks: <b class="tx2">${ser ? ser.title : 'series'}</b>` : h`<span style="color:var(--warn)">${icon('alert', 13)} Not linked to a series — Approve can’t unlock it</span>`}</div>
       <div class="row gap6 st-ft">${m ? h`<button class="btn sm grow" data-act="edit" data-id="${x.id}">${icon('edit', 14)} Edit</button>` : h`<a class="btn sm grow" href="store.html#p=${x.id}" target="_blank" rel="noopener">${icon('eye', 14)} View</a>`}<button class="ibtn sm line" data-act="imenu" data-id="${x.id}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button></div>
@@ -273,8 +284,8 @@ function preview(x, img) {
   return h`<div class="st-prev">${cover(Object.assign({}, x, { image: img }), 'big')}${x.badge ? h`<span class="st-pb">${x.badge}</span>` : ''}
     <div class="st-pbody"><b class="st-tt">${x.title || 'Name of the series'}</b>${x.subtitle ? h`<div class="xs mut st-sub">${x.subtitle}</div>` : ''}
       ${f.length ? h`<ul class="st-pf">${join(f, l => h`<li>${icon('check', 13)}<span>${l}</span></li>`)}</ul>` : ''}
-      <div class="row gap6 mt8"><span class="st-price">${x.price ? fmt.inr(x.price) : '₹ —'}</span>${x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}</div>
-      <div class="st-pbtn" style="--cc:${hex(x.color)}">${x.buy_on === false ? (x.prebook ? 'Pre-book · ' + fmt.inr(x.price || 0) : 'Coming soon · Notify me') : 'Buy now'}</div></div></div>`;
+      <div class="row gap6 mt8"><span class="st-price">${x.price === 0 ? 'Free' : x.price ? fmt.inr(x.price) : '₹ —'}</span>${x.price > 0 && x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}</div>
+      <div class="st-pbtn" style="--cc:${hex(x.color)}">${x.buy_on === false ? (x.prebook ? 'Pre-book · ' + fmt.inr(x.price || 0) : 'Coming soon · Notify me') : x.price === 0 ? 'Start free' : 'Buy now'}</div></div></div>`;
 }
 function placeFields(course, section, pre) {
   const S2 = sectionNames();
@@ -286,10 +297,14 @@ function wirePlace(el) {
   AX.f.wireSeg(el);
   el.addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (!b) return; const i = el.querySelector('[name=section]'); i.value = b.dataset.sec; i.dispatchEvent(new Event('input', { bubbles: true })); });
 }
-function editItem(x0) {
+async function editItem(x0) {
   if (!can()) return UI.toast('You can view the store but not change it.', { tone: 'warn' });
   const isNew = !x0;
+  const lk = x0 && x0.series_id ? series(x0.series_id) : null;   // made from a series: name, description, points and photo come from Test studio
+  const mm = lk ? await metaOf() : null, free = !!(lk && lk.is_free);
   const x = Object.assign({ title: '', subtitle: '', price: '', mrp: '', badge: '', features: [], color: 'blue', series_id: '', active: true, sort_order: nextOrd(), course: '', section: '', buy_on: true }, x0 ? JSON.parse(JSON.stringify(x0)) : {});
+  const cp = lk ? seriesCopy(lk, x, mm) : null;
+  if (cp) { Object.assign(x, { title: cp.title, subtitle: cp.subtitle, features: cp.features }); if (free) { x.price = 0; x.mrp = ''; } }
   let img = x.image || '', pendSched = null, fillDesc = '';
   const sch = () => { const s = !isNew && T.sched && T.sched[x.id]; return pendSched ? h`${icon('fileText', 15)} <b>${pendSched.name}</b> · ${kb(pendSched.size)} <span class="mut">(saved when you press Save)</span>` : s ? h`${icon('fileText', 15)} <b>${s.name || 'Schedule'}</b> · ${kb(s.size || 0)}` : T.sched === null ? h`<span class="mut">Schedules list is not available (supabase_v18_store_schedule.sql).</span>` : h`<span class="mut">No schedule yet</span>`; };
   const photo = () => h`${img ? h`<img class="st-thumb" src="${img}" alt="">` : h`<span class="st-thumb ph">${icon('image', 20)}</span>`}<div class="grow xs mut">${img ? 'Photo on the card · ' + kb(img.length * 3 / 4) : 'No photo — a coloured card with the first letter is shown'}</div>`;
@@ -298,35 +313,38 @@ function editItem(x0) {
       <form class="col gap20 st-edf" id="st-f" autocomplete="off">
         <section class="col gap16"><div class="st-sh">${icon('tag', 16)} Card</div>
           <div class="form-grid">
+            ${lk ? h`<div class="full col gap8"><div class="callout info sm">${icon('info', 16)}<div>Name, description, points and photo come from the series. Change them once in Test studio.<div class="mt8"><button type="button" class="btn sm" data-act="tests">${icon('edit', 14)} Edit in Test studio</button></div></div></div>
+              <div class="well sm"><b>${cp.title}</b>${cp.subtitle ? h`<div class="xs mut">${cp.subtitle}</div>` : ''}<div class="xs mut mt4">${fmt.plural((cp.features || []).length, 'point')} · photo: ${x.image ? 'on the card' : 'from the series cover'}</div></div></div>` : h`
             ${AX.f.input({ name: 'title', label: 'Name', value: x.title, max: 80, placeholder: 'e.g. NEET 2027 All India Test Series', full: true })}
-            ${AX.f.input({ name: 'subtitle', label: 'Short description on the card (optional)', value: x.subtitle, max: 200, placeholder: 'e.g. NEET 2026 · 20 chapter tests + 5 full tests', full: true })}
+            ${AX.f.input({ name: 'subtitle', label: 'Short description on the card (optional)', value: x.subtitle, max: 200, placeholder: 'e.g. NEET 2026 · 20 chapter tests + 5 full tests', full: true })}`}
+            ${free ? h`<div class="fld"><label>Price</label><div>${UI.pill('Free', 'ok')}<div class="xs mut mt4">Students open it in the app — no payment.</div></div></div>` : h`
             ${AX.f.input({ name: 'price', label: 'Price ₹', type: 'number', value: x.price, min: 1, inputmode: 'numeric' })}
-            ${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: x.mrp == null ? '' : x.mrp, min: 0, inputmode: 'numeric' })}
+            ${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: x.mrp == null ? '' : x.mrp, min: 0, inputmode: 'numeric' })}`}
             ${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: x.badge, max: 24, placeholder: 'e.g. Bestseller' })}
             <div class="fld"><label>Card colour</label><div class="st-sw" role="radiogroup">${join(COLORS, ([k, l, c]) => h`<button type="button" class="${x.color === k ? 'on' : ''}" data-col="${k}" style="--cc:${c}" title="${l}" aria-label="${l}"></button>`)}</div><input type="hidden" name="color" value="${x.color}"></div>
           </div>
-          <div class="fld"><label>Photo on the store card <span class="xs mut">· 16 : 9 (1280 × 720 px)</span></label><div class="row st-photo" id="st-ph">${photo()}</div>
-            <div class="row wrap gap6"><button type="button" class="btn sm" data-act="img">${icon('upload', 14)} Upload</button><button type="button" class="btn sm" data-act="imgser">${icon('image', 14)} Use series cover</button><button type="button" class="btn sm ghost" data-act="imgrm">${icon('trash', 14)} Remove</button></div></div>
+          ${lk ? '' : h`<div class="fld"><label>Photo on the store card <span class="xs mut">· 16 : 9 (1280 × 720 px)</span></label><div class="row st-photo" id="st-ph">${photo()}</div>
+            <div class="row wrap gap6"><button type="button" class="btn sm" data-act="img">${icon('upload', 14)} Upload</button><button type="button" class="btn sm" data-act="imgser">${icon('image', 14)} Use series cover</button><button type="button" class="btn sm ghost" data-act="imgrm">${icon('trash', 14)} Remove</button></div></div>`}
         </section>
         <section class="col gap16"><div class="st-sh">${icon('unlock', 16)} Unlocks</div>
-          <div class="fld"><label for="f-series_id">Which series does a paid order unlock?</label><div class="row"><select class="inp grow" id="f-series_id" name="series_id"><option value="">— Not linked —</option>${join(T.cat.series || [], s => h`<option value="${s.id}" ${s.id === x.series_id ? raw('selected') : ''}>${s.title}</option>`)}</select><button type="button" class="btn" data-act="fill" data-busy="Filling…">${icon('wand', 15)} Fill from series</button></div>
-            <div class="hint">Fill from series copies the name, description, price, features and cover photo.</div></div>
+          ${lk ? h`<div class="fld"><label>Series</label><div class="sm"><b>${lk.title}</b></div><input type="hidden" name="series_id" value="${lk.id}"><div class="hint">${free ? 'Free series: open to every student in the app.' : 'A paid order unlocks this series.'}</div></div>` : h`<div class="fld"><label for="f-series_id">Which series does a paid order unlock?</label><div class="row"><select class="inp grow" id="f-series_id" name="series_id"><option value="">— Not linked —</option>${join(T.cat.series || [], s => h`<option value="${s.id}" ${s.id === x.series_id ? raw('selected') : ''}>${s.title}</option>`)}</select><button type="button" class="btn" data-act="fill" data-busy="Filling…">${icon('wand', 15)} Fill from series</button></div>
+            <div class="hint">Fill from series copies the name, description, price, features and cover photo.</div></div>`}
         </section>
         ${v32() ? h`<section class="col gap16"><div class="st-sh">${icon('grid', 16)} Where it shows</div>${placeFields(x.course, x.section, 'st')}</section>` : ''}
-        <section class="col gap16"><div class="st-sh">${icon('list', 16)} What you get</div>
-          ${AX.f.textarea({ name: 'features', label: 'Points on the card and the Explore page — one per line', value: (x.features || []).join('\n'), rows: 5, placeholder: '20 full-length tests\nAll-India rank after every test' })}</section>
+        ${lk ? '' : h`<section class="col gap16"><div class="st-sh">${icon('list', 16)} What you get</div>
+          ${AX.f.textarea({ name: 'features', label: 'Points on the card and the Explore page — one per line', value: (x.features || []).join('\n'), rows: 5, placeholder: '20 full-length tests\nAll-India rank after every test' })}</section>`}
         <section class="col gap16"><div class="st-sh">${icon('calendar', 16)} Schedule for students</div>
           <div class="well sm row" id="st-sch">${sch()}</div>
           <div class="row wrap gap6"><button type="button" class="btn sm" data-act="sch">${icon('upload', 14)} Upload PDF or photo</button>${!isNew && T.sched && T.sched[x.id] ? h`<button type="button" class="btn sm ghost" data-act="schrm">${icon('trash', 14)} Remove</button>` : ''}<span class="xs mut">Up to 5 MB.${isNew ? '' : ' Uploads right away.'}</span></div></section>
         <section class="col gap16"><div class="st-sh">${icon('eye', 16)} Visibility</div>
           ${AX.f.switch({ name: 'active', value: x.active !== false, label: 'Show on the store page' })}
           ${AX.f.switch({ name: 'buy_on', value: x.buy_on !== false, label: 'Buy now is on', hint: 'Turn off for a series that is not launched yet: students see “Coming soon · Notify me”.' })}
-          ${AX.f.switch({ name: 'prebook', value: x.prebook === true, label: 'Pre-booking', hint: 'With Buy now off: students see “Pre-book” instead of “Notify me” and pay the full price now (same checkout as Buy now). The orders come to Orders tagged “Pre-booking” — approve & unlock them when the series launches. Needs supabase_v54_prebook.sql.' })}</section>
+          ${free ? '' : AX.f.switch({ name: 'prebook', value: x.prebook === true, label: 'Pre-booking', hint: 'With Buy now off: students see “Pre-book” instead of “Notify me” and pay the full price now (same checkout as Buy now). The orders come to Orders tagged “Pre-booking” — approve & unlock them when the series launches. Needs supabase_v54_prebook.sql.' })}</section>
       </form></div>`,
     foot: h`${!isNew ? h`<button class="btn ghost danger" data-act="del">${icon('trash', 16)} Delete</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save" data-busy="Saving…">${icon('check', 16)} ${isNew ? 'Add to store' : 'Save'}</button>`,
     onOpen(el, close) {
       const f = el.querySelector('#st-f'); UI.wire(f); if (v32()) wirePlace(f);
-      const read = () => { const v = AX.f.read(f); return Object.assign({}, x, { title: v.title.trim(), subtitle: v.subtitle.trim(), price: parseInt(v.price, 10) || '', mrp: v.mrp === '' ? '' : parseInt(v.mrp, 10) || 0, badge: v.badge.trim(), color: v.color, series_id: v.series_id, features: String(v.features || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20), active: v.active, buy_on: v.buy_on, prebook: !!v.prebook, course: v.course != null ? v.course : x.course, section: v.section != null ? clean40(v.section) : x.section }); };
+      const read = () => { const v = AX.f.read(f); return Object.assign({}, x, { title: lk ? x.title : v.title.trim(), subtitle: lk ? x.subtitle : v.subtitle.trim(), price: free ? 0 : parseInt(v.price, 10) || '', mrp: free || v.mrp === '' ? '' : parseInt(v.mrp, 10) || 0, badge: v.badge.trim(), color: v.color, series_id: v.series_id, features: lk ? x.features : String(v.features || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20), active: v.active, buy_on: v.buy_on, prebook: !!v.prebook, course: v.course != null ? v.course : x.course, section: v.section != null ? clean40(v.section) : x.section }); };
       const pv = () => AX.set(el.querySelector('#st-pv'), preview(read(), img));
       const ph = () => { AX.set(el.querySelector('#st-ph'), photo()); pv(); };
       f.addEventListener('input', pv); f.addEventListener('change', pv);
@@ -335,6 +353,7 @@ function editItem(x0) {
         async img() { const fl = await AX.u.pickFile('image/*'); if (!fl) return; let d = null; try { d = await AX.u.poster(fl); } catch (e) { d = null; } if (!d) return UI.toast('Could not read the photo', { tone: 'bad' }); img = d; ph(); },
         async imgser(b) { const sid = f.querySelector('[name=series_id]').value; if (!sid) return UI.toast('Choose the series first (Unlocks)', { tone: 'warn' }); await UI.busy(b, async () => { const c = await seriesCover(sid); if (c) { img = c; ph(); UI.toast('Cover photo taken from the series'); } else UI.toast('This series has no cover photo', { tone: 'warn' }); }); },
         imgrm() { img = ''; ph(); },
+        tests() { close(); AX.go('tests/s/' + lk.id); },
         async fill(b) {
           const sid = f.querySelector('[name=series_id]').value, s = series(sid); if (!s) return UI.toast('Choose the series first', { tone: 'warn' });
           await UI.busy(b, async () => {
@@ -352,22 +371,26 @@ function editItem(x0) {
         async schrm() { if (!(await UI.confirm({ title: 'Remove the schedule?', text: 'Students will no longer see the schedule of this series.', yes: 'Remove', tone: 'danger' }))) return; const r = await AX.api.rpc('cbt_admin_store_schedule', { p_item: x.id, p_data: '', p_name: '' }); if (!r.ok) return UI.err(r); if (T.sched) delete T.sched[x.id]; AX.cache.drop('store:sched'); AX.set(el.querySelector('#st-sch'), sch()); UI.toast('Schedule removed'); },
         del() { delItem(x, close); },
         async save(btn) {
-          AX.f.clearErrors(f); const v = read();
+          AX.f.clearErrors(f); const v = read(), fr = free || !!(series(v.series_id) || {}).is_free;   // a free series is saved with price 0
+          if (fr) { v.price = 0; v.mrp = ''; }
           if (!v.title) return AX.f.error(f, 'title', 'Enter the name');
-          if (!(v.price > 0)) return AX.f.error(f, 'price', 'Enter the price');
-          if (v.price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000');
-          if (v.mrp !== '' && (v.mrp < 0 || v.mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP');
+          if (!fr) {
+            if (!(v.price > 0)) return AX.f.error(f, 'price', 'Enter the price');
+            if (v.price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000');
+            if (v.mrp !== '' && (v.mrp < 0 || v.mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP');
+          }
           await UI.busy(btn, async () => {
-            let image = img; if (image && image.length > 700000) image = (await compress(image, 800, .7)) || image;
+            let image = img; if (lk) image = (await seriesCover(lk.id)) || x.image || '';   // the series' own cover, fresh if (image && image.length > 700000) image = (await compress(image, 800, .7)) || image;
             const r = await AX.api.call('cbt_admin_store', 'save_item', itemPayload(v, { id: isNew ? '' : x.id, image, sort_order: x.sort_order || nextOrd() }));
-            if (!r.ok) return UI.toast(r.error === 'fields' ? 'Enter the name and a price above 0' : 'Could not save. ' + AX.errText(r), { tone: 'bad' });
+            if (!r.ok) return UI.toast(r.error === 'fields' ? (fr ? V117 : 'Enter the name and a price above 0') : 'Could not save. ' + AX.errText(r), { tone: 'bad' });
             btn.dataset.saved = '1';
             const id = r.id || x.id; let warn = '';
             if (isNew && pendSched) { const s = await AX.api.rpc('cbt_admin_store_schedule', { p_item: id, p_data: pendSched.data, p_name: pendSched.name }); if (!s.ok) warn = 'Saved — but the schedule could not be uploaded. Open Edit and try again.'; }
-            if (fillDesc && T.demos !== null) { const s = await AX.api.call('cbt_admin_store_explore', 'desc', { item: id, description: fillDesc }); if (!s.ok) warn = 'Saved — but the Explore page description could not be saved.'; }
+            const dsc = lk ? cp.description : fillDesc;
+            if (dsc && T.demos !== null) { const s = await AX.api.call('cbt_admin_store_explore', 'desc', { item: id, description: dsc }); if (!s.ok) warn = 'Saved — but the Explore page description could not be saved.'; }
             if (v32() && (v.course !== (x0 ? x0.course || '' : '') || v.section !== (x0 ? x0.section || '' : ''))) { const s = await lay('place', { item: id, course: v.course || '', section: v.section || '' }); if (!s.ok) warn = s.error === 'missing' || s.error === 'course' ? (v.course === 'cbse' || v.course === 'cuet' ? 'Saved — but run supabase_v100_student_category.sql once in Supabase to set CBSE / CUET' : 'Saved — but run supabase_v32_store_layout.sql once in Supabase to set NEET / JEE and the section') : 'Saved — but NEET / JEE and the section could not be saved. Try again.'; }
             if (v.buy_on !== (x0 ? x0.buy_on !== false : true)) { const s = await AX.api.call('cbt_admin_store_launch', 'buy', { item: id, on: v.buy_on }); if (!s.ok) warn = s.error === 'missing' ? 'Saved — but run supabase_v31_store_soon.sql once in Supabase to turn Buy now off' : 'Saved — but Buy now could not be changed. Try again.'; }
-            if (!!v.prebook !== (x0 ? x0.prebook === true : false)) { const s = await AX.api.call('cbt_admin_store_launch', 'prebook', { item: id, on: !!v.prebook }); if (!s.ok) warn = s.error === 'action' || s.error === 'missing' ? 'Saved — but run supabase_v54_prebook.sql once in Supabase to turn Pre-booking on' : 'Saved — but Pre-booking could not be changed. Try again.'; }
+            if (!free && !!v.prebook !== (x0 ? x0.prebook === true : false)) { const s = await AX.api.call('cbt_admin_store_launch', 'prebook', { item: id, on: !!v.prebook }); if (!s.ok) warn = s.error === 'action' || s.error === 'missing' ? 'Saved — but run supabase_v54_prebook.sql once in Supabase to turn Pre-booking on' : 'Saved — but Pre-booking could not be changed. Try again.'; }
             close();
             await refresh();
             const it = D().items.find(z => z.id === id);
@@ -384,8 +407,8 @@ function pickSeries() {
   if (!(T.cat.series || []).length) return UI.toast('No series yet. Create one in Test studio first.', { tone: 'warn' });
   const used = new Set(D().items.map(x => x.series_id).filter(Boolean)), L = T.cat.series.filter(s => !used.has(s.id));
   if (!L.length) return UI.toast('All your series are already on the store');
-  UI.modal({ title: 'Add from your series', sub: 'Name, description, number of tests and cover photo are taken from the series. Check the price, then add.', size: 'wide',
-    body: h`<form id="pk" class="col gap16"><div class="card flat pad0 list">${join(L, s => { const a = auto(s), n = (T.cat.tests || []).filter(t => t.series_id === s.id).length; return h`<div class="li st-pk"><label class="check grow"><input type="checkbox" name="pk_${s.id}" ${s.is_free ? '' : raw('checked')}><span><b>${s.title}</b><span class="xs mut" style="display:block">${fmt.plural(n, 'test')}${s.is_free ? ' · free series' : ''}${s.has_cover ? ' · has photo' : ''}</span>${a.subtitle ? h`<span class="xs tx2" style="display:block">“${a.subtitle}”</span>` : ''}<span class="xs faint" style="display:block">${a.features.slice(0, 3).join(' · ')}</span></span></label><div class="st-pp"><input class="inp sm" type="number" min="1" inputmode="numeric" name="pp_${s.id}" value="${a.price}" placeholder="₹ price" aria-label="Price for ${s.title}"></div></div>`; })}</div>
+  UI.modal({ title: 'Add from your series', sub: 'Name, description, points and cover photo are taken from the series (Test studio). Check the price of paid series, then add. Free series are added as “Free”.', size: 'wide',
+    body: h`<form id="pk" class="col gap16"><div class="card flat pad0 list">${join(L, s => { const a = auto(s), n = (T.cat.tests || []).filter(t => t.series_id === s.id).length; return h`<div class="li st-pk"><label class="check grow"><input type="checkbox" name="pk_${s.id}" checked><span><b>${s.title}</b><span class="xs mut" style="display:block">${fmt.plural(n, 'test')}${s.is_free ? ' · free series' : ''}${s.has_cover ? ' · has photo' : ''}</span>${a.subtitle ? h`<span class="xs tx2" style="display:block">“${a.subtitle}”</span>` : ''}<span class="xs faint" style="display:block">${a.features.slice(0, 3).join(' · ')}</span></span></label><div class="st-pp">${s.is_free ? UI.pill('Free', 'ok') : h`<input class="inp sm" type="number" min="1" inputmode="numeric" name="pp_${s.id}" value="${a.price}" placeholder="₹ price" aria-label="Price for ${s.title}">`}</div></div>`; })}</div>
       ${v32() ? h`<div class="form-grid">${placeFields('', '', 'pk')}</div>` : ''}<div class="err sm" id="pk-e" style="color:var(--bad);font-weight:650"></div></form>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="go" data-busy="Adding…">${icon('plus', 16)} Add selected</button>`,
     onOpen(el, close) {
@@ -393,16 +416,17 @@ function pickSeries() {
       AX.act(el, { async go(btn) {
         const v = AX.f.read(f), sel = L.filter(s => v['pk_' + s.id]), e = el.querySelector('#pk-e');
         if (!sel.length) return (e.textContent = 'Select at least one series');
-        if (sel.some(s => !(parseInt(v['pp_' + s.id], 10) > 0))) return (e.textContent = 'Enter the price for every selected series');
+        if (sel.some(s => !s.is_free && !(parseInt(v['pp_' + s.id], 10) > 0))) return (e.textContent = 'Enter the price for every selected series');
         e.textContent = '';
         const course = v.course || '', section = clean40(v.section || '');
         let ord = nextOrd(), n = 0, warn = '';
         await UI.busy(btn, async () => {
+          const mm = await metaOf();
           for (const s of sel) {
             n++; btn.querySelector('span') && (btn.querySelector('span').textContent = 'Adding ' + n + '/' + sel.length + '…');
-            const a = auto(s), c = await seriesCover(s.id);
-            const r = await AX.api.call('cbt_admin_store', 'save_item', { id: '', title: a.title, subtitle: a.subtitle, price: parseInt(v['pp_' + s.id], 10), mrp: '', badge: '', color: COLORS[(D().items.length + n - 1) % 6][0], series_id: s.id, sort_order: ord, active: true, features: a.features, image: c || '' });
-            if (!r.ok) { UI.toast('Could not add ' + s.title + '. ' + AX.errText(r), { tone: 'bad' }); await refresh(); return; }
+            const a = seriesCopy(s, null, mm), c = await seriesCover(s.id);
+            const r = await AX.api.call('cbt_admin_store', 'save_item', { id: '', title: a.title, subtitle: a.subtitle, price: s.is_free ? 0 : parseInt(v['pp_' + s.id], 10), mrp: '', badge: '', color: COLORS[(D().items.length + n - 1) % 6][0], series_id: s.id, sort_order: ord, active: true, features: a.features, image: c || '' });
+            if (!r.ok) { UI.toast('Could not add ' + s.title + '. ' + (s.is_free && r.error === 'fields' ? V117 : AX.errText(r)), { tone: 'bad', ms: 8000 }); await refresh(); return; }
             ord += 10;
             if (a.description) await AX.api.call('cbt_admin_store_explore', 'desc', { item: r.id, description: a.description });
             if ((course || section) && !warn) { const p = await lay('place', { item: r.id, course, section }); if (!p.ok) warn = p.error === 'missing' ? ' — run supabase_v32_store_layout.sql once in Supabase, then set NEET / JEE and the section in Edit' : ' — NEET / JEE and the section could not be set, set them in Edit'; }
@@ -418,10 +442,10 @@ async function resync(btn) {
   if (!(await UI.confirm({ title: 'Update ' + fmt.plural(L.length, 'item') + ' from their series?', yes: 'Update all',
     text: 'Name, short description, features, photo and Explore description are copied again from Test studio. Price, MRP, badge, colour, visibility and order stay as they are. Changes you typed by hand in those fields are replaced.' }))) return;
   await UI.busy(btn, async () => {
-    let n = 0, im = 0;
+    let n = 0, im = 0; const mm = await metaOf();
     for (const x of L) {
-      const s = series(x.series_id), a = auto(s), c = await seriesCover(s.id); if (c) im++;
-      const r = await AX.api.call('cbt_admin_store', 'save_item', itemPayload(x, { title: a.title, subtitle: a.subtitle, features: a.features, image: c || x.image || '' }));
+      const s = series(x.series_id), a = seriesCopy(s, x, mm), c = await seriesCover(s.id); if (c) im++;
+      const r = await AX.api.call('cbt_admin_store', 'save_item', itemPayload(x, { title: a.title, subtitle: a.subtitle, features: a.features, image: c || x.image || '', price: s.is_free ? 0 : x.price, mrp: s.is_free ? '' : x.mrp }));
       if (!r.ok) { UI.toast('Could not update ' + x.title + '. ' + AX.errText(r), { tone: 'bad' }); break; }
       if (a.description && T.demos !== null) await AX.api.call('cbt_admin_store_explore', 'desc', { item: x.id, description: a.description });
       n++;
@@ -441,7 +465,7 @@ function layout(el) {
     ${G.length ? h`<div class="col gap16">${join(G, g => { const vis = g.items.filter(visible), ni = named.indexOf(g);
       return h`<section class="card pad0 st-row"><header class="st-rh"><span class="st-li">${icon(g.k ? secIcon(g.name) : 'sparkle', 18)}</span><div class="grow"><b>${g.k ? g.name : 'No section'}</b><div class="xs mut">${g.k ? fmt.plural(vis.length, 'series', 'series') + ' · one row on the store' : 'Shown last as “More test series” — choose a section for these'}</div></div>
         ${m && g.k ? h`<div class="row gap4"><button class="ibtn sm line" data-act="secren" data-k="${g.k}" aria-label="Rename section" title="Rename">${icon('edit', 15)}</button><button class="ibtn sm line" data-act="secmv" data-k="${g.k}" data-d="-1" aria-label="Move row up" title="Move row up" ${ni <= 0 ? raw('disabled') : ''}>${icon('chevU', 16)}</button><button class="ibtn sm line" data-act="secmv" data-k="${g.k}" data-d="1" aria-label="Move row down" title="Move row down" ${ni < 0 || ni >= named.length - 1 ? raw('disabled') : ''}>${icon('chevD', 16)}</button></div>` : ''}</header>
-        <ol class="st-ol">${join(vis, (x, i) => h`<li class="${x.active === false ? 'off' : ''}"><span class="st-n">${i + 1}</span>${cover(x, 'sm')}<div class="grow"><div class="b ell sm">${x.title}</div><div class="xs mut">${fmt.inr(x.price)} · ${courseTxt(x.course)}${x.active === false ? ' · hidden' : ''}</div></div>
+        <ol class="st-ol">${join(vis, (x, i) => h`<li class="${x.active === false ? 'off' : ''}"><span class="st-n">${i + 1}</span>${cover(x, 'sm')}<div class="grow"><div class="b ell sm">${x.title}</div><div class="xs mut">${priceTxt(x)} · ${courseTxt(x.course)}${x.active === false ? ' · hidden' : ''}</div></div>
           ${m ? h`<div class="row gap4"><button class="ibtn sm line" data-act="mv" data-id="${x.id}" data-d="-1" aria-label="Move left" title="Move left (earlier)" ${i === 0 ? raw('disabled') : ''}>${icon('chevU', 16)}</button><button class="ibtn sm line" data-act="mv" data-id="${x.id}" data-d="1" aria-label="Move right" title="Move right (later)" ${i === vis.length - 1 ? raw('disabled') : ''}>${icon('chevD', 16)}</button><button class="ibtn sm line" data-act="mvto" data-id="${x.id}" aria-label="Move to another section" title="Move to another section">${icon('arrowR', 16)}</button></div>` : ''}</li>`)}</ol></section>`; })}</div>`
       : h`<div class="card">${UI.empty({ icon: 'grid', title: 'Nothing to arrange yet', text: 'Add series in Items first.' })}</div>`}`);
 }
@@ -504,16 +528,17 @@ function explore(el) {
 }
 function editExplore(x) {
   if (T.demos === null) return UI.toast('Run supabase_v30_store_explore.sql once in Supabase first', { tone: 'warn' });
-  const m = can();
+  const m = can(), lk = x.series_id ? series(x.series_id) : null;
   const slot = n => { const dm = ((T.demos || {})[x.id] || {})[n];
     return h`<div class="card flat st-demo" data-slot="${n}"><div class="row"><span class="st-li">${icon('fileText', 18)}</span><div class="grow"><b>Demo test ${n}</b><div class="xs mut">${dm && dm.name ? h`${dm.name} · ${kb(dm.size || 0)}` : 'No file — students see “Coming soon”'}</div></div>${dm ? UI.pill('Saved', 'ok') : ''}</div>
       <div class="fld mt12"><label for="dm-t${n}">Title shown to students</label><input class="inp" id="dm-t${n}" maxlength="120" value="${dm ? dm.title || '' : ''}" placeholder="${n === 1 ? 'e.g. Breathing and Exchange of Gases' : 'Name (optional)'}" ${m ? '' : raw('disabled')}></div>
       ${m ? h`<div class="row wrap gap6 mt12"><button class="btn sm" data-act="dup" data-n="${n}" data-busy="Uploading…">${icon('upload', 14)} ${dm && dm.name ? 'Replace file' : 'Upload PDF or photo'}</button><button class="btn sm ghost" data-act="dtitle" data-n="${n}" data-busy="Saving…">${icon('check', 14)} Save title</button>${dm ? h`<button class="btn sm ghost danger" data-act="ddel" data-n="${n}">${icon('trash', 14)} Remove</button>` : ''}<span class="xs mut">Up to 5 MB · saves at once</span></div>` : ''}</div>`; };
   UI.drawer({ title: 'Explore page', sub: x.title, size: 'wide',
-    body: h`<div class="col gap20"><div class="fld"><div class="row between"><label for="xp-d">Full description</label>${m && x.series_id ? h`<button class="btn xs ghost" data-act="dfill">${icon('wand', 13)} Fill from series</button>` : ''}</div>
-        <textarea class="inp" id="xp-d" rows="10" maxlength="6000" ${m ? '' : raw('disabled')} placeholder="What the series covers, how tests are scheduled, who it is for…">${x.description || ''}</textarea>
-        <div class="row between"><span class="xs mut" id="xp-n">${String(x.description || '').length} / 6000</span>${m ? h`<button class="btn sm pri" data-act="dsave" data-busy="Saving…">${icon('check', 14)} Save description</button>` : ''}</div></div>
-      <div><div class="lbl" style="margin-bottom:8px">What you get</div>${(x.features || []).length ? h`<ul class="st-pf">${join(x.features, l => h`<li>${icon('check', 13)}<span>${l}</span></li>`)}</ul>` : h`<p class="sm mut">No points yet.</p>`}${m ? h`<button class="btn xs ghost mt8" data-act="feat">${icon('edit', 13)} Edit points in the item</button>` : ''}</div>
+    body: h`<div class="col gap20">${lk ? h`<div class="callout info sm">${icon('info', 16)}<div>Description and points come from the series. Change them once in Test studio.<div class="mt8"><button class="btn xs" data-act="tests">${icon('edit', 13)} Edit in Test studio</button></div></div></div>` : ''}
+      <div class="fld"><div class="row between"><label for="xp-d">Full description</label>${m && x.series_id && !lk ? h`<button class="btn xs ghost" data-act="dfill">${icon('wand', 13)} Fill from series</button>` : ''}</div>
+        <textarea class="inp" id="xp-d" rows="10" maxlength="6000" ${m && !lk ? '' : raw('disabled')} placeholder="What the series covers, how tests are scheduled, who it is for…">${x.description || ''}</textarea>
+        <div class="row between"><span class="xs mut" id="xp-n">${String(x.description || '').length} / 6000</span>${m && !lk ? h`<button class="btn sm pri" data-act="dsave" data-busy="Saving…">${icon('check', 14)} Save description</button>` : ''}</div></div>
+      <div><div class="lbl" style="margin-bottom:8px">What you get</div>${(x.features || []).length ? h`<ul class="st-pf">${join(x.features, l => h`<li>${icon('check', 13)}<span>${l}</span></li>`)}</ul>` : h`<p class="sm mut">No points yet.</p>`}${m && !lk ? h`<button class="btn xs ghost mt8" data-act="feat">${icon('edit', 13)} Edit points in the item</button>` : ''}</div>
       <div class="grid g2" id="xp-s">${slot(1)}${slot(2)}</div></div>`,
     foot: h`<a class="btn ghost" href="store.html#x=${x.id}" target="_blank" rel="noopener">${icon('external', 15)} Preview</a><span class="sp"></span><button class="btn" data-close>Close</button>`,
     onOpen(el, close) {
@@ -530,6 +555,7 @@ function editExplore(x) {
         async dsave(b) { await UI.busy(b, async () => { const r = await AX.api.call('cbt_admin_store_explore', 'desc', { item: x.id, description: ta.value.slice(0, 6000) }); if (!r.ok) return UI.err(r, 'supabase_v30_store_explore.sql'); x.description = ta.value; UI.toast('Description saved'); refresh(); }); },
         dfill() { const s = series(x.series_id); if (!s) return UI.toast('Link the item to a series first', { tone: 'warn' }); const a = auto(s); if (!a.description) return UI.toast('This series has no description', { tone: 'warn' }); ta.value = a.description; ta.dispatchEvent(new Event('input')); UI.toast('Filled — press Save description'); },
         feat() { close(); editItem(x); },
+        tests() { close(); AX.go('tests/s/' + lk.id); },
         async dup(b) { const fl = await AX.u.pickFile('application/pdf,image/*'); const d = await readDoc(fl, 'Demo test ' + b.dataset.n); if (!d) return; await UI.busy(b, () => save(+b.dataset.n, d.data, d.name)); },
         dtitle: b => UI.busy(b, () => save(+b.dataset.n, '', '')),
         async ddel(b) { const n = +b.dataset.n; if (!(await UI.confirm({ title: 'Remove demo test ' + n + '?', text: 'Students will see “Coming soon” in its place.', yes: 'Remove', tone: 'danger' }))) return; const r = await AX.api.call('cbt_admin_store_explore', 'demo_delete', { item: x.id, slot: n }); if (!r.ok) return UI.err(r); AX.cache.drop('store:demos'); await extras(false); redraw(); UI.toast('Demo test removed'); if (T.view && T.view.alive()) T.view.paint(); }

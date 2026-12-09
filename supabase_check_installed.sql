@@ -230,5 +230,10 @@ select 57, 'supabase_v116_light_store_and_timer.sql', case when to_regprocedure(
   and to_regprocedure('public.cbt_media(text,text)') is not null
   and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%') then 'ok'
   else 'MISSING — run this file (after v115; again after re-running v36 or v82)' end
+union all
+-- v117: 'ok' when a store item may have price 0 and a free item cannot be ordered
+select 58, 'supabase_v117_free_on_store.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_store_order(uuid,text,text)')) like '%v117%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')) like '%v117%' then 'ok'
+  else 'MISSING — run this file (after v116; again after re-running v17 or v115)' end
 ) x
 order by n;

@@ -786,12 +786,14 @@ async function seriesModal(s) {
       ${AX.f.input({ name: 'title', label: 'Series name', value: s.title, max: 120, placeholder: 'NEET Test Series 2027' })}
       ${AX.f.textarea({ name: 'description', label: 'Description', value: s.description, rows: 3, max: 600, placeholder: 'What is inside, who it is for', hint: sells ? 'Shown on the series page, the store card and the Explore page.' : '' })}
       <div class="fld"><label>Type</label>${AX.f.seg({ name: 'is_free', value: s.is_free ? '1' : '0', options: [{ value: '1', label: 'Free for everyone' }, { value: '0', label: 'Paid — you unlock per student' }] })}</div>
-      <div id="sf-pw" class="col gap16 ${s.is_free ? 'hide' : ''}">${sells
-        ? h`<div class="form-grid">${AX.f.input({ name: 'price', label: 'Price ₹', type: 'number', value: price0, min: 1, inputmode: 'numeric' })}${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: it && it.mrp != null ? it.mrp : '', min: 0, inputmode: 'numeric' })}${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: it ? it.badge : '', max: 24, placeholder: 'e.g. Bestseller' })}</div>`
-        : AX.f.input({ name: 'price_label', label: 'Price label', value: s.price_label, max: 40, placeholder: '₹499' })}
-        ${sells && v32 ? h`<div class="form-grid"><div class="fld"><label>Show for</label>${AX.f.seg({ name: 'course', value: it ? it.course || '' : '', options: [{ value: '', label: 'Everyone' }, ...Object.entries(SCOURSES).map(([value, l]) => ({ value, label: l + ' only' }))] })}</div>
-          <div class="fld"><label for="sf-sec">Store section (one row)</label><input class="inp" id="sf-sec" name="section" maxlength="40" list="sf-secl" value="${it ? it.section || '' : ''}" placeholder="e.g. Full syllabus"><datalist id="sf-secl">${join(secs, t => h`<option value="${t}">`)}</datalist></div></div>` : ''}
-        ${sells ? AX.f.switch({ name: 'buy_on', value: it ? it.buy_on !== false : true, label: 'Buy now is on', hint: 'Turn off for a series that is not launched yet: students see “Coming soon”.' }) : ''}</div>
+      ${sells ? h`<div class="card flat col gap16">${AX.f.switch({ name: 'on_store', value: !!it, label: 'Show on the store', hint: 'The store card uses this series’ name, description, points and cover photo. Nothing to type twice.' })}
+        <div id="sf-st" class="col gap16 ${it ? '' : 'hide'}">
+          <div id="sf-sp" class="form-grid ${s.is_free ? 'hide' : ''}">${AX.f.input({ name: 'price', label: 'Price ₹', type: 'number', value: price0, min: 1, inputmode: 'numeric' })}${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: it && it.mrp != null ? it.mrp : '', min: 0, inputmode: 'numeric' })}${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: it ? it.badge : '', max: 24, placeholder: 'e.g. Bestseller' })}</div>
+          <div id="sf-sf" class="callout info ${s.is_free ? '' : 'hide'}">${icon('info')}<div class="sm">Free on the store — students open it in the app, no payment.</div></div>
+          ${v32 ? h`<div class="form-grid"><div class="fld"><label>Show for</label>${AX.f.seg({ name: 'course', value: it ? it.course || '' : '', options: [{ value: '', label: 'Everyone' }, ...Object.entries(SCOURSES).map(([value, l]) => ({ value, label: l + ' only' }))] })}</div>
+            <div class="fld"><label for="sf-sec">Store section (one row)</label><input class="inp" id="sf-sec" name="section" maxlength="40" list="sf-secl" value="${it ? it.section || '' : ''}" placeholder="e.g. Full syllabus"><datalist id="sf-secl">${join(secs, t => h`<option value="${t}">`)}</datalist></div></div>` : ''}
+          ${AX.f.switch({ name: 'buy_on', value: it ? it.buy_on !== false : true, label: 'Buy now is on', hint: 'Turn off for a series that is not launched yet: students see “Coming soon”.' })}</div></div>` : ''}
+      <div id="sf-pw" class="col gap16 ${s.is_free || (sells && it) ? 'hide' : ''}">${AX.f.input({ name: 'price_label', label: 'Price label', value: s.price_label, max: 40, placeholder: '₹499' })}</div>
       ${st ? h`<div class="grid g2">${UI.dtField({ name: 'starts_at', label: 'Starts on', value: MS ? MS.s || null : null, clear: true })}${UI.dtField({ name: 'ends_at', label: 'Ends on', value: MS ? MS.e || null : null, clear: true })}</div>
         ${AX.f.textarea({ name: 'features', label: 'What students get — one point per line', value: feats0.join('\n'), rows: 4, placeholder: '20 full-length tests\nAll-India rank after every test', hint: 'Shown on the store card, the Explore page and “This series includes”.' })}` : ''}
       ${AX.f.input({ name: 'sort_order', label: 'Order', type: 'number', value: s.sort_order || 0, hint: 'Smaller numbers show first.' })}
@@ -800,28 +802,43 @@ async function seriesModal(s) {
     foot: h`${!isNew ? h`<button class="btn ghost danger" data-act="del">${icon('trash', 16)} Delete</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('check', 16)} ${isNew ? 'Create series' : 'Save'}</button>`,
     onOpen(el, close) {
       const f = el.querySelector('#sf'); UI.wire(f);
-      AX.f.wireSeg(f, (n, v) => { if (n === 'is_free') f.querySelector('#sf-pw').classList.toggle('hide', v === '1'); });
+      // free / paid and "Show on the store" decide which fields are visible
+      const sync = () => {
+        const free = AX.f.read(f).is_free === '1', on = sells && !!f.querySelector('[name=on_store]').checked, q = x => f.querySelector(x);
+        q('#sf-pw').classList.toggle('hide', free || on);
+        if (sells) { q('#sf-st').classList.toggle('hide', !on); q('#sf-sp').classList.toggle('hide', free); q('#sf-sf').classList.toggle('hide', !free); }
+      };
+      AX.f.wireSeg(f, (n) => { if (n === 'is_free') sync(); });
+      f.addEventListener('change', sync); sync();
       AX.act(el, {
         del() { close(); delSeries(s); },
         async save(b) {
           AX.f.clearErrors(f); const d = AX.f.read(f), free = d.is_free === '1';
           if (!String(d.title || '').trim()) return AX.f.error(f, 'title', 'Please enter a name');
-          const price = parseInt(d.price, 10) || 0, mrp = d.mrp === '' || d.mrp == null ? '' : parseInt(d.mrp, 10) || 0;
-          if (sells && !free) { if (!(price > 0)) return AX.f.error(f, 'price', 'Enter the price'); if (price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000'); if (mrp !== '' && (mrp < 0 || mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP'); }
+          const onStore = sells && !!d.on_store, price = free ? 0 : parseInt(d.price, 10) || 0, mrp = free || d.mrp === '' || d.mrp == null ? '' : parseInt(d.mrp, 10) || 0;
+          if (onStore && !free) { if (!(price > 0)) return AX.f.error(f, 'price', 'Enter the price'); if (price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000'); if (mrp !== '' && (mrp < 0 || mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP'); }
           if (st && d.starts_at && d.ends_at && +d.ends_at <= +d.starts_at) return UI.toast('The end must be after the start.', { tone: 'bad' });
+          if (sells && !onStore && it) {   // turned off for a series that is on the store: its store card is removed
+            const ok = await UI.confirm({ title: 'Remove “' + (it.title || s.title) + '” from the store?', tone: 'danger', yes: 'Remove from store', text: 'The store card is deleted. The series itself stays in the app. Old orders are kept.' });
+            if (!ok) return;
+          }
           await UI.busy(b, async () => {
-            const label = sells ? (free ? '' : '₹' + price.toLocaleString('en-IN')) : (d.price_label || '');
+            const label = onStore ? (free ? '' : '₹' + price.toLocaleString('en-IN')) : free ? '' : (d.price_label || '');
             const r = await AX.api.admin('series_save', { id: isNew ? null : s.id, title: d.title.trim(), description: d.description || '', is_free: free, price_label: label, sort_order: +d.sort_order || 0, active: !!d.active });
             if (!r.ok) return r.error === 'title' ? AX.f.error(f, 'title', 'Please enter a name') : UI.err(r);
             const sid = isNew ? r.id : s.id; let warn = '';
             if (st && sid) {
               const features = lines(d.features), desc = String(d.description || '').trim();
               if (isNew || metaOk) { const m = await AX.api.call('cbt_admin_series_meta', 'save_series', { series_id: sid, starts_at: d.starts_at || null, ends_at: d.ends_at || null, features, upgrades: (MS && MS.u) || [] }); if (!m.ok) warn = 'Saved — but the dates and points could not be saved (run supabase_v64_series_page.sql once).'; }
-              if (sells && !free) {
+              if (sells && !onStore && it) {
+                const dr = await AX.api.call('cbt_admin_store', 'delete_item', { id: it.id });
+                if (!dr.ok) warn = 'Series saved — but the store card could not be removed. ' + AX.errText(dr);
+              }
+              if (onStore) {
                 let image = it && it.image || ''; if (!image) { const c = await AX.api.rpc('cbt_admin_series_cover', { p_series: sid }); image = c && c.ok && c.cover ? c.cover : ''; }
                 const nextOrd = Math.max(0, ...items.map(x => x.sort_order || 0)) + 10;
-                const sr = await AX.api.call('cbt_admin_store', 'save_item', { id: it ? it.id : '', title: d.title.trim(), subtitle: desc.slice(0, 200), price, mrp, badge: String(d.badge || '').trim(), color: it ? it.color || 'blue' : 'blue', series_id: sid, sort_order: it ? it.sort_order || nextOrd : nextOrd, active: !!d.active, features, image });
-                if (!sr.ok) warn = 'Series saved — but the store card could not be saved. ' + AX.errText(sr);
+                const sr = await AX.api.call('cbt_admin_store', 'save_item', { id: it ? it.id : '', title: d.title.trim(), subtitle: desc.slice(0, 200), price, mrp, badge: free ? '' : String(d.badge || '').trim(), color: it ? it.color || 'blue' : 'blue', series_id: sid, sort_order: it ? it.sort_order || nextOrd : nextOrd, active: !!d.active, features, image });
+                if (!sr.ok) warn = 'Series saved — but the store card could not be saved. ' + (free && sr.error === 'fields' ? 'Run supabase_v117_free_on_store.sql once in Supabase to put free series on the store.' : AX.errText(sr));
                 else {
                   const iid = sr.id || (it && it.id);
                   if (v32 && (!it || (d.course || '') !== (it.course || '') || clean(d.section) !== (it.section || ''))) { const p = await AX.api.call('cbt_admin_store_layout', 'place', { item: iid, course: d.course || '', section: clean(d.section) }); if (!p.ok) warn = warn || 'Saved — but NEET / JEE and the section could not be saved.'; }

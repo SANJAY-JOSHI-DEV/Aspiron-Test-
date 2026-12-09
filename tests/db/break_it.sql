@@ -3018,6 +3018,23 @@ delete from public.cbt_banners where id in ('11611611-0000-0000-0000-00000000011
 update public.cbt_store_items set image = '' where id = 'cccccccc-0000-0000-0000-000000000001';
 update cbt_private.store_look set poster = '' where id = 1;
 
+-- ===== 117. a FREE series on the store (price 0): saved by the admin, never orderable =====
+select public.cbt_admin_store(:'ow5','save_item','{"title":"Free series 117","price":0,"features":["a"],"series_id":"free117","active":true}'::jsonb)->>'id' as fid \gset
+select pg_temp.chk('117a the admin can save a store item with price 0; a negative price, one above 200000 and a missing title are still refused',
+  :'fid' <> '' and (select price from public.cbt_store_items where id = :'fid'::uuid) = 0
+  and public.cbt_admin_store(:'ow5','save_item','{"title":"x","price":-1}'::jsonb)->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow5','save_item','{"title":"x","price":200001}'::jsonb)->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow5','save_item','{"title":"","price":0}'::jsonb)->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow5','save_item','{"title":"x"}'::jsonb)->>'error' = 'fields');
+select pg_temp.chk('117b nobody can make an order (or a language order) for a free item: answer "free", no order row',
+  public.cbt_store_order(:'fid'::uuid, 'Free Student', '9876500117')->>'error' = 'free'
+  and public.cbt_store_order_lang(:'fid'::uuid, 'Free Student', '9876500117', 'en')->>'error' = 'free'
+  and not exists (select 1 from public.cbt_store_orders where item_id = :'fid'::uuid));
+select pg_temp.chk('117c the public store list and the light list carry the free item with price 0',
+  (select (e->>'price')::int from jsonb_array_elements(public.cbt_store()->'items') e where e->>'id' = :'fid') = 0
+  and (select (e->>'price')::int from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = :'fid') = 0);
+select public.cbt_admin_store(:'ow5','delete_item',jsonb_build_object('id', :'fid'))->>'ok';
+
 -- ===== report =====
 \t off
 \a

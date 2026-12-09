@@ -365,13 +365,16 @@ function railsInit(){
 }
 function railArrows(r){const b=r.parentNode.querySelectorAll('[data-rl]');if(b.length===2){b[0].disabled=r.scrollLeft<8;b[1].disabled=r.scrollLeft+r.clientWidth>r.scrollWidth-8}}
 const okImg=u=>/^(data:image\/|https:\/\/)/.test(u||'');
-const offPct=x=>x.mrp&&x.mrp>x.price?Math.round((1-x.price/x.mrp)*100):0;
+// v117: price 0 = a free series. No ₹0, no discount, no order: "Start free" opens the student app, where free series are open to everyone.
+const isFree=x=>+x.price===0,FREE_URL='index.html';
+const offPct=x=>+x.price>0&&x.mrp&&x.mrp>x.price?Math.round((1-x.price/x.mrp)*100):0;
 const colOf=x=>COLORS.includes(x.color)?x.color:'blue';
 function mediaHtml(x){
   return okImg(x.image)?`<img src="${esc(x.image)}" alt="${esc(x.title)}" loading="lazy">`
     :`<div class="phc c-${colOf(x)}"><small>${esc((CFG.SITE_NAME||'Test series').toUpperCase())}</small><b>${esc(x.title)}</b>${I('target','phi')}</div>`;
 }
 function priceHtml(x,short){
+  if(isFree(x))return `<div class="pr"><b>Free</b></div>`;
   const off=offPct(x);return `<div class="pr"><b>${inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s><span class="pill ok">Save ${inr(x.mrp-x.price)}${short?'':` · ${off}% off`}</span>`:''}</div>`;
 }
 // a card: photo, name, rating (one thin line), short description, price, then Explore and Buy now (everything else is on the Explore page)
@@ -387,11 +390,13 @@ function cardHtml(x,i){
   const off=offPct(x),ph=!okImg(x.image),bdg=x.badge||(x.buy_on===false?'Coming soon':'');
   return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${mediaHtml(x)}</div>
    <div class="sc-b"><h3 class="sc-t${ph?' sr':''}">${esc(x.title)}</h3>${LANGS.has(x.id)?`<div class="lgs">${I('globe')}English + हिंदी medium</div>`:''}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
-   ${cpnLine(x.id)}${priceHtml(x,1)}
+   ${isFree(x)?'':cpnLine(x.id)}${priceHtml(x,1)}
    <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Buy now, or — for a series not launched yet (Buy now off in the admin panel) — "Coming soon · Notify me". short = on a card
 function buyBtn(x,short){
+  if(isFree(x)&&x.buy_on!==false)return `<a class="btn pri block" href="${FREE_URL}">${I('next')}Start free</a>`;
+  if(isFree(x)){const m=ME(),done=!!m&&LSg('store_notify',{})[x.id]===m.mobile;return `<button class="btn ${done?'okb':'goldl'} block" data-soon="${esc(x.id)}"${short?' data-k="1"':''}>${done?`${I('ok')}${short?'Notified':'You will be notified'}`:`${I('bell')}${short?'Notify me':'Coming soon · Notify me'}`}</button>`}
   if(x.buy_on!==false)return `<button class="btn pri block" data-buy="${esc(x.id)}">${I('bag')}${short?'Buy now':`Buy now · ${inr(x.price)}`}</button>`;
   // coming soon with Pre-booking on in the admin panel (v54): pay now, the same checkout as Buy now
   if(x.prebook===true)return `<button class="btn pri block" data-buy="${esc(x.id)}">${I('bag')}${short?'Pre-book':`Pre-book · ${inr(x.price)}`}</button>`;
@@ -415,7 +420,7 @@ function rowHtml(x,i,q){
   const r=RV[x.id],s=secName(x),off=offPct(x);
   return `<div class="srow" style="--i:${Math.min(i,9)}"><button class="sr-main" data-view="${esc(x.id)}">${thumb(x)}<span class="grow"><b class="sr-t">${hiLite(x.title,q)}</b>
     <span class="sr-m">${r&&r.count?`<span class="rt">${I('star','fill')}${Number(r.avg).toFixed(1)}<small>(${r.count})</small></span>`:''}${s?`<span>${esc(s)}</span>`:''}${x.buy_on===false?'<span class="pill gold">Coming soon</span>':''}</span>
-    ${x.subtitle?`<span class="sr-s">${hiLite(x.subtitle,q)}</span>`:''}</span><span class="sr-p"><b>${inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s>`:''}</span>${I('cr','sr-c')}</button><div class="sr-buy">${buyBtn(x,1)}</div></div>`;
+    ${x.subtitle?`<span class="sr-s">${hiLite(x.subtitle,q)}</span>`:''}</span><span class="sr-p"><b>${isFree(x)?'Free':inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s>`:''}</span>${I('cr','sr-c')}</button><div class="sr-buy">${buyBtn(x,1)}</div></div>`;
 }
 function sDraw(){
   const box=$('#sres'),fl=$('#sfil');if(!box)return;
@@ -466,7 +471,7 @@ function modal(o){
 // from the Explore page the link opens that page (#x=…); from a card it shows the card (#p=…)
 async function share(id,xp){
   const x=ST.items.find(i=>i.id===id);if(!x)return;
-  const url=location.href.split('#')[0]+(xp?'#x=':'#p=')+id,text=`${x.title} — ${inr(x.price)}. See details and buy here:`;
+  const url=location.href.split('#')[0]+(xp?'#x=':'#p=')+id,text=isFree(x)?`${x.title} — Free. See details here:`:`${x.title} — ${inr(x.price)}. See details and buy here:`;
   if(navigator.share){try{await navigator.share({title:x.title,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   copy(text+' '+url,'Link copied');
 }
@@ -516,7 +521,7 @@ function explore(id,tab){
   p.innerHTML=`<div class="xpd" role="dialog" aria-modal="true" aria-label="${esc(x.title)}"><div class="xtop"><div class="xph"><button class="ibtn" data-xback aria-label="Back">${I('back','xb-m')}${I('x','xb-d')}</button><b class="xpt">${esc(x.title)}</b><button class="ibtn" data-share="${esc(id)}" aria-label="Share" title="Share">${I('share')}</button></div>
     <div class="xtabs" role="tablist">${XTABS.map(([k,l])=>`<button role="tab" data-xtab="${k}">${l}</button>`).join('')}<span class="ink"></span></div></div>
    <div class="xbody" id="xbody"></div>
-   <div class="xbar"><div class="xbp"><small>Price</small><span><b>${inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s>`:''}</span></div>${buyBtn(x,1)}</div></div>`;
+   <div class="xbar"><div class="xbp"><small>Price</small><span><b>${isFree(x)?'Free':inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s>`:''}</span></div>${buyBtn(x,1)}</div></div>`;
   document.body.style.overflow='hidden';
   if(!/[#&]x=/.test(location.hash)){history[sh?'replaceState':'pushState']({xp:1},'','#x='+id);XH=true}
   xpDraw(true);
@@ -555,7 +560,7 @@ function xpDesc(x){
    ${CN[x.course]||s?`<div class="xcat">${CN[x.course]?`<span class="pill pri">${CN[x.course]}</span>`:''}${s?`<span class="pill">${esc(s)}</span>`:''}</div>`:''}<h2 class="xt">${esc(x.title)}</h2>${x.subtitle?`<p class="xsub">${esc(x.subtitle)}</p>`:''}
    ${LANGS.has(x.id)?`<div class="lgx">${I('globe')}<div><b>Available in English and हिंदी</b><span>Choose your medium when you buy — every test comes in that language. · खरीदते समय माध्यम चुनें, हर टेस्ट उसी भाषा में मिलेगा।</span></div></div>`:''}
    <div data-rvmini="${esc(x.id)}">${rvMini(x.id)}</div>
-   <div class="xprice">${priceHtml(x)}<p>${I('shield')}Pay with any UPI app · every order has its own code</p></div>
+   <div class="xprice">${priceHtml(x)}<p>${isFree(x)?`${I('shield')}Free for every student · open it in the student app, no payment`:`${I('shield')}Pay with any UPI app · every order has its own code`}</p></div>
    ${d?`<h4 class="xh">About this test series</h4><div class="xdesc">${esc(d)}</div>`:''}
    ${F.length?`<h4 class="xh">What you get</h4><ul class="feat">${F.map(f=>`<li>${I('check')}<span>${esc(f)}</span></li>`).join('')}</ul>`:''}`;
 }
@@ -664,6 +669,7 @@ function langSheet(id){
 }
 async function buy(id,lang){
   IT=ST.items.find(i=>i.id===id);if(!IT)return;
+  if(isFree(IT)){if(IT.buy_on===false)return soonSheet(id);location.assign(FREE_URL);return}   // v117: a free series is never ordered
   if(IT.buy_on===false&&IT.prebook!==true)return soonSheet(id);
   const me=ME();if(!me)return meSheet(()=>buy(id,lang));
   const bi=LANGS.has(id);
@@ -677,7 +683,7 @@ async function buy(id,lang){
   if(!r||r.error==='missing')r=await rpc('cbt_store_order',{p_item:IT.id,p_name:me.name,p_mobile:me.mobile});
   if(n!==BUYN||!$('.ov'))return;   // closed or another series tapped meanwhile
   if(!r.ok){
-    const t=r.error==='busy'?'Too many tries. Please wait a while and try again.':r.error==='network'?'No internet. Please try again.':r.error==='item'?'This series is not available right now.':r.error==='mobile'||r.error==='name'?'Please check your name and mobile number.':'Something went wrong. Please try again.';
+    const t=r.error==='busy'?'Too many tries. Please wait a while and try again.':r.error==='network'?'No internet. Please try again.':r.error==='item'?'This series is not available right now.':r.error==='free'?'This series is free. Open it in the student app.':r.error==='mobile'||r.error==='name'?'Please check your name and mobile number.':'Something went wrong. Please try again.';
     return sheet(1,`${bigI('alert','bad')}<p class="center lg b">${t}</p>
      <p class="for">For ${esc(me.name)} · ${esc(me.mobile)} · <a href="#" data-redo>change</a></p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`);
   }
