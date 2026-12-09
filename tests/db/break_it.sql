@@ -3069,6 +3069,54 @@ select pg_temp.chk('118b the question bank keeps the v35 wrapper (team permissio
   and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_qbank' and act = 'add' and at > now() - interval '1 minute'));
 delete from cbt_private.qbank where q in ('PIC118-GOOD', 'PIC118-BAD');
 
+-- ===== 119. security audit: check_code (phones, suspension, login join) follows the sign-in rules (supabase_v119) =====
+reset role;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.119"}', false);
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash,devices,max_devices) values
+  ('bbbbbbbb-0000-0000-0000-000000000119','Swap One','9000000119','approved','s119',cbt_private.hash_code('s119','SWAP1190'),'{dev-one11901,dev-two11902}',1),
+  ('bbbbbbbb-0000-0000-0000-000000000120','Asked To Join','9000000120','pending','s120',cbt_private.hash_code('s120','PEND1200'),'{}',2);
+set role anon;
+select pg_temp.chk('119a a number that asked to join says "pending" only to the right code, anyone else gets "invalid"',
+  public.cbt_suspension('9000000120','WRONG120')->>'error' = 'invalid'
+  and public.cbt_suspension('9000000120','PEND1200')->>'error' = 'pending');
+reset role;
+select count(*) as cf119 from cbt_private.code_fail_ips where ip = '198.51.100.119' \gset
+set role anon;
+select public.cbt_suspension('9000000119','WRONG119')->>'error' as w119a, public.cbt_suspension('9999999119','WRONG119')->>'error' as w119b \gset
+reset role;
+select pg_temp.chk('119b wrong codes and unknown numbers sent to check_code are counted per address, like the sign-in',
+  :'w119a' = 'invalid' and :'w119b' = 'invalid'
+  and (select count(*) from cbt_private.code_fail_ips where ip = '198.51.100.119') = :cf119 + 2);
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile in ('9000000119', '9000000120');
+select public.cbt_login('9000000119','SWAP1190','dev-one11901')->>'token' as tk119 \gset
+insert into cbt_private.code_fail_ips (ip) select '198.51.100.119' from generate_series(1, 100);
+set role anon;
+select pg_temp.chk('119c an address stopped after 100 wrong codes cannot try codes through check_code; the phone''s token still works',
+  public.cbt_suspension('9000000119','SWAP1190')->>'error' = 'busy'
+  and public.cbt_devices('9000000119', :'tk119', 'dev-one11901')->>'ok' = 'true');
+reset role;
+delete from cbt_private.code_fail_ips where ip = '198.51.100.119';
+set role anon;
+select pg_temp.chk('119d a token copied to another phone does not open "My phones" or "sign out a phone"',
+  public.cbt_devices('9000000119', :'tk119', 'dev-xxx11909')->>'error' = 'invalid'
+  and public.cbt_device_swap('9000000119', :'tk119', 'dev-xxx11909', left(md5('dev|dev-two11902'), 12))->>'error' = 'invalid');
+-- the account allows 1 phone but has 2 (the limit was lowered): signing out one still leaves no room, the sign-in fails
+select public.cbt_device_swap('9000000119','SWAP1190','dev-new11903', left(md5('dev|dev-two11902'), 12))->>'error' as sw119a \gset
+reset role;
+select pg_temp.chk('119e when the sign-in on the new phone fails, "sign out a phone" changes nothing (phone kept, no swap used)',
+  :'sw119a' = 'device_limit'
+  and (select devices from cbt_private.students where mobile = '9000000119') = '{dev-one11901,dev-two11902}'
+  and not exists (select 1 from public.cbt_device_swaps where student_id = 'bbbbbbbb-0000-0000-0000-000000000119'), :'sw119a');
+update cbt_private.students set max_devices = 2 where mobile = '9000000119';
+set role anon;
+select public.cbt_device_swap('9000000119','SWAP1190','dev-new11903', left(md5('dev|dev-two11902'), 12))->>'ok' as sw119b \gset
+reset role;
+select pg_temp.chk('119f a normal "sign out a phone" still works (normal use)',
+  :'sw119b' = 'true' and (select devices from cbt_private.students where mobile = '9000000119') = '{dev-one11901,dev-new11903}'
+  and (select count(*) from public.cbt_device_swaps where student_id = 'bbbbbbbb-0000-0000-0000-000000000119') = 1);
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000119', 'bbbbbbbb-0000-0000-0000-000000000120');
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
 -- ===== report =====
 \t off
 \a
