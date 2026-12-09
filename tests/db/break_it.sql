@@ -3186,6 +3186,33 @@ delete from cbt_private.results where test_id in ('aaaaaaaa-0000-0000-0000-00000
 delete from cbt_private.sessions where test_id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
 delete from cbt_private.tests where id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
 
+-- ===== 121. security audit: an own test never serves or marks a held question (supabase_v121) =====
+reset role;
+delete from cbt_private.rate_hits where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a';
+insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice,closes_at,result_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000122','22222222-2222-2222-2222-222222222222','Live again',60,'[{"q":"HELD121","options":["a","b","c","d"],"answer":2}]',1,true,false,
+   (extract(epoch from now())*1000)::bigint + 3600000, (extract(epoch from now())*1000)::bigint + 7200000);
+insert into cbt_private.qbank (id, subject, q, options, answer, src) values
+  ('12121212-0000-0000-0000-000000000001', 'phy', 'HELD121', '["a","b","c","d"]', 2, 'test:aaaaaaaa-0000-0000-0000-000000000122:0'),
+  ('12121212-0000-0000-0000-000000000002', 'phy', 'OPEN121', '["a","b","c","d"]', 1, null);
+-- an own test made while the result was out; the owner then moved the result time back into the future
+insert into cbt_private.gen_tests (id, student_id, title, qids, duration, starts_at) values
+  ('12121212-0000-0000-0000-0000000000a1', 'bbbbbbbb-0000-0000-0000-00000000000a', 'Old own test',
+   '{12121212-0000-0000-0000-000000000001,12121212-0000-0000-0000-000000000002}', 30, 0);
+select public.cbt_gen_start('9000000001','AAAA1111','dev-aaaaaaaa','12121212-0000-0000-0000-0000000000a1') as gs121 \gset
+select public.cbt_gen_submit('9000000001','AAAA1111','dev-aaaaaaaa','12121212-0000-0000-0000-0000000000a1',
+  '{"12121212-0000-0000-0000-000000000001":2,"12121212-0000-0000-0000-000000000002":1}') as gm121 \gset
+select pg_temp.chk('121a opening an own test leaves the held question out; marking does not count it (no answer oracle)',
+  (:'gs121'::jsonb->>'ok')::boolean and jsonb_array_length(:'gs121'::jsonb->'questions') = 1 and :'gs121' not like '%HELD121%'
+  and (:'gm121'::jsonb->'test'->>'correct')::int = 1 and (:'gm121'::jsonb->'test'->>'wrong')::int = 0, :'gm121');
+select public.cbt_gen_create('9000000001','AAAA1111','dev-aaaaaaaa', '{"copy":"12121212-0000-0000-0000-0000000000a1"}') as gc121 \gset
+select pg_temp.chk('121b a retake leaves the held question out and keeps the others (normal use)',
+  (:'gc121'::jsonb->>'n')::int = 1
+  and (select qids from cbt_private.gen_tests where id = (:'gc121'::jsonb->>'id')::uuid) = '{12121212-0000-0000-0000-000000000002}', :'gc121');
+delete from cbt_private.gen_tests where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a' and title like 'Old own test%';
+delete from cbt_private.qbank where id in ('12121212-0000-0000-0000-000000000001', '12121212-0000-0000-0000-000000000002');
+delete from cbt_private.tests where id = 'aaaaaaaa-0000-0000-0000-000000000122';
+
 -- ===== report =====
 \t off
 \a
