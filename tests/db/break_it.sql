@@ -3050,6 +3050,25 @@ delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-00000000011
 delete from auth.users where id in ('a0000000-0000-0000-0000-000000000117', 'a0000000-0000-0000-0000-000000000118');
 select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
 
+-- ===== 118. security audit: a question-bank picture must be a real picture (supabase_v118, app2.js zoom) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow118 \gset
+select public.cbt_admin_qbank(:'ow118', 'add', jsonb_build_object('items', jsonb_build_array(
+  jsonb_build_object('subject', 'phy', 'q', 'PIC118-GOOD', 'options', jsonb_build_array('a','b','c','d'), 'answer', 1,
+    'img', 'data:image/png;base64,iVBORw0KGgo=', 'oimg', jsonb_build_array('', 'data:image/jpeg;base64,AAAA', null, 'https://example.com/a.png')),
+  jsonb_build_object('subject', 'phy', 'q', 'PIC118-BAD', 'options', jsonb_build_array('a','b','c','d'), 'answer', 1,
+    'img', 'data:image/png;base64,AA"><img src=x onerror=alert(118)>', 'oimg', jsonb_build_array('', 'javascript:alert(1)', null, null))))) as add118 \gset
+select pg_temp.chk('118a a picture that is not a base64 image or https link is left out; real pictures and the questions stay',
+  (:'add118'::jsonb->>'added')::int = 2
+  and (select img from cbt_private.qbank where q = 'PIC118-GOOD') = 'data:image/png;base64,iVBORw0KGgo='
+  and (select oimg->>1 from cbt_private.qbank where q = 'PIC118-GOOD') = 'data:image/jpeg;base64,AAAA'
+  and (select img is null and oimg is null from cbt_private.qbank where q = 'PIC118-BAD'),
+  :'add118');
+select pg_temp.chk('118b the question bank keeps the v35 wrapper (team permission check and activity log)',
+  pg_get_functiondef('public.cbt_admin_qbank(text,text,jsonb)'::regprocedure) like '%cbt-wrap-v35.4%'
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_qbank' and act = 'add' and at > now() - interval '1 minute'));
+delete from cbt_private.qbank where q in ('PIC118-GOOD', 'PIC118-BAD');
+
 -- ===== report =====
 \t off
 \a
