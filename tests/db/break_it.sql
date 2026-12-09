@@ -3274,6 +3274,57 @@ select pg_temp.chk('125a a payment claim older than 48 hours that was never appr
 update cbt_private.install_marks set at = now() where name = 'v125_coupon_claims';
 delete from public.cbt_store_orders where code like 'ASP-K125_';
 
+-- ===== 126. security audit: referral data follows a number change; a deleted student's number starts clean (supabase_v126) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000126','Referrer 126','9000000126','approved','s126',cbt_private.hash_code('s126','REFR1260'));
+insert into cbt_private.refer_codes (mobile, code) values ('9000000126', 'asp12600');
+insert into cbt_private.refer_links (mobile, referrer, code) values ('9000000127', '9000000126', 'asp12600');
+insert into cbt_private.wallet_txn (mobile, amount, kind, order_code, ref_mobile, note) values ('9000000126', 150, 'refer', 'ASP-R126', '9000000127', 'Referral 126');
+insert into public.cbt_result_alerts (mobile, test_id) values ('9000000126', 'aaaaaaaa-0000-0000-0000-000000000001');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000126', '9000000128', 'admin', true), '') as mv126 \gset
+select pg_temp.chk('126a a number change moves the referral code, who-brought-whom, the reward and result alerts; nothing stays on the old number',
+  :'mv126' = '' and (select mobile from cbt_private.refer_codes where code = 'asp12600') = '9000000128'
+  and (select referrer from cbt_private.refer_links where mobile = '9000000127') = '9000000128'
+  and cbt_private.wallet_balance('9000000128') = 150 and cbt_private.wallet_balance('9000000126') = 0
+  and exists (select 1 from public.cbt_result_alerts where mobile = '9000000128')
+  and not exists (select 1 from public.cbt_result_alerts where mobile = '9000000126')
+  and (cbt_private.refer_info('9000000128')->>'earned')::int = 150 and cbt_private.refer_info('9000000126')->>'code' is null);
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000126';
+select pg_temp.chk('126b after the student is deleted, the next person on that number gets no referral code, history or wallet money',
+  cbt_private.refer_info('9000000128')->>'code' is null and (cbt_private.refer_info('9000000128')->>'earned')::int = 0
+  and jsonb_array_length(cbt_private.refer_info('9000000128')->'history') = 0 and cbt_private.wallet_balance('9000000128') = 0
+  and not exists (select 1 from cbt_private.refer_links where referrer = '9000000128')
+  and not exists (select 1 from public.cbt_result_alerts where mobile = '9000000128')
+  and exists (select 1 from cbt_private.wallet_txn where note = 'Referral 126'));   -- the owner's records stay
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000128', 40, 'admin', 'New holder 126');
+select pg_temp.chk('126c money given to the new holder after that counts as usual (normal use)', cbt_private.wallet_balance('9000000128') = 40);
+delete from cbt_private.wallet_txn where note in ('Referral 126', 'New holder 126');
+-- a waiting request is not a student: rejecting it keeps the number's referral link, wallet and store orders
+insert into cbt_private.students(id,name,mobile,status) values ('bbbbbbbb-0000-0000-0000-000000000133','Waiting 126e','9000000133','pending');
+insert into cbt_private.refer_links (mobile, referrer, code) values ('9000000133', '9000000002', 'asp126e0');
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000133', 25, 'admin', 'Waiting 126e');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000133';
+select pg_temp.chk('126e rejecting or replacing a waiting request changes nothing on its number: referral link, wallet, no "left" mark (normal use)',
+  exists (select 1 from cbt_private.refer_links where mobile = '9000000133' and referrer = '9000000002')
+  and cbt_private.wallet_balance('9000000133') = 25
+  and not exists (select 1 from cbt_private.vacated_mobiles where mobile = '9000000133'));
+delete from cbt_private.refer_links where mobile = '9000000133';
+delete from cbt_private.wallet_txn where note = 'Waiting 126e';
+delete from cbt_private.vacated_mobiles where mobile = '9000000128';
+
+-- the admin moves a student onto a number that only had a waiting access request: the student's wallet stays visible
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000129','Mover 126','9000000129','approved','s129',cbt_private.hash_code('s129','MOVE1290'));
+insert into cbt_private.students(id,name,mobile,status) values ('bbbbbbbb-0000-0000-0000-000000000130','Waiting 126','9000000130','pending');
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000129', 70, 'admin', 'Mover 126');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000129', '9000000130', 'admin', true), '') as mv126b \gset
+select pg_temp.chk('126d moving onto a number that only had a waiting request keeps the student''s wallet (normal use)',
+  :'mv126b' = '' and cbt_private.wallet_balance('9000000130') = 70 and not exists (select 1 from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000130'));
+delete from cbt_private.wallet_txn where note = 'Mover 126';
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000129';
+delete from cbt_private.vacated_mobiles where mobile in ('9000000130');
+
 -- ===== report =====
 \t off
 \a
