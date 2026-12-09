@@ -3258,6 +3258,22 @@ select pg_temp.chk('124b a student cannot move to a number that still has wallet
 delete from cbt_private.wallet_txn where note in ('test 124', 'left on a number');
 delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000124';
 
+-- ===== 125. security audit: an unapproved payment claim stops holding a coupon use after 48 hours (supabase_v125) =====
+reset role;
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at, paid_at, coupon_code) values
+  ('ASP-K125A', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Fake Claim', '9125000001', 'pending', now() - interval '5 days', now() - interval '4 days', 'CPN125'),
+  ('ASP-K125B', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Real Claim', '9125000002', 'pending', now() - interval '3 days', now() - interval '1 hour', 'CPN125'),
+  ('ASP-K125C', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'New Order',  '9125000003', 'pending', now() - interval '1 hour', null, 'CPN125'),
+  ('ASP-K125D', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Paid Long',  '9125000004', 'paid', now() - interval '30 days', now() - interval '29 days', 'CPN125');
+-- installing v125 changes nothing: claims sent before the file was run hold their use as before
+select pg_temp.chk('125b a claim sent before v125 was installed still holds its coupon use (nothing changes at install)',
+  cbt_private.coupon_used('CPN125') = 4, cbt_private.coupon_used('CPN125')::text);
+update cbt_private.install_marks set at = now() - interval '10 days' where name = 'v125_coupon_claims';   -- v125 installed 10 days ago
+select pg_temp.chk('125a a payment claim older than 48 hours that was never approved no longer holds a coupon use; recent claims, new and paid orders do',
+  cbt_private.coupon_used('CPN125') = 3, cbt_private.coupon_used('CPN125')::text);
+update cbt_private.install_marks set at = now() where name = 'v125_coupon_claims';
+delete from public.cbt_store_orders where code like 'ASP-K125_';
+
 -- ===== report =====
 \t off
 \a
