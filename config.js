@@ -58,7 +58,8 @@ window.SOCIAL_PLATFORMS = [
   const urlOk = window.socialUrlOk = function (key, u) {
     const p = P.find(x => x.key === key);
     if (!p || typeof u !== "string" || u.length > 300 || !/^https:\/\/[^\s"'<>\\]+$/.test(u)) return false;
-    const m = /^https:\/\/([^/?#:@]+)(?:[/?#:]|$)/.exec(u); if (!m) return false;
+    // the site: letters, digits, dots and dashes, then only an optional :port (no user@ part, e.g. instagram.com:@evil.example)
+    const m = /^https:\/\/([A-Za-z0-9.-]+)(?::[0-9]{1,5})?(?:[/?#]|$)/.exec(u); if (!m) return false;
     const host = m[1].toLowerCase();
     return p.hosts.some(h => host === h || host.endsWith("." + h));
   };

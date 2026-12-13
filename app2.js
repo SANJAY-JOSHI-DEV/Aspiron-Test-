@@ -181,7 +181,7 @@ function testRow(t){
 const imgTag=(src,cls)=>src?`<img class="qi zm ${cls||''}" src="${esc(src)}" alt="diagram" loading="lazy">`:'';
 document.addEventListener('click',e=>{
   const im=e.target.closest&&e.target.closest('img.zm');
-  if(im){e.preventDefault();e.stopPropagation();const d=document.createElement('div');d.className='lightbox';d.innerHTML=`<img src="${im.src}"><button class="btn sm ghost">${ic('x')} Close</button>`;d.onclick=()=>d.remove();document.body.appendChild(d)}
+  if(im){e.preventDefault();e.stopPropagation();const d=document.createElement('div');d.className='lightbox';d.innerHTML=`<img src="${esc(im.src)}"><button class="btn sm ghost">${ic('x')} Close</button>`;d.onclick=()=>d.remove();document.body.appendChild(d)}
 });
 async function toggleBM(tid,i,fromBM){
   BMC=null;
