@@ -3737,3 +3737,9 @@ sup,sub{font-size:.72em;line-height:0}
 .flend h2{font-size:21px;font-weight:650}
 .flend p{margin:0;color:var(--mut)}
 @media (prefers-reduced-motion: reduce){.flc-in{transition:none}}
+
+/* v155: history: waiting cards swipe left-right, tests are grouped by series */
+.hs3-wc .car-t>.hs3-w{flex:0 0 86%;min-width:0}
+.hs3-wc .car-b{display:none}
+.hs3-s{grid-template-columns:auto 1fr auto}
+.hs3-s>.ti{width:44px;height:44px;border-radius:14px}

@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=154;
+const V3VER=155;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1654,15 +1654,27 @@ function waitCard(p){const t=tOf(p.test_id),s=t&&sOf(t.series_id),ra=p.result_at
    ${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div><p class="hint" style="margin:0">Result, rank and answer key at <b>${dayWord(ra)}, ${fT(ra)}</b>. You can re-attempt after that.</p>`:''}</article>`}
 function histTick(){const n=nowMs();let due=false;root.querySelectorAll('[data-cdw]').forEach(e=>{const ms=+e.dataset.cdw-n;if(ms<=0)due=true;e.textContent=cdTxt(ms)});
   if(due){clearInterval(histT);histT=0;try{loadCat(true).then(()=>{if(top()&&(top().key==='hist'||top().key==='hist3'||top().key==='rhub'))redraw()})}catch(e){}}}
-function histAfter(){clearInterval(histT);histT=0;if(root.querySelector('[data-cdw]'))histT=setInterval(histTick,1000)}
+function histAfter(){try{carSync()}catch(e){}clearInterval(histT);histT=0;if(root.querySelector('[data-cdw]'))histT=setInterval(histTick,1000)}
 const histLeave=()=>{clearInterval(histT);histT=0};
 function histView(){return {t:'Test history',s:`${histGroups().length} tests`,key:'hist',after:histAfter,leave:histLeave,html:()=>{raLoad();
   const G=histGroups(),W=(C().pending||[]).filter(p=>!G.some(g=>g.id===p.test_id&&false)),n=allRes().length;
   if(!G.length&&!W.length)return `<div class="card empty"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Your results appear here once you attempt a test.</p></div>`;
-  return `${W.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Waiting for result</h2><span class="aside">${W.length}</span></div>${W.map(waitCard).join('')}</section>`:''}
-   ${G.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Your tests</h2><span class="aside">${n} attempt${n===1?'':'s'}</span></div>
-   ${G.slice(0,80).map(g=>`<button class="card hs3-g" data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"><div class="hs3-gb"><b>${esc3(g.title)}</b><small>${g.s?esc3(g.s.title)+' · ':''}${dS(g.last.at)}</small>
-     <div class="hs3-gs"><span class="hs3-c">${g.att.length} attempt${g.att.length===1?'':'s'}</span><span>Best <b>${Math.max(0,g.best)}%</b></span><span>Latest <b>${Math.max(0,rawPct(g.last))}%</b></span></div></div>${spark(g.att)}${ic('right',16)}</button>`).join('')}</section>`:''}`}}}
+  return `${W.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Waiting for result</h2><span class="aside">${W.length>1?'Swipe · ':''}${W.length}</span></div>${W.length>1?`<div class="hs3-wc">${carH('hwCar',W.map(waitCard).join(''))}</div>`:W.map(waitCard).join('')}</section>`:''}
+   ${G.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Your test series</h2><span class="aside">${n} attempt${n===1?'':'s'}</span></div>
+   ${histSeries(G).map(x=>`<button class="card hs3-g hs3-s" data-a="histSer" data-id="${esc3(x.id)}"><span class="ti g">${ic('layers',20)}</span><div class="hs3-gb"><b>${esc3(x.title)}</b><small>Last attempt ${dS(x.last)}</small>
+     <div class="hs3-gs"><span class="hs3-c">${x.G.length} test${x.G.length===1?'':'s'}</span><span>${x.att} attempt${x.att===1?'':'s'}</span><span>Avg best <b>${x.avg}%</b></span></div></div>${ic('right',16)}</button>`).join('')}</section>`:''}`}}}
+/* v155: the history is grouped by test series: tap a series to see its tests in the order they are in the series */
+const gCard=g=>`<button class="card hs3-g" data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"><div class="hs3-gb"><b>${esc3(g.title)}</b><small>${g.s?esc3(g.s.title)+' · ':''}${dS(g.last.at)}</small>
+  <div class="hs3-gs"><span class="hs3-c">${g.att.length} attempt${g.att.length===1?'':'s'}</span><span>Best <b>${Math.max(0,g.best)}%</b></span><span>Latest <b>${Math.max(0,rawPct(g.last))}%</b></span></div></div>${spark(g.att)}${ic('right',16)}</button>`;
+function histSeries(G){const M=new Map();G.forEach(g=>{const id=(g.t&&g.t.series_id)||'__none';if(!M.has(id))M.set(id,{id,title:id==='__none'?'Other tests':((sOf(id)||{}).title||'Test series'),G:[],att:0,last:0});
+  const x=M.get(id);x.G.push(g);x.att+=g.att.length;x.last=Math.max(x.last,g.last.at||0)});
+  return [...M.values()].map(x=>Object.assign(x,{avg:Math.round(x.G.reduce((a,g)=>a+Math.max(0,g.best),0)/x.G.length)})).sort((a,b)=>b.last-a.last)}
+function histSerView(id){const sid=id==='__none'?null:id,title=sid?((sOf(sid)||{}).title||'Test series'):'Other tests';
+  return {t:title,get s(){const n=histGroups().filter(g=>((g.t&&g.t.series_id)||'__none')===id).length;return `${n} test${n===1?'':'s'} attempted`},key:'hists',
+   html:()=>{const order=sid?testsOf(sid).map(t=>t.id):[],G=histGroups().filter(g=>((g.t&&g.t.series_id)||'__none')===id)
+      .sort((a,b)=>{const ia=order.indexOf(a.id),ib=order.indexOf(b.id);return (ia<0?9999:ia)-(ib<0?9999:ib)||(a.first.at||0)-(b.first.at||0)});
+     return G.length?`<div class="list">${G.map(gCard).join('')}</div>`:`<div class="card empty"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Attempted tests of this series show here.</p></div>`}}}
+A.histSer=el=>push(histSerView(el.dataset.id));
 /* one test: chart of its attempts, the attempts, the leaderboard */
 function histChart(g){const att=g.att.slice(-10),off=g.att.length-att.length,P=att.map(rawPct),n=att.length,W=340,H=176,L=34,R=8,T=18,B=30,pw=W-L-R,ph=H-T-B;
   const mxp=Math.max(...P),hi=[20,40,60,80,100].find(v=>v>=mxp*1.08)||100,lo=Math.min(0,Math.floor(Math.min(...P)/20)*20);
