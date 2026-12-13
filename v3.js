@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=158;
+const V3VER=159;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -25,7 +25,7 @@ body.v3on #layer .modal h2,body.v3on #layer .modal h3{font-family:Geist,system-u
 function ensureHost(){
   if(host)return;
   document.head.appendChild(gStyle);
-  if(!document.getElementById('v3font')){const f=document.createElement('link');f.id='v3font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500&display=swap';f.onload=()=>{try{document.fonts.load('italic 56px "Instrument Serif"');document.fonts.load('500 10px "JetBrains Mono"')}catch(e){}};document.head.appendChild(f)}
+  if(!document.getElementById('v3font')){const f=document.createElement('link');f.id='v3font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500&display=swap';f.onload=()=>{try{document.fonts.load('56px "Instrument Serif"');document.fonts.load('500 10px "JetBrains Mono"')}catch(e){}};document.head.appendChild(f)}
   host=document.createElement('div');host.id='v3host';host.style.visibility='hidden';
   document.body.appendChild(host);
   root=host.attachShadow({mode:'open'});
@@ -1253,12 +1253,11 @@ A.rvWrite=el=>{const s=sOf(el.dataset.id);if(s)rvAsk(s.id,s.title,true)};
    A dark book cover: the series name in a serif, three numbers, a shelf with one spine per paper (lit = opened). Scrolling up,
    the name glides up and shrinks next to the Back button and the file tabs stick right under the top bar. Resources shows the
    schedule as a route (done · next · later) and every folder as a pocket with its papers peeking out. */
-const SPSUB=/\b(physics|chemistry|biology|botany|zoology|mathematics|maths?)\b/i;
-let SPA=0,SPM=null,SPPL=null,SPR=0;
-function spName(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=SPSUB.exec(t);
-  if(!m)return {b:pfCase(t),s:''};
-  const r=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).replace(/[\s\-–—:|,·()[\]]+/g,' ').trim();
-  return {b:m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),s:r}}
+let SPA=0,SPM=null,SPPL=null,SPR=0,SPRO=null;
+/* "BIOLOGY PRO TEST SERIES" -> big "Biology Pro", small "Test series"; "NEET Aspirant Test Series 2026" -> "NEET Aspirant", "Test series · 2026" */
+function spName(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=/^(.*?)[\s\-–—:|,·]*\btest\s*series\b[\s\-–—:|,·]*(.*)$/i.exec(t);
+  if(m&&m[1].trim()){const r=m[2].trim();return {b:pfCase(m[1].trim()),s:'Test series'+(r?' · '+pfCase(r):'')}}
+  return {b:pfCase(t),s:''}}
 function spHero(sid){const s=sOf(sid),N=spName(s.title),k=seriesStats(s),P=[];
   if(sOk(s))resGroups(sid).forEach(g=>pfItems(g).forEach(x=>{if(!x.lk)P.push(x)}));
   const seen=P.filter(x=>pfSeen(x.id)).length,sub=N.s||(sOk(s)?'Test series':'Explore'),
@@ -1270,34 +1269,39 @@ function spHero(sid){const s=sOf(sid),N=spName(s.title),k=seriesStats(s),P=[];
    <div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div>
    ${sh.length?`<div class="spc-sf" aria-hidden="true">${sh.map((x,i)=>`<i class="${pfSeen(x.id)?'':'dm'}" style="--bc:${x.c};--h:${16+(i*5%7)}px;--i:${i}"></i>`).join('')}</div><p class="spc-sl">Your shelf · ${seen} of ${P.length} opened</p>`:''}</div></header>`}
 /* the floating name (it lives on the page, over the top bar) and the small line under it when it is docked */
-function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();SPM=null}
+function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();SPM=null;if(SPRO){SPRO.disconnect();SPRO=null}}
 function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}const N=spName(s.title);let f=scr.querySelector('.spc-fx');
   if(!f||f.dataset.id!==sid){if(f)f.remove();f=document.createElement('div');f.className='spc-fx';f.dataset.id=sid;f.setAttribute('aria-hidden','true');
    f.innerHTML=`<b class="spc-mt"></b><span class="spc-dk"><b></b><small></small></span>`;scr.appendChild(f);if(!RM)f.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'})}
   f.querySelector('.spc-mt').textContent=N.b;f.querySelector('.spc-dk b').textContent=N.b;f.querySelector('.spc-dk small').textContent=$('.spc-s').textContent;
   const b=$('#scrB');if(!b.dataset.spc){b.dataset.spc=1;b.addEventListener('scroll',()=>{if(SPM&&!SPR)SPR=requestAnimationFrame(()=>{SPR=0;spDraw()})},{passive:true})}
   spMeasure();spPill();
+  /* the cover can change size after this (a font arrives, data comes in): measure again then, so the name never sits off its place */
+  try{if(window.ResizeObserver){if(SPRO)SPRO.disconnect();let t=0;SPRO=new ResizeObserver(()=>{cancelAnimationFrame(t);t=requestAnimationFrame(()=>{if(SPM&&top()&&top().key==='sp')spMeasure()})});SPRO.observe($('.spc-h'));SPRO.observe($('.spc-t'))}
+   if(document.fonts&&!document.fonts.__sp){document.fonts.__sp=1;document.fonts.addEventListener('loadingdone',()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}})}}catch(e){}
+  [250,900].forEach(d=>setTimeout(()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}},d));
   /* the serif name is measured in its own font: until that font is here the floating name waits (no jump) */
-  try{const FF='italic 56px "Instrument Serif"',re=()=>{f.style.visibility='';if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}};
+  try{const FF='56px "Instrument Serif"',re=()=>{f.style.visibility='';if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}};
    if(document.fonts&&!document.fonts.check(FF)){f.style.visibility='hidden';Promise.race([document.fonts.load(FF),new Promise(r=>setTimeout(r,2500))]).then(re,re)}
    else if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(re)}catch(e){}}
 addEventListener('resize',()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}},{passive:true});
 function spMeasure(){const f=scr.querySelector('.spc-fx'),h=$('.spc-t'),tb=$('.spc-tb'),B=$('#scrB');if(!f||!h||!tb){SPM=null;return}
   const m=f.querySelector('.spc-mt'),R=scr.getBoundingClientRect(),y=B.scrollTop,hd=$('.scr-h').getBoundingClientRect(),bk=$('#scrBack').getBoundingClientRect(),rr=$('#scrR').getBoundingClientRect();
-  const hr=h.getBoundingClientRect(),av=Math.min(hr.width,R.width-40);f.classList.add('one');m.style.fontSize='';m.style.transform='none';let fs=parseFloat(getComputedStyle(m).fontSize)||56,w=m.offsetWidth;
+  const av=Math.min(h.parentNode.clientWidth-36,R.width-40);f.classList.add('one');m.style.fontSize='';m.style.transform='none';let fs=parseFloat(getComputedStyle(m).fontSize)||52,w=m.offsetWidth;
   if(w>av){fs=Math.max(30,fs*av/w);m.style.fontSize=fs+'px';w=m.offsetWidth}
-  const one=w<=av+1,hh=m.offsetHeight,tx=bk.right-R.left+12,room=Math.max(60,rr.left-bk.right-24),ts=Math.min(21/fs,room/w),hc=(hd.top+hd.bottom)/2-R.top;
-  h.style.fontSize=fs+'px';h.classList.toggle('fx',one);f.classList.toggle('one',one);
-  const dk=f.querySelector('.spc-dk');dk.style.left=tx+'px';dk.style.maxWidth=room+'px';
-  SPM={one,fs,w,hh,sx:hr.left-R.left+(hr.width-w)/2,base:hr.top-R.top+(hr.height-hh)/2+y,tx,ts,ty:hc-(hh*ts+13)/2,hc,D:Math.max(80,$('.spc-h').getBoundingClientRect().bottom-hd.bottom+y)};scr.style.setProperty('--sph',Math.round(hd.bottom-B.getBoundingClientRect().top)+'px');
-  dk.style.top=(one?SPM.ty+hh*ts+1:hc-17)+'px';spDraw()}
+  const one=w<=av+1,hh=m.offsetHeight,tx=bk.right-R.left+8,room=Math.max(60,rr.left-bk.right-20),ts=Math.min(21/fs,room/w),hc=(hd.top+hd.bottom)/2-R.top;
+  if(h.style.fontSize!==fs+'px')h.style.fontSize=fs+'px';h.classList.toggle('fx',one);f.classList.toggle('one',one);
+  const cv=$('.spc-cv'),ct=cv&&cv.style.transform;if(cv)cv.style.transform='none';const hr=h.getBoundingClientRect();if(cv)cv.style.transform=ct;
+  const dk=f.querySelector('.spc-dk');dk.style.left=tx+'px';dk.style.maxWidth=room+'px';dk.classList.toggle('t',!one);const ty=one?hc-(hh*ts+12)/2:hc-15;
+  SPM={one,fs,w,hh,sx:hr.left-R.left+(hr.width-w)/2,base:hr.top-R.top+(hr.height-hh)/2+y,tx,ts,ty,hc,D:Math.max(80,$('.spc-h').getBoundingClientRect().bottom-hd.bottom+y)};scr.style.setProperty('--sph',Math.round(hd.bottom-B.getBoundingClientRect().top)+'px');
+  dk.style.top=(one?ty+hh*ts+2:ty)+'px';spDraw()}
 const spE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,spC=v=>Math.max(0,Math.min(1,v));
 function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;const y=Math.max(0,$('#scrB').scrollTop),p=spC(y/M.D),q=spE(p),m=f.querySelector('.spc-mt'),cv=$('.spc-cv'),gl=$('.spc-gl'),dk=f.querySelector('.spc-dk');
   if(M.one){m.style.transform=`translate3d(${(M.sx+(M.tx-M.sx)*q).toFixed(2)}px,${(M.base+(M.ty-M.base)*q).toFixed(2)}px,0) scale(${(1+(M.ts-1)*q).toFixed(4)})`;m.style.opacity=1}else m.style.opacity=0;
-  if(cv){cv.style.opacity=spC(1-p*2.2);cv.style.transform=`translate3d(0,${(y*.42).toFixed(1)}px,0) scale(${(1-p*.07).toFixed(4)})`}
+  if(cv){cv.style.opacity=spC(1-p*2.6);cv.style.transform=`translate3d(0,${(y*.42).toFixed(1)}px,0) scale(${(1-p*.07).toFixed(4)})`}
   if(gl){gl.style.transform=`translate3d(0,${(y*.6).toFixed(1)}px,0) scale(${1+p*.3})`;gl.style.opacity=1-p}
-  const dp=spC((p-(M.one?.8:.7))/(M.one?.2:.3));dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`;dk.classList.toggle('t',!M.one);
-  scr.style.setProperty('--hb',spC((p-.7)/.3).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
+  const dp=spC((p-(M.one?.82:.7))/(M.one?.18:.3));dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`;
+  scr.style.setProperty('--hb',spC((p-.12)/.45).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
 /* the light tab under the open tab name; with "from" it glides there and stretches a little on the way */
 function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-6,w=on.offsetWidth+12;SPPL={x,w};
   pl.style.width=w+'px';pl.style.transform=`translate3d(${x}px,0,0)`;
@@ -1318,9 +1322,9 @@ function spIntro(){const EZ='cubic-bezier(.2,.85,.2,1)',SP='cubic-bezier(.3,1.3,
 function spRoute(sid){const T=testsOf(sid).filter(t=>t.opens_at).sort((a,b)=>a.opens_at-b.opens_at);if(T.length<2)return '';
   const now=nowMs();let ni=T.findIndex(t=>{const s=tState(t);return s==='live'||s==='res'||t.opens_at>now});const nx=ni<0?null:T[ni];if(ni<0)ni=T.length;
   const a=Math.max(0,Math.min(ni-1,T.length-4)),S=T.slice(a,a+4),k=ni-a,n=S.length,st=nx?tState(nx):'',d=nx?Math.round((day0(nx.opens_at)-day0(now))/864e5):0;
-  const when=!nx?'':st==='live'||st==='res'?'live now':d<=0?'today':d===1?'tomorrow':`in ${d} days`,nm=t=>esc3(pfCase(t.title));
+  const when=!nx?'':st==='live'||st==='res'?'live now':d<=0?'today':d===1?'tomorrow':`in ${d} days`,nm=t=>{const x=pfParse(t.title);return esc3(x.k?pfCase(x.k):pfCase(t.title))};
   const fill=k>=n?(n-1)/n*100:k/n*100;
-  return `<button class="spc-rt" data-a="xt" data-v="t" aria-label="Schedule. ${nx?esc3(pfCase(nx.title))+', '+when:'All tests are done'}. Open the tests"><span class="spc-rh"><span class="spc-lb0">Schedule</span><span class="spc-ra">All tests${ic('right',14)}</span></span>
+  return `<button class="spc-rt" data-a="xt" data-v="t" aria-label="Schedule. ${nx?nm(nx)+', '+when:'All tests are done'}. Open the tests"><span class="spc-rh"><span class="spc-lb0">Schedule</span><span class="spc-ra">All tests${ic('right',14)}</span></span>
    <b class="spc-rn">${nx?`${nm(nx)} <span>· ${when}</span>`:'All tests are done'}</b>
    <span class="spc-tk" style="--n:${n}"><i class="spc-fl" style="--w:${fill.toFixed(2)}%"></i>${S.map((t,i)=>{const dt=new Date(t.opens_at),c=i<k?'dn':i===k?'nx':'';
     return `<span class="spc-sp ${c}"><b>${esc3((i===k?fD(t.opens_at,{weekday:'short'})+' '+dt.getDate():fD(t.opens_at,{day:'2-digit',month:'short'})).toUpperCase())}</b><small>${nm(t)}</small></span>`}).join('')}</span></button>`}
