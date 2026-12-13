@@ -132,8 +132,8 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   for (let i = 0; i < 6; i++) { await pa.evaluate(() => { const h = [...document.querySelectorAll('*')].find(e => e.shadowRoot && e.shadowRoot.querySelector('.app')); const b = h && [...h.shadowRoot.querySelectorAll('button')].find(x => /^Skip/.test(x.textContent.trim())); if (b) b.click(); }); await pa.waitForTimeout(400); }
   await pa.evaluate(sid => { location.hash = '#/s/' + sid; }, SER); await pa.waitForTimeout(2500);
   await pa.locator('[data-a="xt"][data-v="r"]').click(); await pa.waitForTimeout(1200);
-  ok(await pa.locator('.rs3.lk', { hasText: 'Cumulative Test' }).count() === 1, 'non-buyer: the folder with only paid files is locked');
-  ok(await pa.locator('.rs3:not(.lk)', { hasText: 'Free pack' }).count() === 1, 'non-buyer: the folder with free files is open');
+  ok(await pa.locator('.spk.lk', { hasText: 'Cumulative Test' }).count() === 1, 'non-buyer: the folder with only paid files is locked');
+  ok(await pa.locator('.spk:not(.lk)', { hasText: 'Free pack' }).count() === 1, 'non-buyer: the folder with free files is open');
   await pa.locator('[data-a="resOpen"]', { hasText: 'Free pack' }).first().click(); await pa.waitForTimeout(900);
   ok(await pa.locator('[data-a="fileOpen"]').count() === 2 && await pa.locator('[data-a="resLocked"]').count() === 0, 'non-buyer: both free files are open rows, not "Buy this series to open it"');
   await pa.locator('[data-a="fileOpen"][data-link="0"]').first().click(); await pa.waitForTimeout(2500);
