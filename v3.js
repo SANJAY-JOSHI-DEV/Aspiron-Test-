@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=155;
+const V3VER=156;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -3159,20 +3159,24 @@ const RH={i:0};
 const RH_SEG=[['wait','Waiting','clock'],['hist','History','hist'],['lb','Leaderboard','podium'],['ana','Analysis','chart'],['mk','Mistakes','mistake']];
 function rhWait(){const W=C().pending||[];raLoad();
   if(!W.length)return `<div class="rh-e"><span class="ti">${ic('clock',22)}</span><b>No result is waiting</b><p>When a live test holds its result back, it shows here with a countdown.</p></div>`;
-  return `<div class="rh-l">${W.slice(0,3).map(p=>{const ra=p.result_at||0;return `<div class="rh-w"><div class="rh-wt"><b>${esc3(p.title||titleOf(p))}</b>${ra?raBell(p.test_id):''}</div>
-    <small>Submitted ${dayWord(p.at)}, ${fT(p.at)}</small>${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div>`:''}</div>`}).join('')}</div>
+  return `<div class="rh-l rh-tl">${W.slice(0,3).map(p=>{const ra=p.result_at||0,t=tOf(p.test_id),se=t&&sOf(t.series_id);return `<div class="rh-w"><div class="rh-wt"><span class="hs3-wp">${ic('clock',13)}WAITING</span>${ra?raBell(p.test_id):''}</div>
+    <b class="rh-wn">${esc3(p.title||titleOf(p))}</b><small>${se?esc3(se.title)+' · ':''}Submitted ${dayWord(p.at)}, ${fT(p.at)}</small>${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div><small>Result, rank and answer key at <b>${dayWord(ra)}, ${fT(ra)}</b></small>`:''}</div>`}).join('')}</div>
    ${W.length>3?`<button class="btn ghost blk" data-a="hist">See all ${W.length} waiting</button>`:''}`}
 function rhHist(){const G=histGroups();
   if(!G.length)return `<div class="rh-e"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Your results appear here once you attempt a test.</p></div>`;
-  return `<div class="rh-l">${G.slice(0,4).map(g=>`<button class="rh-r" data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"><span><b>${esc3(g.title)}</b><small>${dS(g.last.at)} · ${g.att.length} attempt${g.att.length===1?'':'s'}</small></span><em>${Math.max(0,rawPct(g.last))}%</em>${ic('right',16)}</button>`).join('')}</div>
-   <button class="btn ghost blk" data-a="hist">${ic('hist',16)}Full test history${G.length>4?` (${G.length})`:''}</button>`}
+  const S=histSeries(G),att=allRes().length,avg=Math.round(G.reduce((a,g)=>a+Math.max(0,g.best),0)/G.length);
+  return `<div class="rh-st"><div><b>${N(G.length)}</b><small>Tests</small></div><div><b>${N(att)}</b><small>Attempts</small></div><div><b>${avg}%</b><small>Avg best</small></div></div>
+   <div class="rh-sh">Your test series</div>
+   <div class="rh-l rh-tl">${S.slice(0,4).map(x=>`<button class="rh-r rh-sr" data-a="histSer" data-id="${esc3(x.id)}"><span class="ti g">${ic('layers',18)}</span><span><b>${esc3(x.title)}</b><small>${x.G.length} test${x.G.length===1?'':'s'} · ${x.att} attempt${x.att===1?'':'s'} · ${dS(x.last)}</small></span><em>${x.avg}%</em>${ic('right',16)}</button>`).join('')}</div>
+   <button class="btn ghost blk" data-a="hist">${ic('hist',16)}Full test history${S.length>4?` (${S.length} series)`:''}</button>`}
 function rhLb(){const b=RK3.ov;
   if(!b)return '<div class="card sk" style="height:200px"></div>';
   const btn=`<button class="btn blk" data-a="xpBoard" data-p="lg">${ic('crown',16)}My weekly league</button><button class="btn ghost blk" data-a="ranks">${ic('medal',16)}Ranks for every test</button>`;
   if(!b.ok||!b.top||!b.top.length)return `<div class="rh-e"><span class="ti">${ic('podium',22)}</span><b>No ranks yet</b><p>Take a test to get your overall rank.</p></div>${btn}`;
   const tot=b.total||1;
   return `<div class="rh-big"><div><small>OVERALL RANK</small><b>${b.my_rank?'#'+b.my_rank:'–'}<em> of ${fmtN(tot)}</em></b></div>${b.my_pct!=null?`<span><b>${b.my_pct}%</b><small>Your average</small></span>`:''}</div>
-   <div class="rh-l">${b.top.slice(0,3).map((x,i)=>{const r=x.rank||i+1;return `<div class="rh-r rh-p${x.me||r===b.my_rank?' me':''}"><span class="rkn">${r}</span><span><b>${esc3(x.name||x.student||'Student')}</b></span><em>${esc3(rkVal(x))}</em></div>`}).join('')}</div>${btn}`}
+   <div class="rh-sh">Top of the board</div><div class="rh-l rh-tl">${b.top.slice(0,3).map((x,i)=>{const r=x.rank||i+1;return `<div class="rh-r rh-p r${Math.min(r,4)}${x.me||r===b.my_rank?' me':''}"><span class="rkn">${r}</span><span><b>${esc3(x.name||x.student||'Student')}${x.me||r===b.my_rank?' (you)':''}</b></span><em>${esc3(rkVal(x))}</em></div>`}).join('')}
+   ${b.my_rank&&b.my_rank>3?`<div class="rh-r rh-p me r4"><span class="rkn">${b.my_rank}</span><span><b>You</b><small>${fmtN(b.total||0)} students in all</small></span><em>${b.my_pct!=null?b.my_pct+'%':''}</em></div>`:''}</div>${btn}`}
 function rhAna(){const R=allRes();
   if(!R.length)return `<div class="rh-e"><span class="ti">${ic('chart',22)}</span><b>Nothing to analyse yet</b><p>Attempt a test to see your scores and trend.</p></div>`;
   const P=R.map(rawPct),avg=Math.round(P.reduce((a,b)=>a+b,0)/P.length*10)/10,L=P.slice(-8),mx=Math.max(20,...L.map(Math.abs));
@@ -3181,17 +3185,22 @@ function rhAna(){const R=allRes();
    <button class="btn ghost blk" data-a="tab" data-tab="stats">${ic('chart',16)}Open Analytics</button>`}
 function rhMk(){return `<div class="rh-e"><span class="ti">${ic('mistake',22)}</span><b>Mistake notebook</b><p>Every wrong and skipped question from your tests, to revise before the exam.</p></div>
    <button class="btn ghost blk" data-a="rhMk">${ic('mistake',16)}Open Mistake notebook</button>`}
-function rhSync(){const p=$('#scrB .rh-pg');if(!p)return;const k=Math.round(p.scrollLeft/Math.max(1,p.clientWidth));if(k===RH.i)return;RH.i=Math.max(0,Math.min(RH_SEG.length-1,k));
+function rhSet(k){k=Math.max(0,Math.min(RH_SEG.length-1,k));if(k===RH.i)return;RH.i=k;
   $('#scrB').querySelectorAll('.rh-tabs button').forEach((b,j)=>{b.classList.toggle('on',j===RH.i);b.setAttribute('aria-selected',String(j===RH.i))});
   const a=$('#scrB .rh-tabs .on');if(a)try{a.parentNode.scrollTo({left:a.offsetLeft-a.parentNode.clientWidth/2+a.clientWidth/2,behavior:RM?'auto':'smooth'})}catch(e){}}
+/* the top chip follows the page while it is still moving (rAF), not after it stops; a tap on a chip jumps the chip first and ignores the pages in between */
+let rhGo=-1,rhGoT=0;
+function rhSync(){const p=$('#scrB .rh-pg');if(!p)return;const w=Math.max(1,p.clientWidth),x=p.scrollLeft/w;
+  if(rhGo>=0){if(Math.abs(x-rhGo)<.02){rhGo=-1;clearTimeout(rhGoT)}return}
+  rhSet(Math.round(x))}
 function resHubView(){return {t:'Results',s:'Waiting, history, ranks and more',key:'rhub',leave:histLeave,html:()=>{const W=(C().pending||[]).length,F={wait:rhWait,hist:rhHist,lb:rhLb,ana:rhAna,mk:rhMk};
   return `<div class="chips rh-tabs" role="tablist">${RH_SEG.map((x,i)=>`<button role="tab" aria-selected="${i===RH.i}" class="${i===RH.i?'on':''}" data-a="rhTab" data-i="${i}">${ic(x[2],14)} ${x[1]}${x[0]==='wait'&&W?`<small>${W}</small>`:''}</button>`).join('')}</div>
    <div class="rh-pg">${RH_SEG.map((x,i)=>`<div class="rh-pn" role="tabpanel" aria-label="${x[1]}"><section class="card rh-c">${F[x[0]]()}</section></div>`).join('')}</div>`},
-  after:()=>{histAfter();const p=$('#scrB .rh-pg');if(!p)return;p.scrollLeft=RH.i*p.clientWidth;let t=0;p.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(rhSync,60)},{passive:true});
+  after:()=>{histAfter();const p=$('#scrB .rh-pg');if(!p)return;p.scrollLeft=RH.i*p.clientWidth;rhGo=-1;let raf=0;p.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;rhSync()})},{passive:true});
     const a=$('#scrB .rh-tabs .on');if(a)try{a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.clientWidth/2+a.clientWidth/2}catch(e){}}}}
 async function openResHub(){closeLayer();RH.i=(C().pending||[]).length?0:1;push(resHubView());
   let r=null;try{r=await rpc('cbt_overall',{})}catch(e){}RK3.ov=r||{ok:false};if(top()&&top().key==='rhub')redraw()}
-A.rhTab=el=>{const i=+el.dataset.i,p=$('#scrB .rh-pg');if(!p)return;p.scrollTo({left:i*p.clientWidth,behavior:RM?'auto':'smooth'})};
+A.rhTab=el=>{const i=+el.dataset.i,p=$('#scrB .rh-pg');if(!p)return;rhGo=i;clearTimeout(rhGoT);rhGoT=setTimeout(()=>{rhGo=-1},900);rhSet(i);p.scrollTo({left:i*p.clientWidth,behavior:RM?'auto':'smooth'})};
 A.rhMk=()=>openMistakes();
 
 /* ================= LEVEL UP (v109): weekly leagues, daily streak with Streak Shields, 10 levels, awards =================
