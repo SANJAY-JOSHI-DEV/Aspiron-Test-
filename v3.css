@@ -3743,3 +3743,20 @@ sup,sub{font-size:.72em;line-height:0}
 .hs3-wc .car-b{display:none}
 .hs3-s{grid-template-columns:auto 1fr auto}
 .hs3-s>.ti{width:44px;height:44px;border-radius:14px}
+
+/* v156: Results page: chips stay on top and follow the swipe at once; softer, clearer segments */
+.rh-tabs{position:sticky;top:0;z-index:4;margin:0 -16px 12px;padding:6px 16px 8px;background:var(--bg)}
+.rh-tabs button{transition:background-color .18s,color .18s,border-color .18s,transform .18s}
+.rh-tabs button:active{transform:scale(.95)}
+.rh-sh{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:4px 2px -2px}
+.rh-tl{gap:10px}.rh-tl>.rh-r,.rh-tl>.rh-w{border:0;border-radius:16px;padding:12px 14px;background:var(--surface2)}
+.rh-tl>.rh-r:first-child,.rh-tl>.rh-w:first-child{padding-top:12px}
+.rh-w{gap:8px}.rh-wn{font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
+.rh-w .hs3-cd{background:var(--surface)}
+.rh-sr>.ti{width:40px;height:40px;border-radius:13px;flex:none}
+.rh-sr em{color:var(--acc)}
+.rh-p .rkn{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;font-weight:800;font-size:14px;background:var(--surface);color:var(--mut)}
+.rh-p.r1 .rkn{background:linear-gradient(135deg,#ffe08a,#e0a82e);color:#5a3b00}
+.rh-p.r2 .rkn{background:linear-gradient(135deg,#eef1f6,#b6bfcf);color:#3d4658}
+.rh-p.r3 .rkn{background:linear-gradient(135deg,#f3c9a3,#c98550);color:#552d0f}
+.rh-p.me{background:var(--accSoft)!important}
