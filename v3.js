@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=156;
+const V3VER=157;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -25,7 +25,7 @@ body.v3on #layer .modal h2,body.v3on #layer .modal h3{font-family:Geist,system-u
 function ensureHost(){
   if(host)return;
   document.head.appendChild(gStyle);
-  if(!document.getElementById('v3font')){const f=document.createElement('link');f.id='v3font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap';document.head.appendChild(f)}
+  if(!document.getElementById('v3font')){const f=document.createElement('link');f.id='v3font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Instrument+Serif&display=swap';document.head.appendChild(f)}
   host=document.createElement('div');host.id='v3host';host.style.visibility='hidden';
   document.body.appendChild(host);
   root=host.attachShadow({mode:'open'});
@@ -352,7 +352,7 @@ function redraw(){const b=$('#scrB'),y=b.scrollTop;drawScr('');b.scrollTop=y}
 
 /* ---------- actions: one delegated handler ---------- */
 const A={};
-function onClick(e){const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f){e.preventDefault();f(el,e)}}
+function onClick(e){const sn=e.target.closest&&e.target.closest('[data-seen]');if(sn)pfMark(sn.dataset.seen);const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f){e.preventDefault();f(el,e)}}
 addEventListener('keydown',e=>{if(e.key!=='Escape'||!host||!document.body.classList.contains('v3on')||document.body.classList.contains('v3old'))return;if(document.querySelector('#layer .modal,#layer .drw'))return;if(layer)closeLayer();else if(scrOpen())back()});
 A.close=()=>closeLayer();A.back=back;
 A.toast=el=>toast3(el.dataset.m);
@@ -1162,11 +1162,50 @@ function spRes(sid){pdf3Ask();const G=resGroups(sid);
 const fSize=f=>f.size?(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'):'';
 function resView(sid,k){if(!resGroups(sid).some(x=>x.k===k))return null;
   return {t:(resGroups(sid).find(x=>x.k===k)||{}).t||'Resources',s:sOf(sid).title,key:'res',html:()=>{const g=resGroups(sid).find(x=>x.k===k);
-   if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;let i=0;
-   return `<div class="stack" style="gap:10px">${g.f.map(f=>f.locked?`<div class="card rows"><button class="row dim rs3r" style="--d:${i++}" data-a="resLocked"><span class="ti">${ic('lock',19)}</span><span><b>${esc3(f.title||f.name)}</b><small>Buy this series to open it</small></span>${ic('lock',18)}</button></div>`
-     :`<div class="card rows"><button class="row rs3r" style="--d:${i++}" data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="${f.link?1:0}" aria-label="${fileAria(f)} ${esc3(f.title||f.name)}"><span class="ti g">${ic(f.kind==='schedule'?'cal':f.kind==='syllabus'?'list':'file',19)}</span><span><b>${esc3(f.title||f.name)}</b>${fSize(f)?`<small>${fSize(f)}</small>`:''}</span>${fileIc(f)}</button></div>`).join('')}${g.p.map(t=>{const l=PDF3[t.id].label||t.title;
-     return `<div class="card rows"><button class="row rs3r" style="--d:${i++}" data-a="pdfOpen" data-id="${esc3(t.id)}"><span class="ti g">${ic('file',19)}</span><span><b>${esc3(l)}</b>${l!==t.title?`<small>${esc3(t.title)}</small>`:''}</span>${ic('dl',18)}</button></div>`}).join('')}</div>`}}}
-A.resOpen=el=>{const v=resView(el.dataset.id,el.dataset.k);if(v){hap(6);push(v)}};
+   if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;return pfPage(g)}}}
+/* v157: a folder of PDFs and files. Every paper is a small booklet (its number on a coloured cover) on one dotted track; the
+   latest paper sits on top with Open and Download; "Opened" is kept on this phone only (nothing is sent anywhere). */
+P.oarr='<path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/>';
+const PFC=['#24463a','#5b6a3a','#2f4e5a','#8a5a3c','#3d3a5c','#6b2f35','#2c5a49','#4a5462'];
+const PFA=new Set(['DNA','RNA','ATP','ADP','NADP','NEET','JEE','PYQ','PYQS','NCERT','CBSE','MCQ','MCQS','UV','IR','II','III','IV','VI','VII','VIII','IX','XI','XII','SHM','EMI','AC','DC','LCR','PDF','NMR','SN1','SN2']);
+const PFS=new Set(['of','and','in','the','a','an','to','for','on','with','by','at','or','its','their','from','into','vs']);
+/* "CELL UNIT OF LIFE" reads as "Cell Unit of Life"; a title the admin wrote in mixed case stays as it is */
+function pfCase(s){s=String(s||'').replace(/\s+/g,' ').trim();if(/[a-z]/.test(s)||!/[A-Z]/.test(s))return s;
+  return s.toLowerCase().split(' ').map((w,i)=>{const u=w.toUpperCase().replace(/[^A-Z0-9]/g,'');if(PFA.has(u))return w.toUpperCase();if(i>0&&PFS.has(w))return w;return w.replace(/^([^a-z]*)([a-z])/,(m,a,b)=>a+b.toUpperCase())}).join(' ')}
+/* "PRO TEST 01 :- CELL UNIT OF LIFE" -> number 01, kicker PRO TEST 01, name Cell Unit of Life */
+function pfParse(l){l=String(l||'').replace(/\s+/g,' ').trim();const m=/^(.{0,40}?)(\d{1,3})\s*(?:[:\-–—.|)]\s*)+(.{2,})$/.exec(l);
+  if(m)return {n:m[2].padStart(2,'0'),k:(m[1]+m[2]).trim().toUpperCase(),name:pfCase(m[3].replace(/^[\s:\-–—.|)]+/,''))};
+  const e=/(\d{1,3})(?!.*\d)/.exec(l);return {n:e?e[1].padStart(2,'0'):'',k:'',name:pfCase(l)}}
+const pfCol=n=>{const v=parseInt(n,10);return PFC[isFinite(v)?(((v-1)%8)+8)%8:7]};
+const PFK='cbt_v3_pdfseen';let PFSEEN=lsGet(PFK,{}),PFNEW='',PFT=0,PFL=0,PFF='all';if(!PFSEEN||typeof PFSEEN!=='object'||Array.isArray(PFSEEN))PFSEEN={};
+const pfSeen=id=>!!PFSEEN[id];
+function pfMark(id){if(!id||PFSEEN[id])return;PFSEEN[id]=1;PFNEW=id;const K=Object.keys(PFSEEN);if(K.length>800)delete PFSEEN[K[0]];lsSet(PFK,PFSEEN);
+  setTimeout(()=>{try{if(top()&&top().key==='res')redraw()}catch(e){}},400)}
+/* a sheet's links (View, Download) mark the paper as opened */
+const pfWatch=id=>{sheet.onclick=e=>{if(e.target.closest&&e.target.closest('a[href]'))pfMark(id)}};
+function pfItems(g){const L=[];
+  g.f.forEach(f=>L.push({id:f.id,lab:f.title||f.name,lk:!!f.locked,file:f}));
+  g.p.forEach(t=>{const p=PDF3[t.id];L.push({p:1,id:t.id,lab:p.label||t.title,x:(p.extra||[]).length,url:p.url})});
+  L.forEach((x,i)=>{Object.assign(x,pfParse(x.lab));x.pn=!!x.n;if(!x.n)x.n=String(i+1).padStart(2,'0');x.c=pfCol(x.n)});return L}
+const pfBk=(x,L)=>`<span class="pf-bk${L?' L':''}${x.lk?' lk':''}" style="--bc:${x.lk?'#7d7f84':x.c}" aria-hidden="true">${L?`<i class="k">${esc3(x.k?x.k.replace(/\s*\d+$/,'')||'PDF':'PDF')}</i><i class="rl"></i><i class="nm">${esc3(x.name)}</i>`:'<i class="rl"></i>'}<i class="no">${x.lk?ic('lock',L?22:14):x.n?esc3(x.n):ic('file',L?22:14)}</i></span>`;
+const pfAt=x=>x.lk?'data-a="resLocked"':x.p?`data-a="pdfOpen" data-id="${esc3(x.id)}" data-pn="${esc3(x.n)}"`
+  :`data-a="fileOpen" data-id="${esc3(x.id)}" data-t="${esc3(x.lab)}" data-kind="${esc3(x.file.kind||'')}" data-link="${x.file.link?1:0}" data-pn="${esc3(x.n)}"`;
+const pfKind=x=>x.k||(x.file?(fSize(x.file)||({schedule:'Schedule',syllabus:'Syllabus',notes:'Notes'})[x.file.kind]||'File'):'PDF');
+function pfPage(g){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,now=Date.now(),an=!RM&&now-PFT<1500,al=!an&&!RM&&now-PFL<1500;
+  const drive=L.every(x=>x.p||(x.file&&x.file.link)),pop=PFNEW;PFNEW='';
+  let lt=null;U.forEach((x,i)=>{const v=parseInt(x.n,10)||0;if(!lt||v>=lt.v)lt={x,v}});lt=U.length>2&&lt.x.pn?lt.x:null;   // a "latest" card only for numbered papers (3 or more)
+  const hero=lt?`<div class="pf-hero">${pfBk(lt,1)}<div class="pf-hb"><span class="pf-lt" style="--d:0">Latest</span><b style="--d:1">${esc3(lt.name)}</b><small style="--d:2">${esc3(pfKind(lt))}${lt.p?' · PDF':''}</small>
+    <div class="pf-acts" style="--d:3"><button class="btn" ${pfAt(lt)}>${ic('eye',15)}Open</button>${lt.p?`<a class="pf-dl" href="${esc3(pdfDl3(lt.url))}" target="_blank" rel="noopener noreferrer" data-seen="${esc3(lt.id)}" aria-label="Download ${esc3(lt.name)}">${ic('dl',16)}</a>`:''}</div></div></div>`:'';
+  const N=U.length,prog=N>1?`<div class="pf-pg" role="img" aria-label="${seen} of ${N} opened"><span class="pf-bars">${N<=16?U.map((x,i)=>`<i class="${pfSeen(x.id)?'on':''}" style="--bc:${x.c};--d:${i}"></i>`).join(''):`<i class="on one" style="--bc:var(--ok);--w:${(seen/N*100).toFixed(1)}%"></i>`}</span><em><b>${seen}</b> of ${N} opened</em></div>`:'';
+  const F=PFF==='new'?L.filter(x=>!x.lk&&!pfSeen(x.id)):L;
+  const chips=L.length>=4?`<div class="pf-lh"><b>All papers</b><span class="pf-ch" role="group" aria-label="Show"><button class="${PFF==='new'?'':'on'}" data-a="pfF" data-f="all" aria-pressed="${PFF!=='new'}">All</button><button class="${PFF==='new'?'on':''}" data-a="pfF" data-f="new" aria-pressed="${PFF==='new'}">Not opened${N-seen?` · ${N-seen}`:''}</button></span></div>`:'';
+  const rows=F.map((x,i)=>{const sn=!x.lk&&pfSeen(x.id);
+    return `<button class="pf-it${sn?' sn':''}${sn&&pop===x.id?' pop':''}${x.lk?' lk':''}" style="--d:${Math.min(i,10)}" ${pfAt(x)} aria-label="${x.lk?'Locked, ':x.file?fileAria(x.file)+' ':'Open '}${esc3(x.name)}${sn?', opened':''}">${pfBk(x)}<span class="pf-ok">${ic('check',11)}</span>
+     <span class="pf-t"><b>${esc3(x.name)}</b><small>${esc3(pfKind(x))} · ${x.lk?'Buy to open':sn?'<u>Opened</u>':x.x?(x.x+1)+' PDFs':'PDF'}</small></span><span class="pf-go">${ic(x.lk?'lock':'oarr',16)}</span></button>`}).join('');
+  return `<div class="pf${an?' an':al?' al':''}"><p class="pf-meta">${nFiles(L.length).replace('file','paper')}${drive?'<i></i>Opens in Google Drive':''}</p>${hero}${prog}${chips}
+   <div class="pf-tr">${rows||`<p class="pf-none">${ic('check',18)}You have opened every paper here.</p>`}</div></div>`}
+A.pfF=el=>{if(PFF===el.dataset.f)return;PFF=el.dataset.f;PFL=Date.now();hap(6);redraw()};
+A.resOpen=el=>{const v=resView(el.dataset.id,el.dataset.k);if(v){PFT=Date.now();PFF='all';hap(6);push(v)}};
 A.resLocked=()=>toast3('This file opens after you buy the series.');
 /* Tests: category chips (the series' folders), a status filter, the banner from the admin, then the tests in order */
 const TSF=[['all','All'],['att','Attempted'],['non','Not attempted'],['res','Resume'],['up','Upcoming'],['miss','Missed']];
@@ -1729,14 +1768,13 @@ async function fileGet(id,title,dl){
 function fileSheet(id,dl){const f=FILES3[id];   // a Schedule file also has Download
   if(!f.view){toast3('This file cannot be shown.');return}
   openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('check',22)}</span><h2 id="sheetT">File ready</h2><p class="sub">${esc3(f.title||f.name)}</p>
-  <div class="${dl?'g2':''}" style="margin-top:14px;${dl?'grid-template-columns:1fr 1fr':''}"><a class="btn${dl?' ghost':' block'}" href="${f.url}" target="_blank" rel="noopener">${ic('eye',16)}View</a>${dl?`<a class="btn" href="${f.url}" download="${esc3(dlName(f.name,f.mime))}">${ic('dl',16)}Download</a>`:''}</div>`)}
-A.fileOpen=el=>el.dataset.link==='1'?linkGet(el.dataset.id,el.dataset.t||''):fileGet(el.dataset.id,el.dataset.t||'',el.dataset.kind==='schedule');
+  <div class="${dl?'g2':''}" style="margin-top:14px;${dl?'grid-template-columns:1fr 1fr':''}"><a class="btn${dl?' ghost':' block'}" href="${f.url}" target="_blank" rel="noopener">${ic('eye',16)}View</a>${dl?`<a class="btn" href="${f.url}" download="${esc3(dlName(f.name,f.mime))}">${ic('dl',16)}Download</a>`:''}</div>`);pfWatch(id)}
+A.fileOpen=el=>el.dataset.link==='1'?linkGet(el.dataset.id,el.dataset.t||'',el.dataset.pn):fileGet(el.dataset.id,el.dataset.t||'',el.dataset.kind==='schedule');
 // v89: a file that is a Google Drive link. The link comes only from the server, after it checked the lock and the "opens at" time.
-async function linkGet(id,title){
+async function linkGet(id,title,n){
   let r=null;try{r=await rpc('cbt_file_link',{p_file:id})}catch(e){}
   if(!r||!r.ok||!pdfLinkOk(r.url)){toast3(r&&r.error==='not_open'?'This file opens on '+dS(r.opens_at)+'.':r&&r.error==='locked'?'This file is part of a test series you have not joined.':'Could not open this file. Please try again.');return}
-  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(title||r.title||'File')}</h2><p class="sub">Opens in Google Drive</p>
-  <div class="g2" style="margin-top:14px;grid-template-columns:1fr 1fr"><a class="btn ghost" href="${esc3(r.url)}" target="_blank" rel="noopener noreferrer">${ic('eye',16)}View</a><a class="btn" href="${esc3(pdfDl3(r.url))}" target="_blank" rel="noopener noreferrer">${ic('dl',16)}Download</a></div>`)}
+  const sr=(mine()||[]).find(s=>(s.files||[]).some(f=>f.id===id));pfSheet(id,title||r.title||'File',n,r.url,[],sr&&sr.title)}
 
 /* ---------- Notes & PDFs: notes of tests (Google Drive links) and the files of every series ---------- */
 let PDF3=null,pdf3Asked=0;
@@ -1751,9 +1789,14 @@ const pdfLinkOk=u=>typeof u==='string'&&u.length<=500&&/^https:\/\/(drive|docs)\
 function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim(),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfLinkOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
 // v88: a Google Drive PDF opens a small sheet: View, or Download straight from Google (nothing is stored on our side)
 A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLinkOk(p.url)){toast3('PDF not available');return}
-  const L=[{url:p.url,label:p.label||''}].concat(p.extra||[]),many=L.length>1;
-  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('file',22)}</span><h2 id="sheetT">${esc3(many?((t&&t.title)||'PDFs'):(p.label||(t&&t.title)||'PDF'))}</h2><p class="sub">${many?L.length+' PDFs · ':(t&&p.label&&p.label!==t.title?esc3(t.title)+' · ':'')}Opens in Google Drive</p>
-  ${L.map((x,k)=>`${many?`<div style="font-weight:700;margin:16px 0 8px">${esc3(x.label||'PDF '+(k+1))}</div>`:''}<div class="g2" style="margin-top:${many?0:14}px;grid-template-columns:1fr 1fr"><a class="btn ghost" href="${esc3(x.url)}" target="_blank" rel="noopener noreferrer">${ic('eye',16)}View</a><a class="btn" href="${esc3(pdfDl3(x.url))}" target="_blank" rel="noopener noreferrer">${ic('dl',16)}Download</a></div>`).join('')}`)};
+  const sr=t&&sOf(t.series_id);pfSheet(id,p.label||(t&&t.title)||'PDF',el.dataset.pn,p.url,p.extra||[],sr&&sr.title)};
+/* v157: the sheet of a Google Drive paper: its booklet, View and Download, the paper's other PDFs (answer key, solutions) */
+function pfSheet(id,label,n,url,ex,ser){const x=pfParse(label);if(!x.n&&n)x.n=n;x.c=pfCol(x.n);
+  const a=(u,c,h,l)=>`<a class="${c}" href="${esc3(u)}" target="_blank" rel="noopener noreferrer"${l?` aria-label="${esc3(l)}"`:''}>${h}</a>`;
+  openSheet(`<div class="pfz"><div class="pfz-top">${pfBk(x,1)}<div class="pfz-h">${x.k?`<span class="pfz-k">${esc3(x.k)}</span>`:''}<h2 id="sheetT">${esc3(x.name)}</h2><p class="pfz-s">${ser?esc3(ser)+' · ':''}PDF</p></div></div>
+   <div class="pfz-b">${a(url,'btn',ic('eye',17)+'View')}${a(pdfDl3(url),'btn ghost',ic('dl',17)+'Download')}</div>
+   ${ex.length?`<p class="pfz-sec">More in this paper</p>${ex.map((e,k)=>{const nm=pfCase(e.label)||'PDF '+(k+2);return `<div class="pfz-f" style="--d:${k+2}"><span class="pfz-fi">PDF</span><span class="pfz-ft"><b>${esc3(nm)}</b>${x.k?`<small>${esc3(pfCase(x.k))}</small>`:''}</span>${a(e.url,'pfz-ia',ic('eye',16),'View '+nm)}${a(pdfDl3(e.url),'pfz-ia',ic('dl',16),'Download '+nm)}</div>`}).join('')}`:''}
+   <p class="pfz-g"><svg viewBox="0 0 24 21" width="14" height="12" aria-hidden="true"><path fill="#4285f4" d="M4 21l4-7h16l-4 7z"/><path fill="#ffba00" d="M16 14 8 0h8l8 14z"/><path fill="#0f9d58" d="M0 14 8 0l4 7-8 14z"/></svg>Opens in Google Drive</p></div>`);pfWatch(id)}
 // v68: direct download of a Google Drive / Docs file
 const pdfDl3=u=>{let m=/\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u)||/[?&]id=([A-Za-z0-9_-]{10,})/.exec(u);
   if(m&&/^https:\/\/drive\.google\.com\//.test(u))return 'https://drive.google.com/uc?export=download&id='+m[1];
