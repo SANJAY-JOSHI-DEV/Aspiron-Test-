@@ -3018,6 +3018,347 @@ delete from public.cbt_banners where id in ('11611611-0000-0000-0000-00000000011
 update public.cbt_store_items set image = '' where id = 'cccccccc-0000-0000-0000-000000000001';
 update cbt_private.store_look set poster = '' where id = 1;
 
+-- ===== 117. security audit: "New code" also unjoins a login joined with the old code (supabase_v117) =====
+reset role;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.117"}', false);
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000117','Link Reset','9000000117','approved','s117',cbt_private.hash_code('s117','OLDC1170'));
+insert into auth.users(id,email,email_confirmed_at) values
+  ('a0000000-0000-0000-0000-000000000117','taker117@example.com',now()), ('a0000000-0000-0000-0000-000000000118','real117@example.com',now());
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000117"}', false);
+select public.student_link('9000000117','OLDC1170','dev-take0117')->>'ok' as l117 \gset
+select set_config('request.jwt.claims', '', false);
+-- the student signs in with the old code: the automatic bcrypt upgrade of the code must not unjoin the login
+select public.cbt_login('9000000117','OLDC1170','dev-real0117')->>'ok' as c117 \gset
+select pg_temp.chk('117a a code upgrade on sign-in keeps the joined login (normal use)', :'l117' = 'true' and :'c117' = 'true'
+  and (select auth_uid from cbt_private.students where mobile = '9000000117') = 'a0000000-0000-0000-0000-000000000117'
+  and (select salt from cbt_private.students where mobile = '9000000117') like 'b1$%');
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow117 \gset
+select public.cbt_admin(:'ow117','student_code','{"id":"bbbbbbbb-0000-0000-0000-000000000117"}')->>'code' as nc117 \gset
+select public.cbt_admin(:'ow117','student_devices_reset','{"id":"bbbbbbbb-0000-0000-0000-000000000117"}')->>'ok' as dr117 \gset
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000117"}', false);
+select pg_temp.chk('117b after "New code" a login joined with the old code gets no token and cannot join again with the old code',
+  length(:'nc117') >= 6 and :'dr117' = 'true' and public.student_signin('dev-take0117')->>'error' = 'not_linked'
+  and public.student_link('9000000117','OLDC1170','dev-take0117')->>'error' = 'invalid'
+  and (select auth_uid from cbt_private.students where mobile = '9000000117') is null);
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000118"}', false);
+select pg_temp.chk('117c the real student joins their own login with the new code, then the login alone signs in',
+  public.student_link('9000000117', :'nc117', 'dev-real0117')->>'ok' = 'true'
+  and left(public.student_signin('dev-real0117')->>'token', 4) = 'st1.');
+select set_config('request.jwt.claims', '', false);
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000117';
+delete from auth.users where id in ('a0000000-0000-0000-0000-000000000117', 'a0000000-0000-0000-0000-000000000118');
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== 118. security audit: a question-bank picture must be a real picture (supabase_v118, app2.js zoom) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow118 \gset
+select public.cbt_admin_qbank(:'ow118', 'add', jsonb_build_object('items', jsonb_build_array(
+  jsonb_build_object('subject', 'phy', 'q', 'PIC118-GOOD', 'options', jsonb_build_array('a','b','c','d'), 'answer', 1,
+    'img', 'data:image/png;base64,iVBORw0KGgo=', 'oimg', jsonb_build_array('', 'data:image/jpeg;base64,AAAA', null, 'https://example.com/a.png')),
+  jsonb_build_object('subject', 'phy', 'q', 'PIC118-BAD', 'options', jsonb_build_array('a','b','c','d'), 'answer', 1,
+    'img', 'data:image/png;base64,AA"><img src=x onerror=alert(118)>', 'oimg', jsonb_build_array('', 'javascript:alert(1)', null, null))))) as add118 \gset
+select pg_temp.chk('118a a picture that is not a base64 image or https link is left out; real pictures and the questions stay',
+  (:'add118'::jsonb->>'added')::int = 2
+  and (select img from cbt_private.qbank where q = 'PIC118-GOOD') = 'data:image/png;base64,iVBORw0KGgo='
+  and (select oimg->>1 from cbt_private.qbank where q = 'PIC118-GOOD') = 'data:image/jpeg;base64,AAAA'
+  and (select img is null and oimg is null from cbt_private.qbank where q = 'PIC118-BAD'),
+  :'add118');
+select pg_temp.chk('118b the question bank keeps the v35 wrapper (team permission check and activity log)',
+  pg_get_functiondef('public.cbt_admin_qbank(text,text,jsonb)'::regprocedure) like '%cbt-wrap-v35.4%'
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_qbank' and act = 'add' and at > now() - interval '1 minute'));
+delete from cbt_private.qbank where q in ('PIC118-GOOD', 'PIC118-BAD');
+
+-- ===== 119. security audit: check_code (phones, suspension, login join) follows the sign-in rules (supabase_v119) =====
+reset role;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.119"}', false);
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash,devices,max_devices) values
+  ('bbbbbbbb-0000-0000-0000-000000000119','Swap One','9000000119','approved','s119',cbt_private.hash_code('s119','SWAP1190'),'{dev-one11901,dev-two11902}',1),
+  ('bbbbbbbb-0000-0000-0000-000000000120','Asked To Join','9000000120','pending','s120',cbt_private.hash_code('s120','PEND1200'),'{}',2);
+set role anon;
+select pg_temp.chk('119a a number that asked to join says "pending" only to the right code, anyone else gets "invalid"',
+  public.cbt_suspension('9000000120','WRONG120')->>'error' = 'invalid'
+  and public.cbt_suspension('9000000120','PEND1200')->>'error' = 'pending');
+reset role;
+select count(*) as cf119 from cbt_private.code_fail_ips where ip = '198.51.100.119' \gset
+set role anon;
+select public.cbt_suspension('9000000119','WRONG119')->>'error' as w119a, public.cbt_suspension('9999999119','WRONG119')->>'error' as w119b \gset
+reset role;
+select pg_temp.chk('119b wrong codes and unknown numbers sent to check_code are counted per address, like the sign-in',
+  :'w119a' = 'invalid' and :'w119b' = 'invalid'
+  and (select count(*) from cbt_private.code_fail_ips where ip = '198.51.100.119') = :cf119 + 2);
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile in ('9000000119', '9000000120');
+select public.cbt_login('9000000119','SWAP1190','dev-one11901')->>'token' as tk119 \gset
+insert into cbt_private.code_fail_ips (ip) select '198.51.100.119' from generate_series(1, 100);
+set role anon;
+select pg_temp.chk('119c an address stopped after 100 wrong codes cannot try codes through check_code; the phone''s token still works',
+  public.cbt_suspension('9000000119','SWAP1190')->>'error' = 'busy'
+  and public.cbt_devices('9000000119', :'tk119', 'dev-one11901')->>'ok' = 'true');
+reset role;
+delete from cbt_private.code_fail_ips where ip = '198.51.100.119';
+set role anon;
+select pg_temp.chk('119d a token copied to another phone does not open "My phones" or "sign out a phone"',
+  public.cbt_devices('9000000119', :'tk119', 'dev-xxx11909')->>'error' = 'invalid'
+  and public.cbt_device_swap('9000000119', :'tk119', 'dev-xxx11909', left(md5('dev|dev-two11902'), 12))->>'error' = 'invalid');
+-- the account allows 1 phone but has 2 (the limit was lowered): signing out one still leaves no room, the sign-in fails
+select public.cbt_device_swap('9000000119','SWAP1190','dev-new11903', left(md5('dev|dev-two11902'), 12))->>'error' as sw119a \gset
+reset role;
+select pg_temp.chk('119e when the sign-in on the new phone fails, "sign out a phone" changes nothing (phone kept, no swap used)',
+  :'sw119a' = 'device_limit'
+  and (select devices from cbt_private.students where mobile = '9000000119') = '{dev-one11901,dev-two11902}'
+  and not exists (select 1 from public.cbt_device_swaps where student_id = 'bbbbbbbb-0000-0000-0000-000000000119'), :'sw119a');
+update cbt_private.students set max_devices = 2 where mobile = '9000000119';
+set role anon;
+select public.cbt_device_swap('9000000119','SWAP1190','dev-new11903', left(md5('dev|dev-two11902'), 12))->>'ok' as sw119b \gset
+reset role;
+select pg_temp.chk('119f a normal "sign out a phone" still works (normal use)',
+  :'sw119b' = 'true' and (select devices from cbt_private.students where mobile = '9000000119') = '{dev-one11901,dev-new11903}'
+  and (select count(*) from public.cbt_device_swaps where student_id = 'bbbbbbbb-0000-0000-0000-000000000119') = 1);
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000119', 'bbbbbbbb-0000-0000-0000-000000000120');
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== 120. security audit: a practice test's answer key stays on the server until the answer is locked (supabase_v120) =====
+reset role;
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+delete from cbt_private.rate_hits;
+insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice,closes_at,result_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000120','22222222-2222-2222-2222-222222222222','Practice key on lock',30,
+   '[{"q":"Q1","options":["a","b","c","d"],"answer":2,"explanation":"E1","eimg":"https://x/e1.png"},{"q":"Q2","options":["a","b","c","d"],"answer":1,"explanation":"E2"}]',2,true,true,null,null),
+  ('aaaaaaaa-0000-0000-0000-000000000121','22222222-2222-2222-2222-222222222222','Practice key held',30,
+   '[{"q":"Q1","options":["a","b","c","d"],"answer":0}]',1,true,true,null,(extract(epoch from now() + interval '1 day') * 1000)::bigint);
+set role anon;
+select pg_temp.close_open('9000000001');
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')::text as s120 \gset
+select pg_temp.chk('120a practice start: no answer, explanation or solution picture is sent to the phone',
+  (:'s120')::jsonb->>'ok' = 'true' and jsonb_array_length((:'s120')::jsonb->'test'->'questions') = 2
+  and not (((:'s120')::jsonb->'test'->'questions')::text ~ '"(answer|explanation|eimg)"'), left(:'s120', 300));
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',0,3)::text as c120a \gset
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',0,2)::text as c120b \gset
+select pg_temp.chk('120b checking an answer locks it and only then gives that question''s key and solution',
+  (:'c120a')::jsonb->>'ok' = 'true' and ((:'c120a')::jsonb->>'choice')::int = 3 and ((:'c120a')::jsonb->>'answer')::int = 2
+  and (:'c120a')::jsonb->>'explanation' = 'E1' and (:'c120a')::jsonb->>'eimg' = 'https://x/e1.png', :'c120a');
+select pg_temp.chk('120c after the key is shown the locked answer cannot be changed (a second check keeps the first choice)',
+  ((:'c120b')::jsonb->>'choice')::int = 3 and ((:'c120b')::jsonb->>'answer')::int = 2, :'c120b');
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')::text as s120r \gset
+select pg_temp.chk('120d resume: the locked answer and its key come back; an unanswered question still has no key',
+  (:'s120r')::jsonb->'session'->'locked' = '{"0":3}'::jsonb
+  and ((:'s120r')::jsonb->'test'->'questions'->0->>'answer')::int = 2
+  and not ((:'s120r')::jsonb->'test'->'questions'->1 ? 'answer'), left(:'s120r', 400));
+select pg_temp.chk('120e checks are refused for a wrong question or option, a wrong code, and a test with no open attempt',
+  public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',2,0)->>'error' = 'bad_request'
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,4)->>'error' = 'bad_request'
+  and public.cbt_check('9000000001','WRONG999','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,1)->>'ok' = 'false'
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121',0,0)->>'error' = 'no_session');
+-- the phone (or a forged request) sends the right answer for question 1 instead of the locked wrong one
+select public.cbt_submit('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120','{"0":2,"1":1}','cid-120')::text as u120 \gset
+reset role;
+select pg_temp.chk('120f submit grades the locked answer, not the one the phone sends afterwards',
+  (select answers->>'0' = '3' and correct = 1 and wrong = 1 from cbt_private.results where client_id = 'cid-120'), left(:'u120', 300));
+select pg_temp.chk('120g ... and the practice attempt still ranks and earns test XP as before',
+  exists (select 1 from cbt_private.test_ranks('aaaaaaaa-0000-0000-0000-000000000120') where o_student = 'bbbbbbbb-0000-0000-0000-00000000000a')
+  and (select sum(o_xp) from cbt_private.xp_rows('bbbbbbbb-0000-0000-0000-00000000000a')
+        where o_at = (select created_at from cbt_private.results where client_id = 'cid-120')) = 2);
+-- a practice test whose key waits for its result time: no key at the start and no key from a check
+set role anon;
+select pg_temp.close_open('9000000001');
+select pg_temp.chk('120h a practice test with a future result time gives no key at the start or from a check',
+  not ((public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121')->'test'->'questions')::text ~ '"answer"')
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121',0,0)->>'error' = 'hidden');
+select pg_temp.close_open('9000000001');
+-- the server's auto-submit (time over, answers saved on the server) also grades the locked answer
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')->>'ok' as s120b \gset
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,0)->>'ok' as c120c \gset
+select public.cbt_save('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120','{"0":2,"1":1}','cid-120b')->>'ok' as v120b \gset
+reset role;
+update cbt_private.sessions set ends_at = ends_at - 3600000, started_at = started_at - 3600000
+ where not submitted and test_id = 'aaaaaaaa-0000-0000-0000-000000000120';
+select cbt_private.autosubmit('bbbbbbbb-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000120') as a120 \gset
+select pg_temp.chk('120i the server''s auto-submit also grades the locked answer, not a later saved one',
+  :'s120b' = 'true' and :'c120c' = 'true' and :'v120b' = 'true' and :'a120' = '1'
+  and (select answers->>'1' = '0' and answers->>'0' = '2' from cbt_private.results where client_id = 'cid-120b'));
+-- XP and ranks earned in the past are unchanged: an old practice attempt (key shown at the start) still counts
+insert into cbt_private.results(student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,late,created_at) values
+  ('bbbbbbbb-0000-0000-0000-00000000000b','aaaaaaaa-0000-0000-0000-000000000120','Practice key on lock',40,40,10,0,0,30,'{"0":2}',false,'2026-01-01 10:00:20+00');
+select pg_temp.chk('120j past practice attempts keep their rank and their XP exactly as before',
+  exists (select 1 from cbt_private.test_ranks('aaaaaaaa-0000-0000-0000-000000000120') where o_student = 'bbbbbbbb-0000-0000-0000-00000000000b' and o_rank = 1)
+  and (select sum(o_xp) from cbt_private.xp_rows('bbbbbbbb-0000-0000-0000-00000000000b') where o_at = '2026-01-01 10:00:20+00') = 30);
+delete from cbt_private.results where test_id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+delete from cbt_private.sessions where test_id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+delete from cbt_private.tests where id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+
+-- ===== 121. security audit: an own test never serves or marks a held question (supabase_v121) =====
+reset role;
+delete from cbt_private.rate_hits where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a';
+insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice,closes_at,result_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000122','22222222-2222-2222-2222-222222222222','Live again',60,'[{"q":"HELD121","options":["a","b","c","d"],"answer":2}]',1,true,false,
+   (extract(epoch from now())*1000)::bigint + 3600000, (extract(epoch from now())*1000)::bigint + 7200000);
+insert into cbt_private.qbank (id, subject, q, options, answer, src) values
+  ('12121212-0000-0000-0000-000000000001', 'phy', 'HELD121', '["a","b","c","d"]', 2, 'test:aaaaaaaa-0000-0000-0000-000000000122:0'),
+  ('12121212-0000-0000-0000-000000000002', 'phy', 'OPEN121', '["a","b","c","d"]', 1, null);
+-- an own test made while the result was out; the owner then moved the result time back into the future
+insert into cbt_private.gen_tests (id, student_id, title, qids, duration, starts_at) values
+  ('12121212-0000-0000-0000-0000000000a1', 'bbbbbbbb-0000-0000-0000-00000000000a', 'Old own test',
+   '{12121212-0000-0000-0000-000000000001,12121212-0000-0000-0000-000000000002}', 30, 0);
+select public.cbt_gen_start('9000000001','AAAA1111','dev-aaaaaaaa','12121212-0000-0000-0000-0000000000a1') as gs121 \gset
+select public.cbt_gen_submit('9000000001','AAAA1111','dev-aaaaaaaa','12121212-0000-0000-0000-0000000000a1',
+  '{"12121212-0000-0000-0000-000000000001":2,"12121212-0000-0000-0000-000000000002":1}') as gm121 \gset
+select pg_temp.chk('121a opening an own test leaves the held question out; marking does not count it (no answer oracle)',
+  (:'gs121'::jsonb->>'ok')::boolean and jsonb_array_length(:'gs121'::jsonb->'questions') = 1 and :'gs121' not like '%HELD121%'
+  and (:'gm121'::jsonb->'test'->>'correct')::int = 1 and (:'gm121'::jsonb->'test'->>'wrong')::int = 0, :'gm121');
+select public.cbt_gen_create('9000000001','AAAA1111','dev-aaaaaaaa', '{"copy":"12121212-0000-0000-0000-0000000000a1"}') as gc121 \gset
+select pg_temp.chk('121b a retake leaves the held question out and keeps the others (normal use)',
+  (:'gc121'::jsonb->>'n')::int = 1
+  and (select qids from cbt_private.gen_tests where id = (:'gc121'::jsonb->>'id')::uuid) = '{12121212-0000-0000-0000-000000000002}', :'gc121');
+delete from cbt_private.gen_tests where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a' and title like 'Old own test%';
+delete from cbt_private.qbank where id in ('12121212-0000-0000-0000-000000000001', '12121212-0000-0000-0000-000000000002');
+delete from cbt_private.tests where id = 'aaaaaaaa-0000-0000-0000-000000000122';
+
+-- ===== 122. security audit: the number-change history is cut for a member without Contacts (supabase_v122) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow122 \gset
+select public.cbt_admin_team(:'ow122','user_save','{"name":"View 122","username":"view122","password":"Tr7k-9mQz-pL122","perms":{"students":"view"}}')->>'ok' as u122 \gset
+select public.cbt_admin_login('view122','Tr7k-9mQz-pL122','V')->>'token' as vt122 \gset
+insert into cbt_private.mobile_changes (student_id, old_mobile, new_mobile, by_who)
+  values ('bbbbbbbb-0000-0000-0000-00000000000a', '9812345122', '9000000001', 'test');
+select public.cbt_admin_edit(:'vt122','info','{"id":"bbbbbbbb-0000-0000-0000-00000000000a"}')::text as e122 \gset
+select public.cbt_admin_edit(:'ow122','info','{"id":"bbbbbbbb-0000-0000-0000-00000000000a"}')::text as o122 \gset
+select pg_temp.chk('122a a member without Contacts sees the old and new numbers of a number change cut (98•••••122)',
+  :'u122' = 'true' and :'e122' like '%"ok": true%' and :'e122' not like '%9812345122%' and :'e122' not like '%9000000001%'
+  and :'e122' like '%"old": "98•••••122"%', :'e122');
+select pg_temp.chk('122b the owner still sees them in full (normal use)', :'o122' like '%"old": "9812345122"%' and :'o122' like '%"new": "9000000001"%');
+delete from cbt_private.mobile_changes where old_mobile = '9812345122';
+delete from cbt_private.admin_users where username = 'view122';
+
+-- ===== 123. security audit: the language page's order codes need Store view (supabase_v123) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow123 \gset
+select public.cbt_admin_team(:'ow123','user_save','{"name":"Nothing 123","username":"none123","password":"Tr7k-9mQz-pL123","perms":{}}')->>'ok' as u123a,
+       public.cbt_admin_team(:'ow123','user_save','{"name":"Store 123","username":"store123","password":"Tr7k-9mQz-pL124","perms":{"store":"view"}}')->>'ok' as u123b \gset
+select public.cbt_admin_login('none123','Tr7k-9mQz-pL123','N')->>'token' as nt123 \gset
+select public.cbt_admin_login('store123','Tr7k-9mQz-pL124','S')->>'token' as st123 \gset
+select pg_temp.chk('123a a member with no permissions cannot list the store order codes; overview still opens for everyone',
+  :'u123a' = 'true' and public.cbt_admin_lang(:'nt123','orders','{}')->>'error' = 'forbidden'
+  and public.cbt_admin_lang(:'nt123','overview','{}')->>'ok' = 'true');
+select pg_temp.chk('123b a member with Store view (and the owner) still get the list (normal use)',
+  :'u123b' = 'true' and public.cbt_admin_lang(:'st123','orders','{}')->>'ok' = 'true'
+  and public.cbt_admin_lang(:'ow123','orders','{}')->>'ok' = 'true');
+delete from cbt_private.admin_users where username in ('none123', 'store123');
+
+-- ===== 124. security audit: the wallet moves with a number change (supabase_v124) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000124','Wallet Mover','9000000124','approved','s124',cbt_private.hash_code('s124','WALL1240'));
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000124', 200, 'admin', 'test 124'), ('9812300124', 50, 'admin', 'left on a number');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000124', '9000000125', 'admin', true), '') as mv124 \gset
+select pg_temp.chk('124a after a number change the wallet is on the new number; the old number has nothing to spend',
+  :'mv124' = '' and cbt_private.wallet_balance('9000000125') = 200 and cbt_private.wallet_balance('9000000124') = 0, :'mv124');
+select pg_temp.chk('124b a student cannot move to a number that still has wallet money',
+  cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000124', '9812300124', 'student', false) = 'taken'
+  and (select mobile from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000124') = '9000000125');
+delete from cbt_private.wallet_txn where note in ('test 124', 'left on a number');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000124';
+
+-- ===== 125. security audit: an unapproved payment claim stops holding a coupon use after 48 hours (supabase_v125) =====
+reset role;
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at, paid_at, coupon_code) values
+  ('ASP-K125A', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Fake Claim', '9125000001', 'pending', now() - interval '5 days', now() - interval '4 days', 'CPN125'),
+  ('ASP-K125B', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Real Claim', '9125000002', 'pending', now() - interval '3 days', now() - interval '1 hour', 'CPN125'),
+  ('ASP-K125C', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'New Order',  '9125000003', 'pending', now() - interval '1 hour', null, 'CPN125'),
+  ('ASP-K125D', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Paid Long',  '9125000004', 'paid', now() - interval '30 days', now() - interval '29 days', 'CPN125');
+-- installing v125 changes nothing: claims sent before the file was run hold their use as before
+select pg_temp.chk('125b a claim sent before v125 was installed still holds its coupon use (nothing changes at install)',
+  cbt_private.coupon_used('CPN125') = 4, cbt_private.coupon_used('CPN125')::text);
+update cbt_private.install_marks set at = now() - interval '10 days' where name = 'v125_coupon_claims';   -- v125 installed 10 days ago
+select pg_temp.chk('125a a payment claim older than 48 hours that was never approved no longer holds a coupon use; recent claims, new and paid orders do',
+  cbt_private.coupon_used('CPN125') = 3, cbt_private.coupon_used('CPN125')::text);
+update cbt_private.install_marks set at = now() where name = 'v125_coupon_claims';
+delete from public.cbt_store_orders where code like 'ASP-K125_';
+
+-- ===== 126. security audit: referral data follows a number change; a deleted student's number starts clean (supabase_v126) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000126','Referrer 126','9000000126','approved','s126',cbt_private.hash_code('s126','REFR1260'));
+insert into cbt_private.refer_codes (mobile, code) values ('9000000126', 'asp12600');
+insert into cbt_private.refer_links (mobile, referrer, code) values ('9000000127', '9000000126', 'asp12600');
+insert into cbt_private.wallet_txn (mobile, amount, kind, order_code, ref_mobile, note) values ('9000000126', 150, 'refer', 'ASP-R126', '9000000127', 'Referral 126');
+insert into public.cbt_result_alerts (mobile, test_id) values ('9000000126', 'aaaaaaaa-0000-0000-0000-000000000001');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000126', '9000000128', 'admin', true), '') as mv126 \gset
+select pg_temp.chk('126a a number change moves the referral code, who-brought-whom, the reward and result alerts; nothing stays on the old number',
+  :'mv126' = '' and (select mobile from cbt_private.refer_codes where code = 'asp12600') = '9000000128'
+  and (select referrer from cbt_private.refer_links where mobile = '9000000127') = '9000000128'
+  and cbt_private.wallet_balance('9000000128') = 150 and cbt_private.wallet_balance('9000000126') = 0
+  and exists (select 1 from public.cbt_result_alerts where mobile = '9000000128')
+  and not exists (select 1 from public.cbt_result_alerts where mobile = '9000000126')
+  and (cbt_private.refer_info('9000000128')->>'earned')::int = 150 and cbt_private.refer_info('9000000126')->>'code' is null);
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000126';
+select pg_temp.chk('126b after the student is deleted, the next person on that number gets no referral code, history or wallet money',
+  cbt_private.refer_info('9000000128')->>'code' is null and (cbt_private.refer_info('9000000128')->>'earned')::int = 0
+  and jsonb_array_length(cbt_private.refer_info('9000000128')->'history') = 0 and cbt_private.wallet_balance('9000000128') = 0
+  and not exists (select 1 from cbt_private.refer_links where referrer = '9000000128')
+  and not exists (select 1 from public.cbt_result_alerts where mobile = '9000000128')
+  and exists (select 1 from cbt_private.wallet_txn where note = 'Referral 126'));   -- the owner's records stay
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000128', 40, 'admin', 'New holder 126');
+select pg_temp.chk('126c money given to the new holder after that counts as usual (normal use)', cbt_private.wallet_balance('9000000128') = 40);
+delete from cbt_private.wallet_txn where note in ('Referral 126', 'New holder 126');
+-- a waiting request is not a student: rejecting it keeps the number's referral link, wallet and store orders
+insert into cbt_private.students(id,name,mobile,status) values ('bbbbbbbb-0000-0000-0000-000000000133','Waiting 126e','9000000133','pending');
+insert into cbt_private.refer_links (mobile, referrer, code) values ('9000000133', '9000000002', 'asp126e0');
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000133', 25, 'admin', 'Waiting 126e');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000133';
+select pg_temp.chk('126e rejecting or replacing a waiting request changes nothing on its number: referral link, wallet, no "left" mark (normal use)',
+  exists (select 1 from cbt_private.refer_links where mobile = '9000000133' and referrer = '9000000002')
+  and cbt_private.wallet_balance('9000000133') = 25
+  and not exists (select 1 from cbt_private.vacated_mobiles where mobile = '9000000133'));
+delete from cbt_private.refer_links where mobile = '9000000133';
+delete from cbt_private.wallet_txn where note = 'Waiting 126e';
+delete from cbt_private.vacated_mobiles where mobile = '9000000128';
+
+-- the admin moves a student onto a number that only had a waiting access request: the student's wallet stays visible
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000129','Mover 126','9000000129','approved','s129',cbt_private.hash_code('s129','MOVE1290'));
+insert into cbt_private.students(id,name,mobile,status) values ('bbbbbbbb-0000-0000-0000-000000000130','Waiting 126','9000000130','pending');
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000129', 70, 'admin', 'Mover 126');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000129', '9000000130', 'admin', true), '') as mv126b \gset
+select pg_temp.chk('126d moving onto a number that only had a waiting request keeps the student''s wallet (normal use)',
+  :'mv126b' = '' and cbt_private.wallet_balance('9000000130') = 70 and not exists (select 1 from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000130'));
+delete from cbt_private.wallet_txn where note = 'Mover 126';
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000129';
+delete from cbt_private.vacated_mobiles where mobile in ('9000000130');
+
+-- ===== 127. security audit: My purchases never shows a deleted student's orders to the next holder of the number (supabase_v127) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000131','Old Holder','9000000131','approved','s131',cbt_private.hash_code('s131','OLDH1310'));
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at) values
+  ('ASP-O127A', 'cccccccc-0000-0000-0000-000000000001', 'Old holder series', 499, 'Old Holder', '9000000131', 'paid', now() - interval '10 days');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000131';
+update cbt_private.vacated_mobiles set at = now() - interval '5 days' where mobile = '9000000131';
+-- the new person buys in the store (before an account is made for them), then is approved on the same number
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at) values
+  ('ASP-O127B', 'cccccccc-0000-0000-0000-000000000001', 'New holder series', 299, 'New Holder', '9000000131', 'paid', now() - interval '1 day');
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000132','New Holder','9000000131','approved','s132',cbt_private.hash_code('s132','NEWH1320'));
+select public.cbt_my_orders('9000000131','NEWH1320','dev-new13200')::text as mo127 \gset
+select pg_temp.chk('127a the next holder of a deleted student''s number does not see that student''s orders; their own store order shows',
+  :'mo127' like '%"ok": true%' and :'mo127' not like '%ASP-O127A%' and :'mo127' like '%ASP-O127B%', left(:'mo127', 200));
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000132';
+delete from public.cbt_store_orders where code in ('ASP-O127A', 'ASP-O127B');
+delete from cbt_private.vacated_mobiles where mobile = '9000000131';
+
+-- ===== 128. security audit: a social link cannot hide another site behind "user@" (supabase_v128, config.js) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow128 \gset
+select pg_temp.chk('128a "https://instagram.com:@evil.example/" (a user name, the browser opens evil.example) is refused',
+  not cbt_private.social_url_ok('instagram', 'https://instagram.com:@evil.example/login')
+  and not cbt_private.social_url_ok('instagram', 'https://www.instagram.com:x@evil.example/')
+  and public.cbt_admin_social(:'ow128','save','{"links":[{"platform":"instagram","url":"https://instagram.com:@evil.example/login","shown":true}]}')->>'error' = 'url');
+select pg_temp.chk('128b normal links (www., a port, @channel in the path, a query) still pass (normal use)',
+  cbt_private.social_url_ok('instagram', 'https://www.instagram.com/yourpage/')
+  and cbt_private.social_url_ok('instagram', 'https://instagram.com:443/yourpage')
+  and cbt_private.social_url_ok('youtube', 'https://www.youtube.com/@channel')
+  and cbt_private.social_url_ok('facebook', 'https://facebook.com?id=1')
+  and cbt_private.social_url_ok('instagram', 'https://WWW.Instagram.com/x'));
+
 -- ===== report =====
 \t off
 \a

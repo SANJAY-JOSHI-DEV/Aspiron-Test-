@@ -51,6 +51,7 @@ async function startTest(id){
   p.times=p.times||{};
   p.ends=r.session.ends_at;p.off=off;
   if(p.cur>=T.questions.length)p.cur=0;
+  if(T.practice&&r.session.locked)Object.assign(p.ans,r.session.locked);   // v120: answers locked on the server win
   P=p;PRACID[id]=!!T.practice;saveProg();
   LS.set(tdKey(id),{test:T,sid:r.session.id});
   if(P.ends-(Date.now()+P.off)<=0){return finish(true)}
@@ -90,9 +91,31 @@ function tick(){
   if(T&&T.duration>10&&left<=300&&left>295&&!warned){warned=true;toast('Only 5 minutes left!')}
   if(left<=0){clearInterval(timer);toast("Time's up! Submitting your test…");finish(true)}
 }
-const pracCls=(q,a,i)=>{if(!T.practice||a==null)return a===i?'sel':'';return i===q.answer?'ok':(i===a?'bad':'')};
+// v120: a practice question's key is not sent at the start; cbt_check locks the chosen option, then gives its key
+const pracKnown=q=>!!q&&'answer' in q;
+const pracCls=(q,a,i)=>{if(!T.practice||a==null||!pracKnown(q))return a===i?'sel':'';return i===q.answer?'ok':(i===a?'bad':'')};
+const PCHK={};
+async function pracCheck(i){
+  const q=T&&T.questions[i],tid=P&&P.tid;
+  if(!T||!T.practice||!q||P.ans[i]==null||pracKnown(q)||q._nk||PCHK[tid+':'+i])return;
+  PCHK[tid+':'+i]=1;delete q._err;
+  const r=await rpc('cbt_check',{p_test:tid,p_q:i,p_choice:P.ans[i]});
+  delete PCHK[tid+':'+i];
+  if(!P||P.tid!==tid||T.questions[i]!==q)return;
+  if(r&&r.ok){
+    q.answer=r.answer;q.explanation=r.explanation;q.eimg=r.eimg;
+    if(r.choice!=null&&r.choice!==P.ans[i]){P.ans[i]=r.choice;saveProg()}   // the locked choice is the one that counts
+    LS.set(tdKey(tid),{test:T,sid:P.sid});
+  }else if(r&&(r.error==='network'||(r.error==='server'&&r.status!==404)))q._err=1;   // 404: the server has no cbt_check yet
+  else q._nk=1;   // no instant answer for this test: it shows in the result
+  if(INTEST&&P.cur===i)draw();
+}
 function pracFb(q,a){
   if(!T.practice||a==null)return T.practice?`<div class="sm mut" style="margin-top:10px">Choose an option to see the answer.</div>`:'';
+  if(!pracKnown(q)){
+    if(!q._nk&&!q._err)setTimeout(()=>pracCheck(P.cur),0);
+    return `<div class="sm mut" style="margin-top:10px">${q._nk?'Your answer is saved. The correct answer and solution will show in your result.':q._err?`Could not check your answer (no connection). Your answer is saved. <button class="btn ghost sm" onclick="pracCheck(P.cur)">Try again</button>`:'Checking your answer…'}</div>`;
+  }
   const good=a===q.answer;
   return `<div class="pfb ${good?'g':'b'}"><b>${q.answer==null?'No answer key set for this question':good?'Correct! 🎉':'Not quite — correct answer is '+L[q.answer]}</b>${q.explanation||q.eimg?`<div style="margin-top:6px;white-space:pre-wrap">${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''}</div>`;
 }

@@ -320,9 +320,10 @@ revoke all on function cbt_private.adm_hmac1(bytea, bytea), cbt_private.adm_rand
 -- ---------- v73: contact details (phone, e-mail) are cut for team members without the "contacts" permission ----------
 -- Works on the finished answer of any admin function: every "…mobile" / "phone" value that is a 10-digit number becomes
 -- 98•••••210 and every "…email" value becomes ab•••@domain. The real value never leaves the database for them.
+-- v122: also "old" / "new" (the number-change history of cbt_admin_edit 'info')
 create or replace function cbt_private.mask_contacts(j jsonb) returns jsonb language sql immutable as $$
   select regexp_replace(regexp_replace(j::text,
-    '("(?:[a-z_]*mobile|phone)": ")([0-9]{2})[0-9]{5}([0-9]{3})"', '\1\2•••••\3"', 'g'),
+    '("(?:[a-z_]*mobile|phone|old|new)": ")([0-9]{2})[0-9]{5}([0-9]{3})"', '\1\2•••••\3"', 'g'),
     '("[a-z_]*email": ")([^"@\\]{1,2})[^"@\\]*@([^"\\]*)"', '\1\2•••@\3"', 'g')::jsonb
 $$;
 revoke all on function cbt_private.mask_contacts(jsonb) from public, anon, authenticated;
@@ -355,7 +356,8 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
     when 'cbt_admin_pyq'            then case when p_act in ('list', 'papers', 'get', 'reports', 'free_get', 'dups', 'audit') then 'content:view' else 'content:manage' end   -- v93: + get, reports, free_get, dups, audit
     when 'cbt_admin_series_cover'   then case when p_act = 'get' then 'content:view' else 'content:manage' end
     when 'cbt_admin_series_msg'     then case when p_act = 'get' then 'any' else 'content:manage' end   -- v40
-    when 'cbt_admin_lang'           then case when p_act in ('overview', 'orders') then 'any' when p_act = 'test_get' then 'content:view'
+    when 'cbt_admin_lang'           then case when p_act = 'overview' then 'any' when p_act = 'orders' then 'store:view'   -- v123: orders = Store view
+                                              when p_act = 'test_get' then 'content:view'
                                               when p_act = 'student_get' then 'students:view' when p_act = 'student_set' then 'students:manage'
                                               else 'content:manage' end   -- v41
     when 'cbt_admin_cheat'          then case when p_act = 'get' then 'integrity:view' else 'integrity:manage' end
