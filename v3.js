@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=157;
+const V3VER=158;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -25,7 +25,7 @@ body.v3on #layer .modal h2,body.v3on #layer .modal h3{font-family:Geist,system-u
 function ensureHost(){
   if(host)return;
   document.head.appendChild(gStyle);
-  if(!document.getElementById('v3font')){const f=document.createElement('link');f.id='v3font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Instrument+Serif&display=swap';document.head.appendChild(f)}
+  if(!document.getElementById('v3font')){const f=document.createElement('link');f.id='v3font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500&display=swap';f.onload=()=>{try{document.fonts.load('italic 56px "Instrument Serif"');document.fonts.load('500 10px "JetBrains Mono"')}catch(e){}};document.head.appendChild(f)}
   host=document.createElement('div');host.id='v3host';host.style.visibility='hidden';
   document.body.appendChild(host);
   root=host.attachShadow({mode:'open'});
@@ -327,7 +327,7 @@ try{if(window.visualViewport){const vv=visualViewport;let kbUp=false,last=-1;
 /* ---------- full-screen pages; the phone's back button closes them ---------- */
 let STK=[],scr,undT=0;
 const top=()=>STK[STK.length-1],scrOpen=()=>STK.length>0;
-function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
+function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.toggle('spc',v.key==='sp');if(v.key!=='sp')spFxOff();scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
   $('#scrB').innerHTML=`<div class="scr-in${dir?' '+dir:''}">${v.html()}</div>`;v.after&&v.after();entr($('#scrB'))}
 /* Entrance: a tap (open a page, change a tab or a group) arms it; the first drawn content (no skeleton) within 2 s plays it
    once: cards rise one after another (the first 8 on screen), a series tab slides in from its side. Data that arrives
@@ -1064,7 +1064,9 @@ function seriesPage(o){const x=o.item,sid=o.sid,s=sid&&sOf(sid);return {t:(x||s|
    ${x&&!sid?`<div class="buybar"><span>${priceH(x)}</span>${actH(x)}</div>`:''}`}}
 A.xp=el=>{const x=(STORE||[]).find(i=>i.id===el.dataset.id);if(!x)return;loadExtras();loadMeta();loadExt();const sid=owned(x)||preview(x);TQ.xt='d';TQ.sf='all';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(sid?ownedPage(sid):seriesPage({item:x,sid:null}))};
 A.openSD=el=>{const sid=el.dataset.id;if(!sOf(sid))return;loadExtras();loadMeta();loadExt();if(STORE===null)loadStore();TQ.xt=el.dataset.t||'r';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(ownedPage(sid))};
-A.xt=el=>{const o=UT.findIndex(t=>t[0]===TQ.xt),n=UT.findIndex(t=>t[0]===el.dataset.v);if(o!==n)arm(n<o?'l':'r');TQ.xt=el.dataset.v;redraw();requestAnimationFrame(()=>{try{const b=$('.utabs .on');if(b)b.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}})};
+A.xt=el=>{const o=UT.findIndex(t=>t[0]===TQ.xt),n=UT.findIndex(t=>t[0]===el.dataset.v),from=SPPL&&$('.spc-pl')?Object.assign({},SPPL):null;if(o!==n){arm(n<o?'l':'r');SPA=Date.now();hap(4)}TQ.xt=el.dataset.v;
+  const b=$('#scrB'),y=b.scrollTop;redraw();if(SPM&&$('.spc-pl')){b.scrollTop=Math.min(y,Math.ceil(SPM.D));spDraw();if(o!==n&&from)spPill(from)}
+  requestAnimationFrame(()=>{try{const t=$('.utabs .on'),w=t&&t.closest('.utabs');if(w&&t){const l=t.offsetLeft-(w.clientWidth-t.offsetWidth)/2;w.scrollTo({left:Math.max(0,l),behavior:RM?'auto':'smooth'})}}catch(e){}})};
 A.sf=el=>{TQ.sf=el.dataset.v;redraw()};
 A.oldSeries=el=>openSeriesAny(el.dataset.id,'r');   // the series' folders, tests, notes and PDFs in the new design
 A.toStore=()=>{closeLayer();unwind(()=>{if(S.tab==='test'){scrollTo({top:0,behavior:RM?'auto':'smooth'});return}go('test')})};
@@ -1106,8 +1108,9 @@ function myPage(){return {t:'My Test Series',s:`${mine().length} enrolled`,key:'
 A.mySeries=()=>{TQ.tile='my';$$('.tt2 button').forEach(b=>b.classList.toggle('on',b.dataset.a==='mySeries'));const c=myCount();TQ.mf=c.paid||!c.free?'paid':'free';closeLayer();if(STORE===null)loadStore();loadExtras();loadMeta();loadExt();if(top()&&top().key==='my')return;push(myPage())};
 
 /* ---------- the series page of a series the student has ---------- */
-const UT=[['d','Description'],['r','Resources'],['t','Tests'],['p','Ultra Learning'],['v','Reviews']];
-function utabs(){return `<div class="utabs" role="tablist">${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}${t[0]==='p'?' ult':''}" data-a="xt" data-v="${t[0]}">${t[0]==='p'?`<span class="ul-ic">${ic('crown',16)}</span><span class="ul-t">${t[1]}</span>`:t[1]}</button>`).join('')}</div>`}
+const UT=[['d','Description'],['r','Resources'],['t','Tests'],['p','Premium'],['v','Reviews']];
+/* v158: file-divider tabs. One light tab (the pill) slides to the open one; it is the same colour as the page under it. */
+function utabs(){return `<div class="utabs spc-tb" role="tablist"><div class="spc-tr"><i class="spc-pl" aria-hidden="true"></i>${UT.map(t=>`<button role="tab" aria-selected="${TQ.xt===t[0]}" class="${TQ.xt===t[0]?'on':''}${t[0]==='p'?' ult':''}" data-a="xt" data-v="${t[0]}">${t[0]==='p'?ic('crown',15):''}${t[1]}</button>`).join('')}</div></div>`}
 /* Description: photo, validity, plans (current + upgrades), what the series includes, about */
 const featIc=f=>/schedul|planner|calendar/i.test(f)?'cal':/pdf|note|material|sheet|syllabus/i.test(f)?'file':/rank|leaderboard|all.?india|topper/i.test(f)?'trophy':/solution|analysis|report|progress|insight/i.test(f)?'chart':/doubt/i.test(f)?'doubt':/video/i.test(f)?'play':/test|mock|paper|exam|pyq/i.test(f)?'tests':'';
 const featRow=f=>{const i=featIc(f);return `<div class="row"><span class="ti g">${i?ic(i,17):ic('star',17).replace('class="i"','class="i fill"')}</span><span><b style="font-weight:500">${esc3(f)}</b></span></div>`};
@@ -1155,10 +1158,9 @@ function resGroups(sid){const G=new Map(),put=(n,o)=>{const k=n.trim().toLowerCa
   return [...G.values()].map((g,i)=>[g,i]).sort((a,b)=>rk(a[0])-rk(b[0])||a[1]-b[1]).map(([g])=>g).map(g=>Object.assign(g,{n:g.f.length+g.p.length,lk:!g.p.length&&g.f.length>0&&g.f.every(f=>f.locked)}))}
 const rsIc=g=>g.p.length&&!g.f.length?'tests':/schedul/i.test(g.t)?'cal':/syllab/i.test(g.t)?'list':'file';
 const nFiles=n=>`${n} ${n===1?'file':'files'}`;
-function spRes(sid){pdf3Ask();const G=resGroups(sid);
-  if(!G.length)return `<div class="card empty"><span class="ti">${ic('file',22)}</span><b>No study material yet</b><p>Schedules, syllabus, notes and answer keys for this series will appear here.</p></div>`;
-  return `<div class="rs3g">${G.map((g,i)=>`<button class="rs3${g.lk?' lk':''}" style="--i:${i}" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}" aria-label="${esc3(g.t)}, ${nFiles(g.n)}${g.lk?', locked':''}">
-   <span class="rs3-ic">${ic(g.lk?'lock':rsIc(g),20)}</span><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small><span class="rs3-go">${ic('right',15)}</span></button>`).join('')}</div>`}
+function spRes(sid){pdf3Ask();const G=resGroups(sid),an=!RM&&Date.now()-SPA<1300,rt=spRoute(sid);
+  if(!G.length)return rt+`<div class="card empty"><span class="ti">${ic('file',22)}</span><b>No study material yet</b><p>Schedules, syllabus, notes and answer keys for this series will appear here.</p></div>`;
+  return `${rt}<div class="spk-w${an?' an':''}"><p class="spc-lb"><span>Folders</span><span>${G.length}</span></p><div class="spk-g">${G.map((g,i)=>spPocket(sid,g,i)).join('')}</div></div>`}
 const fSize=f=>f.size?(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'):'';
 function resView(sid,k){if(!resGroups(sid).some(x=>x.k===k))return null;
   return {t:(resGroups(sid).find(x=>x.k===k)||{}).t||'Resources',s:sOf(sid).title,key:'res',html:()=>{const g=resGroups(sid).find(x=>x.k===k);
@@ -1247,10 +1249,94 @@ function spRev(sid){const it=itemOfSeries(sid),ok=sOk(sOf(sid));   // v89: a cle
    :`<section class="card rvw lk"><div class="rvw-t"><span class="rvw-i">${ic('lock',20)}</span><div><b>Reviews are for students of this series</b><small>You can read every review. Buy the series to write yours.</small></div></div></section>`}${rvBlock(it)}`}
 A.rvWrite=el=>{const s=sOf(el.dataset.id);if(s)rvAsk(s.id,s.title,true)};
 
-function ownedPage(sid){const s0=sOf(sid);return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',right:()=>spRight(sid),after:()=>{try{xpLoad();purLoad()}catch(e){}},
-  html:()=>{const s=sOf(sid);if(!s)return `<div class="card empty"><b>This series is not available</b></div>`;
+/* ================= v158 · the series page cover =================
+   A dark book cover: the series name in a serif, three numbers, a shelf with one spine per paper (lit = opened). Scrolling up,
+   the name glides up and shrinks next to the Back button and the file tabs stick right under the top bar. Resources shows the
+   schedule as a route (done · next · later) and every folder as a pocket with its papers peeking out. */
+const SPSUB=/\b(physics|chemistry|biology|botany|zoology|mathematics|maths?)\b/i;
+let SPA=0,SPM=null,SPPL=null,SPR=0;
+function spName(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=SPSUB.exec(t);
+  if(!m)return {b:pfCase(t),s:''};
+  const r=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).replace(/[\s\-–—:|,·()[\]]+/g,' ').trim();
+  return {b:m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),s:r}}
+function spHero(sid){const s=sOf(sid),N=spName(s.title),k=seriesStats(s),P=[];
+  if(sOk(s))resGroups(sid).forEach(g=>pfItems(g).forEach(x=>{if(!x.lk)P.push(x)}));
+  const seen=P.filter(x=>pfSeen(x.id)).length,sub=N.s||(sOk(s)?'Test series':'Explore'),
+   st=P.length?[[P.length,P.length===1?'Paper':'Papers'],[seen,'Opened'],[k.n,k.n===1?'Test':'Tests']]:[[k.n,k.n===1?'Test':'Tests'],[k.done,'Attempted'],[k.live,'Live now']],
+   sh=P.slice(0,16).sort((a,b)=>pfSeen(b.id)-pfSeen(a.id));
+  return `<header class="spc-h"><i class="spc-gl" aria-hidden="true"></i><div class="spc-cv"><i class="spc-ln" aria-hidden="true"></i>${['a','b','c','d'].map(c=>`<i class="spc-cn ${c}" aria-hidden="true"></i>`).join('')}
+   <span class="spc-k">Aspiron Education</span><h1 class="spc-t" data-b="${esc3(N.b)}">${esc3(N.b)}</h1><p class="spc-s">${esc3(sub)}</p>
+   <div class="spc-or" aria-hidden="true"><i></i><b>✦</b><i></i></div>
+   <div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div>
+   ${sh.length?`<div class="spc-sf" aria-hidden="true">${sh.map((x,i)=>`<i class="${pfSeen(x.id)?'':'dm'}" style="--bc:${x.c};--h:${16+(i*5%7)}px;--i:${i}"></i>`).join('')}</div><p class="spc-sl">Your shelf · ${seen} of ${P.length} opened</p>`:''}</div></header>`}
+/* the floating name (it lives on the page, over the top bar) and the small line under it when it is docked */
+function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();SPM=null}
+function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}const N=spName(s.title);let f=scr.querySelector('.spc-fx');
+  if(!f||f.dataset.id!==sid){if(f)f.remove();f=document.createElement('div');f.className='spc-fx';f.dataset.id=sid;f.setAttribute('aria-hidden','true');
+   f.innerHTML=`<b class="spc-mt"></b><span class="spc-dk"><b></b><small></small></span>`;scr.appendChild(f);if(!RM)f.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'})}
+  f.querySelector('.spc-mt').textContent=N.b;f.querySelector('.spc-dk b').textContent=N.b;f.querySelector('.spc-dk small').textContent=$('.spc-s').textContent;
+  const b=$('#scrB');if(!b.dataset.spc){b.dataset.spc=1;b.addEventListener('scroll',()=>{if(SPM&&!SPR)SPR=requestAnimationFrame(()=>{SPR=0;spDraw()})},{passive:true})}
+  spMeasure();spPill();
+  /* the serif name is measured in its own font: until that font is here the floating name waits (no jump) */
+  try{const FF='italic 56px "Instrument Serif"',re=()=>{f.style.visibility='';if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}};
+   if(document.fonts&&!document.fonts.check(FF)){f.style.visibility='hidden';Promise.race([document.fonts.load(FF),new Promise(r=>setTimeout(r,2500))]).then(re,re)}
+   else if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(re)}catch(e){}}
+addEventListener('resize',()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}},{passive:true});
+function spMeasure(){const f=scr.querySelector('.spc-fx'),h=$('.spc-t'),tb=$('.spc-tb'),B=$('#scrB');if(!f||!h||!tb){SPM=null;return}
+  const m=f.querySelector('.spc-mt'),R=scr.getBoundingClientRect(),y=B.scrollTop,hd=$('.scr-h').getBoundingClientRect(),bk=$('#scrBack').getBoundingClientRect(),rr=$('#scrR').getBoundingClientRect();
+  const hr=h.getBoundingClientRect(),av=Math.min(hr.width,R.width-40);f.classList.add('one');m.style.fontSize='';m.style.transform='none';let fs=parseFloat(getComputedStyle(m).fontSize)||56,w=m.offsetWidth;
+  if(w>av){fs=Math.max(30,fs*av/w);m.style.fontSize=fs+'px';w=m.offsetWidth}
+  const one=w<=av+1,hh=m.offsetHeight,tx=bk.right-R.left+12,room=Math.max(60,rr.left-bk.right-24),ts=Math.min(21/fs,room/w),hc=(hd.top+hd.bottom)/2-R.top;
+  h.style.fontSize=fs+'px';h.classList.toggle('fx',one);f.classList.toggle('one',one);
+  const dk=f.querySelector('.spc-dk');dk.style.left=tx+'px';dk.style.maxWidth=room+'px';
+  SPM={one,fs,w,hh,sx:hr.left-R.left+(hr.width-w)/2,base:hr.top-R.top+(hr.height-hh)/2+y,tx,ts,ty:hc-(hh*ts+13)/2,hc,D:Math.max(80,$('.spc-h').getBoundingClientRect().bottom-hd.bottom+y)};scr.style.setProperty('--sph',Math.round(hd.bottom-B.getBoundingClientRect().top)+'px');
+  dk.style.top=(one?SPM.ty+hh*ts+1:hc-17)+'px';spDraw()}
+const spE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,spC=v=>Math.max(0,Math.min(1,v));
+function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;const y=Math.max(0,$('#scrB').scrollTop),p=spC(y/M.D),q=spE(p),m=f.querySelector('.spc-mt'),cv=$('.spc-cv'),gl=$('.spc-gl'),dk=f.querySelector('.spc-dk');
+  if(M.one){m.style.transform=`translate3d(${(M.sx+(M.tx-M.sx)*q).toFixed(2)}px,${(M.base+(M.ty-M.base)*q).toFixed(2)}px,0) scale(${(1+(M.ts-1)*q).toFixed(4)})`;m.style.opacity=1}else m.style.opacity=0;
+  if(cv){cv.style.opacity=spC(1-p*2.2);cv.style.transform=`translate3d(0,${(y*.42).toFixed(1)}px,0) scale(${(1-p*.07).toFixed(4)})`}
+  if(gl){gl.style.transform=`translate3d(0,${(y*.6).toFixed(1)}px,0) scale(${1+p*.3})`;gl.style.opacity=1-p}
+  const dp=spC((p-(M.one?.8:.7))/(M.one?.2:.3));dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`;dk.classList.toggle('t',!M.one);
+  scr.style.setProperty('--hb',spC((p-.7)/.3).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
+/* the light tab under the open tab name; with "from" it glides there and stretches a little on the way */
+function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-6,w=on.offsetWidth+12;SPPL={x,w};
+  pl.style.width=w+'px';pl.style.transform=`translate3d(${x}px,0,0)`;
+  if(from&&!RM&&(from.x!==x||from.w!==w))pl.animate([{transform:`translate3d(${from.x}px,0,0)`,width:from.w+'px'},{transform:`translate3d(${(from.x+x)/2}px,0,0) scaleY(.92)`,width:Math.max(from.w,w)+Math.min(40,Math.abs(x-from.x)/3)+'px',offset:.45},{transform:`translate3d(${x}px,0,0)`,width:w+'px'}],{duration:560,easing:'cubic-bezier(.3,1.15,.4,1)'})}
+/* first open: the frame draws in, the name rises out of a blur and a gold light runs over it, numbers count, spines stand up */
+function spIntro(){const EZ='cubic-bezier(.2,.85,.2,1)',SP='cubic-bezier(.3,1.3,.4,1)',A=(el,k,o)=>{try{el&&el.animate(k,Object.assign({easing:EZ,fill:'backwards'},o))}catch(e){}},f=scr.querySelector('.spc-fx');
+  A($('.spc-ln'),[{opacity:0,transform:'scale(1.04)'},{opacity:1,transform:'none'}],{duration:1000,delay:80});
+  $$('.spc-cn').forEach((c,i)=>A(c,[{opacity:0,transform:`translate(${i%2?7:-7}px,${i<2?-7:7}px)`},{opacity:1,transform:'none'}],{duration:800,delay:160}));
+  const m=f&&f.querySelector('.spc-mt'),t=$('.spc-t'),tg=SPM&&SPM.one?m:t;if(tg){A(tg,[{opacity:0,filter:'blur(8px)',translate:'0 12px'},{opacity:1,filter:'blur(0)',translate:'0 0'}],{duration:1000,delay:140});
+   try{tg.animate([{backgroundPosition:'100% 0'},{backgroundPosition:'0% 0'}],{duration:1500,delay:850,easing:'ease-in-out'})}catch(e){}}
+  [['.spc-k',0],['.spc-s',2],['.spc-or',3],['.spc-st',4],['.spc-sl',6]].forEach(([q,d])=>A($(q),[{opacity:0,transform:'translate3d(0,10px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:120+d*90}));
+  A($('.spc-or b'),[{transform:'rotate(-120deg) scale(0)'},{transform:'none'}],{duration:800,delay:420,easing:SP});
+  $$('.spc-sf i').forEach((s,i)=>A(s,[{transform:'scaleY(0)',opacity:0},{transform:'none'}],{duration:620,delay:620+i*40,easing:SP}));
+  A($('.spc-tr'),[{opacity:0,transform:'translate3d(0,14px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:620});
+  $$('.spc-st b[data-c]').forEach(b=>{const n=+b.dataset.c,t0=performance.now()+520,D=900;if(!n)return;b.textContent='0';
+   const f2=()=>{const k=spC((performance.now()-t0)/D);if(!b.isConnected)return;b.textContent=fmtN(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f2)};requestAnimationFrame(f2)})}
+/* Resources, top: the schedule as a route. The last test done, the next one (it pulses) and the two after it. */
+function spRoute(sid){const T=testsOf(sid).filter(t=>t.opens_at).sort((a,b)=>a.opens_at-b.opens_at);if(T.length<2)return '';
+  const now=nowMs();let ni=T.findIndex(t=>{const s=tState(t);return s==='live'||s==='res'||t.opens_at>now});const nx=ni<0?null:T[ni];if(ni<0)ni=T.length;
+  const a=Math.max(0,Math.min(ni-1,T.length-4)),S=T.slice(a,a+4),k=ni-a,n=S.length,st=nx?tState(nx):'',d=nx?Math.round((day0(nx.opens_at)-day0(now))/864e5):0;
+  const when=!nx?'':st==='live'||st==='res'?'live now':d<=0?'today':d===1?'tomorrow':`in ${d} days`,nm=t=>esc3(pfCase(t.title));
+  const fill=k>=n?(n-1)/n*100:k/n*100;
+  return `<button class="spc-rt" data-a="xt" data-v="t" aria-label="Schedule. ${nx?esc3(pfCase(nx.title))+', '+when:'All tests are done'}. Open the tests"><span class="spc-rh"><span class="spc-lb0">Schedule</span><span class="spc-ra">All tests${ic('right',14)}</span></span>
+   <b class="spc-rn">${nx?`${nm(nx)} <span>· ${when}</span>`:'All tests are done'}</b>
+   <span class="spc-tk" style="--n:${n}"><i class="spc-fl" style="--w:${fill.toFixed(2)}%"></i>${S.map((t,i)=>{const dt=new Date(t.opens_at),c=i<k?'dn':i===k?'nx':'';
+    return `<span class="spc-sp ${c}"><b>${esc3((i===k?fD(t.opens_at,{weekday:'short'})+' '+dt.getDate():fD(t.opens_at,{day:'2-digit',month:'short'})).toUpperCase())}</b><small>${nm(t)}</small></span>`}).join('')}</span></button>`}
+/* a folder as a pocket: its newest papers peek out, the front has the name and how many are opened */
+const SPKC=[['#2d3f60','#1a2440'],['#2a4a44','#16261f'],['#4c3240','#26171f'],['#5c4c2c','#2d2516'],['#3b3d6e','#1e1f42'],['#5a3a2e','#2b1a14']];
+function spPocket(sid,g,i){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,cal=/schedul|plan/i.test(g.t)&&!g.p.length,c=SPKC[i%SPKC.length],
+   B=(U.length?U:L).slice().sort((a,b)=>(parseInt(a.n,10)||0)-(parseInt(b.n,10)||0)).slice(cal?-1:-3);
+  return `<button class="spk${g.lk?' lk':''}${cal?' cal':''}" style="--i:${i};--k1:${c[0]};--k2:${c[1]}" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}" aria-label="${esc3(g.t)}, ${nFiles(g.n)}${g.lk?', locked':''}">
+   <span class="spk-bc" aria-hidden="true"></span><span class="spk-bs" aria-hidden="true">${B.map((x,j)=>`<span class="spk-b" style="--bc:${g.lk?'#70747c':cal?'#ece7da':x.c};--j:${j}"><i></i><em>${cal?'PLAN':g.lk?ic('lock',12):x.pn?esc3(x.n):ic('file',13)}</em></span>`).join('')}</span>
+   <span class="spk-f"><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small>${g.lk?`<span class="spk-lk">${ic('lock',14)}</span>`:U.length&&!cal?`<span class="spk-pg"><i><i style="--p:${(seen/U.length*100).toFixed(1)}%"></i></i><em>${seen}/${U.length}</em></span>`:''}</span></button>`}
+
+function ownedPage(sid){const s0=sOf(sid);let fresh=1,intro=0;return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',right:()=>spRight(sid),
+  after(){try{xpLoad();purLoad()}catch(e){}if(!sOf(sid))return;spFx(sid);if(!intro){intro=1;if(!RM)spIntro()}},leave:()=>spFxOff(),
+  html:()=>{const s=sOf(sid);if(!s)return `<div class="card empty"><b>This series is not available</b></div>`;if(fresh){fresh=0;SPA=Date.now()}
    const it=!sOk(s)&&itemOfSeries(sid);   // v77: not bought → limited view + buy bar
-   return utabs()+`<div class="stack sp-pane" style="gap:16px">${!sOk(s)?`<div class="card p lockn"><span class="ti">${ic('lock',18)}</span><span><b>You are exploring this series</b><small>The first test and the schedule are free. Buy the series to open every test, PDF and announcement.</small></span></div>`:''}${TQ.xt==='d'?spDesc(sid):TQ.xt==='r'?spRes(sid):TQ.xt==='t'?spTests(sid):TQ.xt==='p'?spPro(sid):spRev(sid)}${it?`<div class="buybar"><span>${priceH(it)}</span>${actH(it)}</div>`:''}</div>`}}}
+   return spHero(sid)+utabs()+`<div class="stack sp-pane" style="gap:16px">${!sOk(s)?`<div class="card p lockn"><span class="ti">${ic('lock',18)}</span><span><b>You are exploring this series</b><small>The first test and the schedule are free. Buy the series to open every test, PDF and announcement.</small></span></div>`:''}${TQ.xt==='d'?spDesc(sid):TQ.xt==='r'?spRes(sid):TQ.xt==='t'?spTests(sid):TQ.xt==='p'?spPro(sid):spRev(sid)}${it?`<div class="buybar"><span>${priceH(it)}</span>${actH(it)}</div>`:''}</div>`}}}
 /* ---- top bar of a series page: SP points (the XP crystal and the number), the announcements bell, the three dots ---- */
 function spRight(sid){
   return `<button class="ib ibp" data-a="annOpen" data-id="${esc3(sid)}" aria-label="Announcements">${ic('bell',22)}</button><button class="ib ibp" data-a="spMore" data-id="${esc3(sid)}" aria-label="More options" aria-haspopup="dialog">${ic('dots',22)}</button>`}

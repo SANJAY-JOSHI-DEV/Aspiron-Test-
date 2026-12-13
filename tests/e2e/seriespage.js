@@ -82,8 +82,8 @@ const PIX = 'https://example.com/a.png';
     ok(!/spxp/.test(bar) && /data-a="annOpen"/.test(bar) && /data-a="spMore"/.test(bar), 'topbar 1 only the bell and the three dots are in the top bar (no points chip)');
     ok(await S(p, 'const b=root.querySelector("#scrR [data-a=spMore]");const s=getComputedStyle(b);return s.backgroundColor==="rgba(0, 0, 0, 0)"&&parseFloat(s.borderTopWidth)===0'), 'topbar 2 the bell and the three dots have no box behind them');
     const tabs = await S(p, 'return [...root.querySelectorAll(".utabs button")].map(b=>b.innerText.trim())');
-    ok(JSON.stringify(tabs) === JSON.stringify(['Description', 'Resources', 'Tests', 'Ultra Learning', 'Reviews']), 'tabs 1 Description, Resources, Tests, Ultra Learning, Reviews (no Announcements tab): ' + tabs.join(', '));
-    ok(await S(p, 'const b=root.querySelector(".utabs .ult");return !!b&&!!b.querySelector("svg")&&!!b.querySelector(".ul-t")'), 'tabs 2 Ultra Learning has the crown icon and the shining text');
+    ok(JSON.stringify(tabs) === JSON.stringify(['Description', 'Resources', 'Tests', 'Premium', 'Reviews']), 'tabs 1 Description, Resources, Tests, Premium, Reviews (no Announcements tab): ' + tabs.join(', '));
+    ok(await S(p, 'const b=root.querySelector(".utabs .ult");return !!b&&!!b.querySelector("svg")&&b.innerText.trim()==="Premium"'), 'tabs 2 the Premium tab has the crown icon');
     // Description
     await click(p, '.utabs [data-v=d]'); await wait(900);
     await shot(p, 'description-top');
