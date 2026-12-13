@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=153;
+const V3VER=154;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -654,10 +654,10 @@ A.evBell=()=>{try{if(typeof npSup==='function'&&(!npSup()||npInApp())){npHelp('a
 /* a live test the student has already submitted: no Start; Result instead; tapping the test explains the re-attempt */
 function evHeld(x){raLoad();const t=x.t,s=sOf(t.series_id)||{},ra=liveTill(t)||t.result_at||t.closes_at,when=ra?(day0(ra)===day0(nowMs())?fT(ra):dayWord(ra)+', '+fT(ra)):'';
   return `<article class="evD evD-held"><i class="evD-glow" aria-hidden="true"></i>
-   <div class="evD-top"><span class="evD-live ok">${ic('check',14)}ATTEMPTED</span></div>
+   <div class="evD-top"><span class="evD-live ok">${ic('check',14)}ATTEMPTED</span>${RA3.ok&&ra?raBell(t.id):''}</div>
    <button class="evD-b" data-a="heldInfo" data-id="${esc3(t.id)}"><b>${esc3(t.title)}</b><small>${esc3(s.title||'')}</small></button>
    ${when?`<p class="evD-hn">${ic('clock',15)}<span>Result &amp; answer key after <b>${when}</b></span></p>`:''}
-   <button class="evD-go" data-a="hist"><span>${ic('chart',18)}Result</span></button>${RA3.ok&&ra?`<div class="evD-rb">${raBell(t.id)}</div>`:''}
+   <button class="evD-go" data-a="hist"><span>${ic('chart',18)}Result</span></button>
    <small class="evD-t">You can re-attempt after the result.</small></article>`}
 A.heldInfo=el=>{const t=tOf(el.dataset.id),ra=t&&(liveTill(t)||t.result_at||t.closes_at);
   openSheet(`<div class="lk3"><span class="lk3i">${ic('check',26)}</span><h2 id="sheetT">Already attempted</h2>
