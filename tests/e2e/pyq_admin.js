@@ -1,5 +1,5 @@
 // Admin → PYQ bank (cx/m-pyq.js + supabase_v93_pyq_analyzer.sql): verify a paper, edit a question, history, student reports,
-// free chapters, duplicates and the CSV import with checks. Run by hand after tests/e2e/pyq.js (it uses that test's questions):
+// free chapters, duplicates and the CSV import with checks. Uses the questions of tests/e2e/pyq.js (pyq_seed.js puts them in if needed):
 //   PGDATABASE=e2e node tests/e2e/pyq_admin.js
 const { chromium } = require('playwright');
 const { Client } = require('pg');
@@ -46,6 +46,8 @@ async function rpcRoute(route) {
   await q(`select set_config('request.headers', '{"x-real-ip":"9.9.9.8","user-agent":"e2e"}', false)`);
   await q(`delete from cbt_private.admin_totp; delete from cbt_private.admin_fails; delete from cbt_private.admin_sessions`);
   await q(`update cbt_private.settings set value = encode(sha256(convert_to('aspiron-admin:e2eKey2026', 'UTF8')), 'hex') where key = 'admin_gate'`);
+  // the questions of tests/e2e/pyq.js: put them in when that test has not run first
+  if (!(await q(`select 1 from public.cbt_pyq where paper = 'NEET 2016' and chapter = 'nuclei' limit 1`)).length) await require('./pyq_seed').seed(q);
   const qid = (await q(`select id from public.cbt_pyq where paper = 'NEET 2016' and chapter = 'nuclei' order by qno limit 1`))[0].id;
   await q(`delete from cbt_private.pyq_reports`);
   await q(`insert into cbt_private.pyq_reports (qid, reason, note) values ($1, 'answer', '<img src=x onerror="window.__x=1"> wrong key')`, [qid]);

@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=153;
+const V3VER=156;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -654,10 +654,10 @@ A.evBell=()=>{try{if(typeof npSup==='function'&&(!npSup()||npInApp())){npHelp('a
 /* a live test the student has already submitted: no Start; Result instead; tapping the test explains the re-attempt */
 function evHeld(x){raLoad();const t=x.t,s=sOf(t.series_id)||{},ra=liveTill(t)||t.result_at||t.closes_at,when=ra?(day0(ra)===day0(nowMs())?fT(ra):dayWord(ra)+', '+fT(ra)):'';
   return `<article class="evD evD-held"><i class="evD-glow" aria-hidden="true"></i>
-   <div class="evD-top"><span class="evD-live ok">${ic('check',14)}ATTEMPTED</span></div>
+   <div class="evD-top"><span class="evD-live ok">${ic('check',14)}ATTEMPTED</span>${RA3.ok&&ra?raBell(t.id):''}</div>
    <button class="evD-b" data-a="heldInfo" data-id="${esc3(t.id)}"><b>${esc3(t.title)}</b><small>${esc3(s.title||'')}</small></button>
    ${when?`<p class="evD-hn">${ic('clock',15)}<span>Result &amp; answer key after <b>${when}</b></span></p>`:''}
-   <button class="evD-go" data-a="hist"><span>${ic('chart',18)}Result</span></button>${RA3.ok&&ra?`<div class="evD-rb">${raBell(t.id)}</div>`:''}
+   <button class="evD-go" data-a="hist"><span>${ic('chart',18)}Result</span></button>
    <small class="evD-t">You can re-attempt after the result.</small></article>`}
 A.heldInfo=el=>{const t=tOf(el.dataset.id),ra=t&&(liveTill(t)||t.result_at||t.closes_at);
   openSheet(`<div class="lk3"><span class="lk3i">${ic('check',26)}</span><h2 id="sheetT">Already attempted</h2>
@@ -1654,15 +1654,27 @@ function waitCard(p){const t=tOf(p.test_id),s=t&&sOf(t.series_id),ra=p.result_at
    ${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div><p class="hint" style="margin:0">Result, rank and answer key at <b>${dayWord(ra)}, ${fT(ra)}</b>. You can re-attempt after that.</p>`:''}</article>`}
 function histTick(){const n=nowMs();let due=false;root.querySelectorAll('[data-cdw]').forEach(e=>{const ms=+e.dataset.cdw-n;if(ms<=0)due=true;e.textContent=cdTxt(ms)});
   if(due){clearInterval(histT);histT=0;try{loadCat(true).then(()=>{if(top()&&(top().key==='hist'||top().key==='hist3'||top().key==='rhub'))redraw()})}catch(e){}}}
-function histAfter(){clearInterval(histT);histT=0;if(root.querySelector('[data-cdw]'))histT=setInterval(histTick,1000)}
+function histAfter(){try{carSync()}catch(e){}clearInterval(histT);histT=0;if(root.querySelector('[data-cdw]'))histT=setInterval(histTick,1000)}
 const histLeave=()=>{clearInterval(histT);histT=0};
 function histView(){return {t:'Test history',s:`${histGroups().length} tests`,key:'hist',after:histAfter,leave:histLeave,html:()=>{raLoad();
   const G=histGroups(),W=(C().pending||[]).filter(p=>!G.some(g=>g.id===p.test_id&&false)),n=allRes().length;
   if(!G.length&&!W.length)return `<div class="card empty"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Your results appear here once you attempt a test.</p></div>`;
-  return `${W.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Waiting for result</h2><span class="aside">${W.length}</span></div>${W.map(waitCard).join('')}</section>`:''}
-   ${G.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Your tests</h2><span class="aside">${n} attempt${n===1?'':'s'}</span></div>
-   ${G.slice(0,80).map(g=>`<button class="card hs3-g" data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"><div class="hs3-gb"><b>${esc3(g.title)}</b><small>${g.s?esc3(g.s.title)+' · ':''}${dS(g.last.at)}</small>
-     <div class="hs3-gs"><span class="hs3-c">${g.att.length} attempt${g.att.length===1?'':'s'}</span><span>Best <b>${Math.max(0,g.best)}%</b></span><span>Latest <b>${Math.max(0,rawPct(g.last))}%</b></span></div></div>${spark(g.att)}${ic('right',16)}</button>`).join('')}</section>`:''}`}}}
+  return `${W.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Waiting for result</h2><span class="aside">${W.length>1?'Swipe · ':''}${W.length}</span></div>${W.length>1?`<div class="hs3-wc">${carH('hwCar',W.map(waitCard).join(''))}</div>`:W.map(waitCard).join('')}</section>`:''}
+   ${G.length?`<section class="stack" style="gap:10px"><div class="sh" style="margin:0"><h2>Your test series</h2><span class="aside">${n} attempt${n===1?'':'s'}</span></div>
+   ${histSeries(G).map(x=>`<button class="card hs3-g hs3-s" data-a="histSer" data-id="${esc3(x.id)}"><span class="ti g">${ic('layers',20)}</span><div class="hs3-gb"><b>${esc3(x.title)}</b><small>Last attempt ${dS(x.last)}</small>
+     <div class="hs3-gs"><span class="hs3-c">${x.G.length} test${x.G.length===1?'':'s'}</span><span>${x.att} attempt${x.att===1?'':'s'}</span><span>Avg best <b>${x.avg}%</b></span></div></div>${ic('right',16)}</button>`).join('')}</section>`:''}`}}}
+/* v155: the history is grouped by test series: tap a series to see its tests in the order they are in the series */
+const gCard=g=>`<button class="card hs3-g" data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"><div class="hs3-gb"><b>${esc3(g.title)}</b><small>${g.s?esc3(g.s.title)+' · ':''}${dS(g.last.at)}</small>
+  <div class="hs3-gs"><span class="hs3-c">${g.att.length} attempt${g.att.length===1?'':'s'}</span><span>Best <b>${Math.max(0,g.best)}%</b></span><span>Latest <b>${Math.max(0,rawPct(g.last))}%</b></span></div></div>${spark(g.att)}${ic('right',16)}</button>`;
+function histSeries(G){const M=new Map();G.forEach(g=>{const id=(g.t&&g.t.series_id)||'__none';if(!M.has(id))M.set(id,{id,title:id==='__none'?'Other tests':((sOf(id)||{}).title||'Test series'),G:[],att:0,last:0});
+  const x=M.get(id);x.G.push(g);x.att+=g.att.length;x.last=Math.max(x.last,g.last.at||0)});
+  return [...M.values()].map(x=>Object.assign(x,{avg:Math.round(x.G.reduce((a,g)=>a+Math.max(0,g.best),0)/x.G.length)})).sort((a,b)=>b.last-a.last)}
+function histSerView(id){const sid=id==='__none'?null:id,title=sid?((sOf(sid)||{}).title||'Test series'):'Other tests';
+  return {t:title,get s(){const n=histGroups().filter(g=>((g.t&&g.t.series_id)||'__none')===id).length;return `${n} test${n===1?'':'s'} attempted`},key:'hists',
+   html:()=>{const order=sid?testsOf(sid).map(t=>t.id):[],G=histGroups().filter(g=>((g.t&&g.t.series_id)||'__none')===id)
+      .sort((a,b)=>{const ia=order.indexOf(a.id),ib=order.indexOf(b.id);return (ia<0?9999:ia)-(ib<0?9999:ib)||(a.first.at||0)-(b.first.at||0)});
+     return G.length?`<div class="list">${G.map(gCard).join('')}</div>`:`<div class="card empty"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Attempted tests of this series show here.</p></div>`}}}
+A.histSer=el=>push(histSerView(el.dataset.id));
 /* one test: chart of its attempts, the attempts, the leaderboard */
 function histChart(g){const att=g.att.slice(-10),off=g.att.length-att.length,P=att.map(rawPct),n=att.length,W=340,H=176,L=34,R=8,T=18,B=30,pw=W-L-R,ph=H-T-B;
   const mxp=Math.max(...P),hi=[20,40,60,80,100].find(v=>v>=mxp*1.08)||100,lo=Math.min(0,Math.floor(Math.min(...P)/20)*20);
@@ -3147,20 +3159,24 @@ const RH={i:0};
 const RH_SEG=[['wait','Waiting','clock'],['hist','History','hist'],['lb','Leaderboard','podium'],['ana','Analysis','chart'],['mk','Mistakes','mistake']];
 function rhWait(){const W=C().pending||[];raLoad();
   if(!W.length)return `<div class="rh-e"><span class="ti">${ic('clock',22)}</span><b>No result is waiting</b><p>When a live test holds its result back, it shows here with a countdown.</p></div>`;
-  return `<div class="rh-l">${W.slice(0,3).map(p=>{const ra=p.result_at||0;return `<div class="rh-w"><div class="rh-wt"><b>${esc3(p.title||titleOf(p))}</b>${ra?raBell(p.test_id):''}</div>
-    <small>Submitted ${dayWord(p.at)}, ${fT(p.at)}</small>${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div>`:''}</div>`}).join('')}</div>
+  return `<div class="rh-l rh-tl">${W.slice(0,3).map(p=>{const ra=p.result_at||0,t=tOf(p.test_id),se=t&&sOf(t.series_id);return `<div class="rh-w"><div class="rh-wt"><span class="hs3-wp">${ic('clock',13)}WAITING</span>${ra?raBell(p.test_id):''}</div>
+    <b class="rh-wn">${esc3(p.title||titleOf(p))}</b><small>${se?esc3(se.title)+' · ':''}Submitted ${dayWord(p.at)}, ${fT(p.at)}</small>${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div><small>Result, rank and answer key at <b>${dayWord(ra)}, ${fT(ra)}</b></small>`:''}</div>`}).join('')}</div>
    ${W.length>3?`<button class="btn ghost blk" data-a="hist">See all ${W.length} waiting</button>`:''}`}
 function rhHist(){const G=histGroups();
   if(!G.length)return `<div class="rh-e"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Your results appear here once you attempt a test.</p></div>`;
-  return `<div class="rh-l">${G.slice(0,4).map(g=>`<button class="rh-r" data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"><span><b>${esc3(g.title)}</b><small>${dS(g.last.at)} · ${g.att.length} attempt${g.att.length===1?'':'s'}</small></span><em>${Math.max(0,rawPct(g.last))}%</em>${ic('right',16)}</button>`).join('')}</div>
-   <button class="btn ghost blk" data-a="hist">${ic('hist',16)}Full test history${G.length>4?` (${G.length})`:''}</button>`}
+  const S=histSeries(G),att=allRes().length,avg=Math.round(G.reduce((a,g)=>a+Math.max(0,g.best),0)/G.length);
+  return `<div class="rh-st"><div><b>${N(G.length)}</b><small>Tests</small></div><div><b>${N(att)}</b><small>Attempts</small></div><div><b>${avg}%</b><small>Avg best</small></div></div>
+   <div class="rh-sh">Your test series</div>
+   <div class="rh-l rh-tl">${S.slice(0,4).map(x=>`<button class="rh-r rh-sr" data-a="histSer" data-id="${esc3(x.id)}"><span class="ti g">${ic('layers',18)}</span><span><b>${esc3(x.title)}</b><small>${x.G.length} test${x.G.length===1?'':'s'} · ${x.att} attempt${x.att===1?'':'s'} · ${dS(x.last)}</small></span><em>${x.avg}%</em>${ic('right',16)}</button>`).join('')}</div>
+   <button class="btn ghost blk" data-a="hist">${ic('hist',16)}Full test history${S.length>4?` (${S.length} series)`:''}</button>`}
 function rhLb(){const b=RK3.ov;
   if(!b)return '<div class="card sk" style="height:200px"></div>';
   const btn=`<button class="btn blk" data-a="xpBoard" data-p="lg">${ic('crown',16)}My weekly league</button><button class="btn ghost blk" data-a="ranks">${ic('medal',16)}Ranks for every test</button>`;
   if(!b.ok||!b.top||!b.top.length)return `<div class="rh-e"><span class="ti">${ic('podium',22)}</span><b>No ranks yet</b><p>Take a test to get your overall rank.</p></div>${btn}`;
   const tot=b.total||1;
   return `<div class="rh-big"><div><small>OVERALL RANK</small><b>${b.my_rank?'#'+b.my_rank:'–'}<em> of ${fmtN(tot)}</em></b></div>${b.my_pct!=null?`<span><b>${b.my_pct}%</b><small>Your average</small></span>`:''}</div>
-   <div class="rh-l">${b.top.slice(0,3).map((x,i)=>{const r=x.rank||i+1;return `<div class="rh-r rh-p${x.me||r===b.my_rank?' me':''}"><span class="rkn">${r}</span><span><b>${esc3(x.name||x.student||'Student')}</b></span><em>${esc3(rkVal(x))}</em></div>`}).join('')}</div>${btn}`}
+   <div class="rh-sh">Top of the board</div><div class="rh-l rh-tl">${b.top.slice(0,3).map((x,i)=>{const r=x.rank||i+1;return `<div class="rh-r rh-p r${Math.min(r,4)}${x.me||r===b.my_rank?' me':''}"><span class="rkn">${r}</span><span><b>${esc3(x.name||x.student||'Student')}${x.me||r===b.my_rank?' (you)':''}</b></span><em>${esc3(rkVal(x))}</em></div>`}).join('')}
+   ${b.my_rank&&b.my_rank>3?`<div class="rh-r rh-p me r4"><span class="rkn">${b.my_rank}</span><span><b>You</b><small>${fmtN(b.total||0)} students in all</small></span><em>${b.my_pct!=null?b.my_pct+'%':''}</em></div>`:''}</div>${btn}`}
 function rhAna(){const R=allRes();
   if(!R.length)return `<div class="rh-e"><span class="ti">${ic('chart',22)}</span><b>Nothing to analyse yet</b><p>Attempt a test to see your scores and trend.</p></div>`;
   const P=R.map(rawPct),avg=Math.round(P.reduce((a,b)=>a+b,0)/P.length*10)/10,L=P.slice(-8),mx=Math.max(20,...L.map(Math.abs));
@@ -3169,17 +3185,22 @@ function rhAna(){const R=allRes();
    <button class="btn ghost blk" data-a="tab" data-tab="stats">${ic('chart',16)}Open Analytics</button>`}
 function rhMk(){return `<div class="rh-e"><span class="ti">${ic('mistake',22)}</span><b>Mistake notebook</b><p>Every wrong and skipped question from your tests, to revise before the exam.</p></div>
    <button class="btn ghost blk" data-a="rhMk">${ic('mistake',16)}Open Mistake notebook</button>`}
-function rhSync(){const p=$('#scrB .rh-pg');if(!p)return;const k=Math.round(p.scrollLeft/Math.max(1,p.clientWidth));if(k===RH.i)return;RH.i=Math.max(0,Math.min(RH_SEG.length-1,k));
+function rhSet(k){k=Math.max(0,Math.min(RH_SEG.length-1,k));if(k===RH.i)return;RH.i=k;
   $('#scrB').querySelectorAll('.rh-tabs button').forEach((b,j)=>{b.classList.toggle('on',j===RH.i);b.setAttribute('aria-selected',String(j===RH.i))});
   const a=$('#scrB .rh-tabs .on');if(a)try{a.parentNode.scrollTo({left:a.offsetLeft-a.parentNode.clientWidth/2+a.clientWidth/2,behavior:RM?'auto':'smooth'})}catch(e){}}
+/* the top chip follows the page while it is still moving (rAF), not after it stops; a tap on a chip jumps the chip first and ignores the pages in between */
+let rhGo=-1,rhGoT=0;
+function rhSync(){const p=$('#scrB .rh-pg');if(!p)return;const w=Math.max(1,p.clientWidth),x=p.scrollLeft/w;
+  if(rhGo>=0){if(Math.abs(x-rhGo)<.02){rhGo=-1;clearTimeout(rhGoT)}return}
+  rhSet(Math.round(x))}
 function resHubView(){return {t:'Results',s:'Waiting, history, ranks and more',key:'rhub',leave:histLeave,html:()=>{const W=(C().pending||[]).length,F={wait:rhWait,hist:rhHist,lb:rhLb,ana:rhAna,mk:rhMk};
   return `<div class="chips rh-tabs" role="tablist">${RH_SEG.map((x,i)=>`<button role="tab" aria-selected="${i===RH.i}" class="${i===RH.i?'on':''}" data-a="rhTab" data-i="${i}">${ic(x[2],14)} ${x[1]}${x[0]==='wait'&&W?`<small>${W}</small>`:''}</button>`).join('')}</div>
    <div class="rh-pg">${RH_SEG.map((x,i)=>`<div class="rh-pn" role="tabpanel" aria-label="${x[1]}"><section class="card rh-c">${F[x[0]]()}</section></div>`).join('')}</div>`},
-  after:()=>{histAfter();const p=$('#scrB .rh-pg');if(!p)return;p.scrollLeft=RH.i*p.clientWidth;let t=0;p.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(rhSync,60)},{passive:true});
+  after:()=>{histAfter();const p=$('#scrB .rh-pg');if(!p)return;p.scrollLeft=RH.i*p.clientWidth;rhGo=-1;let raf=0;p.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;rhSync()})},{passive:true});
     const a=$('#scrB .rh-tabs .on');if(a)try{a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.clientWidth/2+a.clientWidth/2}catch(e){}}}}
 async function openResHub(){closeLayer();RH.i=(C().pending||[]).length?0:1;push(resHubView());
   let r=null;try{r=await rpc('cbt_overall',{})}catch(e){}RK3.ov=r||{ok:false};if(top()&&top().key==='rhub')redraw()}
-A.rhTab=el=>{const i=+el.dataset.i,p=$('#scrB .rh-pg');if(!p)return;p.scrollTo({left:i*p.clientWidth,behavior:RM?'auto':'smooth'})};
+A.rhTab=el=>{const i=+el.dataset.i,p=$('#scrB .rh-pg');if(!p)return;rhGo=i;clearTimeout(rhGoT);rhGoT=setTimeout(()=>{rhGo=-1},900);rhSet(i);p.scrollTo({left:i*p.clientWidth,behavior:RM?'auto':'smooth'})};
 A.rhMk=()=>openMistakes();
 
 /* ================= LEVEL UP (v109): weekly leagues, daily streak with Streak Shields, 10 levels, awards =================

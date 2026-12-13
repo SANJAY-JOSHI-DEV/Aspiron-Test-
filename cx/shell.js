@@ -297,9 +297,9 @@ function drawNav() {
     <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
     ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || inAcad, badge('tests')) : ''}
     ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
-  // the ☰ button shows how much is waiting in the parts that are not in the bottom bar
-  const restN = ATT.filter(a => a.badge && !['students', 'tests', 'orders'].includes(a.mod)).reduce((s, a) => s + (a.count || 0), 0), mb = document.getElementById('ax-menu');
-  if (mb) AX.set(mb, h`${icon('menu')}${restN ? h`<span class="dot">${restN > 99 ? '99+' : restN}</span>` : ''}`);
+  // the ☰ button carries no count: the bell shows the total, and the menu shows each part's count once it is open
+  const mb = document.getElementById('ax-menu');
+  if (mb) AX.set(mb, icon('menu'));
   const cr = document.getElementById('ax-create'); if (cr) cr.onclick = createSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
@@ -325,15 +325,16 @@ const priv = on => { if (S.token && document.getElementById('ax-page')) document
 document.addEventListener('visibilitychange', () => priv(document.hidden));
 addEventListener('blur', () => priv(true)); addEventListener('focus', () => priv(false));
 function navSheet() {
-  const me = S.me || {}, th = AX.theme.mode();
+  const me = S.me || {}, dk = AX.theme.get() === 'dark';
   UI.drawer({ title: 'Menu', size: 'side left md-drawer',
-    body: h`<div class="md-hero"><button type="button" class="md-me" id="md-me">${UI.avatar(me.name || 'Owner', me.username || 'owner')}<span class="grow" style="min-width:0"><b class="ell">${me.name || 'Owner'}</b><small class="ell">${me.owner ? 'Owner · full access' : 'Team · @' + (me.username || '')}</small></span>${icon('chevR', 16)}</button>
-        <div class="seg md-th" role="radiogroup" aria-label="Theme">${join([['light', 'sun', 'Light'], ['dark', 'moon', 'Dark'], ['system', 'monitor', 'Auto']], ([v, ic, l]) => h`<button type="button" data-th="${v}" class="${th === v ? 'on' : ''}" role="radio" aria-checked="${th === v ? 'true' : 'false'}">${icon(ic, 14)} ${l}</button>`)}</div></div>
+    body: h`<div class="md-hero md-top"><button type="button" class="md-me" id="md-me">${UI.avatar(me.name || 'Owner', me.username || 'owner')}<span class="grow" style="min-width:0"><b class="ell">${me.name || 'Owner'}</b><small class="ell">${me.owner ? 'Owner · full access' : 'Team · @' + (me.username || '')}</small></span>${icon('chevR', 15)}</button>
+        <button type="button" class="md-tt" id="md-tt" aria-label="Switch to ${dk ? 'light' : 'dark'} theme" title="Theme">${icon(dk ? 'sun' : 'moon', 18)}</button></div>
       <div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>
       <div class="md-ft"><a class="btn" href="#/settings" data-close>${icon('settings', 16)} Settings</a><button type="button" class="btn" id="md-help">${icon('info', 16)} Help</button></div>`,
     onOpen(el, close) {
       const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
-      el.querySelector('.md-th').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (!b) return; AX.theme.set(b.dataset.th); el.querySelectorAll('.md-th [data-th]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+      const tt = el.querySelector('#md-tt');   // one button: sun in dark mode, moon in light mode
+      tt.addEventListener('click', () => { AX.theme.toggle(); const d = AX.theme.get() === 'dark'; AX.set(tt, icon(d ? 'sun' : 'moon', 18)); tt.setAttribute('aria-label', 'Switch to ' + (d ? 'light' : 'dark') + ' theme'); try { navigator.vibrate && navigator.vibrate(6); } catch (e) {} });
       el.querySelector('#md-me').addEventListener('click', () => { close(); setTimeout(profile, 80); });
       el.querySelector('#md-help').addEventListener('click', () => { close(); setTimeout(help, 80); });
       q.addEventListener('input', () => AX.set(nav, menuHtml(q.value)));
@@ -428,6 +429,16 @@ function goBack(href) {
   if (!href) href = CUR.mod !== 'home' && CUR.parts.length ? '#/' + CUR.mod : '#/home';
   if (NAV.length > 1 && NAV[NAV.length - 2] === href) history.back(); else location.hash = href;
 }
+// page-header buttons other than the main one show just their icon (the name stays as the tooltip and for screen readers)
+function iconify(pa) {
+  if (!pa) return;
+  pa.querySelectorAll('.btn:not(.pri)').forEach(b => {
+    if (b.classList.contains('ico') || !b.querySelector('svg, .ax-ic')) return;
+    const name = [...b.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join('').trim(); if (!name) return;
+    [...b.childNodes].forEach(x => { if (x.nodeType === 3 && x.textContent.trim()) { const s = document.createElement('span'); s.className = 'bl'; s.textContent = x.textContent.trim(); x.replaceWith(s); } });
+    b.classList.add('ico'); if (!b.title) b.title = name; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', name);
+  });
+}
 function route(opt) {
   const keep = !!(opt && opt.keep), y0 = keep ? scrollY : 0;   // keep = refresh the open page in place (after a change elsewhere)
   const p = AX.parseHash();
@@ -461,6 +472,7 @@ function route(opt) {
     head(o) {
       if (n !== ROUTE_N) return;
       AX.set('#ax-ph', h`<div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
+      iconify(document.querySelector('#ax-ph .pa'));
       const tb = document.getElementById('ax-tabs');
       if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
@@ -504,7 +516,7 @@ function tidy() {
 }
 let ENTER_T = 0;
 // phones: the page title is big at the top; once it scrolls away the bar shows it small, on frosted glass
-addEventListener('scroll', () => { document.documentElement.classList.toggle('scrolled', scrollY > 56); }, { passive: true });
+addEventListener('scroll', () => { const d = document.documentElement.classList; d.toggle('scrolled', scrollY > 56); d.toggle('scrolled-1', scrollY > 2); }, { passive: true });   // scrolled-1: the top bar's glass fades in at once, so nothing slides under bare buttons
 // motion (premium skill): a black pill that slides between tabs, and numbers that count up on a page's first paint
 const THUMB = {}, RM = matchMedia('(prefers-reduced-motion: reduce)');
 function thumbs() {
