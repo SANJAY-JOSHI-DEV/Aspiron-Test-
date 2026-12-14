@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=160;
+const V3VER=161;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1290,13 +1290,11 @@ function spName(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=/^(.*?)[\s
 function spHero(sid){const s=sOf(sid),N=spName(s.title),k=seriesStats(s),P=[];
   if(sOk(s))resGroups(sid).forEach(g=>pfItems(g).forEach(x=>{if(!x.lk)P.push(x)}));
   const seen=P.filter(x=>pfSeen(x.id)).length,sub=N.s||(sOk(s)?'Test series':'Explore'),
-   st=P.length?[[P.length,P.length===1?'Paper':'Papers'],[seen,'Opened'],[k.n,k.n===1?'Test':'Tests']]:[[k.n,k.n===1?'Test':'Tests'],[k.done,'Attempted'],[k.live,'Live now']],
-   sh=P.slice(0,16).sort((a,b)=>pfSeen(b.id)-pfSeen(a.id));
-  return `<header class="spc-h"><i class="spc-gl" aria-hidden="true"></i><div class="spc-cv"><i class="spc-ln" aria-hidden="true"></i>${['a','b','c','d'].map(c=>`<i class="spc-cn ${c}" aria-hidden="true"></i>`).join('')}
-   <span class="spc-k">Aspiron Education</span><h1 class="spc-t" data-b="${esc3(N.b)}">${esc3(N.b)}</h1><p class="spc-s">${esc3(sub)}</p>
-   <div class="spc-or" aria-hidden="true"><i></i><b>✦</b><i></i></div>
-   <div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div>
-   ${sh.length?`<div class="spc-sf" aria-hidden="true">${sh.map((x,i)=>`<i class="${pfSeen(x.id)?'':'dm'}" style="--bc:${x.c};--h:${16+(i*5%7)}px;--i:${i}"></i>`).join('')}</div><p class="spc-sl">Your shelf · ${seen} of ${P.length} opened</p>`:''}</div></header>`}
+   st=P.length?[[P.length,P.length===1?'Paper':'Papers'],[seen,'Opened'],[k.n,k.n===1?'Test':'Tests']]:[[k.n,k.n===1?'Test':'Tests'],[k.done,'Attempted'],[k.live,'Live now']];
+  /* v161: a short cover (name, one small line, one row of numbers) so the tabs start high on the screen */
+  return `<header class="spc-h"><i class="spc-gl" aria-hidden="true"></i><div class="spc-cv">
+   <h1 class="spc-t" data-b="${esc3(N.b)}">${esc3(N.b)}</h1><p class="spc-s">${esc3(sub)}</p>
+   <div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div></div></header>`}
 /* the floating name (it lives on the page, over the top bar) and the small line under it when it is docked */
 function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();SPM=null;if(SPRO){SPRO.disconnect();SPRO=null}}
 function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}const N=spName(s.title);let f=scr.querySelector('.spc-fx');
@@ -1326,24 +1324,23 @@ function spMeasure(){const f=scr.querySelector('.spc-fx'),h=$('.spc-t'),tb=$('.s
   dk.style.top=(one?ty+hh*ts+2:ty)+'px';spDraw()}
 const spE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,spC=v=>Math.max(0,Math.min(1,v));
 function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;const y=Math.max(0,$('#scrB').scrollTop),p=spC(y/M.D),q=spE(p),m=f.querySelector('.spc-mt'),cv=$('.spc-cv'),gl=$('.spc-gl'),dk=f.querySelector('.spc-dk');
-  if(M.one){m.style.transform=`translate3d(${(M.sx+(M.tx-M.sx)*q).toFixed(2)}px,${(M.base+(M.ty-M.base)*q).toFixed(2)}px,0) scale(${(1+(M.ts-1)*q).toFixed(4)})`;m.style.opacity=1}else m.style.opacity=0;
-  if(cv){cv.style.opacity=spC(1-p*2.6);cv.style.transform=`translate3d(0,${(y*.42).toFixed(1)}px,0) scale(${(1-p*.07).toFixed(4)})`}
+  /* the name goes up with the page (the line under it keeps its gap, so they never cross), then stops in the top bar */
+  const L=Math.max(1,M.base-M.ty),r=spE(spC(y/L));
+  if(M.one){m.style.transform=`translate3d(${(M.sx+(M.tx-M.sx)*r).toFixed(2)}px,${Math.max(M.ty,M.base-y).toFixed(2)}px,0) scale(${(1+(M.ts-1)*r).toFixed(4)})`;m.style.opacity=1}else m.style.opacity=0;
+  /* a name on two lines stays on the cover: it is gone before it reaches the top bar, and the small name comes in there */
+  if(cv){cv.style.opacity=spC(1-y/(M.one?L*.9:26));cv.style.transform='none'}
   if(gl){gl.style.transform=`translate3d(0,${(y*.6).toFixed(1)}px,0) scale(${1+p*.3})`;gl.style.opacity=1-p}
-  const dp=spC((p-(M.one?.82:.7))/(M.one?.18:.3));dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`;
+  const dp=M.one?spC((y-L*.85)/Math.max(16,M.D-L*.85)):spC((y-26)/30);dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`;
   scr.style.setProperty('--hb',spC((p-.12)/.45).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
-/* the light tab under the open tab name; with "from" it glides there and stretches a little on the way */
-function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-6,w=on.offsetWidth+12;SPPL={x,w};
+/* the light button under the open tab name; with "from" it glides there and stretches a little on the way */
+function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-1,w=on.offsetWidth+2;SPPL={x,w};
   pl.style.width=w+'px';pl.style.transform=`translate3d(${x}px,0,0)`;
   if(from&&!RM&&(from.x!==x||from.w!==w))pl.animate([{transform:`translate3d(${from.x}px,0,0)`,width:from.w+'px'},{transform:`translate3d(${(from.x+x)/2}px,0,0) scaleY(.92)`,width:Math.max(from.w,w)+Math.min(40,Math.abs(x-from.x)/3)+'px',offset:.45},{transform:`translate3d(${x}px,0,0)`,width:w+'px'}],{duration:560,easing:'cubic-bezier(.3,1.15,.4,1)'})}
-/* first open: the frame draws in, the name rises out of a blur and a gold light runs over it, numbers count, spines stand up */
+/* first open: the name rises out of a blur and a gold light runs over it, the numbers count */
 function spIntro(){const EZ='cubic-bezier(.2,.85,.2,1)',SP='cubic-bezier(.3,1.3,.4,1)',A=(el,k,o)=>{try{el&&el.animate(k,Object.assign({easing:EZ,fill:'backwards'},o))}catch(e){}},f=scr.querySelector('.spc-fx');
-  A($('.spc-ln'),[{opacity:0,transform:'scale(1.04)'},{opacity:1,transform:'none'}],{duration:1000,delay:80});
-  $$('.spc-cn').forEach((c,i)=>A(c,[{opacity:0,transform:`translate(${i%2?7:-7}px,${i<2?-7:7}px)`},{opacity:1,transform:'none'}],{duration:800,delay:160}));
   const m=f&&f.querySelector('.spc-mt'),t=$('.spc-t'),tg=SPM&&SPM.one?m:t;if(tg){A(tg,[{opacity:0,filter:'blur(8px)',translate:'0 12px'},{opacity:1,filter:'blur(0)',translate:'0 0'}],{duration:1000,delay:140});
    try{tg.animate([{backgroundPosition:'100% 0'},{backgroundPosition:'0% 0'}],{duration:1500,delay:850,easing:'ease-in-out'})}catch(e){}}
-  [['.spc-k',0],['.spc-s',2],['.spc-or',3],['.spc-st',4],['.spc-sl',6]].forEach(([q,d])=>A($(q),[{opacity:0,transform:'translate3d(0,10px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:120+d*90}));
-  A($('.spc-or b'),[{transform:'rotate(-120deg) scale(0)'},{transform:'none'}],{duration:800,delay:420,easing:SP});
-  $$('.spc-sf i').forEach((s,i)=>A(s,[{transform:'scaleY(0)',opacity:0},{transform:'none'}],{duration:620,delay:620+i*40,easing:SP}));
+  [['.spc-s',2],['.spc-st',4]].forEach(([q,d])=>A($(q),[{opacity:0,transform:'translate3d(0,10px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:120+d*90}));
   A($('.spc-tr'),[{opacity:0,transform:'translate3d(0,14px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:620});
   $$('.spc-st b[data-c]').forEach(b=>{const n=+b.dataset.c,t0=performance.now()+520,D=900;if(!n)return;b.textContent='0';
    const f2=()=>{const k=spC((performance.now()-t0)/D);if(!b.isConnected)return;b.textContent=fmtN(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f2)};requestAnimationFrame(f2)})}
