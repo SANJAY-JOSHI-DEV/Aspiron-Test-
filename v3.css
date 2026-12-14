@@ -4108,12 +4108,14 @@ sup,sub{font-size:.72em;line-height:0}
 @media (prefers-reduced-motion:reduce){.rva-t button{transition:none}}
 /* v167 · folder page header (design C): three newest papers fanned out, the newest in the middle; name, series, counts.
    The top bar's title stays hidden until this name scrolls away (.pfx / .pfxt, set by pfxScroll). */
+.scr.pfx .scr-h{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;transition:background .25s ease,box-shadow .25s ease}
+.scr.pfx.pfxt .scr-h{background:var(--hdr);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
 .scr.pfx .scr-h>div{transition:opacity .25s ease,transform .25s ease}
 .scr.pfx:not(.pfxt) .scr-h>div{opacity:0;transform:translateY(4px);pointer-events:none}
-.pfo{display:flex;flex-direction:column;align-items:center;text-align:center;margin:-18px 0 8px}
+.pfo{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 0 8px}
 .pfo-fan{position:relative;width:200px;height:116px;margin-bottom:12px}
 .pfo-fan i{position:absolute;left:50%;bottom:0;width:66px;height:92px;margin-left:-33px;border-radius:8px 10px 10px 8px;background:var(--bc);overflow:hidden;
-  box-shadow:inset 4px 0 0 rgba(0,0,0,.16),0 14px 24px -14px rgba(0,0,0,.6);transform-origin:50% 125%}
+  box-shadow:inset 4px 0 0 rgba(0,0,0,.16);transform-origin:50% 125%}
 .pfo-fan i:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.24),transparent 55%)}
 .pfo-fan i:after{content:"";position:absolute;left:10px;right:10px;top:11px;height:3px;border-radius:2px;background:rgba(255,255,255,.45);box-shadow:0 6px 0 rgba(255,255,255,.28)}
 .pfo-fan i b{position:absolute;left:9px;bottom:7px;font:400 30px/1 var(--pfs);letter-spacing:-.02em;color:#fff}
@@ -4133,3 +4135,16 @@ sup,sub{font-size:.72em;line-height:0}
 .pf.an .pfo-t,.pf.an .pfo-k,.pf.an .pfo-r{animation:pfUp .5s var(--out) .15s backwards}
 @keyframes pfFan{from{opacity:0;transform:translateY(26px) rotate(0)}}
 @media (prefers-reduced-motion:reduce){.scr.pfx .scr-h>div{transition:none}}
+/* v169 · the name and the papers dock in the top bar while scrolling (pfxBuild / pfxDraw) */
+.pfo-fx{--pfs:"Instrument Serif",Georgia,"Times New Roman",serif;position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+.pfo-ft{position:absolute;transform-origin:0 50%;white-space:nowrap;font:400 38px var(--pfs);letter-spacing:-.01em;color:var(--tx);will-change:transform}
+.pfo-ft span{display:inline-block}
+.pfo-ff{position:absolute;transform-origin:50% 50%;will-change:transform}
+.pfo-ff .pfo-fan{margin:0}
+.pfo.fxon .pfo-t,.pfo.fxon .pfo-fan{visibility:hidden}
+.pfo .pfo-k,.pfo .pfo-r{opacity:calc(1 - var(--pp,0)*1.8)}
+.scr.pfx.pfxf .scr-h>div{opacity:0!important}
+.pfo-fx.an .pfo-fan i{animation:pfFan .7s var(--spring) backwards;animation-delay:calc(var(--i)*70ms)}
+.pfo-fx.an .pfo-ft span{animation:pfUp .5s var(--out) .15s backwards}
+/* v170 · folder page: the back button is a plain arrow (no box) */
+.scr.pfx .scr-h #scrBack{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}

@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=168;
+const V3VER=170;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -327,7 +327,7 @@ try{if(window.visualViewport){const vv=visualViewport;let kbUp=false,last=-1;
 /* ---------- full-screen pages; the phone's back button closes them ---------- */
 let STK=[],scr,undT=0;
 const top=()=>STK[STK.length-1],scrOpen=()=>STK.length>0;
-function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.toggle('spc',v.key==='sp');scr.classList.toggle('pfx',v.key==='res');scr.classList.remove('pfxt');if(v.key!=='sp')spFxOff();scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
+function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.toggle('spc',v.key==='sp');scr.classList.toggle('pfx',v.key==='res');scr.classList.remove('pfxt','pfxf');$$('#scr .pfo-fx').forEach(e=>e.remove());PFX.m=null;if(v.key!=='sp')spFxOff();scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
   $('#scrB').innerHTML=`<div class="scr-in${dir?' '+dir:''}">${v.html()}</div>`;v.after&&v.after();entr($('#scrB'))}
 /* Entrance: a tap (open a page, change a tab or a group) arms it; the first drawn content (no skeleton) within 2 s plays it
    once: cards rise one after another (the first 8 on screen), a series tab slides in from its side. Data that arrives
@@ -1188,7 +1188,7 @@ const fSize=f=>f.size?(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max
 function resView(sid,k){if(!resGroups(sid).some(x=>x.k===k))return null;
   return {t:(resGroups(sid).find(x=>x.k===k)||{}).t||'Resources',s:sOf(sid).title,key:'res',html:()=>{const g=resGroups(sid).find(x=>x.k===k);
    if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;return pfPage(g,(sOf(sid)||{}).title)},
-   after:()=>{const b=$('#scrB');if(!b.dataset.pfx){b.dataset.pfx=1;b.addEventListener('scroll',pfxScroll,{passive:true})}pfxScroll()}}}
+   after:()=>{const b=$('#scrB');if(!b.dataset.pfx){b.dataset.pfx=1;b.addEventListener('scroll',pfxScroll,{passive:true})}pfxBuild();try{document.fonts&&document.fonts.ready.then(()=>{const t=top();if(t&&t.key==='res'&&PFX.m){pfxMeasure();pfxDraw()}})}catch(e){}}}}
 /* v157: a folder of PDFs and files. Every paper is a small booklet (its number on a coloured cover) on one dotted track; the
    latest paper sits on top with Open and Download; "Opened" is kept on this phone only (nothing is sent anywhere). */
 P.oarr='<path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/>';
@@ -1224,8 +1224,38 @@ function pfHead(L,U,seen,ser,t){const S=L.slice().sort((a,b)=>(parseInt(a.n,10)|
   return `<div class="pfo"><div class="pfo-fan n${F.length}" aria-hidden="true">${F.map((x,i)=>`<i class="${i===mid?'m':''}" style="--bc:${x.lk?'#7d7f84':x.c};--i:${i}">${i===mid?`<b>${x.lk?ic('lock',22):esc3(x.n)}</b>`:''}</i>`).join('')}</div>
    <div class="pfo-t" role="heading" aria-level="1">${esc3(nm)}</div>${ser?`<p class="pfo-k">${esc3(ser)}</p>`:''}
    <div class="pfo-r"><span class="pfo-p">${L.length} ${L.length===1?'paper':'papers'}</span>${U.length?`<span class="pfo-p"><i></i>${seen} opened</span>`:`<span class="pfo-p">${ic('lock',13)}Buy to open</span>`}</div></div>`}
-function pfxScroll(){const t=top();if(!t||t.key!=='res')return;const h=$('#scrB .pfo-t'),b=$('#scrB');if(!h||!b)return;
-  scr.classList.toggle('pfxt',h.getBoundingClientRect().bottom<b.getBoundingClientRect().top+8)}
+/* v169 · scrolling up, the big name rides up with the page and stops in the top bar, smaller; the fanned papers shrink
+   and sit beside it. A copy of both (.pfo-fx, above the bar) is moved; the page behind keeps scrolling. A name that
+   wraps to two lines keeps the plain top-bar title instead. */
+const PFX={m:null,raf:0};
+const pfxE=p=>p*p*(3-2*p);
+function pfxBuild(){$$('#scr .pfo-fx').forEach(e=>e.remove());PFX.m=null;scr.classList.remove('pfxf');
+  const h=$('#scrB .pfo'),t=h&&h.querySelector('.pfo-t'),f=h&&h.querySelector('.pfo-fan');if(!t||!f)return;
+  const rg=document.createRange();rg.selectNodeContents(t);const rr=rg.getBoundingClientRect(),lh=parseFloat(getComputedStyle(t).lineHeight)||40;
+  if(!rr.width||rr.height>lh*1.5)return;   // two lines: no moving copy
+  const fx=document.createElement('div');fx.className='pfo-fx'+(h.closest('.pf.an')?' an':'');fx.setAttribute('aria-hidden','true');
+  fx.innerHTML=`<div class="pfo-ff">${f.outerHTML}</div><div class="pfo-ft"><span>${esc3(t.textContent)}</span></div>`;
+  scr.appendChild(fx);h.classList.add('fxon');scr.classList.add('pfxf');pfxMeasure();pfxDraw()}
+function pfxMeasure(){const fx=$('#scr .pfo-fx'),b=$('#scrB'),h=$('#scrB .pfo'),bk=$('#scrBack');if(!fx||!b||!h||!bk){PFX.m=null;return}
+  /* layout positions (offsetLeft/Top ignore the entrance animation's transforms and the scroll) */
+  const S=scr.getBoundingClientRect(),t=h.querySelector('.pfo-t'),f=h.querySelector('.pfo-fan'),off=e=>{let x=0,y=0;while(e&&e!==scr){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return {x,y}};
+  const rg=document.createRange();rg.selectNodeContents(t);const tr=rg.getBoundingClientRect(),br=bk.getBoundingClientRect(),to=off(t),fo=off(f);
+  const T={x:to.x+(t.offsetWidth-tr.width)/2,cy:to.y+t.offsetHeight/2,w:tr.width,h:tr.height},F={cx:fo.x+f.offsetWidth/2,cy:fo.y+f.offsetHeight/2,w:f.offsetWidth,h:f.offsetHeight};
+  const bc=br.top-S.top+br.height/2,fs=.27,fw=F.w*fs*.85,mg=br.left-S.left,ts=.5,tl=S.width/2-T.w*ts/2;   /* name in the middle, papers in the far corner */
+  const ft=fx.querySelector('.pfo-ft'),ff=fx.querySelector('.pfo-ff');
+  ft.style.cssText=`left:0;top:0;height:${T.h}px;line-height:${T.h}px`;ff.style.cssText=`left:0;top:0;width:${F.w}px;height:${F.h}px`;
+  PFX.m={T,F,bc,fs,fcx:S.width-mg-fw/2,ts,tl,D:Math.max(1,T.cy-bc)}}
+function pfxDraw(){const m=PFX.m,fx=$('#scr .pfo-fx'),b=$('#scrB'),h=$('#scrB .pfo');
+  if(!m||!fx||!b){const t=$('#scrB .pfo-t'),bar=$('#scr .scr-h');if(t&&bar)scr.classList.toggle('pfxt',t.getBoundingClientRect().bottom<bar.getBoundingClientRect().bottom);return}
+  const y=Math.max(0,b.scrollTop),p=Math.min(1,y/m.D),e=pfxE(p),L=(a,c)=>a+(c-a)*e;
+  const tcy=m.T.cy-Math.min(y,m.D),ts=L(1,m.ts),tx=L(m.T.x,m.tl);
+  fx.querySelector('.pfo-ft').style.transform=`translate3d(${tx.toFixed(1)}px,${(tcy-m.T.h/2).toFixed(1)}px,0) scale(${ts.toFixed(4)})`;
+  const fs=L(1,m.fs),fcx=L(m.F.cx,m.fcx),fcy=Math.max(tcy-(m.T.cy-m.F.cy)*(1-e*e),m.F.h*fs/2+6);   /* the papers stay above the name and meet it in the bar */
+  fx.querySelector('.pfo-ff').style.transform=`translate3d(${(fcx-m.F.w/2).toFixed(1)}px,${(fcy-m.F.h/2).toFixed(1)}px,0) scale(${fs.toFixed(4)})`;
+  fx.style.setProperty('--pp',e.toFixed(3));if(h)h.style.setProperty('--pp',p.toFixed(3));
+  scr.classList.toggle('pfxt',p>=.999)}
+function pfxScroll(){const t=top();if(!t||t.key!=='res'||PFX.raf)return;PFX.raf=requestAnimationFrame(()=>{PFX.raf=0;pfxDraw()})}
+addEventListener('resize',()=>{const t=top();if(t&&t.key==='res'&&PFX.m){pfxMeasure();pfxDraw()}},{passive:true});
 function pfPage(g,ser){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,now=Date.now(),an=!RM&&now-PFT<1500,al=!an&&!RM&&now-PFL<1500;
   const pop=PFNEW;PFNEW='';
   let lt=null;U.forEach((x,i)=>{const v=parseInt(x.n,10)||0;if(!lt||v>=lt.v)lt={x,v}});lt=U.length>2&&lt.x.pn?lt.x:null;   // a "latest" card only for numbered papers (3 or more)
