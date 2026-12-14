@@ -93,10 +93,11 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.locator('[data-a="resOpen"]', { hasText: 'Cumulative Test' }).first().click(); await p.waitForTimeout(900);
   // v167: the folder's own header (fanned papers, name, series, counts); the top bar name waits until it scrolls away; no "Google Drive" text
   const fh = await p.evaluate(() => { const r = document.getElementById('v3host').shadowRoot, s = r.querySelector('#scr'), b = r.querySelector('#scrB');
-    return { t: (r.querySelector('.pfo .pfo-t') || {}).textContent, fan: r.querySelectorAll('.pfo-fan i').length, mid: r.querySelectorAll('.pfo-fan i.m b').length,
+    return { t: (r.querySelector('.pfo .pfo-t') || {}).textContent, fan: r.querySelectorAll('.pfo .pfo-fan i').length, mid: r.querySelectorAll('.pfo .pfo-fan i.m b').length, fx: !!r.querySelector('#scr .pfo-fx .pfo-ft') && r.querySelector('.pfo').classList.contains('fxon'),
       pills: r.querySelectorAll('.pfo-r .pfo-p').length, pfx: s.classList.contains('pfx'), pfxt: s.classList.contains('pfxt'), drive: /Google Drive/i.test(b.innerText) }; });
   ok(fh.t === 'Cumulative Test' && fh.fan >= 1 && fh.fan <= 3 && fh.mid === 1 && fh.pills === 2, 'folder header: fanned papers (newest in the middle with its number), the name and two counts ' + JSON.stringify(fh));
   ok(fh.pfx && !fh.pfxt, 'folder header: the top bar name is hidden while the big name is on screen');
+  ok(fh.fx, 'folder header: the name and the papers have a moving copy that docks in the top bar on scroll');
   ok(!fh.drive, 'folder page: no "Google Drive" text');
   const nRow = p.locator('[data-a="fileOpen"][data-kind="notes"]').first();
   ok((await nRow.getAttribute('aria-label') || '').startsWith('View'), 'notes row keeps the View (eye) mark');
