@@ -106,7 +106,7 @@ async function openFileLink(id){
   if(!r||!r.ok||!/^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]{1,500}$/.test(r.url||'')){if(!(r&&authErr(r)))toast(r&&r.error==='not_open'?'This file opens on '+fmtWhen(r.opens_at)+'.':r&&r.error==='locked'?'This file is part of a test series you have not joined.':'Could not open this file.');return}
   let d=r.url,m=/\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(r.url)||/[?&]id=([A-Za-z0-9_-]{10,})/.exec(r.url);
   if(m&&/^https:\/\/drive\.google\.com\//.test(r.url))d='https://drive.google.com/uc?export=download&id='+m[1];
-  modal(`<div class="logo" style="background:var(--ok)">${ic('check',24)}</div><h2>${esc(r.title||'File')}</h2><p class="mut" style="margin:6px 0 14px">Opens in Google Drive</p>
+  modal(`<div class="logo" style="background:var(--ok)">${ic('check',24)}</div><h2>${esc(r.title||'File')}</h2><div style="height:14px"></div>
    <div class="row"><a class="btn soft" style="flex:1;text-decoration:none" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ic('eye')} View</a><a class="btn" style="flex:1;text-decoration:none" href="${esc(d)}" target="_blank" rel="noopener noreferrer">${ic('download')} Download</a></div>
    <button class="btn ghost block" style="margin-top:10px" onclick="closeModal()">Close</button>`);
 }
