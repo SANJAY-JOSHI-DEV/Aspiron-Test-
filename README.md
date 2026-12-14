@@ -607,6 +607,10 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   (PDF / eBook or Printed book), class 9–12, board, subject (big on the drawn cover), number of sample papers, pages, edition,
   language, "Solutions inside", and for a PDF the **link to the full PDF** (`https://` only — e.g. Google Drive set to
   "Anyone with the link"). Free sample pages: Explore pages → Demo test 1 / 2 (the store shows them as *Sample 1 / 2*).
+- **ⓘ info buttons (v132, the whole store page):** explanations are not written out on the page. The line under a page's
+  title, Books' points, a card's small line, an empty box's text, the reviews note, the privacy line and the sidebar's safe-UPI
+  note sit behind an ⓘ next to their heading; tapping it shows them in a small bubble (tap outside, scroll or Esc closes it).
+  One observer in `store.js` (`tipify`) adds the ⓘ to anything drawn later. Sheets (checkout, forms, menu) keep their words.
 - **☰ Menu (phones):** the three-line button at the top left opens a drawer from the left: your details, every page
   (Home, Books & PDFs, My books, Search, Reviews, Refer & earn), your open order, Help & FAQ, Chat with us, Profile, your
   exam, the theme and the store's pages (FAQ, About, Contact, Privacy, Terms, Refunds). Back or Esc closes it.
@@ -715,7 +719,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 ## Many coupon codes, limits and the scratch card (`supabase_v60_coupons_many.sql`)
 - **Many codes at once** (changed from one per series): Admin → Coupons & Refer → **New coupon** as often as you like. Each code works on any series you put it on, with its own discount. Making a new code never switches off another one.
 - **Limit:** *Valid for how many orders?* — the code stops when that many orders (pending or paid) have it. Empty = no limit. Edit a code later to change its limit, end date or discounts; the card shows *used of … · left*. Remove one series from a code (✕ on the line) or delete the whole code (Remove).
-- **Store:** each series with a live code shows *20% off · 37 of 50 left*. The codes are never shown on the store.
+- **Store:** the cards do not show coupon offers (v132): the student sees the code on the scratch card at checkout and types it in the coupon box. The codes are never shown on the store.
 - **Scratch card:** when a student taps **Buy now** and a live code exists, a card opens: scratch it, the code appears, **Copy code**, then **Continue to pay** and paste it in the coupon box. A successful apply bursts confetti.
 - **Private code:** switch off *Show on the scratch card and the store* (e.g. a code for one promoter). It works only when typed; the card shows **Private**.
 - **Safety:** an unpaid order holds a use of a limited code only for 24 hours (or once payment details are sent), so a limit cannot be used up by orders that are never paid; two orders at the same moment cannot pass the limit.

@@ -1368,3 +1368,27 @@ html[data-theme=dark] .dr-i.on .dr-ic{background:rgba(0,0,0,.1)}
 }
 /* Books switched off in the admin: the Books page keeps only "My books" (bought PDFs still open) */
 html.nobk #v-books .bkph{display:none}
+
+/* ===== v132: ⓘ info buttons — explanations sit in a small bubble instead of on the page ===== */
+.tip{display:none!important}
+.ib{display:inline-grid;place-items:center;width:24px;height:24px;margin:0 0 0 7px;padding:0;border:1px solid var(--line-2);border-radius:50%;background:var(--panel);color:var(--mut);vertical-align:middle;cursor:pointer;flex:none;position:relative;top:-.08em;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color var(--fast) var(--ease),background-color var(--fast) var(--ease),border-color var(--fast) var(--ease)}
+.ib::after{content:"";position:absolute;inset:-10px}   /* a bigger place to tap than it looks */
+.ib .i{width:14px;height:14px;stroke-width:2.2}
+.ib:hover,.ib[aria-expanded=true]{color:var(--on-ink);background:var(--ink);border-color:var(--ink)}
+h1 .ib{width:28px;height:28px;margin-left:10px}h1 .ib .i{width:16px;height:16px}
+.card-h h3,.empty h4{display:flex;align-items:center;flex-wrap:wrap}
+.card.empty h4{justify-content:center}
+.tipbox .tiph{display:inline-flex;align-items:center;gap:6px}
+.sd-safe b.tiph{display:flex;margin:0}
+.rvnote.tipbox,p.tipbox{display:flex;align-items:center;justify-content:center;gap:8px}
+.tipp{position:fixed;z-index:400;padding:14px 16px;border-radius:16px;background:var(--solid);color:var(--tx-2);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);font-size:13.5px;line-height:1.5;animation:tipin .22s var(--out)}
+.tipp::before{content:"";position:absolute;top:-6px;left:calc(var(--ax,50%) - 6px);width:12px;height:12px;background:inherit;border-left:1px solid var(--line-2);border-top:1px solid var(--line-2);transform:rotate(45deg)}
+.tipp.up::before{top:auto;bottom:-6px;transform:rotate(225deg)}
+.tipp>*{margin:0}
+.tipp>*+*{margin-top:10px}
+.tipp .ps,.tipp .sub,.tipp p{font-size:13.5px;color:var(--tx-2);max-width:none}
+.tipp .bkpts{display:flex;flex-wrap:wrap;gap:6px}
+.tipp b{color:var(--tx)}
+@keyframes tipin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.tipp.up{animation-name:tipup}
+@keyframes tipup{from{opacity:0;transform:translateY(4px) scale(.98)}}

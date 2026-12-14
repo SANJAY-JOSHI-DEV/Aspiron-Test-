@@ -260,7 +260,7 @@ function go(v,focus){
   if(v==='search'&&(focus||matchMedia('(hover:hover)').matches))qFocus();
 }
 function show(v){
-  const was=VW,el=$('#v-'+v);if(!el)return;
+  const was=VW,el=$('#v-'+v);if(!el)return;tipClose();
   if(was)VS[was]=scrollY;
   $$('.view').forEach(o=>{if(o!==el){o.hidden=true;o.classList.remove('vin')}});
   VW=v;document.body.dataset.v=v;el.hidden=false;
@@ -415,19 +415,11 @@ function priceHtml(x,short){
   const off=offPct(x);return `<div class="pr"><b>${inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s><span class="pill ok">Save ${inr(x.mrp-x.price)}${short?'':` · ${off}% off`}</span>`:''}</div>`;
 }
 // a card: photo, name, rating (one thin line), short description, price, then Explore and Buy now (everything else is on the Explore page)
-// the offers still open on a series: "20% off · 37 of 50 left" (no code is shown here)
-function cpnLine(id){
-  if(!CPN||!CPUB[id]||!CPUB[id].length)return '';
-  const c=CPUB[id].slice().sort((a,b)=>(b.value>0)-(a.value>0))[0];
-  const off=c.kind==='pct'?`${c.value}% off`:`${inr(c.value)} off`;
-  const left=c.left!=null?` · ${c.left} of ${c.total} left`:'';
-  return `<div class="cpl">${I('gift')}<b>${off}</b><span>${esc(left.replace(/^ · /,''))}</span></div>`;
-}
 function cardHtml(x,i){
   const off=offPct(x),ph=!okImg(x.image),bdg=x.badge||(x.buy_on===false?'Coming soon':'');
   return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${mediaHtml(x)}</div>
    <div class="sc-b"><h3 class="sc-t${ph?' sr':''}">${esc(x.title)}</h3>${LANGS.has(x.id)?`<div class="lgs">${I('globe')}English + हिंदी medium</div>`:''}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
-   ${cpnLine(x.id)}${priceHtml(x,1)}
+   ${priceHtml(x,1)}
    <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Buy now, or — for a series not launched yet (Buy now off in the admin panel) — "Coming soon · Notify me". short = on a card
@@ -455,7 +447,7 @@ function bookCard(x,i){
   const off=offPct(x),bdg=x.badge||(x.buy_on===false?'Coming soon':''),hs=bkSample(x);
   return `<article class="sc bk" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m bkm" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${bookCover(x)}</div>
    <div class="sc-b"><div class="bkmeta">${bkMeta(x).map(t=>`<span>${esc(t)}</span>`).join('')}</div><h3 class="sc-t">${esc(x.title)}</h3><div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
-   ${cpnLine(x.id)}${priceHtml(x,1)}
+   ${priceHtml(x,1)}
    <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}"${hs?' data-xt="r"':''}>${I(hs?'eye':'compass')}${hs?'Sample':'Details'}</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Home: one row of books (the student's class first), "Open" goes to the Books page
@@ -939,7 +931,7 @@ function payStep(){
 }
 /* ---------- coupon code + wallet (supabase_v52): applied on the server to this order; the page never sets a price ---------- */
 let OFFER=null,WAL=null,CPN=true,CPUB={},PCN=false;   // PCN = an influencer code is on (Admin → Promotions): the box takes it too
-   // CPUB = the live coupons per series, without the codes (for "37 of 50 left")
+   // CPUB = the live coupons per series, without the codes (v132: no longer shown on the cards — the code is given at checkout)
    // CPN = the coupon box is on (Admin → Coupons & Refer → Coupons)
    // OFFER false = the server has no coupons yet (v52 not run) · WAL = {balance, code, …} of this number
 async function walLoad(make){
@@ -1207,6 +1199,37 @@ function menuSheet(){
    </div></div>`);
   $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','true'));
 }
+/* ⓘ info buttons (v132): the store's explanations are not written out on the page any more. The line under a page's
+   title, Books' points, a card's small line, the text of an empty box and the reviews note are hidden, and an ⓘ next to
+   their heading shows them in a small bubble. One observer does it for every page, so text drawn later gets its ⓘ too.
+   Sheets (checkout, forms, menu) keep their words on screen: they guide a payment. */
+const TIPB=[['.ph','.ps,.bkpts','h1,.ph-t'],['.card-h','.sub','h3'],['.card.empty','p','h4'],['.tipbox','.tip','.tiph']];
+let TIPQ=0,TIPO=null;
+function tipify(){
+  for(const [b,t,h] of TIPB)document.querySelectorAll(b).forEach(box=>{
+    if(box.closest('.ov,.tipp'))return;
+    const tips=[...box.querySelectorAll(t)].filter(e=>e.closest(b)===box),hd=box.querySelector(h);
+    if(!tips.length||!hd||hd.closest('button,a'))return;
+    box.dataset.tipd='';tips.forEach(e=>e.classList.add('tip'));
+    if(!hd.querySelector('.ib'))hd.insertAdjacentHTML('beforeend',`<button type="button" class="ib" data-tip aria-label="More information" aria-expanded="false">${I('info')}</button>`);
+  });
+}
+function tipOpen(b){
+  const again=TIPO&&TIPO.b===b;tipClose();if(again)return;
+  const box=b.closest('[data-tipd]');if(!box)return;
+  const p=document.createElement('div');p.className='tipp';p.id='tipp';p.setAttribute('role','dialog');p.setAttribute('aria-label','More information');
+  box.querySelectorAll('.tip').forEach(e=>{if(e.closest('[data-tipd]')!==box)return;const c=e.cloneNode(true);c.classList.remove('tip');c.removeAttribute('id');c.querySelectorAll('[id]').forEach(z=>z.removeAttribute('id'));p.appendChild(c)});
+  if(!p.childNodes.length)return;
+  document.body.appendChild(p);b.setAttribute('aria-expanded','true');b.setAttribute('aria-controls','tipp');TIPO={b,p};tipPlace();
+}
+function tipPlace(){
+  if(!TIPO)return;const r=TIPO.b.getBoundingClientRect(),p=TIPO.p,W=document.documentElement.clientWidth,w=Math.min(320,W-24);
+  p.style.width=w+'px';const x=Math.max(12,Math.min(r.left+r.width/2-w/2,W-w-12)),h=p.offsetHeight,up=r.bottom+10+h>innerHeight-12&&r.top-10-h>12;
+  p.classList.toggle('up',up);p.style.left=x+'px';p.style.top=(up?r.top-10-h:r.bottom+10)+'px';p.style.setProperty('--ax',Math.round(r.left+r.width/2-x)+'px');
+}
+function tipClose(){if(!TIPO)return;TIPO.b.setAttribute('aria-expanded','false');TIPO.p.remove();TIPO=null}
+new MutationObserver(()=>{if(!TIPQ)TIPQ=requestAnimationFrame(()=>{TIPQ=0;tipify()})}).observe(document.body,{childList:true,subtree:true});
+addEventListener('scroll',tipClose,{passive:true});addEventListener('resize',tipClose);
 // no support chat set up: hide every "Chat with support"
 function supportUi(){
   const any=!!(waUrl('')||tgUser());
@@ -1291,7 +1314,7 @@ function meDraw(){
    ${soon.length?`<div class="card"><div class="card-h"><span class="hic gold">${I('bell')}</span><div class="grow"><h3>We will message you</h3><p class="sub">When these test series are live</p></div></div><div class="list">${soon.map(x=>`<button class="li" data-view="${esc(x.id)}">${thumb(x)}<span class="grow"><b>${esc(x.title)}</b><small>Coming soon</small></span>${I('cr')}</button>`).join('')}</div></div>`:''}
    <div class="card"><div class="card-h"><span class="hic">${I('user')}</span><div class="grow"><h3>Account</h3><p class="sub">Sign out of this phone, or delete your saved details.</p></div></div>
     <div class="acts"><button class="btn line" data-signout>${I('logout')}Sign out</button><button class="btn dng" data-delacct>${I('trash')}Delete account</button></div></div>
-   <p class="sm faint center mt16">${I('lock')} Your details are saved only on this phone and used for your orders.</p>`;
+   <p class="sm faint center mt16 tipbox"><span class="tiph">${I('lock')} Your privacy</span><span class="tip">Your details are saved only on this phone and used for your orders.</span></p>`;
 }
 // sign out (everything of this person on this phone) or delete (also the "Notify me" list and referral link). The student
 // app's own sign-in (cbt_auth) is a separate thing and stays. Orders and payments live on the server and stay there.
@@ -1367,7 +1390,7 @@ const rvWhen=ms=>{const d=Math.floor((Date.now()-ms)/864e5);return d<1?'Today':d
 const rvSort=(a,b)=>(b.pinned-a.pinned)||(!!b.body-!!a.body)||(b.at-a.at);
 const AVC=['#3b82f6','#10b981','#8b5cf6','#f59e0b','#f43f5e','#0ea5e9'];
 function rvAva(x){const n=String(x.name||'S').trim()||'S',h=[...n].reduce((a,c)=>a+c.charCodeAt(0),0);return `<span class="av sm round" style="--c:${AVC[h%AVC.length]}">${/^data:image\//.test(x.photo||'')?`<img src="${esc(x.photo)}" alt="">`:esc(n[0].toUpperCase())}</span>`}
-const RVNOTE=`<p class="rvnote">${I('shield')}<span><b>Verified</b> = written from the student's own account after their series was unlocked. One review per student.</span></p>`;
+const RVNOTE=`<p class="rvnote tipbox">${I('shield')}<span class="tiph"><b>Verified reviews</b></span><span class="tip"><b>Verified</b> = written from the student's own account after their series was unlocked. One review per student.</span></p>`;
 // on each card, under the name: one thin line (stars · average · count), opens the Reviews tab
 function rLine(id){const r=RV[id];return r&&r.count?`<button class="rline" data-rv="${esc(id)}">${stars(r.avg)}<b>${Number(r.avg).toFixed(1)}</b><span>(${plural(r.count,'review')})</span></button>`:''}
 // on the Explore page: stars · average · count, opens the Reviews tab
@@ -1430,8 +1453,10 @@ function rvHome(st){
 
 /* ---------- taps, keys ---------- */
 document.addEventListener('click',e=>{
+  if(TIPO&&!e.target.closest('.tipp,[data-tip]'))tipClose();
   const t=e.target.closest('button,a,[data-view]');if(!t)return;
   const d=t.dataset;
+  if('tip' in d){e.preventDefault();tipOpen(t);return}
   if('help' in d){e.preventDefault();helpSheet();return}
   if('menu' in d){e.preventDefault();menuSheet();return}
   if(d.mgo){e.preventDefault();const v=d.mgo,f='focus' in d;closeSheet();setTimeout(()=>go(v,f),RM?60:300);return}
@@ -1499,6 +1524,7 @@ document.addEventListener('click',e=>{
 const hasMe=()=>document.documentElement.classList.contains('has-me');
 document.addEventListener('keydown',e=>{
   if(e.target&&e.target.id==='q'){if(e.key==='Enter'){e.preventDefault();qSet(e.target.value);e.target.blur()}else if(e.key==='Escape'&&e.target.value){e.preventDefault();qSet('')}return}
+  if(e.key==='Escape'&&TIPO){tipClose();return}
   if(e.key==='Escape'){if($('.ebox'))closeEdit();else if($('.ov'))closeSheet();else if($('#xp'))xpBack();return}
   // "/" opens Search (computers)
   if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!$('.ov')&&!$('#xp')&&hasMe()){e.preventDefault();go('search',1);return}
