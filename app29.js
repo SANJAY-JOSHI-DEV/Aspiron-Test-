@@ -270,7 +270,7 @@ function lpDots(){document.querySelectorAll('#lpDots button').forEach((b,j)=>b.c
 function lpItemsSkel(){return Array.from({length:2},()=>`<div class="lp-item sk"><i></i><b></b><span></span></div>`).join('')}
 async function lpStore(){
   if(!LPST){
-    try{const r=await (window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true));LPST=r&&r.ok?(r.items||[]):[]}catch(e){LPST=[]}
+    try{const r=await (window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true));LPST=r&&r.ok?(r.items||[]).filter(x=>x&&x.kind!=='book'):[]}catch(e){LPST=[]}
   }
   const box=$('#lpItems');if(!box)return;
   const L=LPST.slice(0,6);

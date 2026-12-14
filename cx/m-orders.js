@@ -36,12 +36,26 @@ S.seg = o => o.status === 'paid' ? 'done' : o.status === 'rejected' ? 'rej' : (o
 S.cur = null;
 // store data + students (if allowed). Never throws.
 S.load = async (force) => {
-  const [r, st] = await Promise.all([AX.data.store(force), AX.can('students') ? AX.data.students(force) : Promise.resolve(null), AX.amsg.load(force)]);
+  const [r, st, , bk] = await Promise.all([AX.data.store(force), AX.can('students') ? AX.data.students(force) : Promise.resolve(null), AX.amsg.load(force), S.books(force)]);
   if (!r || !r.ok) return r || { ok: false, error: 'server' };
-  const D = { ok: true, settings: r.settings || {}, items: r.items || [], orders: r.orders || [], students: st && st.ok ? (st.students || []) : null, stErr: st && !st.ok ? st : null };
+  const D = { ok: true, settings: r.settings || {}, items: r.items || [], orders: r.orders || [], students: st && st.ok ? (st.students || []) : null, stErr: st && !st.ok ? st : null, bk };
   S.cur = D;
   return D;
 };
+// v131 Books & PDFs: { items: { item id: { kind, book, file } }, ship: { order code: address }, opts: { on, print } (the two
+// switches of Store → Books & PDFs) }; null = supabase_v131 not run yet
+S.books = async (force) => {
+  if (!AX.can('store')) return null;
+  const r = await AX.cache.get('store:books', () => AX.api.call('cbt_admin_store_book', 'get'), 30000, force).catch(() => null);
+  return r && r.ok ? { items: r.items || {}, ship: r.ship || {}, opts: Object.assign({ on: true, print: false }, r.opts || {}) } : null;
+};
+S.bookOf = (id, D) => { const b = D && D.bk && D.bk.items && D.bk.items[id]; return b && b.kind === 'book' ? Object.assign({ book: {}, file: '' }, b) : null; };
+S.shipOf = (code, D) => (D && D.bk && D.bk.ship && D.bk.ship[code]) || null;
+S.shipTxt = a => a ? [a.name, a.phone ? fmt.mobile(m10(a.phone)) : '', [a.line1, a.line2].filter(Boolean).join(', '), [a.city, a.state].filter(Boolean).join(', ') + (a.pin ? ' – ' + a.pin : '')].filter(Boolean).join(' · ') : '';
+// the message after approving a book: where the PDF opens, or that the printed book is posted
+S.bookMsg = (o, b, ship) => b.book.format === 'print'
+  ? `Hi ${firstName(o.name)}! Your payment for *${o.item_title || 'your book'}* is approved (order ${o.code}).\n\nWe will post your printed book${ship ? ' to:\n' + S.shipTxt(ship) : ' — please reply with your full delivery address and PIN code'}.\n\nThank you!\n— ${SITE()}`
+  : `Hi ${firstName(o.name)}! Your payment for *${o.item_title || 'your book'}* is approved (order ${o.code}).\n\nOpen your PDF here:\n${storeUrl()}#/books\nGo to *My books* and tap *Open PDF*. Use the same mobile number you ordered with.\n\nThank you!\n— ${SITE()}`;
 S.dupOrders = (o, L) => { const u = String(o.utr || '').trim(); return u ? (L || []).filter(x => x.code !== o.code && String(x.utr || '').trim() === u) : []; };
 S.dupUtr = (o, L) => { const u = String(o.utr || '').trim(); return !!u && (L || []).some(x => x.code !== o.code && String(x.utr || '').trim() === u); };
 // v52: the same student + series has another order with a coupon / wallet (made in 2 days) — they may have paid that amount
@@ -105,11 +119,13 @@ S.choose = (o) => new Promise(res => {
 S.canApprove = () => AX.can('store', 'manage') && AX.can('students', 'manage');
 S.approve = async (code) => {
   if (!AX.can('store', 'manage')) return UI.toast('You can view orders but not change them.', { tone: 'warn' });
-  if (!AX.can('students', 'manage')) return UI.toast('Approving creates the student and unlocks the series, so it needs full access to Students. Ask the owner.', { tone: 'warn', ms: 6000 });
   const D = S.cur && S.cur.orders.some(x => x.code === code) ? S.cur : await S.load(false);
   if (!D.ok) return UI.err(D);
   const o = D.orders.find(x => x.code === code);
   if (!o) return UI.toast('This order is not in the list any more. Refresh the page.', { tone: 'warn' });
+  const bk = S.bookOf(o.item_id, D);
+  if (bk) return approveBook(o, bk, D);
+  if (!AX.can('students', 'manage')) return UI.toast('Approving creates the student and unlocks the series, so it needs full access to Students. Ask the owner.', { tone: 'warn', ms: 6000 });
   const [cat] = await Promise.all([AX.data.catalog(), AX.amsg.load()]);
   const it = D.items.find(x => x.id === o.item_id), sid = it && it.series_id;
   const ser = sid && cat && cat.ok ? (cat.series || []).find(s => s.id === sid) : null;
@@ -159,6 +175,25 @@ S.approve = async (code) => {
   S.doneSheet({ title: unlocked ? 'Approved' : 'Partly done', name: o.name, mobile: o.mobile, code: o.code, steps, acc,
     msg: S.stuMsg({ sid, name: o.name, title: o.item_title, order: o.code, mobile: o.mobile, code: acc, keep: !acc }) });
 };
+// v131: a book order — check the payment, mark it paid; the PDF then opens for the student in the store (My books)
+async function approveBook(o, bk, D) {
+  const pr = bk.book.format === 'print', ship = S.shipOf(o.code, D);
+  const twin = S.paidTwin(o, D.orders);
+  if (twin && !(await UI.confirm({ title: 'Already approved for this book', tone: 'danger', yes: 'Approve anyway',
+    text: h`<b>${o.name}</b> already has an approved order for <b>${o.item_title}</b> (order ${twin.code} · ${fmt.inr(twin.amount)}). If it is the same payment, cancel and <b>Reject</b> this order.` }))) return;
+  if (S.dupUtr(o, D.orders) && !(await UI.confirm({ title: 'This UTR is also in another order', tone: 'danger', yes: 'Approve anyway',
+    text: h`UTR <b class="mono">${o.utr}</b> appears in another order too. Check the payment carefully in your bank / UPI app before you approve.` }))) return;
+  if (!pr && !bk.file && !(await UI.confirm({ title: 'No PDF link on this book yet', yes: 'Approve anyway',
+    text: 'The student will see “Approved · the PDF is being added” until you add the PDF link in Store → Items → Edit. Approve now?' }))) return;
+  if (pr && !ship && !(await UI.confirm({ title: 'No delivery address yet', yes: 'Approve anyway',
+    text: 'The student has not written a delivery address for this printed book. Ask for the full address and PIN code in the message. Approve now?' }))) return;
+  const steps = [];
+  const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
+  if (r.ok) { o.status = 'paid'; steps.push({ t: 'Order marked paid', tone: 'ok' }); steps.push({ t: pr ? (ship ? 'Post the book to the address in the message' : 'Ask the student for the delivery address') : bk.file ? 'The PDF now opens in the store → Books → My books' : 'Add the PDF link in Store → Items → Edit', tone: pr || bk.file ? 'ok' : 'bad' }); }
+  else steps.push({ t: 'Could not mark the order paid — tap Approve again', tone: 'bad' });
+  S.changed();
+  S.doneSheet({ title: r.ok ? 'Approved' : 'Not done', name: o.name, mobile: o.mobile, code: o.code, steps, msg: S.bookMsg(o, bk, ship) });
+}
 // result sheet: steps, the new code (shown once), message + WhatsApp / Telegram / Copy
 S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub }) => {
   const L = S.links(mobile, msg), bad = (steps || []).some(s => s.tone === 'bad');
@@ -267,14 +302,15 @@ function orderTable(L, D) {
 function orderCard(o, D, full) {
   const sg = S.seg(o), P = SEG_PILL[sg], man = AX.can('store', 'manage'), apv = S.canApprove();
   const dup = S.dupUtr(o, D.orders), twin = sg !== 'done' && S.paidTwin(o, D.orders), msg = S.ordMsg(o);
-  const it = D.items.find(x => x.id === o.item_id);
-  const acts = !man ? '' : sg === 'verify' ? h`<button class="btn sm oc-b bad" data-act="reject" data-code="${o.code}">${icon('x', 15)} Reject</button><button class="btn sm pri oc-b main" data-act="approve" data-code="${o.code}" data-busy="Approving…" ${apv ? '' : raw('disabled title="Needs full access to Students"')}>${icon('unlock', 15)} Approve & unlock</button>`
+  const it = D.items.find(x => x.id === o.item_id), bk = S.bookOf(o.item_id, D), ship = bk && S.shipOf(o.code, D);
+  const acts = !man ? '' : sg === 'verify' ? h`<button class="btn sm oc-b bad" data-act="reject" data-code="${o.code}">${icon('x', 15)} Reject</button><button class="btn sm pri oc-b main" data-act="approve" data-code="${o.code}" data-busy="Approving…" ${apv || bk ? '' : raw('disabled title="Needs full access to Students"')}>${icon(bk ? 'check' : 'unlock', 15)} ${bk ? 'Approve' : 'Approve & unlock'}</button>`
     : sg === 'unpaid' ? h`<button class="btn sm oc-b bad" data-act="remove" data-code="${o.code}">${icon('trash', 15)} Remove</button><button class="btn sm oc-b main" data-act="anyway" data-code="${o.code}" data-busy="Approving…" title="Use only if the payment reached you another way" ${apv ? '' : raw('disabled')}>${icon('unlock', 15)} Approve anyway</button>`
     : sg === 'done' ? h`<button class="btn sm oc-b" data-act="undo" data-code="${o.code}">${icon('undo', 15)} Undo</button><button class="btn sm oc-b" data-act="login" data-code="${o.code}">${icon('copy', 15)} Login message</button><button class="btn sm oc-b main" data-act="student" data-m="${o.mobile}">${icon('user', 15)} Student</button>`
     : h`<button class="btn sm oc-b" data-act="undo" data-code="${o.code}">${icon('undo', 15)} Undo</button>`;
   return h`<article class="card oc s-${sg}" data-code="${o.code}">
     <header class="row top">${UI.avatar(o.name, o.mobile || o.code)}<div class="grow"><button class="oc-name ell" data-act="open" data-code="${o.code}">${o.name || 'Student'}</button><div class="xs mut ell">${fmt.mobile(m10(o.mobile))} · ${fmt.ago(o.created_at)}</div></div>${UI.pill(P[0], P[1], true)}</header>
-    <div class="oc-item"><div class="grow"><div class="oc-ih"><span class="xs mut">${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}</span><span class="oc-code mono">${o.code}</span></div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'हिंदी medium' : 'English medium'}</span>` : ''}</div><div class="oc-pr"><div class="oc-amt">${fmt.inr(o.amount)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}</div>${man ? h`<div class="oc-ab"><button class="btn xs oc-mini" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs oc-mini" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button></div>` : ''}</div></div>
+    <div class="oc-item"><div class="grow"><div class="oc-ih"><span class="xs mut">${bk ? h`${icon('book', 13)} Book · ${bk.book.format === 'print' ? 'Printed' : 'PDF'}${bk.book.format !== 'print' && !bk.file ? h` · <span style="color:var(--warn)">no PDF link</span>` : ''}` : h`${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}`}</span><span class="oc-code mono">${o.code}</span></div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'हिंदी medium' : 'English medium'}</span>` : ''}</div><div class="oc-pr"><div class="oc-amt">${fmt.inr(o.amount)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}</div>${man ? h`<div class="oc-ab"><button class="btn xs oc-mini" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs oc-mini" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button></div>` : ''}</div></div>
+    ${bk && bk.book.format === 'print' ? (ship ? h`<div class="callout info sm">${icon('home', 16)}<div><b>Deliver to</b> · ${S.shipTxt(ship)}</div></div>` : h`<div class="callout warn sm">${icon('home', 16)}<div>Printed book — no delivery address yet. Ask the student for it.</div></div>`) : ''}
     ${o.payer || o.utr ? h`<div class="oc-pay"><div><div class="k">Paid from</div><div class="v">${o.payer || '—'}</div></div><div><div class="k">UTR</div><div class="v row gap4"><span class="mono ell">${o.utr || '—'}</span>${o.utr ? UI.copyBtn(o.utr) : ''}</div></div></div>` : ''}
     ${o.paid_at || full ? h`<div class="xs mut row wrap gap6">${o.paid_at ? h`<span>Details sent ${fmt.ago(o.paid_at)}</span>` : ''}${full ? h`<span>${o.paid_at ? '· ' : ''}Ordered ${fmt.dt(o.created_at)}</span>` : ''}</div>` : ''}
     ${(+o.coupon_off || +o.wallet_used) ? h`<div class="callout ${+o.wallet_used ? 'gold' : 'info'} sm">${icon(+o.wallet_used ? 'wallet' : 'tag', 16)}<div>Price ${fmt.inr(o.list_price || (+o.amount + (+o.coupon_off || 0) + (+o.wallet_used || 0)))}${+o.coupon_off ? h` · coupon <b class="mono">${o.coupon_code}</b> −${fmt.inr(o.coupon_off)}` : ''}${+o.wallet_used ? h` · <b>wallet −${fmt.inr(o.wallet_used)}</b>` : ''} · UPI ${fmt.inr(o.amount)}${+o.wallet_used ? h`<div class="xs mut">Wallet money comes from Refer &amp; earn. Approve only if the student is the owner of ${fmt.mobile(m10(o.mobile))} (e.g. they message you from that number).</div>` : ''}</div></div>` : ''}
@@ -301,8 +337,9 @@ function cardActs(root, after) {
     open: el => S.openOrder(el.dataset.code),
     async approve(el) {
       const o = find(el.dataset.code); if (!o) return;
-      if (!(await UI.confirm({ title: 'Approve this payment?', yes: 'Approve & unlock',
-        text: h`<b>${o.name || 'Student'}</b> · <b>${fmt.inr(o.amount)}</b> for <b>${o.item_title || 'this series'}</b>${o.utr ? h` · UTR <b class="mono">${o.utr}</b>` : ''}. This creates the student if needed, makes the access code, unlocks the series and marks the order paid.` }))) return;
+      const bk = S.bookOf(o.item_id, S.cur);
+      if (!(await UI.confirm({ title: 'Approve this payment?', yes: bk ? 'Approve' : 'Approve & unlock',
+        text: h`<b>${o.name || 'Student'}</b> · <b>${fmt.inr(o.amount)}</b> for <b>${o.item_title || 'this series'}</b>${o.utr ? h` · UTR <b class="mono">${o.utr}</b>` : ''}. ${bk ? (bk.book.format === 'print' ? 'This marks the order paid; then post the printed book.' : 'This marks the order paid; the student then opens the PDF in the store → Books → My books.') : 'This creates the student if needed, makes the access code, unlocks the series and marks the order paid.'}` }))) return;
       await UI.busy(el, () => S.approve(o.code)); if (after) after();
     },
     async anyway(el) {

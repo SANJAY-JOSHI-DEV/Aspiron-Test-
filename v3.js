@@ -522,7 +522,7 @@ const avatar=(cls)=>{const o=stuProf();return o.photo&&/^data:image\//.test(o.ph
 const stuMeta=()=>{const o=stuProf();return [o.exam,o.cls].filter(Boolean).join(', ')||('+91 '+(typeof maskMob==='function'&&AUTH?maskMob(AUTH.mobile):''))};
 /* store items (public, the same call the store page makes) */
 let STORE=null,storeBusy=null;
-function loadStore(){if(STORE||storeBusy)return storeBusy;storeBusy=(window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true)).then(r=>{STORE=r&&r.ok?(r.items||[]):[];return STORE}).catch(()=>(STORE=[])).finally(()=>{storeBusy=null;if(S.tab==='test')drawT();else if(S.tab==='home')softRender()});return storeBusy}
+function loadStore(){if(STORE||storeBusy)return storeBusy;storeBusy=(window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true)).then(r=>{STORE=r&&r.ok?(r.items||[]).filter(x=>x&&x.kind!=='book'):[];return STORE}).catch(()=>(STORE=[])).finally(()=>{storeBusy=null;if(S.tab==='test')drawT();else if(S.tab==='home')softRender()});return storeBusy}
 const storeUrl=x=>'store.html#p='+encodeURIComponent(x.id);
 const courseOf=x=>({neet:'NEET',jee:'JEE',cbse:'CBSE',cuet:'CUET'})[x.course]||'';
 let NOTES=null;
