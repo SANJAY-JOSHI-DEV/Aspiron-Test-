@@ -4146,3 +4146,5 @@ sup,sub{font-size:.72em;line-height:0}
 .scr.pfx.pfxf .scr-h>div{opacity:0!important}
 .pfo-fx.an .pfo-fan i{animation:pfFan .7s var(--spring) backwards;animation-delay:calc(var(--i)*70ms)}
 .pfo-fx.an .pfo-ft span{animation:pfUp .5s var(--out) .15s backwards}
+/* v170 · folder page: the back button is a plain arrow (no box) */
+.scr.pfx .scr-h #scrBack{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}

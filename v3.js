@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=169;
+const V3VER=170;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1241,10 +1241,10 @@ function pfxMeasure(){const fx=$('#scr .pfo-fx'),b=$('#scrB'),h=$('#scrB .pfo'),
   const S=scr.getBoundingClientRect(),t=h.querySelector('.pfo-t'),f=h.querySelector('.pfo-fan'),off=e=>{let x=0,y=0;while(e&&e!==scr){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return {x,y}};
   const rg=document.createRange();rg.selectNodeContents(t);const tr=rg.getBoundingClientRect(),br=bk.getBoundingClientRect(),to=off(t),fo=off(f);
   const T={x:to.x+(t.offsetWidth-tr.width)/2,cy:to.y+t.offsetHeight/2,w:tr.width,h:tr.height},F={cx:fo.x+f.offsetWidth/2,cy:fo.y+f.offsetHeight/2,w:f.offsetWidth,h:f.offsetHeight};
-  const bc=br.top-S.top+br.height/2,fs=.34,fw=F.w*fs*.85,fl=br.right-S.left+6,ts=.56,tl=fl+fw+6;
+  const bc=br.top-S.top+br.height/2,fs=.27,fw=F.w*fs*.85,mg=br.left-S.left,ts=.5,tl=S.width/2-T.w*ts/2;   /* name in the middle, papers in the far corner */
   const ft=fx.querySelector('.pfo-ft'),ff=fx.querySelector('.pfo-ff');
   ft.style.cssText=`left:0;top:0;height:${T.h}px;line-height:${T.h}px`;ff.style.cssText=`left:0;top:0;width:${F.w}px;height:${F.h}px`;
-  PFX.m={T,F,bc,fs,fcx:fl+fw/2,ts,tl,D:Math.max(1,T.cy-bc)}}
+  PFX.m={T,F,bc,fs,fcx:S.width-mg-fw/2,ts,tl,D:Math.max(1,T.cy-bc)}}
 function pfxDraw(){const m=PFX.m,fx=$('#scr .pfo-fx'),b=$('#scrB'),h=$('#scrB .pfo');
   if(!m||!fx||!b){const t=$('#scrB .pfo-t'),bar=$('#scr .scr-h');if(t&&bar)scr.classList.toggle('pfxt',t.getBoundingClientRect().bottom<bar.getBoundingClientRect().bottom);return}
   const y=Math.max(0,b.scrollTop),p=Math.min(1,y/m.D),e=pfxE(p),L=(a,c)=>a+(c-a)*e;
