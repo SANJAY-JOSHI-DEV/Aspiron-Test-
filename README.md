@@ -607,6 +607,9 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   (PDF / eBook or Printed book), class 9–12, board, subject (big on the drawn cover), number of sample papers, pages, edition,
   language, "Solutions inside", and for a PDF the **link to the full PDF** (`https://` only — e.g. Google Drive set to
   "Anyone with the link"). Free sample pages: Explore pages → Demo test 1 / 2 (the store shows them as *Sample 1 / 2*).
+- **Cards (v132, clean):** photo (the medium, *English + हिंदी*, on the photo), name with an ⓘ for its short description,
+  rating, price, then **Explore now** and **Buy now** side by side in one line. Buttons press softly and cards glide
+  (no motion with the phone's *reduce motion* setting).
 - **ⓘ info buttons (v132, the whole store page):** explanations are not written out on the page. The line under a page's
   title, Books' points, a card's small line, an empty box's text, the reviews note, the privacy line and the sidebar's safe-UPI
   note sit behind an ⓘ next to their heading; tapping it shows them in a small bubble (tap outside, scroll or Esc closes it).

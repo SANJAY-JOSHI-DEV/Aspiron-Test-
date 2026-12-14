@@ -414,13 +414,17 @@ function mediaHtml(x){
 function priceHtml(x,short){
   const off=offPct(x);return `<div class="pr"><b>${inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s><span class="pill ok">Save ${inr(x.mrp-x.price)}${short?'':` · ${off}% off`}</span>`:''}</div>`;
 }
-// a card: photo, name, rating (one thin line), short description, price, then Explore and Buy now (everything else is on the Explore page)
+// a card (v132, clean): photo (with the medium on it), name + ⓘ (the short description), rating, price, then Explore now and
+// Buy now side by side in one line. Everything else is on the Explore page.
+const scLang=x=>LANGS.has(x.id)?`<span class="sc-lg">${I('globe')}English + हिंदी</span>`:'';
+// sr = the name is drawn on the picture (no photo): then the ⓘ sits at the end of the price line instead
+const scTitle=(x,sr)=>`<div class="sc-tr"><h3 class="sc-t${sr?' sr':''}">${esc(x.title)}</h3>${x.subtitle&&!sr?'<span class="tiph"></span>':''}</div>${x.subtitle?`<p class="sc-s tip">${esc(x.subtitle)}</p>`:''}`;
 function cardHtml(x,i){
   const off=offPct(x),ph=!okImg(x.image),bdg=x.badge||(x.buy_on===false?'Coming soon':'');
-  return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${mediaHtml(x)}</div>
-   <div class="sc-b"><h3 class="sc-t${ph?' sr':''}">${esc(x.title)}</h3>${LANGS.has(x.id)?`<div class="lgs">${I('globe')}English + हिंदी medium</div>`:''}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
-   ${priceHtml(x,1)}
-   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore</button>${buyBtn(x,1)}</div></div></article>`;
+  return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${mediaHtml(x)}${scLang(x)}</div>
+   <div class="sc-b tipbox">${scTitle(x,ph)}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>
+   <div class="sc-pr">${priceHtml(x,1)}${ph&&x.subtitle?'<span class="tiph"></span>':''}</div>
+   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore now</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Buy now, or — for a series not launched yet (Buy now off in the admin panel) — "Coming soon · Notify me". short = on a card
 function buyBtn(x,short){
@@ -446,9 +450,9 @@ function bookCover(x,big){
 function bookCard(x,i){
   const off=offPct(x),bdg=x.badge||(x.buy_on===false?'Coming soon':''),hs=bkSample(x);
   return `<article class="sc bk" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m bkm" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${bookCover(x)}</div>
-   <div class="sc-b"><div class="bkmeta">${bkMeta(x).map(t=>`<span>${esc(t)}</span>`).join('')}</div><h3 class="sc-t">${esc(x.title)}</h3><div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
+   <div class="sc-b tipbox"><div class="bkmeta">${bkMeta(x).map(t=>`<span>${esc(t)}</span>`).join('')}</div>${scTitle(x)}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>
    ${priceHtml(x,1)}
-   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}"${hs?' data-xt="r"':''}>${I(hs?'eye':'compass')}${hs?'Sample':'Details'}</button>${buyBtn(x,1)}</div></div></article>`;
+   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}"${hs?' data-xt="r"':''}>${I(hs?'eye':'compass')}${hs?'Sample':'Explore now'}</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Home: one row of books (the student's class first), "Open" goes to the Books page
 function bkHome(){

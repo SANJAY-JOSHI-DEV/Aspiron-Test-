@@ -1392,3 +1392,31 @@ h1 .ib{width:28px;height:28px;margin-left:10px}h1 .ib .i{width:16px;height:16px}
 @keyframes tipin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 .tipp.up{animation-name:tipup}
 @keyframes tipup{from{opacity:0;transform:translateY(4px) scale(.98)}}
+
+/* ===== v132: the clean card — name + ⓘ, rating, price, then Explore now | Buy now in one line ===== */
+.sc-tr{display:flex;align-items:flex-start;gap:4px}
+.sc-tr .sc-t{flex:1;min-width:0}
+.sc-tr .tiph{flex:none;display:inline-flex}
+.sc-tr .ib{margin:0;top:0}
+.sc-lg{position:absolute;z-index:2;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;background:rgba(10,10,10,.6);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:10.5px;font-weight:650;letter-spacing:.01em;pointer-events:none}
+.sc-lg .i{width:12px;height:12px}
+.sc-b .rlw{margin-top:-2px}
+.sc .pr{margin-top:6px}
+.sc-a{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding-top:14px}
+.sc-a .btn{--h:44px;white-space:nowrap;padding:0 12px;font-weight:650}
+.sc-a .btn .i{width:17px;height:17px;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+/* smooth: cards and buttons glide, a tap gives a soft press */
+.sc{transition:transform .45s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}
+.btn{transition:background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .3s ease,transform .35s cubic-bezier(.34,1.56,.64,1)}
+.btn:active{transform:scale(.95);transition-duration:.08s}
+@media (hover:hover){
+  .sc-a .btn:hover .i{transform:translateX(2px) rotate(-8deg)}
+  .sc-a .btn.pri:hover{transform:translateY(-1px);box-shadow:0 10px 22px -8px rgba(0,0,0,.45)}
+  .ib:hover{transform:scale(1.08)}
+}
+.ib{transition:color .2s ease,background-color .2s ease,border-color .2s ease,transform .3s cubic-bezier(.34,1.56,.64,1)}
+.ib:active{transform:scale(.9)}
+@media (max-width:380px){.sc-a{gap:8px}.sc-a .btn{font-size:13px;padding:0 8px;gap:6px}}
+@media (prefers-reduced-motion:reduce){.sc,.btn,.ib,.sc-a .btn .i{transition:none!important}.tipp{animation:none}}
+.sc-pr{display:flex;align-items:center;gap:8px}.sc-pr .pr{flex:1;min-width:0}.sc-pr .tiph{display:inline-flex;flex:none}.sc-pr .ib{margin:0;top:0}
+.sc-tr:has(.sr):not(:has(.tiph)){display:contents}
