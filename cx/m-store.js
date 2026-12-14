@@ -23,7 +23,7 @@ const clean40 = v => String(v || '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ')
 const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const TABS = [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'items', title: 'Items', icon: 'layers' }, { id: 'layout', title: 'Layout', icon: 'grid' },
   { id: 'explore', title: 'Explore pages', icon: 'compass' }, { id: 'soon', title: 'Coming soon', icon: 'bell' }, { id: 'settings', title: 'Payment settings', icon: 'settings' }];
-const T = { plans: undefined, day: null, money: null, cf: '', dp: '30', tab: 'overview', cat: null, notify: undefined, demos: undefined, sched: undefined, view: null };
+const T = { bk: undefined, plans: undefined, day: null, money: null, cf: '', dp: '30', tab: 'overview', cat: null, notify: undefined, demos: undefined, sched: undefined, view: null };
 const can = () => AX.can('store', 'manage');
 const D = () => S.cur || { items: [], orders: [], settings: {} };
 
@@ -32,7 +32,8 @@ async function extras(force) {
   const [n, x, s] = await Promise.all([
     AX.cache.get('store:notify', () => AX.api.call('cbt_admin_store_launch', 'get'), 30000, force),
     AX.cache.get('store:demos', () => AX.api.call('cbt_admin_store_explore', 'get'), 30000, force),
-    AX.cache.get('store:sched', () => AX.api.rpc('cbt_store_schedules', {}, { auth: false }), 60000, force)
+    AX.cache.get('store:sched', () => AX.api.rpc('cbt_store_schedules', {}, { auth: false }), 60000, force),
+    S.books(force).then(b => { T.bk = b; })
   ]);
   T.notify = n.ok ? (n.notify || []).reduce((m, r) => ((m[r.item_id] = m[r.item_id] || []).push(r), m), {}) : n.error === 'missing' ? null : undefined;
   T.demos = x.ok ? (x.demos || []).reduce((m, r) => ((m[r.item_id] = m[r.item_id] || {})[r.slot] = r, m), {}) : x.error === 'missing' ? null : 'err';
@@ -56,6 +57,13 @@ const v32 = () => { const it = D().items; return !it.length || 'section' in it[0
 const visible = x => !T.cf || !x.course || x.course === T.cf;
 const sold = x => D().orders.filter(o => o.item_id === x.id && S.seg(o) === 'done').length;
 const waiting = x => ((T.notify || {})[x.id] || []);
+// v130 Books & PDFs: kind / book details / PDF link of an item (T.bk null = supabase_v130_store_books.sql not run yet)
+const bkOf = x => (x && x.id && T.bk && T.bk.items && T.bk.items[x.id]) || null;
+const isBk = x => (bkOf(x) || {}).kind === 'book';
+const BCLS = [{ value: '', label: '—' }, { value: '9', label: 'Class 9' }, { value: '10', label: 'Class 10' }, { value: '11', label: 'Class 11' }, { value: '12', label: 'Class 12' }];
+const BLANG = [{ value: '', label: '—' }, { value: 'en', label: 'English' }, { value: 'hi', label: 'हिंदी' }, { value: 'both', label: 'English + हिंदी' }];
+const bkLine = x => { const b = bkOf(x), k = (b && b.book) || {}, pr = k.format === 'print';
+  return h`${icon('book', 13)} Book · <b class="tx2">${pr ? 'Printed' : 'PDF'}${k.cls ? ' · Class ' + k.cls : ''}</b>${!pr && !b.file ? h` · <span style="color:var(--warn)">${icon('alert', 13)} PDF link not added</span>` : ''}`; };
 const nextOrd = () => Math.max(0, ...D().items.map(x => x.sort_order || 0)) + 10;
 // sections in the saved order, then any others; series without a section last — exactly as store.js does
 function groups() {
@@ -229,7 +237,7 @@ function itemCard(x) {
       <div><b class="st-tt">${x.title}</b>${x.subtitle ? h`<div class="xs mut st-sub">${x.subtitle}</div>` : ''}</div>
       <div class="row gap6 wrap"><span class="st-price">${fmt.inr(x.price)}</span>${x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}${off ? UI.pill(off + '% off', 'ok') : ''}</div>
       <div class="st-meta">${v32() ? h`<span>${icon('target', 13)} ${courseTxt(x.course)}</span>` : ''}${x.section ? h`<span>${icon(secIcon(x.section), 13)} ${x.section}</span>` : ''}<span>${icon('list', 13)} ${fmt.plural((x.features || []).length, 'feature')}</span>${sc ? h`<span>${icon('calendar', 13)} Schedule</span>` : ''}<span>${icon('checkCircle', 13)} ${n} sold</span>${w ? h`<span class="st-w">${icon('bell', 13)} ${w} waiting</span>` : ''}</div>
-      <div class="xs ${ser ? 'mut' : ''}">${x.series_id ? h`${icon('unlock', 13)} Unlocks: <b class="tx2">${ser ? ser.title : 'series'}</b>` : h`<span style="color:var(--warn)">${icon('alert', 13)} Not linked to a series — Approve can’t unlock it</span>`}</div>
+      <div class="xs ${ser || isBk(x) ? 'mut' : ''}">${isBk(x) ? bkLine(x) : x.series_id ? h`${icon('unlock', 13)} Unlocks: <b class="tx2">${ser ? ser.title : 'series'}</b>` : h`<span style="color:var(--warn)">${icon('alert', 13)} Not linked to a series — Approve can’t unlock it</span>`}</div>
       <div class="row gap6 st-ft">${m ? h`<button class="btn sm grow" data-act="edit" data-id="${x.id}">${icon('edit', 14)} Edit</button>` : h`<a class="btn sm grow" href="store.html#p=${x.id}" target="_blank" rel="noopener">${icon('eye', 14)} View</a>`}<button class="ibtn sm line" data-act="imenu" data-id="${x.id}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button></div>
     </div></article>`;
 }
@@ -293,9 +301,30 @@ function editItem(x0) {
   let img = x.image || '', pendSched = null, fillDesc = '';
   const sch = () => { const s = !isNew && T.sched && T.sched[x.id]; return pendSched ? h`${icon('fileText', 15)} <b>${pendSched.name}</b> · ${kb(pendSched.size)} <span class="mut">(saved when you press Save)</span>` : s ? h`${icon('fileText', 15)} <b>${s.name || 'Schedule'}</b> · ${kb(s.size || 0)}` : T.sched === null ? h`<span class="mut">Schedules list is not available (supabase_v18_store_schedule.sql).</span>` : h`<span class="mut">No schedule yet</span>`; };
   const photo = () => h`${img ? h`<img class="st-thumb" src="${img}" alt="">` : h`<span class="st-thumb ph">${icon('image', 20)}</span>`}<div class="grow xs mut">${img ? 'Photo on the card · ' + kb(img.length * 3 / 4) : 'No photo — a coloured card with the first letter is shown'}</div>`;
-  UI.drawer({ title: isNew ? 'Add test series' : 'Edit test series', sub: isNew ? 'It appears on the store page as a card.' : x.title, size: 'wide',
+  const b0 = bkOf(x) || {}, bk = Object.assign({ format: 'pdf', cls: '', board: 'CBSE', subject: '', papers: '', pages: '', edition: '', lang: '', solved: true }, b0.book || {});
+  let kind = b0.kind === 'book' ? 'book' : 'series';
+  UI.drawer({ title: isNew ? 'Add to the store' : kind === 'book' ? 'Edit book' : 'Edit test series', sub: isNew ? 'A test series or a book / PDF — it appears on the store page as a card.' : x.title, size: 'wide',
     body: h`<div class="st-ed"><div class="st-edp"><div class="lbl" style="margin-bottom:8px">Preview — how students see it</div><div id="st-pv">${preview(x, img)}</div></div>
       <form class="col gap20 st-edf" id="st-f" autocomplete="off">
+        <section class="col gap16"><div class="st-sh">${icon('layers', 16)} What are you selling?</div>
+          ${AX.f.seg({ name: 'kind', value: kind, options: [{ value: 'series', label: 'Test series' }, { value: 'book', label: 'Book / PDF' }] })}
+          ${T.bk === null ? h`<div class="callout warn sm">${icon('db', 16)}<div><b>Books need a one-time setup.</b> Open Supabase → SQL Editor and run <span class="mono">supabase_v130_store_books.sql</span>, then <span class="mono">supabase_v35_admin_team.sql</span> again. Then refresh.</div></div>` : ''}</section>
+        <section class="col gap16" data-only="book"><div class="st-sh">${icon('book', 16)} Book details</div>
+          <div class="fld"><label>Format</label>${AX.f.seg({ name: 'bk_format', value: bk.format === 'print' ? 'print' : 'pdf', options: [{ value: 'pdf', label: 'PDF / eBook' }, { value: 'print', label: 'Printed book (posted)' }] })}</div>
+          <div class="form-grid">
+            ${AX.f.select({ name: 'bk_cls', label: 'Class', value: bk.cls || '', options: BCLS })}
+            ${AX.f.input({ name: 'bk_board', label: 'Board', value: bk.board || '', max: 24, placeholder: 'e.g. CBSE' })}
+            ${AX.f.input({ name: 'bk_subject', label: 'Subject (big on the cover)', value: bk.subject || '', max: 40, placeholder: 'e.g. Mathematics' })}
+            ${AX.f.input({ name: 'bk_papers', label: 'Sample papers inside', type: 'number', value: bk.papers || '', min: 0, inputmode: 'numeric', placeholder: 'e.g. 15' })}
+            ${AX.f.input({ name: 'bk_pages', label: 'Pages (optional)', type: 'number', value: bk.pages || '', min: 0, inputmode: 'numeric' })}
+            ${AX.f.input({ name: 'bk_edition', label: 'Edition (optional)', value: bk.edition || '', max: 30, placeholder: 'e.g. 2026' })}
+            ${AX.f.select({ name: 'bk_lang', label: 'Language', value: bk.lang || '', options: BLANG })}
+          </div>
+          ${AX.f.switch({ name: 'bk_solved', value: bk.solved !== false, label: 'Solutions inside', hint: 'Shows “with solutions” on the cover.' })}
+          <div data-only="pdf">${AX.f.input({ name: 'bk_file', label: 'Link to the full PDF (https://…)', value: b0.file || '', max: 500, placeholder: 'https://drive.google.com/file/d/…/view', full: true })}
+            <div class="hint">Students never see this link on the store. Only a student whose order you <b>approved</b> gets it, with their order code + mobile number (Store → Books → My books). In Google Drive set the file to “Anyone with the link can view”. Free sample pages: Explore pages → Demo test 1 / 2.</div></div>
+          <div class="callout info sm" data-only="print">${icon('home', 16)}<div>After paying, the student writes the delivery address. You see it on the order in Orders and in the approval message.</div></div>
+        </section>
         <section class="col gap16"><div class="st-sh">${icon('tag', 16)} Card</div>
           <div class="form-grid">
             ${AX.f.input({ name: 'title', label: 'Name', value: x.title, max: 80, placeholder: 'e.g. NEET 2027 All India Test Series', full: true })}
@@ -308,14 +337,14 @@ function editItem(x0) {
           <div class="fld"><label>Photo on the store card <span class="xs mut">· 16 : 9 (1280 × 720 px)</span></label><div class="row st-photo" id="st-ph">${photo()}</div>
             <div class="row wrap gap6"><button type="button" class="btn sm" data-act="img">${icon('upload', 14)} Upload</button><button type="button" class="btn sm" data-act="imgser">${icon('image', 14)} Use series cover</button><button type="button" class="btn sm ghost" data-act="imgrm">${icon('trash', 14)} Remove</button></div></div>
         </section>
-        <section class="col gap16"><div class="st-sh">${icon('unlock', 16)} Unlocks</div>
+        <section class="col gap16" data-only="series"><div class="st-sh">${icon('unlock', 16)} Unlocks</div>
           <div class="fld"><label for="f-series_id">Which series does a paid order unlock?</label><div class="row"><select class="inp grow" id="f-series_id" name="series_id"><option value="">— Not linked —</option>${join(T.cat.series || [], s => h`<option value="${s.id}" ${s.id === x.series_id ? raw('selected') : ''}>${s.title}</option>`)}</select><button type="button" class="btn" data-act="fill" data-busy="Filling…">${icon('wand', 15)} Fill from series</button></div>
             <div class="hint">Fill from series copies the name, description, price, features and cover photo.</div></div>
         </section>
         ${v32() ? h`<section class="col gap16"><div class="st-sh">${icon('grid', 16)} Where it shows</div>${placeFields(x.course, x.section, 'st')}</section>` : ''}
         <section class="col gap16"><div class="st-sh">${icon('list', 16)} What you get</div>
           ${AX.f.textarea({ name: 'features', label: 'Points on the card and the Explore page — one per line', value: (x.features || []).join('\n'), rows: 5, placeholder: '20 full-length tests\nAll-India rank after every test' })}</section>
-        <section class="col gap16"><div class="st-sh">${icon('calendar', 16)} Schedule for students</div>
+        <section class="col gap16" data-only="series"><div class="st-sh">${icon('calendar', 16)} Schedule for students</div>
           <div class="well sm row" id="st-sch">${sch()}</div>
           <div class="row wrap gap6"><button type="button" class="btn sm" data-act="sch">${icon('upload', 14)} Upload PDF or photo</button>${!isNew && T.sched && T.sched[x.id] ? h`<button type="button" class="btn sm ghost" data-act="schrm">${icon('trash', 14)} Remove</button>` : ''}<span class="xs mut">Up to 5 MB.${isNew ? '' : ' Uploads right away.'}</span></div></section>
         <section class="col gap16"><div class="st-sh">${icon('eye', 16)} Visibility</div>
@@ -326,6 +355,10 @@ function editItem(x0) {
     foot: h`${!isNew ? h`<button class="btn ghost danger" data-act="del">${icon('trash', 16)} Delete</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save" data-busy="Saving…">${icon('check', 16)} ${isNew ? 'Add to store' : 'Save'}</button>`,
     onOpen(el, close) {
       const f = el.querySelector('#st-f'); UI.wire(f); if (v32()) wirePlace(f);
+      // Test series ↔ Book / PDF: show only the parts that fit
+      const only = () => { const v = AX.f.read(f); kind = v.kind === 'book' ? 'book' : 'series';
+        f.querySelectorAll('[data-only]').forEach(e => { const k = e.dataset.only; e.style.display = (k === 'series' ? kind !== 'series' : k === 'book' ? kind !== 'book' : kind !== 'book' || (k === 'pdf' ? v.bk_format === 'print' : v.bk_format !== 'print')) ? 'none' : ''; }); };
+      AX.f.wireSeg(f, only); only();
       const read = () => { const v = AX.f.read(f); return Object.assign({}, x, { title: v.title.trim(), subtitle: v.subtitle.trim(), price: parseInt(v.price, 10) || '', mrp: v.mrp === '' ? '' : parseInt(v.mrp, 10) || 0, badge: v.badge.trim(), color: v.color, series_id: v.series_id, features: String(v.features || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20), active: v.active, buy_on: v.buy_on, prebook: !!v.prebook, course: v.course != null ? v.course : x.course, section: v.section != null ? clean40(v.section) : x.section }); };
       const pv = () => AX.set(el.querySelector('#st-pv'), preview(read(), img));
       const ph = () => { AX.set(el.querySelector('#st-ph'), photo()); pv(); };
@@ -357,6 +390,12 @@ function editItem(x0) {
           if (!(v.price > 0)) return AX.f.error(f, 'price', 'Enter the price');
           if (v.price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000');
           if (v.mrp !== '' && (v.mrp < 0 || v.mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP');
+          const fv = AX.f.read(f), file = kind === 'book' && fv.bk_format !== 'print' ? String(fv.bk_file || '').trim() : '';
+          const num = (k, mx) => { const n = parseInt(fv[k], 10); return n > 0 ? Math.min(n, mx) : 0; };
+          const book = kind === 'book' ? { format: fv.bk_format === 'print' ? 'print' : 'pdf', cls: fv.bk_cls || '', board: clean40(fv.bk_board).slice(0, 24), subject: clean40(fv.bk_subject), papers: num('bk_papers', 500), pages: num('bk_pages', 5000), edition: clean40(fv.bk_edition).slice(0, 30), lang: fv.bk_lang || '', solved: !!fv.bk_solved } : {};
+          if (file && (file.length > 500 || !/^https:\/\/[^\s"'<>\\]+$/.test(file))) return AX.f.error(f, 'bk_file', 'The PDF link must start with https:// and have no spaces');
+          if (kind === 'book' && T.bk === null) return UI.toast('Run supabase_v130_store_books.sql once in Supabase (then supabase_v35_admin_team.sql again) to sell books', { tone: 'warn', ms: 7000 });
+          const bkChanged = kind !== (b0.kind === 'book' ? 'book' : 'series') || file !== (b0.file || '') || (kind === 'book' && JSON.stringify(book) !== JSON.stringify(Object.assign({}, bk, { papers: +bk.papers || 0, pages: +bk.pages || 0 })));
           await UI.busy(btn, async () => {
             let image = img; if (image && image.length > 700000) image = (await compress(image, 800, .7)) || image;
             const r = await AX.api.call('cbt_admin_store', 'save_item', itemPayload(v, { id: isNew ? '' : x.id, image, sort_order: x.sort_order || nextOrd() }));
@@ -367,6 +406,7 @@ function editItem(x0) {
             if (fillDesc && T.demos !== null) { const s = await AX.api.call('cbt_admin_store_explore', 'desc', { item: id, description: fillDesc }); if (!s.ok) warn = 'Saved — but the Explore page description could not be saved.'; }
             if (v32() && (v.course !== (x0 ? x0.course || '' : '') || v.section !== (x0 ? x0.section || '' : ''))) { const s = await lay('place', { item: id, course: v.course || '', section: v.section || '' }); if (!s.ok) warn = s.error === 'missing' || s.error === 'course' ? (v.course === 'cbse' || v.course === 'cuet' ? 'Saved — but run supabase_v100_student_category.sql once in Supabase to set CBSE / CUET' : 'Saved — but run supabase_v32_store_layout.sql once in Supabase to set NEET / JEE and the section') : 'Saved — but NEET / JEE and the section could not be saved. Try again.'; }
             if (v.buy_on !== (x0 ? x0.buy_on !== false : true)) { const s = await AX.api.call('cbt_admin_store_launch', 'buy', { item: id, on: v.buy_on }); if (!s.ok) warn = s.error === 'missing' ? 'Saved — but run supabase_v31_store_soon.sql once in Supabase to turn Buy now off' : 'Saved — but Buy now could not be changed. Try again.'; }
+            if (bkChanged && T.bk !== null) { const s = await AX.api.call('cbt_admin_store_book', 'save', { item: id, kind, book, file }); if (!s.ok) warn = s.error === 'file' ? 'Saved — but the PDF link was not saved: it must start with https://' : s.error === 'missing' ? 'Saved — but run supabase_v130_store_books.sql (then supabase_v35_admin_team.sql) once in Supabase to save the book details' : 'Saved — but the book details could not be saved. Try again.'; else AX.cache.drop('store:books'); }
             if (!!v.prebook !== (x0 ? x0.prebook === true : false)) { const s = await AX.api.call('cbt_admin_store_launch', 'prebook', { item: id, on: !!v.prebook }); if (!s.ok) warn = s.error === 'action' || s.error === 'missing' ? 'Saved — but run supabase_v54_prebook.sql once in Supabase to turn Pre-booking on' : 'Saved — but Pre-booking could not be changed. Try again.'; }
             close();
             await refresh();

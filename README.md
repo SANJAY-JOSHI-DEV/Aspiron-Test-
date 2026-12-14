@@ -9,7 +9,7 @@ Static website on GitHub Pages + Supabase (database functions). No build step: u
 |---|---|---|
 | `index.html` | Student app (test series store + My tests, results, mistakes, tracker, PYQ, reviews, Refer & earn) | `config.js`, `app1.js` … `app29.js` (+ `login.css`, `landing.css`), `pyq-syllabus.js`, `v3.js` + `v3.css` (new design, beta, off by default) |
 | `cp-dt764twzf54s5m.html` | Admin panel (needs the private access key + admin password) | `config.js`, `parser.js`, `qrcode.js`, `cx/core.js`, `cx/ui.js`, `cx/amsg.js`, `cx/lang.js`, `cx/m-*.js` (incl. `cx/m-ops.js`: Storage + Billing & costs, needs `supabase_v70_ops.sql`), `cx/shell.js` |
-| `store.html` | Public store, in the admin console's design (menu on the left on computers, menu bar at the bottom on phones): a welcome in five animated steps, once (name, class 9 / 10 / 11 / 12 / Dropper, exam NEET / JEE / CBSE / CUET, mobile, city; no Google or email; filled in from the student app on the same phone); pages Home (the student's course in rows by section — Full syllabus, Subject-wise …, arranged in Store setup), Search, Reviews, Help and Profile & settings (details, course, theme, the last order, Sign out / Delete account — opened from the Settings button in the top bar), Explore page (description, schedule, demo tests, reviews), Coming soon · Notify me, UPI payment, verify on Telegram / WhatsApp (message + payment screenshot), light / dark / auto theme | `store-theme.js`, `store.css`, `config.js`, `qrcode.js`, `store.js` `store.html?ref=CODE` is a promotion link: the visit and the orders made after it are counted in Admin → Store → Promotions. Links: `#/search`, `#/reviews`, `#/help`, `#/me` open a page, `#x=<id>` a series' Explore page |
+| `store.html` | Public store, in the admin console's design (menu on the left on computers, menu bar at the bottom on phones): a welcome in five animated steps, once (name, class 9 / 10 / 11 / 12 / Dropper, exam NEET / JEE / CBSE / CUET, mobile, city; no Google or email; filled in from the student app on the same phone); pages Home (the student's course in rows by section — Full syllabus, Subject-wise …, arranged in Store setup), Books & PDFs (Class 10 / 12 sample paper books, My books), Search, Reviews, Help and Profile & settings (details, course, theme, the last order, Sign out / Delete account — opened from the Settings button in the top bar), Explore page (description, schedule, demo tests, reviews), Coming soon · Notify me, UPI payment, verify on Telegram / WhatsApp (message + payment screenshot), light / dark / auto theme | `store-theme.js`, `store.css`, `config.js`, `qrcode.js`, `store.js` `store.html?ref=CODE` is a promotion link: the visit and the orders made after it are counted in Admin → Store → Promotions. Links: `#/books`, `#/search`, `#/reviews`, `#/help`, `#/me` open a page, `#x=<id>` a series' Explore page |
 | `admin.html` | Decoy "404" page (the real admin page has a hidden name); looks exactly like `404.html` | – |
 
 Scripts load in number order; a later file adds to or replaces functions of earlier ones.
@@ -592,6 +592,27 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Folder page:** folder header, progress, its tests, previous / next folder.
 - Colours, radii and shadows come from tokens (`--x-*` on `:root`, built from the theme tokens), so every mode and
   palette works. Access rules are unchanged: locked tests, files and PDFs stay closed on the server.
+
+## Books & PDFs on the store (`store.js`, `store.css`, `cx/m-store.js`, `cx/m-orders.js`, `supabase_v130_store_books.sql`)
+- **Setup:** run `supabase_v130_store_books.sql` once in Supabase → SQL Editor, then `supabase_v35_admin_team.sql` again
+  (it adds the admin function `cbt_admin_store_book`). Run v130 again if you ever re-run v13 or v54 (they rewrite `cbt_store()`).
+  `supabase_check_installed.sql` shows row 58.
+- **Admin → Store → Items → Add / Edit:** *What are you selling?* → **Test series** or **Book / PDF**. A book has: format
+  (PDF / eBook or Printed book), class 9–12, board, subject (big on the drawn cover), number of sample papers, pages, edition,
+  language, "Solutions inside", and for a PDF the **link to the full PDF** (`https://` only — e.g. Google Drive set to
+  "Anyone with the link"). Free sample pages: Explore pages → Demo test 1 / 2 (the store shows them as *Sample 1 / 2*).
+- **Store page:** a *Books & PDFs* page (menu, dock on phones, `#/books`) with class chips (the student's class first),
+  PDF / Printed filter, book cards with a drawn cover, and a row of books on Home. Checkout is the same UPI checkout as a test
+  series (coupons and wallet work). A printed book asks for the **delivery address** after paying (`cbt_store_ship`).
+- **After approval** (Admin → Orders → *Approve* on a book order: no student account, no series): the student opens
+  *Books → My books* → **Open PDF**. The PDF link comes only from the server (`cbt_store_book_get`), only for an approved order
+  and only with that order code + its mobile number; it is never saved on the phone. 12 wrong tries per hour from one
+  connection → "wait an hour". Bought on another phone: type the order code in *My books*. A printed book shows the address
+  on the order card and in the approval message.
+- Books never show in the student app's test series lists (`app23.js`, `app29.js`, `v3.js` skip `kind = 'book'`).
+- **Optional safety:** `STORE_UPI: ["yourid@bank"]` in `config.js` — the store then shows a UPI ID only if it is one of these,
+  so a wrong ID saved in the admin panel pauses payments instead of sending money elsewhere.
+- Tests: `tests/db/break_it.sql` section 130 (links, PINs, tries, private tables).
 
 ## Test series page like a store (`app23.js`, `supabase_v54_store_map.sql`, `store.js`)
 - **Test series** (`#/series`): search bar, **exam (NEET / JEE) and class (11 / 12 / Dropper)** — first taken from the student's

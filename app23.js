@@ -31,7 +31,7 @@ function shopLoad(force){
     if(d&&d.ok&&d.map)for(const k in d.map)if(/^[0-9a-f-]{36}$/i.test(String(d.map[k])))map[k]=String(d.map[k]);
     ((b&&b.ok&&b.items)||[]).forEach(x=>{if(x&&x.id)ex[x.id]=x});
     ((c&&c.ok&&c.items)||[]).forEach(x=>{if(x&&x.id)rv[x.id]=x});
-    SHOP={items:a.items||[],sections:(a.settings&&a.settings.sections)||[],ex,rv,map};SHOPAT=Date.now();IMAP=null;
+    SHOP={items:(a.items||[]).filter(x=>x&&x.kind!=='book'),sections:(a.settings&&a.settings.sections)||[],ex,rv,map};SHOPAT=Date.now();IMAP=null;
     LS.set('cbt_shop',{t:SHOPAT,items:SHOP.items,sections:SHOP.sections,map});
     return SHOP;
   }).catch(()=>SHOP||(SHOP={items:[],sections:[],ex:{},rv:{}})).finally(()=>{shopBusy=null});

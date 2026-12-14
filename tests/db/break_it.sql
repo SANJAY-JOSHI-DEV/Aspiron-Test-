@@ -3359,6 +3359,61 @@ select pg_temp.chk('128b normal links (www., a port, @channel in the path, a que
   and cbt_private.social_url_ok('facebook', 'https://facebook.com?id=1')
   and cbt_private.social_url_ok('instagram', 'https://WWW.Instagram.com/x'));
 
+-- ===== 130. Books & PDFs (supabase_v130): the paid PDF link only for an approved order of that number =====
+reset role;
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.130"}', false); end $$;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow130 \gset
+insert into public.cbt_store_items (id, title, price, active, buy_on) values ('cccccccc-0000-0000-0000-000000000130', 'Class 10 Sample Papers', 149, true, true)
+  on conflict (id) do nothing;
+select pg_temp.chk('130a the admin saves a PDF book with a https link',
+  public.cbt_admin_store_book(:'ow130', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"format":"pdf","cls":"10","subject":"Science","papers":10,"pages":240,"solved":true},"file":"https://drive.google.com/file/d/SECRET130/view"}')->>'ok' = 'true');
+select pg_temp.chk('130b a javascript:, http:// or quoted link and an unknown format are refused',
+  public.cbt_admin_store_book(:'ow130', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{},"file":"javascript:alert(1)"}')->>'error' = 'file'
+  and public.cbt_admin_store_book(:'ow130', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{},"file":"http://x.example/a.pdf"}')->>'error' = 'file'
+  and public.cbt_admin_store_book(:'ow130', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{},"file":"https://x.example/a\"onmouseover=1"}')->>'error' = 'file'
+  and public.cbt_admin_store_book(:'ow130', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"format":"exe"}}')->>'error' = 'book'
+  and public.cbt_admin_store_book(:'ow130', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"pages":"lots"}}')->>'error' = 'book');
+select pg_temp.chk('130c without the admin password nothing is saved or read',
+  coalesce(public.cbt_admin_store_book('wrong', 'get', '{}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_store_book('', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"series"}')->>'ok', 'false') = 'false'
+  and (select kind from public.cbt_store_items where id = 'cccccccc-0000-0000-0000-000000000130') = 'book');
+select pg_temp.chk('130d the public store list shows the book details but never the paid link',
+  public.cbt_store()::text like '%Class 10 Sample Papers%' and public.cbt_store()::text like '%"kind": "book"%'
+  and public.cbt_store()::text not like '%SECRET130%' and public.cbt_store_lite()::text not like '%SECRET130%');
+set role anon;
+select pg_temp.chk('130e signed-out visitors cannot read the private tables', not exists (
+  select 1 from information_schema.table_privileges where table_schema = 'cbt_private' and grantee in ('anon', 'authenticated', 'PUBLIC')
+     and table_name in ('store_book_files', 'store_ship', 'store_book_tries')));
+select public.cbt_store_order('cccccccc-0000-0000-0000-000000000130', 'Book Buyer', '9130000001')->>'code' as bk130 \gset
+select public.cbt_store_book_get(:'bk130', '9130000001')::text as g130 \gset
+select pg_temp.chk('130f an order that is not approved yet gets no link', :'g130' like '%"pending"%' and :'g130' not like '%SECRET130%', :'g130');
+reset role;
+update public.cbt_store_orders set status = 'paid' where code = :'bk130';
+set role anon;
+select public.cbt_store_book_get(:'bk130', '9130000001')::text as g130 \gset
+select pg_temp.chk('130g the approved order with its own number gets the link', :'g130' like '%SECRET130%', :'g130');
+select public.cbt_store_book_get(:'bk130', '9130000002')::text as g130 \gset
+select pg_temp.chk('130h the right code with another number gets nothing', :'g130' like '%"order"%' and :'g130' not like '%SECRET130%', :'g130');
+select pg_temp.chk('130i a printed-book address cannot be put on a PDF order, nor with a bad PIN',
+  public.cbt_store_ship(:'bk130', '9130000001', '{"name":"Asha","phone":"9130000001","line1":"12 Main Road","city":"Kota","state":"Rajasthan","pin":"324001"}')->>'error' = 'not_print'
+  and public.cbt_store_ship(:'bk130', '9130000001', '{"name":"Asha","phone":"9130000001","line1":"12 Main Road","city":"Kota","state":"Rajasthan","pin":"12"}')->>'error' = 'address');
+do $$ begin for i in 1..13 loop perform public.cbt_store_book_get('ASP-ZZZZ' || i, '9130000001'); end loop; end $$;
+select public.cbt_store_book_get(:'bk130', '9130000001')::text as g130 \gset
+select pg_temp.chk('130j after 12 wrong codes in an hour this device gets "busy", even with the right code (no guessing)',
+  :'g130' like '%"busy"%' and :'g130' not like '%SECRET130%', :'g130');
+reset role;
+delete from cbt_private.store_book_tries where true;
+update public.cbt_store_items set book = '{"format":"print","cls":"12"}' where id = 'cccccccc-0000-0000-0000-000000000130';
+update public.cbt_store_orders set status = 'pending' where code = :'bk130';
+set role anon;
+select pg_temp.chk('130k a printed book takes a clean delivery address once the order is made (no markup kept)',
+  public.cbt_store_ship(:'bk130', '9130000001', '{"name":"<b>Asha</b>","phone":"+91 91300 00001","line1":"12 Main Road <script>","city":"Kota","state":"Rajasthan","pin":"324001"}')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('130l the saved address has no < or > left', (select name || line1 from cbt_private.store_ship where code = :'bk130') !~ '[<>]');
+delete from public.cbt_store_orders where code = :'bk130';
+delete from public.cbt_store_items where id = 'cccccccc-0000-0000-0000-000000000130';
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false); end $$;
+
 -- ===== report =====
 \t off
 \a
