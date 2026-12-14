@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=166;
+const V3VER=168;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -327,7 +327,7 @@ try{if(window.visualViewport){const vv=visualViewport;let kbUp=false,last=-1;
 /* ---------- full-screen pages; the phone's back button closes them ---------- */
 let STK=[],scr,undT=0;
 const top=()=>STK[STK.length-1],scrOpen=()=>STK.length>0;
-function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.toggle('spc',v.key==='sp');if(v.key!=='sp')spFxOff();scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
+function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.toggle('spc',v.key==='sp');scr.classList.toggle('pfx',v.key==='res');scr.classList.remove('pfxt');if(v.key!=='sp')spFxOff();scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
   $('#scrB').innerHTML=`<div class="scr-in${dir?' '+dir:''}">${v.html()}</div>`;v.after&&v.after();entr($('#scrB'))}
 /* Entrance: a tap (open a page, change a tab or a group) arms it; the first drawn content (no skeleton) within 2 s plays it
    once: cards rise one after another (the first 8 on screen), a series tab slides in from its side. Data that arrives
@@ -1027,14 +1027,8 @@ function tRow(t){const st=stOf(t),r=resOf(t.id)[0],fo=t.folder_id&&(C().folders|
   <div class="meta">${t.opens_at?`<span>${ic('cal')}${fD(t.opens_at,{weekday:'short',day:'numeric',month:'short'})}</span><span>${ic('clock')}${fT(t.opens_at)}</span>`:''}<span>${dur(t.duration||0)}</span><span>${t.questions||0} questions</span>${fo?`<span>${ic('layers')}${esc3(fo.title)}</span>`:''}</div>
   ${r&&t.best!=null&&t.best_max?`<p class="tnote">Best score <b>${t.best} / ${t.best_max}</b>${t.attempts>1?`, ${t.attempts} attempts`:''}</p>`:st==='prog'?'<p class="tnote">You started this test. Your answers are saved.</p>':''}
   <div class="acts">${tActs(t)}</div></article>`}
-function rvBlock(x){const r=x&&rvOf(x);if(!x)return `<div class="card empty"><span class="ti">${ic('star',22)}</span><b>No reviews yet</b><p>Reviews are written by students whose series is unlocked.</p></div>`;
-  if(!XD)return '<div class="card sk" style="height:140px"></div>';
-  if(!r)return `<div class="card empty"><span class="ti">${ic('star',22)}</span><b>No reviews yet</b><p>Reviews are written by students whose series is unlocked.</p></div>`;
-  const st=r.stars||[];return `<div class="card p rvs rvg"><i class="rvg-glow" aria-hidden="true"></i><div class="rv-big"><b>${(+r.avg).toFixed(1)}</b><span>${'★'.repeat(Math.round(r.avg))}${'☆'.repeat(5-Math.round(r.avg))}</span><small>${fmtN(r.count)} review${r.count===1?'':'s'}</small></div>
-   <div class="rv-bars">${[5,4,3,2,1].map((n,i)=>`<div><span>${n}</span><i><em style="width:${r.count?Math.round((st[i]||0)*100/r.count):0}%"></em></i><span>${st[i]||0}</span></div>`).join('')}</div></div>
-   <div class="stack" style="gap:10px">${(r.list||[]).slice(0,30).map(v=>{const nm=String(v.name||'Student').trim()||'Student',h=[...nm].reduce((q,c)=>(q*31+c.charCodeAt(0))%6,0),rt=Math.max(0,Math.min(5,Number(v.rating)||0));
-    return `<div class="card rvc2"><div class="rvc2-h">${v.photo&&imgOk(v.photo)?`<img class="rvc2-av" src="${esc3(v.photo)}" alt="" loading="lazy">`:`<span class="rvc2-av t${h}">${esc3((nm[0]||'S').toUpperCase())}</span>`}<div class="rvc2-n"><b>${esc3(nm)}</b><span class="rvc2-v">${ic('check',12)}Verified student</span></div><div class="rvc2-r"><span class="gold">${'★'.repeat(rt)}</span>${v.at?`<small>${fD(v.at,{day:'numeric',month:'short'})}</small>`:''}</div></div>
-     <div class="rvc2-m">${v.body?esc3(v.body):`Gave ${rt} star${rt===1?'':'s'}`}</div>${v.reply?`<div class="rvc2-re"><b>Reply from Aspiron</b>${esc3(v.reply)}</div>`:''}</div>`}).join('')}</div>`}
+/* the Reviews tab of a store item opened in the app: the same design A as the series page (rvList, v167) */
+function rvBlock(x){return rvList(x,'')}
 function descBlock(x,s){const d=String((x&&XD&&XD[x.id]||{}).description||s&&s.description||'').trim(),F=(x&&x.features)||[];
   return `${x&&x.subtitle?`<p style="font-size:15px">${esc3(x.subtitle)}</p>`:''}
   ${x&&LANGS.has(x.id)?`<div class="card p" style="display:flex;gap:12px;align-items:center"><span class="ti g">${ic('book',19)}</span><span><b style="font-size:14.5px">Available in English and हिंदी</b><br><small class="mut">Choose your medium when you buy. Every test comes in that language.</small></span></div>`:''}
@@ -1193,7 +1187,8 @@ function spRes(sid){pdf3Ask();const G=resGroups(sid),an=!RM&&Date.now()-SPA<1300
 const fSize=f=>f.size?(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'):'';
 function resView(sid,k){if(!resGroups(sid).some(x=>x.k===k))return null;
   return {t:(resGroups(sid).find(x=>x.k===k)||{}).t||'Resources',s:sOf(sid).title,key:'res',html:()=>{const g=resGroups(sid).find(x=>x.k===k);
-   if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;return pfPage(g)}}}
+   if(!g)return `<div class="card empty"><b>Nothing here yet</b></div>`;return pfPage(g,(sOf(sid)||{}).title)},
+   after:()=>{const b=$('#scrB');if(!b.dataset.pfx){b.dataset.pfx=1;b.addEventListener('scroll',pfxScroll,{passive:true})}pfxScroll()}}}
 /* v157: a folder of PDFs and files. Every paper is a small booklet (its number on a coloured cover) on one dotted track; the
    latest paper sits on top with Open and Download; "Opened" is kept on this phone only (nothing is sent anywhere). */
 P.oarr='<path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/>';
@@ -1222,8 +1217,17 @@ const pfBk=(x,L)=>`<span class="pf-bk${L?' L':''}${x.lk?' lk':''}" style="--bc:$
 const pfAt=x=>x.lk?'data-a="resLocked"':x.p?`data-a="pdfOpen" data-id="${esc3(x.id)}" data-pn="${esc3(x.n)}"`
   :`data-a="fileOpen" data-id="${esc3(x.id)}" data-t="${esc3(x.lab)}" data-kind="${esc3(x.file.kind||'')}" data-link="${x.file.link?1:0}" data-pn="${esc3(x.n)}"`;
 const pfKind=x=>x.k||(x.file?(fSize(x.file)||({schedule:'Schedule',syllabus:'Syllabus',notes:'Notes'})[x.file.kind]||'File'):'PDF');
-function pfPage(g){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,now=Date.now(),an=!RM&&now-PFT<1500,al=!an&&!RM&&now-PFL<1500;
-  const drive=L.every(x=>x.p||(x.file&&x.file.link)),pop=PFNEW;PFNEW='';
+/* v167 · the folder's own header (owner's pick C): the three newest papers fanned out, the newest in the middle with its
+   number, the folder name and the series under it, then papers / opened. The top bar shows the name only after it scrolls away. */
+function pfHead(L,U,seen,ser,t){const S=L.slice().sort((a,b)=>(parseInt(a.n,10)||0)-(parseInt(b.n,10)||0)),k=S.slice(-3),F=k.length===3?[k[0],k[2],k[1]]:k.length===2?[k[0],k[1]]:k;
+  const mid=k.length===3?1:k.length-1,nm=pfCase(t||'');
+  return `<div class="pfo"><div class="pfo-fan n${F.length}" aria-hidden="true">${F.map((x,i)=>`<i class="${i===mid?'m':''}" style="--bc:${x.lk?'#7d7f84':x.c};--i:${i}">${i===mid?`<b>${x.lk?ic('lock',22):esc3(x.n)}</b>`:''}</i>`).join('')}</div>
+   <div class="pfo-t" role="heading" aria-level="1">${esc3(nm)}</div>${ser?`<p class="pfo-k">${esc3(ser)}</p>`:''}
+   <div class="pfo-r"><span class="pfo-p">${L.length} ${L.length===1?'paper':'papers'}</span>${U.length?`<span class="pfo-p"><i></i>${seen} opened</span>`:`<span class="pfo-p">${ic('lock',13)}Buy to open</span>`}</div></div>`}
+function pfxScroll(){const t=top();if(!t||t.key!=='res')return;const h=$('#scrB .pfo-t'),b=$('#scrB');if(!h||!b)return;
+  scr.classList.toggle('pfxt',h.getBoundingClientRect().bottom<b.getBoundingClientRect().top+8)}
+function pfPage(g,ser){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,now=Date.now(),an=!RM&&now-PFT<1500,al=!an&&!RM&&now-PFL<1500;
+  const pop=PFNEW;PFNEW='';
   let lt=null;U.forEach((x,i)=>{const v=parseInt(x.n,10)||0;if(!lt||v>=lt.v)lt={x,v}});lt=U.length>2&&lt.x.pn?lt.x:null;   // a "latest" card only for numbered papers (3 or more)
   const hero=lt?`<div class="pf-hero">${pfBk(lt,1)}<div class="pf-hb"><span class="pf-lt" style="--d:0">Latest</span><b style="--d:1">${esc3(lt.name)}</b><small style="--d:2">${esc3(pfKind(lt))}${lt.p?' · PDF':''}</small>
     <div class="pf-acts" style="--d:3"><button class="btn" ${pfAt(lt)}>${ic('eye',15)}Open</button>${lt.p?`<a class="pf-dl" href="${esc3(pdfDl3(lt.url))}" target="_blank" rel="noopener noreferrer" data-seen="${esc3(lt.id)}" aria-label="Download ${esc3(lt.name)}">${ic('dl',16)}</a>`:''}</div></div></div>`:'';
@@ -1233,7 +1237,7 @@ function pfPage(g){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSe
   const rows=F.map((x,i)=>{const sn=!x.lk&&pfSeen(x.id);
     return `<button class="pf-it${sn?' sn':''}${sn&&pop===x.id?' pop':''}${x.lk?' lk':''}" style="--d:${Math.min(i,10)}" ${pfAt(x)} aria-label="${x.lk?'Locked, ':x.file?fileAria(x.file)+' ':'Open '}${esc3(x.name)}${sn?', opened':''}">${pfBk(x)}<span class="pf-ok">${ic('check',11)}</span>
      <span class="pf-t"><b>${esc3(x.name)}</b><small>${esc3(pfKind(x))} · ${x.lk?'Buy to open':sn?'<u>Opened</u>':x.x?(x.x+1)+' PDFs':'PDF'}</small></span><span class="pf-go">${ic(x.lk?'lock':'oarr',16)}</span></button>`}).join('');
-  return `<div class="pf${an?' an':al?' al':''}"><p class="pf-meta">${nFiles(L.length).replace('file','paper')}${drive?'<i></i>Opens in Google Drive':''}</p>${hero}${prog}${chips}
+  return `<div class="pf${an?' an':al?' al':''}">${pfHead(L,U,seen,ser,g.t)}${hero}${prog}${chips}
    <div class="pf-tr">${rows||`<p class="pf-none">${ic('check',18)}You have opened every paper here.</p>`}</div></div>`}
 A.pfF=el=>{if(PFF===el.dataset.f)return;PFF=el.dataset.f;PFL=Date.now();hap(6);redraw()};
 A.resOpen=el=>{const v=resView(el.dataset.id,el.dataset.k);if(v){PFT=Date.now();PFF='all';hap(6);push(v)}};
@@ -1280,9 +1284,12 @@ function rvaCard(v){const nm=String(v.name||'Student').trim()||'Student',h=[...n
   return `<article class="card rva-c"><div class="rva-h">${v.photo&&imgOk(v.photo)?`<img class="rvc2-av" src="${esc3(v.photo)}" alt="" loading="lazy">`:`<span class="rvc2-av t${h}">${esc3((nm[0]||'S').toUpperCase())}</span>`}
    <div class="rva-n"><b>${esc3(nm)}</b><div class="rva-m"><span class="rva-s" aria-label="${rt} out of 5">${'★'.repeat(rt)}<i>${'★'.repeat(5-rt)}</i></span>${v.at?`<span>${fD(v.at,{day:'numeric',month:'short'})}</span>`:''}<span class="rva-v">${ic('check',11)}Verified</span></div></div></div>
    <p class="rva-b">${v.body?esc3(v.body):`Gave ${rt} star${rt===1?'':'s'}`}</p>${v.reply?`<div class="rva-re"><b>Reply from Aspiron</b>${esc3(v.reply)}</div>`:''}</article>`}
-function spRev(sid){const it=itemOfSeries(sid),ok=sOk(sOf(sid)),f=RVF.some(x=>x[0]===TQ.rf)?TQ.rf:'all';
+function spRev(sid){const it=itemOfSeries(sid),ok=sOk(sOf(sid));
   const rate=ok?`<section class="card rva-w"><div><b>Rate this series</b><small>Tap a star to write</small></div><span class="rva-t" role="group" aria-label="Rate this series">${[1,2,3,4,5].map(n=>`<button data-a="rvStar" data-id="${esc3(sid)}" data-r="${n}" aria-label="${n} star${n>1?'s':''}">${ic('star',27)}</button>`).join('')}</span></section>`
    :`<section class="card rvw lk"><div class="rvw-t"><span class="rvw-i">${ic('lock',20)}</span><div><b>Reviews are for students of this series</b><small>You can read every review. Buy the series to write yours.</small></div></div></section>`;
+  return rvList(it,rate)}
+/* summary, then `rate` (the series page's "Rate this series"; empty elsewhere), filters, one card per review */
+function rvList(it,rate){const f=RVF.some(x=>x[0]===TQ.rf)?TQ.rf:'all';
   const none=`<div class="card empty"><span class="ti">${ic('star',22)}</span><b>No reviews yet</b><p>Reviews are written by students whose series is unlocked.</p></div>`;
   if(!it)return rate+none;if(!XD)return `<div class="card sk" style="height:120px"></div>${rate}`;
   const r=rvOf(it);if(!r)return rate+none;
@@ -1947,7 +1954,7 @@ function notesView(){return {t:'Notes & PDFs',s:'Study material of your test ser
   if(PDF3===null)return '<div class="card sk" style="height:90px"></div><div class="card sk" style="height:90px"></div>';
   if(!T.length&&!S.length)return `<div class="card empty"><span class="ti">${ic('file',22)}</span><b>No notes yet</b><p>When your teacher adds notes or PDFs to your test series, they show up here.</p></div>`;
   return S.map(s=>`<div class="stack" style="gap:10px"><p class="gh">${esc3(s.title)}</p><div class="card rows">${s.files.map(f=>`<button class="row" data-a="fileOpen" data-id="${esc3(f.id)}" data-t="${esc3(f.title||f.name)}" data-kind="${esc3(f.kind||'')}" data-link="${f.link?1:0}" aria-label="${fileAria(f)} ${esc3(f.title||f.name)}"><span class="ti g">${ic(f.kind==='schedule'?'cal':f.kind==='syllabus'?'list':'file',19)}</span><span><b>${esc3(f.title||f.name)}</b><small>${({schedule:'Schedule',syllabus:'Syllabus',notes:'Notes'})[f.kind]||'File'}</small></span>${fileIc(f)}</button>`).join('')}</div></div>`).join('')
-   +(T.length?`<div class="stack" style="gap:10px"><p class="gh">Notes of tests</p><div class="card rows">${T.map(t=>`<div class="row"><span class="ti g">${ic('file',19)}</span><span><b>${esc3(PDF3[t.id].label||t.title)}</b><small>${esc3(t.title)}, Google Drive</small></span><button class="btn sm" data-a="pdfOpen" data-id="${esc3(t.id)}" aria-label="Open or download">${ic('dl',15)}Open</button></div>`).join('')}</div></div>`:'')}}}
+   +(T.length?`<div class="stack" style="gap:10px"><p class="gh">Notes of tests</p><div class="card rows">${T.map(t=>`<div class="row"><span class="ti g">${ic('file',19)}</span><span><b>${esc3(PDF3[t.id].label||t.title)}</b><small>${esc3(t.title)}</small></span><button class="btn sm" data-a="pdfOpen" data-id="${esc3(t.id)}" aria-label="Open or download">${ic('dl',15)}Open</button></div>`).join('')}</div></div>`:'')}}}
 const pdfLinkOk=u=>typeof u==='string'&&u.length<=500&&/^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/.test(u);
 function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim(),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfLinkOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
 // v88: a Google Drive PDF opens a small sheet: View, or Download straight from Google (nothing is stored on our side)
@@ -1959,7 +1966,7 @@ function pfSheet(id,label,n,url,ex,ser){const x=pfParse(label);if(!x.n&&n)x.n=n;
   openSheet(`<div class="pfz"><div class="pfz-top">${pfBk(x,1)}<div class="pfz-h">${x.k?`<span class="pfz-k">${esc3(x.k)}</span>`:''}<h2 id="sheetT">${esc3(x.name)}</h2><p class="pfz-s">${ser?esc3(ser)+' · ':''}PDF</p></div></div>
    <div class="pfz-b">${a(url,'btn',ic('eye',17)+'View')}${a(pdfDl3(url),'btn ghost',ic('dl',17)+'Download')}</div>
    ${ex.length?`<p class="pfz-sec">More in this paper</p>${ex.map((e,k)=>{const nm=pfCase(e.label)||'PDF '+(k+2);return `<div class="pfz-f" style="--d:${k+2}"><span class="pfz-fi">PDF</span><span class="pfz-ft"><b>${esc3(nm)}</b>${x.k?`<small>${esc3(pfCase(x.k))}</small>`:''}</span>${a(e.url,'pfz-ia',ic('eye',16),'View '+nm)}${a(pdfDl3(e.url),'pfz-ia',ic('dl',16),'Download '+nm)}</div>`}).join('')}`:''}
-   <p class="pfz-g"><svg viewBox="0 0 24 21" width="14" height="12" aria-hidden="true"><path fill="#4285f4" d="M4 21l4-7h16l-4 7z"/><path fill="#ffba00" d="M16 14 8 0h8l8 14z"/><path fill="#0f9d58" d="M0 14 8 0l4 7-8 14z"/></svg>Opens in Google Drive</p></div>`);pfWatch(id)}
+   </div>`);pfWatch(id)}
 // v68: direct download of a Google Drive / Docs file
 const pdfDl3=u=>{let m=/\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u)||/[?&]id=([A-Za-z0-9_-]{10,})/.exec(u);
   if(m&&/^https:\/\/drive\.google\.com\//.test(u))return 'https://drive.google.com/uc?export=download&id='+m[1];
