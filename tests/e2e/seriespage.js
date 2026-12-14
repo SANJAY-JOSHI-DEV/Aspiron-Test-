@@ -89,6 +89,7 @@ const PIX = 'https://example.com/a.png';
     ok(await S(p, 'const s=root.querySelector(".scr.spc"),h=getComputedStyle(root.host);return getComputedStyle(s).getPropertyValue("--spn").trim()===h.getPropertyValue("--hero2").trim()&&getComputedStyle(s).getPropertyValue("--spg").trim()===h.getPropertyValue("--acc1").trim()'), 'head 2 the page colours are the theme colours (hero, accent)');
     await S(p, 'root.querySelector("#scrB").scrollTop=2000'); await wait(700);
     ok(await S(p, 'const s=root.querySelector(".scr.spc"),m=root.querySelector(".spc-mt"),hd=root.querySelector(".scr-h").getBoundingClientRect(),r=m&&m.getBoundingClientRect();return s.classList.contains("sda")&&s.classList.contains("spd")&&!!r&&r.top>=hd.top-2&&r.bottom<=hd.bottom+2&&+getComputedStyle(root.querySelector(".spc-cv")).opacity===0'), 'head 3 scrolled: the name sits in the top bar and the cover is gone (scroll-tied motion on)');
+    ok(await S(p, 'const m=root.querySelector(".spc-mt").getBoundingClientRect(),s=root.querySelector(".spc-ms").getBoundingClientRect();return Math.abs(s.left-m.left)<4&&s.top>=m.bottom-3&&s.top<=m.bottom+4'), 'head 4 the line under the name docks right under it, starting where the name starts');
     await S(p, 'root.querySelector("#scrB").scrollTop=0'); await wait(500);
     // Description
     await click(p, '.utabs [data-v=d]'); await wait(900);
