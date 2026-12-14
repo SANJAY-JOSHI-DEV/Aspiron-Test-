@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=161;
+const V3VER=162;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1287,20 +1287,30 @@ let SPA=0,SPM=null,SPPL=null,SPR=0,SPRO=null;
 function spName(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=/^(.*?)[\s\-–—:|,·]*\btest\s*series\b[\s\-–—:|,·]*(.*)$/i.exec(t);
   if(m&&m[1].trim()){const r=m[2].trim();return {b:pfCase(m[1].trim()),s:'Test series'+(r?' · '+pfCase(r):'')}}
   return {b:pfCase(t),s:''}}
-function spHero(sid){const s=sOf(sid),N=spName(s.title),k=seriesStats(s),P=[];
+/* v162: how the name on the cover looks, set in Admin → Series page (v130): font, size, colour, own words, the small line
+   above it and whether the numbers show. A font other than the default is fetched from Google Fonts only when a series uses it. */
+const SPF={serif:['Instrument Serif','Instrument+Serif',400,'-.01em'],play:['Playfair Display','Playfair+Display:wght@700',700,'-.015em'],cinzel:['Cinzel','Cinzel:wght@600',600,'.02em'],
+ bebas:['Bebas Neue','Bebas+Neue',400,'.03em'],pop:['Poppins','Poppins:wght@700',700,'-.03em'],rozha:['Rozha One','Rozha+One',400,'0em'],dm:['DM Serif Display','DM+Serif+Display',400,'-.01em']};
+const SPZ={s:.8,m:1,l:1.2};
+function spHd(sid){const s=sOf(sid),N=spName(s&&s.title),X=EX(sid),P=X.p&&typeof X.p==='object'?X.p:{},H=P.hd&&typeof P.hd==='object'?P.hd:{},f=SPF[H.f]?H.f:'serif',F=SPF[f];
+  if(f!=='serif'&&!document.getElementById('spf-'+f)){try{const l=document.createElement('link');l.id='spf-'+f;l.rel='stylesheet';l.href=`https://fonts.googleapis.com/css2?family=${F[1]}&display=swap`;document.head.appendChild(l)}catch(e){}}
+  const z=SPZ[H.z]?H.z:'m',fs=Math.round(40*SPZ[z]);
+  return {b:String(H.t||'').trim()||N.b,s:String(H.s||'').trim()||N.s||(s&&sOk(s)?'Test series':'Explore'),k:String(H.k||'').trim(),f,fs,c:H.c==='g'?'g':'w',n:H.n!==false,
+   ff:F[0],fw:F[2],css:`--spff:'${F[0]}';--spfw:${F[2]};--spfs:${fs}px;--spls:${F[3]}`}}
+function spHero(sid){const s=sOf(sid),Hd=spHd(sid),k=seriesStats(s),P=[];
   if(sOk(s))resGroups(sid).forEach(g=>pfItems(g).forEach(x=>{if(!x.lk)P.push(x)}));
-  const seen=P.filter(x=>pfSeen(x.id)).length,sub=N.s||(sOk(s)?'Test series':'Explore'),
+  const seen=P.filter(x=>pfSeen(x.id)).length,
    st=P.length?[[P.length,P.length===1?'Paper':'Papers'],[seen,'Opened'],[k.n,k.n===1?'Test':'Tests']]:[[k.n,k.n===1?'Test':'Tests'],[k.done,'Attempted'],[k.live,'Live now']];
   /* v161: a short cover (name, one small line, one row of numbers) so the tabs start high on the screen */
-  return `<header class="spc-h"><i class="spc-gl" aria-hidden="true"></i><div class="spc-cv">
-   <h1 class="spc-t" data-b="${esc3(N.b)}">${esc3(N.b)}</h1><p class="spc-s">${esc3(sub)}</p>
-   <div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div></div></header>`}
+  return `<header class="spc-h c-${Hd.c}" style="${Hd.css}"><i class="spc-gl" aria-hidden="true"></i><div class="spc-cv">
+   ${Hd.k?`<span class="spc-k">${esc3(Hd.k)}</span>`:''}<h1 class="spc-t" data-b="${esc3(Hd.b)}">${esc3(Hd.b)}</h1><p class="spc-s">${esc3(Hd.s)}</p>
+   ${Hd.n?`<div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div>`:''}</div></header>`}
 /* the floating name (it lives on the page, over the top bar) and the small line under it when it is docked */
-function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();SPM=null;if(SPRO){SPRO.disconnect();SPRO=null}}
-function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}const N=spName(s.title);let f=scr.querySelector('.spc-fx');
+function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();if(scr)scr.classList.remove('sda');SPM=null;if(SPRO){SPRO.disconnect();SPRO=null}}
+function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}const N=spHd(sid);let f=scr.querySelector('.spc-fx');
   if(!f||f.dataset.id!==sid){if(f)f.remove();f=document.createElement('div');f.className='spc-fx';f.dataset.id=sid;f.setAttribute('aria-hidden','true');
-   f.innerHTML=`<b class="spc-mt"></b><span class="spc-dk"><b></b><small></small></span>`;scr.appendChild(f);if(!RM)f.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'})}
-  f.querySelector('.spc-mt').textContent=N.b;f.querySelector('.spc-dk b').textContent=N.b;f.querySelector('.spc-dk small').textContent=$('.spc-s').textContent;
+   f.innerHTML=`<b class="spc-mt"><span></span></b><span class="spc-dk"><b></b><small></small></span>`;scr.appendChild(f);if(!RM)f.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'})}
+  f.querySelector('.spc-mt>span').textContent=N.b;f.style.cssText=N.css;f.classList.toggle('c-g',N.c==='g');f.querySelector('.spc-dk b').textContent=N.b;f.querySelector('.spc-dk small').textContent=$('.spc-s').textContent;
   const b=$('#scrB');if(!b.dataset.spc){b.dataset.spc=1;b.addEventListener('scroll',()=>{if(SPM&&!SPR)SPR=requestAnimationFrame(()=>{SPR=0;spDraw()})},{passive:true})}
   spMeasure();spPill();
   /* the cover can change size after this (a font arrives, data comes in): measure again then, so the name never sits off its place */
@@ -1308,7 +1318,7 @@ function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}co
    if(document.fonts&&!document.fonts.__sp){document.fonts.__sp=1;document.fonts.addEventListener('loadingdone',()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}})}}catch(e){}
   [250,900].forEach(d=>setTimeout(()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}},d));
   /* the serif name is measured in its own font: until that font is here the floating name waits (no jump) */
-  try{const FF='56px "Instrument Serif"',re=()=>{f.style.visibility='';if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}};
+  try{const FF=`${N.fw} ${N.fs}px "${N.ff}"`,re=()=>{f.style.visibility='';if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}};
    if(document.fonts&&!document.fonts.check(FF)){f.style.visibility='hidden';Promise.race([document.fonts.load(FF),new Promise(r=>setTimeout(r,2500))]).then(re,re)}
    else if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(re)}catch(e){}}
 addEventListener('resize',()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}},{passive:true});
@@ -1321,9 +1331,17 @@ function spMeasure(){const f=scr.querySelector('.spc-fx'),h=$('.spc-t'),tb=$('.s
   const cv=$('.spc-cv'),ct=cv&&cv.style.transform;if(cv)cv.style.transform='none';const hr=h.getBoundingClientRect();if(cv)cv.style.transform=ct;
   const dk=f.querySelector('.spc-dk');dk.style.left=tx+'px';dk.style.maxWidth=room+'px';dk.classList.toggle('t',!one);const ty=one?hc-(hh*ts+12)/2:hc-15;
   SPM={one,fs,w,hh,sx:hr.left-R.left+(hr.width-w)/2,base:hr.top-R.top+(hr.height-hh)/2+y,tx,ts,ty,hc,D:Math.max(80,$('.spc-h').getBoundingClientRect().bottom-hd.bottom+y)};scr.style.setProperty('--sph',Math.round(hd.bottom-B.getBoundingClientRect().top)+'px');
-  dk.style.top=(one?ty+hh*ts+2:ty)+'px';spDraw()}
+  dk.style.top=(one?ty+hh*ts+2:ty)+'px';
+  /* v162: where the browser can tie an animation to the scroll (Chrome / Android 115+), the name, the cover, the light and the
+     top bar move on the compositor, in step with the finger: no lag, no jitter. These numbers tell the CSS where to go. */
+  if(SDA){const M=SPM,L=Math.max(1,M.base-M.ty),V={'--spB':M.base,'--spTy':M.ty,'--spSx':M.sx,'--spTx':M.tx,'--spTs':M.ts,'--spL':L,'--spCv':one?L*.9:26,'--spD':M.D,'--spK0':one?L*.85:26,'--spK1':one?Math.max(L*.85+16,M.D):56};
+   for(const k in V)scr.style.setProperty(k,k==='--spTs'?(+V[k]).toFixed(4):(+V[k]).toFixed(2)+'px');scr.classList.add('sda')}
+  spDraw()}
 const spE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,spC=v=>Math.max(0,Math.min(1,v));
-function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;const y=Math.max(0,$('#scrB').scrollTop),p=spC(y/M.D),q=spE(p),m=f.querySelector('.spc-mt'),cv=$('.spc-cv'),gl=$('.spc-gl'),dk=f.querySelector('.spc-dk');
+const SDA=(()=>{try{return !!(window.CSS&&CSS.supports('animation-timeline','scroll()')&&CSS.supports('animation-range','0px 10px')&&CSS.supports('timeline-scope','--a'))}catch(e){return false}})();
+function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;const y=Math.max(0,$('#scrB').scrollTop);
+  if(SDA){scr.classList.toggle('spd',y>=M.D-1);return}
+  const p=spC(y/M.D),m=f.querySelector('.spc-mt'),cv=$('.spc-cv'),gl=$('.spc-gl'),dk=f.querySelector('.spc-dk');
   /* the name goes up with the page (the line under it keeps its gap, so they never cross), then stops in the top bar */
   const L=Math.max(1,M.base-M.ty),r=spE(spC(y/L));
   if(M.one){m.style.transform=`translate3d(${(M.sx+(M.tx-M.sx)*r).toFixed(2)}px,${Math.max(M.ty,M.base-y).toFixed(2)}px,0) scale(${(1+(M.ts-1)*r).toFixed(4)})`;m.style.opacity=1}else m.style.opacity=0;
@@ -1338,7 +1356,7 @@ function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)retu
   if(from&&!RM&&(from.x!==x||from.w!==w))pl.animate([{transform:`translate3d(${from.x}px,0,0)`,width:from.w+'px'},{transform:`translate3d(${(from.x+x)/2}px,0,0) scaleY(.92)`,width:Math.max(from.w,w)+Math.min(40,Math.abs(x-from.x)/3)+'px',offset:.45},{transform:`translate3d(${x}px,0,0)`,width:w+'px'}],{duration:560,easing:'cubic-bezier(.3,1.15,.4,1)'})}
 /* first open: the name rises out of a blur and a gold light runs over it, the numbers count */
 function spIntro(){const EZ='cubic-bezier(.2,.85,.2,1)',SP='cubic-bezier(.3,1.3,.4,1)',A=(el,k,o)=>{try{el&&el.animate(k,Object.assign({easing:EZ,fill:'backwards'},o))}catch(e){}},f=scr.querySelector('.spc-fx');
-  const m=f&&f.querySelector('.spc-mt'),t=$('.spc-t'),tg=SPM&&SPM.one?m:t;if(tg){A(tg,[{opacity:0,filter:'blur(8px)',translate:'0 12px'},{opacity:1,filter:'blur(0)',translate:'0 0'}],{duration:1000,delay:140});
+  const m=f&&f.querySelector('.spc-mt>span'),t=$('.spc-t'),tg=SPM&&SPM.one?m:t;if(tg){A(tg,[{opacity:0,filter:'blur(8px)',translate:'0 12px'},{opacity:1,filter:'blur(0)',translate:'0 0'}],{duration:1000,delay:140});
    try{tg.animate([{backgroundPosition:'100% 0'},{backgroundPosition:'0% 0'}],{duration:1500,delay:850,easing:'ease-in-out'})}catch(e){}}
   [['.spc-s',2],['.spc-st',4]].forEach(([q,d])=>A($(q),[{opacity:0,transform:'translate3d(0,10px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:120+d*90}));
   A($('.spc-tr'),[{opacity:0,transform:'translate3d(0,14px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:620});
@@ -1355,7 +1373,8 @@ function spRoute(sid){const T=testsOf(sid).filter(t=>t.opens_at).sort((a,b)=>a.o
    <span class="spc-tk" style="--n:${n}"><i class="spc-fl" style="--w:${fill.toFixed(2)}%"></i>${S.map((t,i)=>{const dt=new Date(t.opens_at),c=i<k?'dn':i===k?'nx':'';
     return `<span class="spc-sp ${c}"><b>${esc3((i===k?fD(t.opens_at,{weekday:'short'})+' '+dt.getDate():fD(t.opens_at,{day:'2-digit',month:'short'})).toUpperCase())}</b><small>${nm(t)}</small></span>`}).join('')}</span></button>`}
 /* a folder as a pocket: its newest papers peek out, the front has the name and how many are opened */
-const SPKC=[['#2d3f60','#1a2440'],['#2a4a44','#16261f'],['#4c3240','#26171f'],['#5c4c2c','#2d2516'],['#3b3d6e','#1e1f42'],['#5a3a2e','#2b1a14']];
+/* v162: the folders take the theme's hero colours, each with a different share of the accent, so they change with the theme */
+const SPKC=[['acc',0],['acc',30],['acc2',18],['acc1',14],['acc2',40],['acc',10]].map(([a,n])=>[`color-mix(in srgb,var(--hero1),var(--${a}) ${n}%)`,`color-mix(in srgb,var(--hero2),var(--${a}) ${Math.round(n*.55)}%)`]);
 function spPocket(sid,g,i){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,cal=/schedul|plan/i.test(g.t)&&!g.p.length,c=SPKC[i%SPKC.length],
    B=(U.length?U:L).slice().sort((a,b)=>(parseInt(a.n,10)||0)-(parseInt(b.n,10)||0)).slice(cal?-1:-3);
   return `<button class="spk${g.lk?' lk':''}${cal?' cal':''}" style="--i:${i};--k1:${c[0]};--k2:${c[1]}" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}" aria-label="${esc3(g.t)}, ${nFiles(g.n)}${g.lk?', locked':''}">

@@ -3871,36 +3871,39 @@ sup,sub{font-size:.72em;line-height:0}
 @media (prefers-reduced-motion:reduce){.pf *,.pf *:before,.pf *:after,.pfz *{animation:none!important;transition:none!important}}
 
 /* ================= v158 · series page cover: book-cover hero, file tabs, schedule route, folder pockets ================= */
-.scr.spc{--spn:#0f141e;--spg:#cdaa66}
-:host([data-mode="dark"]) .scr.spc,:host([data-mode="black"]) .scr.spc{--spn:#222c44}
-:host([data-mode="dark"]) .spc-pl,:host([data-mode="black"]) .spc-pl{box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+/* v162: every colour here comes from the theme (hero, accent, text), so the page changes with the theme like the rest of the app */
+.scr.spc{--spn:var(--hero2);--spg:var(--acc1)}
 .scr.spc::before{content:"";position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--spn);z-index:6}
-.scr.spc .scr-h{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;max-width:none;color:#fff;background:none}
-.scr.spc .scr-h::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--spn);background:color-mix(in srgb,var(--spn) 86%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);opacity:var(--hb,0);pointer-events:none}
+.scr.spc .scr-h{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;max-width:none;color:var(--heroTx);background:none}
+.scr.spc .scr-h::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--spn);background:color-mix(in srgb,var(--spn) 96%,transparent);opacity:var(--hb,0);pointer-events:none}
 .scr.spc .scr-h>div{opacity:0;pointer-events:none}
-.scr.spc .scr-h .ib{background:none;border-color:transparent;color:#eef1f6;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.scr.spc .scr-h .ibp{color:#eef1f6}
+.scr.spc .scr-h .ib{background:none;border-color:transparent;color:var(--heroTx);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.scr.spc .scr-h .ibp{color:var(--heroTx)}
 .scr.spc .scr-in{padding-top:0}
-.spc-h{position:relative;overflow:hidden;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) -20px calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:58px 18px 24px;color:#eef1f6;
-  background:radial-gradient(110% 70% at 82% 0%,#2f4166 0%,#18213a 44%,var(--spn) 100%);isolation:isolate}
-.spc-gl{position:absolute;left:50%;top:40px;width:320px;height:150px;margin-left:-160px;border-radius:50%;background:radial-gradient(closest-side,rgba(205,170,102,.13),transparent);pointer-events:none;will-change:transform,opacity}
+.spc-h{position:relative;overflow:hidden;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) -20px calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:58px 18px 24px;color:var(--heroTx);
+  background:radial-gradient(90% 80% at 85% 0%,var(--glow) 0%,transparent 62%),linear-gradient(165deg,var(--hero1) 0%,var(--hero2) 78%);isolation:isolate}
+.spc-gl{position:absolute;left:50%;top:40px;width:320px;height:150px;margin-left:-160px;border-radius:50%;background:radial-gradient(closest-side,var(--glow),transparent);opacity:.7;pointer-events:none;will-change:transform,opacity}
 .spc-cv{position:relative;max-width:420px;margin:0 auto;padding:0 8px;text-align:center;will-change:opacity}
-.spc-t,.spc-mt{font-family:"Instrument Serif",Georgia,serif;font-style:normal;font-weight:400;font-size:40px;line-height:1.08;letter-spacing:-.01em;padding:0 .04em;
-  background:linear-gradient(100deg,#f4f1ea 0%,#f4f1ea 40%,#e9d3a1 50%,#f4f1ea 60%,#f4f1ea 100%);background-size:250% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent}
+/* the name: font, size and colour are set in Admin → Series page (v130); --spff etc. come with the page */
+.spc-t,.spc-mt{font-family:var(--spff,"Instrument Serif"),Georgia,serif;font-style:normal;font-weight:var(--spfw,400);font-size:var(--spfs,40px);line-height:1.1;letter-spacing:var(--spls,-.01em);padding:0 .04em}
+.spc-t,.spc-mt>span{--c1:var(--heroTx);--c2:var(--acc1);background:linear-gradient(100deg,var(--c1) 0%,var(--c1) 40%,var(--c2) 50%,var(--c1) 60%,var(--c1) 100%);background-size:250% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent}
+.spc-mt>span{display:block}
+.c-g .spc-t,.c-g.spc-fx .spc-mt>span{--c1:var(--acc1);--c2:var(--heroTx)}
+.spc-k{display:block;margin-bottom:6px;font:500 9px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.32em;padding-left:.32em;text-transform:uppercase;color:var(--spg)}
 .spc-t{margin:0 auto;text-wrap:balance;overflow-wrap:anywhere}
 .spc-t.fx{white-space:nowrap;opacity:0}
-.spc-s{margin-top:3px;font:500 9.5px/1.5 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.38em;padding-left:.38em;text-transform:uppercase;color:#aeb8c9}
+.spc-s{margin-top:3px;font:500 9.5px/1.5 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.38em;padding-left:.38em;text-transform:uppercase;color:var(--heroMut)}
 .spc-st{display:flex;align-items:center;justify-content:center;margin-top:10px}
-.spc-st>i{width:1px;height:12px;margin:0 12px;background:rgba(255,255,255,.16)}
+.spc-st>i{width:1px;height:12px;margin:0 12px;background:var(--heroLine)}
 .spc-st>div{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
-.spc-st b{display:block;font-size:15px;font-weight:500;line-height:1;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
-.spc-st small{display:block;font:500 8.5px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:#8f9bb0}
+.spc-st b{display:block;font-size:15px;font-weight:500;line-height:1;letter-spacing:-.03em;color:var(--heroTx);font-variant-numeric:tabular-nums}
+.spc-st small{display:block;font:500 8.5px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--heroMut);opacity:.85}
 /* the floating name over the top bar */
 .spc-fx{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
 .spc-mt{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:0 0;will-change:transform}
 .spc-fx:not(.one) .spc-mt{display:none}
 .spc-dk{position:absolute;opacity:0;display:flex;flex-direction:column;gap:3px;white-space:nowrap;will-change:transform,opacity}
-.spc-dk b{display:none;font-size:17px;font-weight:600;line-height:19px;letter-spacing:-.015em;color:#f4f1ea;overflow:hidden;text-overflow:ellipsis}
+.spc-dk b{display:none;font-size:17px;font-weight:600;line-height:19px;letter-spacing:-.015em;color:var(--heroTx);overflow:hidden;text-overflow:ellipsis}
 .spc-dk.t b{display:block}
 .spc-dk small{font:500 8px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.26em;text-transform:uppercase;color:var(--spg);overflow:hidden;text-overflow:ellipsis}
 /* file tabs */
@@ -3908,39 +3911,54 @@ sup,sub{font-size:.72em;line-height:0}
 /* v161: the tabs sit in a round dark track; the open one is a light button that slides */
 .spc-tr{position:relative;display:flex;justify-content:space-between;width:calc(100% - 24px);min-width:max-content;margin:0 12px;padding:4px 6px;border-radius:16px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
 .scr.spc .sp-pane{min-height:calc(100vh - var(--sph,62px) - 60px)}
-.spc-pl{position:absolute;left:0;bottom:4px;height:36px;border-radius:11px;background:#f4f1ea;box-shadow:0 6px 14px -8px rgba(0,0,0,.7);will-change:transform,width}
-.utabs.spc-tb button{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 6px;font-size:clamp(11.5px,3.25vw,13px);font-weight:500;color:#9aa5b8;transition:color .35s}
+.spc-pl{position:absolute;left:0;bottom:4px;height:36px;border-radius:11px;background:color-mix(in srgb,var(--acc1) 14%,#ffffff);box-shadow:0 6px 14px -8px rgba(0,0,0,.7);will-change:transform,width}
+.utabs.spc-tb button{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 6px;font-size:clamp(11.5px,3.25vw,13px);font-weight:500;color:var(--heroMut);transition:color .35s}
 .utabs.spc-tb button::after{display:none}
-.utabs.spc-tb button.on{color:#141a28;font-weight:600}
-.utabs.spc-tb .ult{color:#d9bd84}.utabs.spc-tb .ult.on{color:#8a6a2c}
+.utabs.spc-tb button.on{color:color-mix(in srgb,var(--hero2) 88%,#000);font-weight:600}
+.utabs.spc-tb .ult{color:var(--acc1)}.utabs.spc-tb .ult.on{color:color-mix(in srgb,var(--acc2) 70%,#000)}
 .utabs.spc-tb button:focus-visible{outline:2px solid var(--spg);outline-offset:-4px;border-radius:12px}
 /* schedule route */
 .spc-rt{display:block;width:100%;text-align:left;padding:16px 16px 15px;border-radius:22px;background:var(--surface);color:var(--tx);border:1px solid var(--line);box-shadow:0 18px 34px -28px rgba(20,30,50,.5);transition:transform .3s var(--spring)}
 .spc-rt:active{transform:scale(.985)}
 .spc-rh{display:flex;align-items:center;justify-content:space-between}
 .spc-lb0,.spc-lb{font:500 10px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
-.spc-ra{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:600;color:#34507a}
-:host([data-mode="dark"]) .spc-ra,:host([data-mode="black"]) .spc-ra{color:#9bb5dd}
+.spc-ra{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:600;color:var(--acc)}
 .spc-rn{display:block;margin-top:9px;font-size:18px;font-weight:600;letter-spacing:-.025em;line-height:1.25}
 .spc-rn span{color:var(--mut);font-weight:400}
 .spc-tk{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:16px}
 .spc-tk::before{content:"";position:absolute;left:6px;right:6px;top:5.25px;height:1.5px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--tx) 22%,transparent) 0 3px,transparent 3px 7px)}
-.spc-fl{position:absolute;left:6px;top:4.75px;height:2.5px;width:var(--w);border-radius:2px;background:linear-gradient(90deg,#9bb5dd,#34507a);transform-origin:0 50%}
+.spc-fl{position:absolute;left:6px;top:4.75px;height:2.5px;width:var(--w);border-radius:2px;background:linear-gradient(90deg,var(--acc1),var(--acc));transform-origin:0 50%}
 .spc-sp{position:relative;padding:22px 6px 0 0;min-width:0}
 .spc-sp::before{content:"";position:absolute;left:0;top:0;width:12px;height:12px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tx) 25%,transparent)}
-.spc-sp.dn::before{background:#9bb5dd;box-shadow:none}
-.spc-sp.nx::before{background:#34507a;box-shadow:0 0 0 4px rgba(52,80,122,.16)}
+.spc-sp.dn::before{background:var(--acc1);box-shadow:none}
+.spc-sp.nx::before{background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent)}
 .spc-sp.nx::after{content:"";position:absolute;left:0;top:0;width:12px;height:12px;border-radius:50%;animation:spRing 2.4s ease-out infinite}
-@keyframes spRing{0%{box-shadow:0 0 0 0 rgba(52,80,122,.4)}100%{box-shadow:0 0 0 12px rgba(52,80,122,0)}}
+@keyframes spRing{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 40%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
 .spc-sp b{display:block;font:500 9.5px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.06em;color:var(--mut)}
 .spc-sp small{display:block;margin-top:5px;font-size:12px;font-weight:550;line-height:1.25;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.spc-sp.dn small{color:var(--mut);font-weight:400}.spc-sp.nx b{color:#34507a}
-:host([data-mode="dark"]) .spc-sp.nx b,:host([data-mode="black"]) .spc-sp.nx b{color:#9bb5dd}
-:host([data-mode="dark"]) .spc-sp.nx::before,:host([data-mode="black"]) .spc-sp.nx::before{background:#9bb5dd}
+.spc-sp.dn small{color:var(--mut);font-weight:400}.spc-sp.nx b{color:var(--acc)}
+/* v162: scroll-tied motion. Where the browser supports it (class .sda is set by the app), the name, the cover, the light,
+   the small docked name and the top bar are driven by the scroll itself on the compositor, so they move with the finger
+   without a frame of lag. Other browsers keep the script version (same look). */
+@supports (animation-timeline:scroll()) and (timeline-scope:--a){
+.scr.spc{timeline-scope:--spy}
+.scr.spc #scrB{scroll-timeline:--spy block}
+.scr.spc.sda .spc-mt{animation:spMtY linear both,spMtX cubic-bezier(.65,0,.35,1) both;animation-timeline:--spy,--spy;animation-range:0px var(--spL),0px var(--spL)}
+.scr.spc.sda .spc-cv{animation:spOut linear both;animation-timeline:--spy;animation-range:0px var(--spCv)}
+.scr.spc.sda .spc-gl{animation:spGl linear both;animation-timeline:--spy;animation-range:0px var(--spD)}
+.scr.spc.sda .spc-dk{animation:spDk linear both;animation-timeline:--spy;animation-range:var(--spK0) var(--spK1)}
+.scr.spc.sda .scr-h::before{animation:spIn2 linear both;animation-timeline:--spy;animation-range:calc(var(--spD) * .12) calc(var(--spD) * .57)}
+@keyframes spMtY{from{translate:0 var(--spB)}to{translate:0 var(--spTy)}}
+@keyframes spMtX{from{transform:translateX(var(--spSx)) scale(1)}to{transform:translateX(var(--spTx)) scale(var(--spTs))}}
+@keyframes spOut{to{opacity:0}}
+@keyframes spIn2{from{opacity:0}to{opacity:1}}
+@keyframes spGl{to{translate:0 calc(var(--spD) * .6);scale:1.3;opacity:0}}
+@keyframes spDk{from{opacity:0;translate:-6px 0}to{opacity:1;translate:0 0}}
+}
 /* folder pockets */
 .spc-lb{display:flex;justify-content:space-between;margin:6px 4px 16px}
 .spk-g{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
-.spk{position:relative;display:block;height:150px;width:100%;text-align:left;color:#fff;-webkit-tap-highlight-color:transparent}
+.spk{position:relative;display:block;height:150px;width:100%;text-align:left;color:var(--heroTx);-webkit-tap-highlight-color:transparent}
 .spk-bc{position:absolute;left:4px;right:4px;bottom:22px;height:82px;border-radius:14px 14px 0 0;background:color-mix(in srgb,var(--k1) 24%,var(--surface2))}
 .spk-bs{position:absolute;left:0;right:0;bottom:60px;display:flex;justify-content:center;padding-right:8px}
 .spk-b{position:relative;width:32px;height:68px;margin:0 1px;border-radius:3px 7px 7px 3px;overflow:hidden;background:var(--bc);color:#f6f2e8;
@@ -3956,17 +3974,17 @@ sup,sub{font-size:.72em;line-height:0}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 18px 28px -20px rgba(15,22,38,.85);transition:transform .45s cubic-bezier(.34,1.4,.64,1)}
 .spk-f::before{content:"";position:absolute;left:0;top:-11px;width:56px;height:13px;border-radius:7px 10px 0 0;background:var(--k1)}
 .spk-f b{display:block;font-size:15px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:4px}
-.spk-f small{display:block;margin-top:3px;font-size:11.5px;color:rgba(255,255,255,.62)}
+.spk-f small{display:block;margin-top:3px;font-size:11.5px;color:var(--heroMut)}
 .spk-pg{position:absolute;left:14px;right:14px;bottom:13px;display:flex;align-items:center;gap:10px}
 .spk-pg>i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
-.spk-pg>i>i{display:block;height:100%;width:var(--p);border-radius:2px;background:#9adbb8;transform-origin:0 50%}
+.spk-pg>i>i{display:block;height:100%;width:var(--p);border-radius:2px;background:var(--acc1);transform-origin:0 50%}
 .spk-pg em{font:500 10px/1 "JetBrains Mono",ui-monospace,monospace;font-style:normal;color:rgba(255,255,255,.8);letter-spacing:.04em}
 .spk-lk{position:absolute;right:12px;bottom:12px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12)}
 .spk.lk .spk-f{--k1:#4a4f58;--k2:#2b2f36}.spk.lk .spk-bc{background:color-mix(in srgb,#4a4f58 22%,var(--surface2))}
 @media (hover:hover){.spk:hover .spk-b{transform:translateY(-8px) rotate(calc(var(--r)*1.5))}}
 .spk:active .spk-f{transform:scale(.965)}
 .spk:active .spk-b{transform:translateY(-14px) rotate(calc(var(--r)*1.7))}
-.spk:focus-visible{outline:none}.spk:focus-visible .spk-f{outline:2px solid var(--acc,#34507a);outline-offset:3px}
+.spk:focus-visible{outline:none}.spk:focus-visible .spk-f{outline:2px solid var(--acc);outline-offset:3px}
 /* entrance (first open, or a tap on Resources) */
 .spk-w.an .spc-lb{animation:spUp .7s cubic-bezier(.2,.85,.2,1) .05s backwards}
 .spk-w.an .spk{animation:spUp .8s cubic-bezier(.2,.85,.2,1) backwards;animation-delay:calc(var(--i) * 80ms + 90ms)}
