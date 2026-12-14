@@ -1332,8 +1332,8 @@ function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;co
   if(gl){gl.style.transform=`translate3d(0,${(y*.6).toFixed(1)}px,0) scale(${1+p*.3})`;gl.style.opacity=1-p}
   const dp=M.one?spC((y-L*.85)/Math.max(16,M.D-L*.85)):spC((y-26)/30);dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`;
   scr.style.setProperty('--hb',spC((p-.12)/.45).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
-/* the light tab under the open tab name; with "from" it glides there and stretches a little on the way */
-function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-6,w=on.offsetWidth+12;SPPL={x,w};
+/* the light button under the open tab name; with "from" it glides there and stretches a little on the way */
+function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-1,w=on.offsetWidth+2;SPPL={x,w};
   pl.style.width=w+'px';pl.style.transform=`translate3d(${x}px,0,0)`;
   if(from&&!RM&&(from.x!==x||from.w!==w))pl.animate([{transform:`translate3d(${from.x}px,0,0)`,width:from.w+'px'},{transform:`translate3d(${(from.x+x)/2}px,0,0) scaleY(.92)`,width:Math.max(from.w,w)+Math.min(40,Math.abs(x-from.x)/3)+'px',offset:.45},{transform:`translate3d(${x}px,0,0)`,width:w+'px'}],{duration:560,easing:'cubic-bezier(.3,1.15,.4,1)'})}
 /* first open: the name rises out of a blur and a gold light runs over it, the numbers count */
