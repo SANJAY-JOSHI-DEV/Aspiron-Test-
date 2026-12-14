@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=163;
+const V3VER=164;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1382,14 +1382,14 @@ function spRoute(sid){const T=testsOf(sid).filter(t=>t.opens_at).sort((a,b)=>a.o
    <b class="spc-rn">${nx?`${nm(nx)} <span>· ${when}</span>`:'All tests are done'}</b>
    <span class="spc-tk" style="--n:${n}"><i class="spc-fl" style="--w:${fill.toFixed(2)}%"></i>${S.map((t,i)=>{const dt=new Date(t.opens_at),c=i<k?'dn':i===k?'nx':'';
     return `<span class="spc-sp ${c}"><b>${esc3((i===k?fD(t.opens_at,{weekday:'short'})+' '+dt.getDate():fD(t.opens_at,{day:'2-digit',month:'short'})).toUpperCase())}</b><small>${nm(t)}</small></span>`}).join('')}</span></button>`}
-/* a folder as a pocket: its newest papers peek out, the front has the name and how many are opened */
+/* a folder as a glass pocket: its newest papers stand in it and show through the front; the front has the name and the number of files */
 /* each folder keeps its own colour (not the theme's) */
 const SPKC=[['#2d3f60','#1a2440'],['#2a4a44','#16261f'],['#4c3240','#26171f'],['#5c4c2c','#2d2516'],['#3b3d6e','#1e1f42'],['#5a3a2e','#2b1a14']];
-function spPocket(sid,g,i){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,cal=/schedul|plan/i.test(g.t)&&!g.p.length,c=SPKC[i%SPKC.length],
+function spPocket(sid,g,i){const L=pfItems(g),U=L.filter(x=>!x.lk),cal=/schedul|plan/i.test(g.t)&&!g.p.length,c=SPKC[i%SPKC.length],
    B=(U.length?U:L).slice().sort((a,b)=>(parseInt(a.n,10)||0)-(parseInt(b.n,10)||0)).slice(cal?-1:-3);
   return `<button class="spk${g.lk?' lk':''}${cal?' cal':''}" style="--i:${i};--k1:${c[0]};--k2:${c[1]}" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}" aria-label="${esc3(g.t)}, ${nFiles(g.n)}${g.lk?', locked':''}">
-   <span class="spk-bc" aria-hidden="true"></span><span class="spk-bs" aria-hidden="true">${B.map((x,j)=>`<span class="spk-b" style="--bc:${g.lk?'#70747c':cal?'#ece7da':x.c};--j:${j}"><i></i><em>${cal?'PLAN':g.lk?ic('lock',12):x.pn?esc3(x.n):ic('file',13)}</em></span>`).join('')}</span>
-   <span class="spk-f"><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small>${g.lk?`<span class="spk-lk">${ic('lock',14)}</span>`:U.length&&!cal?`<span class="spk-pg"><i><i style="--p:${(seen/U.length*100).toFixed(1)}%"></i></i><em>${seen}/${U.length}</em></span>`:''}</span></button>`}
+   <span class="spk-bc" aria-hidden="true"></span><span class="spk-bs" aria-hidden="true">${B.map((x,j)=>`<span class="spk-b" style="--bc:${g.lk?'#70747c':cal?'#c9a24d':x.c};--j:${j}"><i></i><em>${cal?'PLAN':g.lk?ic('lock',12):x.pn?esc3(x.n):ic('file',13)}</em></span>`).join('')}</span>
+   <span class="spk-f"><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small>${g.lk?`<span class="spk-lk">${ic('lock',14)}</span>`:''}</span></button>`}
 
 function ownedPage(sid){const s0=sOf(sid);let fresh=1,intro=0;return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',right:()=>spRight(sid),
   after(){try{xpLoad();purLoad()}catch(e){}if(!sOf(sid))return;spFx(sid);if(!intro){intro=1;if(!RM)spIntro()}},leave:()=>spFxOff(),
