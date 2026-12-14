@@ -4,7 +4,10 @@
    The student gives name, class, exam (NEET / JEE / CBSE / CUET), mobile and city once on the welcome screen, one
    step at a time (no Google or email sign-in). Then: Buy now → pay with UPI →
    payment details → verify on Telegram / WhatsApp (message + screenshot). Prices, UPI ID and Telegram come only
-   from the database. */
+   from the database.
+   v131: Books & PDFs — sample papers in the Class 10 / 12 board format, sold with the same checkout. A PDF book unlocks
+   in "My books" once the order is approved (the link comes from the server only for that order code + number); a
+   printed book asks for the delivery address on the payment details step. */
 // never run inside someone else's page (stops look-alike sites from framing the real store)
 if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location.replace(window.self.location.href)}catch(e){}}
 const CFG=window.CBT_CONFIG||{},API=(CFG.SUPABASE_URL||'').replace(/\/$/,'');
@@ -23,13 +26,44 @@ const LSg=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}c
 const LSs=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
 const LSd=k=>{try{localStorage.removeItem(k)}catch(_){}};
 
+// every server call: only to our own database (https), stops after 20 s on a bad network (no endless spinner),
+// and anything that is not a JSON object counts as a failed call
 async function rpc(fn,args){
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(API)||!/^[a-z0-9_]+$/.test(fn))return{ok:false,error:'server'};
+  const ac=window.AbortController?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),20000):0;
   try{
-    const r=await fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+CFG.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+    const r=await fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+CFG.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{}),signal:ac?ac.signal:undefined,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
     if(!r.ok)return{ok:false,error:r.status===404?'missing':'server'};
-    return await r.json();
+    const j=await r.json();
+    return j&&typeof j==='object'&&!Array.isArray(j)?j:{ok:false,error:'server'};
   }catch(e){return{ok:false,error:'network'}}
+  finally{clearTimeout(tm)}
 }
+/* ---------- Books & PDFs (v131): a store item with kind 'book' ---------- */
+const isBook=x=>!!x&&x.kind==='book';
+const BKD=x=>(x&&x.book&&typeof x.book==='object')?x.book:{};
+const bkPrint=x=>BKD(x).format==='print';
+const SER=()=>(ST.items||[]).filter(x=>!isBook(x));     // the test series
+/* the two switches of Admin → Store → Books & PDFs (cbt_store().books). The server already leaves out the books that are
+   switched off (and refuses an order for one); here the menu items, the Books page and the words about posting follow. */
+let BKO={on:true,print:false};
+const bkReach=()=>BKO.on||bkList().length>0;   // with Books off, a student who bought one still opens it in My books
+function bkOpts(r){
+  const b=r&&r.books&&typeof r.books==='object'?r.books:null;
+  BKO={on:b?b.on!==false:true,print:b?b.print===true:BOOKS().some(bkPrint)};
+  document.documentElement.classList.toggle('nobk',!BKO.on);
+  $$('.sd [data-go=books],.dock [data-go=books]').forEach(a=>a.hidden=!BKO.on);
+  const ps=$('#bkps');if(ps)ps.textContent='Class 10 and Class 12 sample paper books — '+(BKO.print?'as a PDF on your phone or a printed book at home':'as a PDF you open on your phone, right after we approve your payment')+'. See free sample pages before you buy.';
+  navUi();
+  if(VW==='books'&&!bkReach())go('home');else if(VW==='books')bkDraw();
+}
+const BOOKS=()=>(ST.items||[]).filter(isBook);           // the books
+// what is sold: "test series" or "book", for the words on buttons and messages
+const what=x=>isBook(x)?(bkPrint(x)?'printed book':'PDF book'):'test series';
+// safe values from this phone's storage: an order code, a uuid, a https link
+const CODE_OK=c=>/^ASP-[A-Z0-9]{4,12}$/.test(String(c||''));
+const UUID_OK=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(v||''));
+const URL_OK=u=>/^https:\/\/[^\s"'<>\\]+$/.test(String(u||''))&&String(u).length<=500;
 // a short message at the bottom (above the menu bar on phones); ic = its icon, k = 'bad' for a problem
 function toast(t,ic,k){
   const w=$('#tst'),o=w.querySelector('.toast');if(o)o.remove();
@@ -50,7 +84,7 @@ const tgUser=()=>String((CFG.SUPPORT_URL||'').replace(/^.*t\.me\//,'').replace(/
    is drawn). A new theme grows as a circle from the button that was tapped. ---------- */
 function themeMeta(){
   const t=document.documentElement.dataset.theme;
-  $$('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=t==='light'?'#f3f6fa':'#060a13'});
+  $$('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=t==='light'?'#f7f7f6':'#080a14'});
 }
 const themeSaved=()=>{try{const t=localStorage.getItem('store_theme');return t==='light'||t==='dark'?t:''}catch(_){return ''}};
 const themeOs=()=>matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
@@ -213,11 +247,12 @@ function meSaveGo(){
 
 /* ---------- pages: Home · Search · Reviews · Help · Profile. Home is the first history entry; another page goes on
    top of it (one entry), so the phone's Back button comes back to Home. ---------- */
-const VIEWS={home:'Home',search:'Search',reviews:'Reviews',help:'Help',me:'Profile & settings',refer:'Refer & earn'},VK=Object.keys(VIEWS);
+const VIEWS={home:'Home',books:'Books & PDFs',search:'Search',reviews:'Reviews',help:'Help',me:'Profile & settings',refer:'Refer & earn'},VK=Object.keys(VIEWS);
+const DK=()=>[...$$('.dock a[data-go]')].filter(a=>!a.hidden).map(a=>a.dataset.go);   // the phone's menu bar, in order (Books goes when it is off)
 let VW='',VH=false;const VS={};   // the page shown; VH = it has its own history entry; VS = where each page was scrolled to
 const vHash=()=>{const m=location.hash.match(/^#\/(\w+)/);return m&&VIEWS[m[1]]?m[1]:'home'};
 function go(v,focus){
-  if(!VIEWS[v])return;
+  if(!VIEWS[v])return;if(v==='books'&&!bkReach())v='home';
   if(v===VW){if(v==='search'&&focus)qFocus();else scrollTo({top:0,behavior:RM?'auto':'smooth'});return}
   if(v==='home'){if(VH){history.back();return}history.replaceState(null,'',location.pathname+location.search)}
   else{try{history[VW==='home'?'pushState':'replaceState']({v:1},'','#/'+v)}catch(_){}if(VW==='home')VH=true}
@@ -234,7 +269,7 @@ function show(v){
   $('#crumb').textContent=VIEWS[v];
   document.title=(v==='home'?'Store':VIEWS[v]+' · Store')+' · '+(CFG.SITE_NAME||'Aspiron Education');
   navUi();
-  if(v==='search')sDraw();else if(v==='me')meDraw();else if(v==='refer')rfDraw(true);
+  if(v==='search')sDraw();else if(v==='me')meDraw();else if(v==='refer')rfDraw(true);else if(v==='books'){bkDraw();if(LOADED===1)bkAuto()}
   scrollTo(0,v==='home'?VS.home||0:0);
   if(v==='home')requestAnimationFrame(railsInit);
 }
@@ -243,7 +278,7 @@ function navUi(){
   $$('.ni[data-go],.me[data-go],.dock [data-go]').forEach(a=>{const on=a.dataset.go===VW;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const n=$('.nav .ni.on'),ind=$('.nav .ind');
   if(ind){ind.classList.toggle('on',!!n);if(n)ind.style.setProperty('--y',n.offsetTop+'px')}
-  const dk=$('.dock');if(dk)dk.style.setProperty('--k',VW==='refer'?4:Math.max(0,VK.indexOf(VW)));
+  const dk=$('.dock'),k=DK().indexOf(VW==='refer'?'me':VW);if(dk){dk.style.setProperty('--n',[...$$('.dock>a')].filter(a=>!a.hidden).length);dk.style.setProperty('--k',Math.max(0,k));dk.classList.toggle('noind',k<0)}
   $$('.dock [data-go=me]').forEach(a=>a.classList.toggle('on',VW==='me'||VW==='refer'));
 }
 function qFocus(){const q=$('#q');if(q)q.focus({preventScroll:true})}
@@ -254,7 +289,7 @@ function under(st,hash){try{history.replaceState(null,'',location.pathname+locat
 // media.js per version), so opening the store again does not download everything again. Prices that are paid are
 // always the server's (the order's amount), never this copy. ?fresh in the address, or a change saved in the admin
 // on this phone, loads them new at once.
-const SC_KEY='store_cache',SC_TTL=600000;
+const SC_KEY='store_cache2',SC_TTL=600000;   // v131: a new name, so a copy kept before Books (no 'kind') is not used
 async function storeLists(){
   const c=LSg(SC_KEY,null),fresh=/[?&]fresh\b/.test(location.search);
   let d=c&&Array.isArray(c.d)&&c.d.length===5&&!fresh&&Date.now()-c.t<SC_TTL&&c.t<=Date.now()?c.d:null;
@@ -275,13 +310,13 @@ async function load(){
   if(!r.ok){
     LOADED=-1;$('#kpis').hidden=true;
     $('#list').innerHTML=emptyHtml(r.error==='network'?'alert':'rocket',r.error==='network'?'No internet':'Store is opening soon',r.error==='network'?'Check your connection and refresh.':'Please check back in a little while.',r.error==='network'?'bad':'gold');
-    sDraw();rvAllDraw();return;
+    sDraw();rvAllDraw();bkDraw();return;
   }
   ST=r;ST.items=ST.items||[];ST.settings=ST.settings||{};LOADED=1;
-  supportUi();
+  bkOpts(r);supportUi();
   if(ST.settings.payee)$$('[data-payee]').forEach(e=>e.textContent=ST.settings.payee);
-  if(!ST.items.length){$('#kpis').hidden=true;$('#list').innerHTML=emptyHtml('rocket','New test series coming soon','Please check back in a little while.','gold');sDraw();rvAllDraw();return}
-  draw(true);if(VW==='search')sDraw();if(VW==='me')meDraw();
+  if(!ST.items.length){$('#kpis').hidden=true;$('#list').innerHTML=emptyHtml('rocket','New test series coming soon','Please check back in a little while.','gold');sDraw();rvAllDraw();bkDraw();return}
+  draw(true);if(VW==='search')sDraw();if(VW==='me')meDraw();if(VW==='books'){bkDraw();bkAuto()}
   loadSch();loadRv();loadXp();
   if(ME()){liveCheck();jump();rfJoin()}
 }
@@ -301,18 +336,21 @@ function jump(){
 /* ---------- Home: greeting, three numbers, then the course's series, one row per section, left to right ---------- */
 function greet(){const h=new Date().getHours();return h>=5&&h<12?'Good morning':h>=12&&h<17?'Good afternoon':'Good evening'}
 function hero(){
-  const c=course(),m=ME(),n=ST.items.filter(x=>forC(x,c)).length;
+  const c=course(),m=ME(),n=SER().filter(x=>forC(x,c)).length;
   $('#hey').textContent=m?`${greet()}, ${m.name.split(' ')[0]}`:`${CN[c]} test series`;
   $('#hh').innerHTML=`Choose your <span class="gt">${CN[c]}</span> test series`;
-  if(LOADED===1)$('#hs').textContent=n?`${n} ${CN[c]} test series · real exam pattern · pay with any UPI app`:`${CN[c]} test series are coming soon.`;
+  const b=BOOKS().length;
+  if(LOADED===1)$('#hs').textContent=(n?`${n} ${CN[c]} test series`:`${CN[c]} test series are coming soon`)+(b?` · ${plural(b,'book')} & PDFs`:'')+' · pay with any UPI app';
 }
 // a new tile (first draw, other course, the rating arrived) rises in and its number counts up from zero; the rest stay
 function kpis(anim){
   const box=$('#kpis');if(!box||LOADED!==1||!ST.items.length)return;
-  const c=course(),n=ST.items.filter(x=>forC(x,c)).length,r=rvStat();
-  const K=[['layers','Test series',n,0,`for ${CN[c]}`,'','list'],
-    r.count?['star','Rating',r.avg,1,plural(r.count,'review'),'gold','reviews']:['trophy','Rank','AIR',-1,'after every test','gold','list'],
-    ['card','Pay with','UPI',-1,'Any UPI app','info','help']];
+  const c=course(),n=SER().filter(x=>forC(x,c)).length,b=BOOKS().length,r=rvStat();
+  // pastel tiles like the admin console; the first one is the black "hero" tile
+  const K=[['layers','Test series',n,0,`for ${CN[c]}`,'hero','list'],
+    b?['bookopen','Books & PDFs',b,0,'Class 10 · 12 sample papers','vio','books']:['trophy','Rank','AIR',-1,'after every test','vio','list'],
+    r.count?['star','Rating',r.avg,1,plural(r.count,'review'),'gold','reviews']:['bulb','Solutions','Every Q',-1,'clear explanations','gold','list'],
+    ['shield','Pay with','UPI',-1,'Any UPI app · safe','info','help']];
   const key=k=>k[1]+k[2]+k[4];
   const tile=(k,i)=>{const [ic,l,v,d,f,cls,to]=k;return `<button class="kpi ${cls}" style="--i:${i}" data-kpi="${to}" data-k="${esc(key(k))}"><span class="k-l">${I(ic)}<span>${l}</span></span><b class="k-v"${d>=0&&!RM?` data-to="${v}" data-dec="${d}">0`:`>${d>=0?Number(v).toFixed(d):esc(v)}`}</b><span class="k-f">${esc(f)}</span></button>`};
   box.hidden=false;
@@ -328,10 +366,11 @@ function countUp(e){
 }
 function draw(anim){
   const A=ST.items||[];if(!A.length)return;
-  const c=course(),L=A.filter(x=>forC(x,c)),box=$('#list');
+  const c=course(),L=SER().filter(x=>forC(x,c)),box=$('#list');
   hero();kpis(anim);
   box.classList.toggle('noanim',!anim);
-  box.innerHTML=secsHtml(L,c);
+  box.innerHTML=SER().length||!BOOKS().length?secsHtml(L,c):'';
+  bkHome(anim);
   railsInit();
 }
 // sections in the order set in the admin panel (Store setup ↑ ↓), then any others; series without a section last
@@ -339,15 +378,16 @@ const SECI=[[/full|complete|mock|grand|all india/i,'layers'],[/subject/i,'books'
 const secIco=n=>(SECI.find(([r])=>r.test(n))||[0,'spark'])[1];
 const SECK=['pri','gold','vio','info','ok','bad'];
 // the section's name as written in the admin panel (a series may have it in other capitals)
-const secName=x=>{const n=String(x.section||'').trim(),k=n.toLowerCase();return (ST.settings.sections||[]).map(s=>String(s).trim()).find(s=>s.toLowerCase()===k)||n};
+const secOf=x=>String(x.section||(isBook(x)?'Books & PDFs':'')).trim();
+const secName=x=>{const n=secOf(x),k=n.toLowerCase();return (ST.settings.sections||[]).map(s=>String(s).trim()).find(s=>s.toLowerCase()===k)||n};
 function groups(L){
   const S=(ST.settings.sections||[]).map(x=>String(x).trim()).filter(Boolean),ord=S.map(x=>x.toLowerCase()),G=new Map();
-  for(const x of L){const n=String(x.section||'').trim(),k=n.toLowerCase();if(!G.has(k))G.set(k,{k,name:S[ord.indexOf(k)]||n,items:[]});G.get(k).items.push(x)}
+  for(const x of L){const n=secOf(x),k=n.toLowerCase();if(!G.has(k))G.set(k,{k,name:S[ord.indexOf(k)]||n,items:[]});G.get(k).items.push(x)}
   const rank=k=>k?(ord.includes(k)?ord.indexOf(k):1e6):2e6;
   return [...G.values()].map((g,i)=>Object.assign(g,{i})).sort((a,b)=>rank(a.k)-rank(b.k)||a.i-b.i);
 }
 function secsHtml(L,c){
-  if(!L.length){const o=other(c),n=ST.items.filter(x=>forC(x,o)).length;
+  if(!L.length){const o=other(c),n=SER().filter(x=>forC(x,o)).length;
     return emptyHtml('rocket',`${CN[c]} test series are coming soon`,'Please check back in a little while.','gold',n?`<button class="btn pri" data-course="${o}">See ${CN[o]} test series ${I('next')}</button>`:'')}
   const G=groups(L);
   return G.map((g,k)=>{const nm=g.name||(G.length>1?'More test series':'All test series');
@@ -357,7 +397,7 @@ function secsHtml(L,c){
 }
 // "See all" and the ‹ › buttons only when a row has more than fits
 function railsInit(){
-  $$('#list .sec').forEach(s=>{
+  $$('#list .sec,#bkhome .sec').forEach(s=>{
     const r=s.querySelector('.rail');if(!r.clientWidth)return;   // Home is hidden: checked again when it shows
     const all=s.classList.contains('all'),over=r.scrollWidth>r.clientWidth+4,a=s.querySelector('[data-all]'),ar=s.querySelector('.rarr');
     if(a)a.hidden=!over&&!all;if(ar)ar.hidden=!over||all;railArrows(r);
@@ -399,10 +439,111 @@ function buyBtn(x,short){
   return `<button class="btn ${done?'okb':'goldl'} block" data-soon="${esc(x.id)}"${short?' data-k="1"':''}>${done?`${I('ok')}${short?'Notified':'You will be notified'}`:`${I('bell')}${short?'Notify me':'Coming soon · Notify me'}`}</button>`;
 }
 
+
+/* ---------- Books & PDFs: sample papers in the board format (Class 10 / 12). A book card has a book cover (the admin's
+   photo, or a drawn cover with board, class, subject and number of papers); "Free sample" opens its sample pages. ---------- */
+const BCLS={'9':'Class 9','10':'Class 10','11':'Class 11','12':'Class 12'};
+const BLANG={en:'English',hi:'हिंदी',both:'English + हिंदी'};
+const bkMeta=x=>{const b=BKD(x);return [b.cls?BCLS[b.cls]:'',b.subject,b.papers?plural(b.papers,'paper'):'',b.format==='print'?'Printed book':'PDF'].filter(Boolean)};
+const bkSample=x=>((XD[x.id]||{}).demos||[]).some(d=>d.size>0);
+function bookCover(x,big){
+  if(okImg(x.image))return `<div class="bkc img${big?' big':''}"><img src="${esc(x.image)}" alt="${esc(x.title)}" loading="lazy"></div>`;
+  const b=BKD(x),pr=b.format==='print';
+  return `<div class="bkc c-${colOf(x)}${big?' big':''}" aria-hidden="true"><i class="bk-sp"></i><div class="bk-in"><small>${esc(String(b.board||'CBSE').toUpperCase())}${b.cls?` · CLASS ${esc(b.cls)}`:''}</small><b>${esc(b.subject||x.title)}</b><span class="bk-rb">${b.papers?`${Number(b.papers)||0} Sample Papers`:'Sample Papers'}</span>${b.solved?'<span class="bk-sl">with solutions</span>':''}<em>${esc(CFG.SITE_NAME||'Aspiron Education')}</em></div><span class="bk-fmt">${I(pr?'books':'file')}${pr?'Print':'PDF'}</span></div>`;
+}
+function bookCard(x,i){
+  const off=offPct(x),bdg=x.badge||(x.buy_on===false?'Coming soon':''),hs=bkSample(x);
+  return `<article class="sc bk" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m bkm" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${bookCover(x)}</div>
+   <div class="sc-b"><div class="bkmeta">${bkMeta(x).map(t=>`<span>${esc(t)}</span>`).join('')}</div><h3 class="sc-t">${esc(x.title)}</h3><div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
+   ${cpnLine(x.id)}${priceHtml(x,1)}
+   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}"${hs?' data-xt="r"':''}>${I(hs?'eye':'compass')}${hs?'Sample':'Details'}</button>${buyBtn(x,1)}</div></div></article>`;
+}
+// Home: one row of books (the student's class first), "Open" goes to the Books page
+function bkHome(){
+  const box=$('#bkhome');if(!box)return;const B=BOOKS();
+  if(!B.length){box.hidden=true;box.innerHTML='';return}
+  const m=ME(),cl=m&&/^Class (9|10|11|12)$/.test(m.cls||'')?m.cls.split(' ')[1]:'';
+  const L=B.slice().sort((a,b)=>(BKD(b).cls===cl)-(BKD(a).cls===cl));
+  box.hidden=false;
+  box.innerHTML=`<section class="sec bks" aria-label="Books and sample papers"><div class="sech"><span class="secic vio" aria-hidden="true">${I('bookopen')}</span><div class="grow"><h2>Books &amp; sample papers</h2><span class="secn">${plural(B.length,'book')} · board exam format</span></div>
+   <a class="lnk" href="#/books" data-go="books"><span>See all</span>${I('cr')}</a><span class="rarr" hidden><button class="ibtn line sm" data-rl="-1" aria-label="Previous">${I('cl')}</button><button class="ibtn line sm" data-rl="1" aria-label="Next">${I('cr')}</button></span></div>
+   <div class="rail">${L.slice(0,12).map(bookCard).join('')}</div></section>`;
+}
+// the Books page: My books, then class / format filters and every book
+let BKF={cls:'',fmt:'',init:0};
+function bkDraw(){
+  const box=$('#bkbox');if(!box)return;
+  if(LOADED===0){box.innerHTML='<div class="bkgrid">'+'<div class="sc skel"></div>'.repeat(4)+'</div>';return}
+  const B=BOOKS(),mine=bkMineHtml(!B.length);
+  if(!BKO.on){box.innerHTML=mine+emptyHtml('bookopen','Books are not on sale right now','The books you bought still open here. For help, message support.','gold');return}
+  if(!B.length){box.innerHTML=mine+emptyHtml('bookopen','Books are coming soon','Sample papers for Class 10 and Class 12 in the board exam format will be here. Please check back in a little while.','gold');return}
+  const cls=[...new Set(B.map(x=>BKD(x).cls).filter(Boolean))].sort((a,b)=>a-b),fm=[...new Set(B.map(x=>BKD(x).format||'pdf'))];
+  if(!BKF.init){BKF.init=1;const m=ME(),c=m&&String(m.cls||'').replace('Class ','');if(cls.includes(c)&&cls.length>1)BKF.cls=c}
+  if(BKF.cls&&!cls.includes(BKF.cls))BKF.cls='';if(BKF.fmt&&!fm.includes(BKF.fmt))BKF.fmt='';
+  const L=B.filter(x=>(!BKF.cls||BKD(x).cls===BKF.cls)&&(!BKF.fmt||(BKD(x).format||'pdf')===BKF.fmt));
+  const n=k=>B.filter(x=>!k||BKD(x).cls===k).length;
+  box.innerHTML=`${mine}
+   <div class="bkbar">${cls.length?`<div class="chips" role="group" aria-label="Class">${[['','All classes'],...cls.map(c=>[c,BCLS[c]||c])].map(([k,l])=>`<button class="chip${BKF.cls===k?' on':''}" data-bkc="${esc(k)}" aria-pressed="${BKF.cls===k}">${esc(l)}<em>${n(k)}</em></button>`).join('')}</div>`:''}
+    ${fm.length>1?`<div class="seg bkseg" role="group" aria-label="Format">${[['','All'],['pdf','PDF'],['print','Printed']].map(([k,l])=>`<button type="button" class="${BKF.fmt===k?'on':''}" data-bkf="${k}" aria-pressed="${BKF.fmt===k}">${l}</button>`).join('')}</div>`:''}</div>
+   ${L.length?`<div class="bkgrid${BKF.anim?'':' noanim'}">${L.map(bookCard).join('')}</div>`:emptyHtml('search','No books here','Choose another class or format.','')}
+   <div class="card bkhow"><div class="card-h"><span class="hic gold">${I('info')}</span><div class="grow"><h3>How you get your book</h3><p class="sub">Same safe checkout as the test series</p></div></div>
+    <ol class="tl"><li><i>1</i><div><b>Buy now &amp; pay with UPI</b><p>Coupons and wallet balance work here too.</p></div></li>
+     <li><i>2</i><div><b>Verify on Telegram or WhatsApp</b><p>Send the message with your payment screenshot.</p></div></li>
+     <li><i>3</i><div><b>PDF: open it in “My books”</b><p>It unlocks on this page once we approve your payment.${BKO.print?' A printed book is posted to your address.':''}</p></div></li></ol></div>`;
+  BKF.anim=0;
+}
+/* My books: the book orders made on this phone (store_bk). The link to a PDF comes from the server only for an approved
+   order, and only for its own code + number; it is kept in memory, never saved on the phone. */
+const bkList=()=>{const m=ME();return (LSg('store_bk',[])||[]).filter(o=>o&&m&&o.mobile===m.mobile&&CODE_OK(o.code)).slice(0,40)};
+function bkAdd(o,x){
+  x=x||ST.items.find(i=>i.id===o.item);if(!o||!CODE_OK(o.code)||(x&&!isBook(x))||(!x&&!o.title))return;
+  const L=(LSg('store_bk',[])||[]).filter(z=>z&&CODE_OK(z.code)&&z.code!==o.code);
+  L.unshift({code:o.code,item:UUID_OK(o.item)?o.item:'',title:String(o.title||(x&&x.title)||'Book').slice(0,120),mobile:o.mobile,at:Date.now(),print:x?bkPrint(x):!!o.print});
+  LSs('store_bk',L.slice(0,40));
+}
+const BKS={};   // order code → {st: ready | print | pending | rejected | file_soon, url}
+const BKSUB={pending:'Payment is being checked',rejected:'Not approved — please message support',file_soon:'Approved · the PDF is being added',print:'Approved · we will post it to your address',ready:'Ready to open'};
+function bkRow(o){
+  const s=BKS[o.code]||{};
+  const btn=s.st==='ready'&&URL_OK(s.url)?`<a class="btn pri sm" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${I('bookopen')}Open PDF</a>`
+   :s.st==='print'?`<span class="pill ok">${I('check')}Approved</span>`
+   :`<button class="btn sm line" data-bkget="${esc(o.code)}">${I(s.st?'clock':'lock')}${s.st?'Check again':o.print?'Check status':'Get my PDF'}</button>`;
+  return `<div class="li"><span class="th bkth">${I(o.print?'books':'file')}</span><span class="grow"><b>${esc(o.title)}</b><small>${esc(BKSUB[s.st]||(o.print?'Printed book':'PDF book'))} · <span class="code">${esc(o.code)}</span></small></span>${btn}</div>`;
+}
+function bkMineHtml(none){
+  const L=bkList();if(none&&!L.length)return '';
+  return `<div class="card mybk"><div class="card-h"><span class="hic vio">${I('bookopen')}</span><div class="grow"><h3>My books</h3><p class="sub">${L.length?'Your PDF opens here once your payment is approved.':'Books you buy show here. Bought on another phone? Add the order code.'}</p></div></div>
+   ${L.length?`<div class="list">${L.map(bkRow).join('')}</div>`:''}
+   <div class="bkadd"><div class="inp-wrap grow">${I('receipt')}<input class="inp" id="bkcode" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Order code, e.g. ASP-1A2B3" aria-label="Order code"></div><button class="btn line" data-bkadd>${I('check')}Add</button></div><div class="err" id="bker" role="alert"></div></div>`;
+}
+const BKERR={print_off:'Printed books are not sent right now. Please message support.',busy:'Too many tries from this phone. Please wait an hour and try again.',order:'This order code is not on your mobile number.',missing:'Books open here soon. Please message support for your book.',network:'No internet. Please try again.',not_book:'This order is a test series — it opens in the student app.'};
+async function bkGet(code,btn,quiet){
+  const m=ME();if(!m||!CODE_OK(code))return {ok:false,error:'order'};
+  if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>Checking…'}
+  const r=await rpc('cbt_store_book_get',{p_code:code,p_mobile:m.mobile});
+  if(r.ok){BKS[code]=r.format==='print'?{st:'print'}:URL_OK(r.url)?{st:'ready',url:r.url}:{st:'file_soon'};if(BKS[code].st==='ready'&&!quiet)toast('Your book is ready — tap “Open PDF”','bookopen')}
+  else if(['pending','rejected','file_soon'].includes(r.error)){BKS[code]={st:r.error};if(!quiet&&r.error==='pending')toast('Your payment is being checked. The PDF opens here once it is approved.','clock')}
+  else if(!quiet)toast(BKERR[r.error]||'Something went wrong. Please try again.','alert','bad');
+  if(VW==='books')bkDraw();
+  return r;
+}
+async function bkAddGo(btn){
+  const i=$('#bkcode'),er=$('#bker'),v=(i?i.value:'').trim().toUpperCase().replace(/\s+/g,'');if(er)er.textContent='';
+  if(!CODE_OK(v)){if(er)er.textContent='Type the order code from your payment message, like ASP-1A2B3.';shake(i);return}
+  if(bkList().some(o=>o.code===v)){bkGet(v,null);return}
+  btn.disabled=true;const r=await bkGet(v,null,true);btn.disabled=false;
+  if(r.ok||['pending','rejected','file_soon'].includes(r.error)){const m=ME();bkAdd({code:v,title:r.title||'Book',mobile:m.mobile,print:r.format==='print'});toast('Added to My books','bookopen');if(VW==='books')bkDraw()}
+  else{const e=$('#bker');if(e)e.textContent=BKERR[r.error]||'Something went wrong. Please try again.';shake($('#bkcode'))}
+}
+// once per visit: check the open book orders by themselves, so a ready PDF shows without a tap
+let BKAUTO=0;
+function bkAuto(){if(BKAUTO++)return;bkList().slice(0,5).forEach((o,k)=>setTimeout(()=>{if(!BKS[o.code])bkGet(o.code,null,true)},300*k))}
+
 /* ---------- Search: every word must match the name, short description, section, features or description ---------- */
 let Q='',QT=0,SF='',SLAST='';   // the words, the section chosen above the results ('' = all), the results shown last
 const norm=t=>String(t||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
-const hay=x=>norm([x.title,x.subtitle,x.section,x.badge,(x.features||[]).join(' '),(XD[x.id]||{}).description,CN[x.course]||''].join(' '));
+const hay=x=>{const b=BKD(x);return norm([x.title,x.subtitle,secOf(x),x.badge,(x.features||[]).join(' '),(XD[x.id]||{}).description,CN[x.course]||'',
+  isBook(x)?['book pdf ebook sample paper',b.cls?'class '+b.cls:'',b.subject,b.board,b.format==='print'?'printed':'pdf'].join(' '):''].join(' '))};
 function find(q,L){const w=norm(q).split(/\s+/).filter(Boolean),t=norm(q);return L.filter(x=>{const h=hay(x);return w.every(v=>h.includes(v))}).sort((a,b)=>norm(b.title).includes(t)-norm(a.title).includes(t))}
 // the words found, marked in the text
 function hiLite(s,q){
@@ -424,7 +565,7 @@ function sDraw(){
   const c=course(),L=ST.items.filter(x=>forC(x,c)),G=groups(L),gk=g=>g.k||'~';   // '~' = the series without a section ('' is "All")
   if(SF&&!G.some(g=>gk(g)===SF))SF='';
   fl.innerHTML=G.length>1?[['','All',L.length],...G.map(g=>[gk(g),g.name||'Other',g.items.length])].map(([k,n,m])=>`<button class="chip${SF===k?' on':''}" data-sf="${esc(k)}">${esc(n)}<em>${m}</em></button>`).join(''):'';
-  const base=SF?L.filter(x=>(String(x.section||'').trim().toLowerCase()||'~')===SF):L,q=Q.trim();
+  const base=SF?L.filter(x=>(secOf(x).toLowerCase()||'~')===SF):L,q=Q.trim();
   const R=q?find(q,base):G.filter(g=>!SF||gk(g)===SF).flatMap(g=>g.items);
   // the same results as before (another letter typed): no rising in again
   if(R.length){const ids=R.map(x=>x.id).join(),still=ids===SLAST;SLAST=ids;box.innerHTML=`<p class="resh">${q?`<b>${R.length} result${R.length>1?'s':''}</b> for “${esc(q)}”`:`<b>${R.length}</b> ${CN[c]} test series`}</p><div class="rows${still?' still':''}">${R.map((x,i)=>rowHtml(x,i,q)).join('')}</div>`;return}
@@ -455,6 +596,7 @@ function ovEl(){
 // put a sheet in the layer; a sheet that replaces another one (next checkout step) changes in place instead of popping up again
 function ovSet(html){
   const ov=ovEl(),swap=!!ov.firstElementChild;ov.innerHTML=html;
+  ov.classList.toggle('drwo',!!ov.querySelector(':scope>.drw'));
   if(swap&&ov.firstElementChild)ov.firstElementChild.classList.add('swap');
   if(FINE){const f=ov.querySelector('.m-b .inp')||ov.querySelector('[data-close]');if(f)f.focus({preventScroll:true})}
   return ov;
@@ -475,7 +617,8 @@ function gone(e,cls,ms){e.className=cls;e.removeAttribute('id');e.querySelectorA
 // close the sheet (it slides away). pop = the phone's Back button already took its history entry
 function closeSheet(pop){
   closeEdit();const o=$('.ov');
-  if(o){gone(o,'ovx',280);if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
+  $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','false'));
+  if(o){gone(o,o.classList.contains('drwo')?'ovx drwo':'ovx',280);if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
   document.body.style.overflow=$('#xp')?'hidden':'';
   // take the sheet's history entry back, unless another sheet opened right away (it keeps the entry)
   if(!pop&&OVH)setTimeout(()=>{if(OVH&&!$('.ov')){OVH=false;IGNPOP=true;history.back()}},0);
@@ -504,17 +647,19 @@ async function loadXp(){
   const r=await rpc('cbt_store_explore');if(!r.ok)return;
   XD={};(r.items||[]).forEach(x=>XD[x.id]=x);
   if(XP)xpDraw();if(VW==='search'&&Q.trim())sDraw();   // search the descriptions too
+  if(BOOKS().length){bkHome();railsInit();if(VW==='books')bkDraw()}   // the "Sample" buttons need the demo list
 }
-const XTABS=[['d','Description'],['r','Resources'],['v','Reviews']];
+const XTABS=[['d','Description'],['r','Resources'],['v','Reviews']],XTABB=[['d','Details'],['r','Free sample'],['v','Reviews']];
+const xtabs=x=>isBook(x)?XTABB:XTABS;
 function explore(id,tab){
   const x=ST.items.find(i=>i.id===id);if(!x)return;
   const sh=OVH;closeSheet(true);OVH=false;IT=x;   // a sheet that was open hands its history entry to this page
   if(XP&&XP.id===id){XP.tab=tab||XP.tab;return xpDraw(true,true)}
-  XP={id,tab:tab||'d'};XTI=XTABS.findIndex(t=>t[0]===XP.tab);if(!$('#xp'))XPF=document.activeElement;
+  XP={id,tab:tab||'d'};XTI=xtabs(x).findIndex(t=>t[0]===XP.tab);if(!$('#xp'))XPF=document.activeElement;
   let p=$('#xp');if(!p){p=document.createElement('div');p.id='xp';p.className='xp';p.addEventListener('click',e=>{if(e.target===p)xpBack()});document.body.appendChild(p)}
   const off=offPct(x);
   p.innerHTML=`<div class="xpd" role="dialog" aria-modal="true" aria-label="${esc(x.title)}"><div class="xtop"><div class="xph"><button class="ibtn" data-xback aria-label="Back">${I('back','xb-m')}${I('x','xb-d')}</button><b class="xpt">${esc(x.title)}</b><button class="ibtn" data-share="${esc(id)}" aria-label="Share" title="Share">${I('share')}</button></div>
-    <div class="xtabs" role="tablist">${XTABS.map(([k,l])=>`<button role="tab" data-xtab="${k}">${l}</button>`).join('')}<span class="ink"></span></div></div>
+    <div class="xtabs" role="tablist">${xtabs(x).map(([k,l])=>`<button role="tab" data-xtab="${k}">${l}</button>`).join('')}<span class="ink"></span></div></div>
    <div class="xbody" id="xbody"></div>
    <div class="xbar"><div class="xbp"><small>Price</small><span><b>${inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s>`:''}</span></div>${buyBtn(x,1)}</div></div>`;
   document.body.style.overflow='hidden';
@@ -527,7 +672,7 @@ function explore(id,tab){
 function xpInk(){const t=$('[data-xtab].on'),k=$('#xp .ink');if(t&&k){k.style.setProperty('--x',t.offsetLeft+'px');k.style.setProperty('--w',t.offsetWidth+'px')}}
 function xpDraw(top,anim){
   const b=$('#xbody');if(!b||!XP)return;const x=ST.items.find(i=>i.id===XP.id);if(!x)return xpClose();
-  const n=Number((RV[x.id]||{}).count)||0,ti=XTABS.findIndex(t=>t[0]===XP.tab),dx=Math.sign(ti-XTI)*26;XTI=ti;
+  const n=Number((RV[x.id]||{}).count)||0,ti=xtabs(x).findIndex(t=>t[0]===XP.tab),dx=Math.sign(ti-XTI)*26;XTI=ti;
   $$('[data-xtab]').forEach(t=>{const k=t.dataset.xtab,on=k===XP.tab;t.classList.toggle('on',on);t.setAttribute('aria-selected',on);if(k==='v')t.innerHTML=n?`Reviews <em>${n}</em>`:'Reviews'});
   xpInk();
   b.innerHTML=`<div class="xin${top||anim?' go':''}" style="--dx:${dx}px">${XP.tab==='r'?xpRes(x):XP.tab==='v'?xpRv(x):xpDesc(x)}</div>`;
@@ -551,17 +696,31 @@ addEventListener('popstate',e=>{
 // Description: the series photo, then everything about it
 function xpDesc(x){
   const d=String((XD[x.id]||{}).description||'').trim(),F=x.features||[],s=secName(x);
-  return `<div class="ximg${okImg(x.image)?'':' isph'}">${mediaHtml(x)}</div>
+  const B=isBook(x),b=BKD(x);
+  return `${B?`<div class="ximg bkx">${bookCover(x,true)}</div>`:`<div class="ximg${okImg(x.image)?'':' isph'}">${mediaHtml(x)}</div>`}
    ${CN[x.course]||s?`<div class="xcat">${CN[x.course]?`<span class="pill pri">${CN[x.course]}</span>`:''}${s?`<span class="pill">${esc(s)}</span>`:''}</div>`:''}<h2 class="xt">${esc(x.title)}</h2>${x.subtitle?`<p class="xsub">${esc(x.subtitle)}</p>`:''}
    ${LANGS.has(x.id)?`<div class="lgx">${I('globe')}<div><b>Available in English and हिंदी</b><span>Choose your medium when you buy — every test comes in that language. · खरीदते समय माध्यम चुनें, हर टेस्ट उसी भाषा में मिलेगा।</span></div></div>`:''}
    <div data-rvmini="${esc(x.id)}">${rvMini(x.id)}</div>
    <div class="xprice">${priceHtml(x)}<p>${I('shield')}Pay with any UPI app · every order has its own code</p></div>
-   ${d?`<h4 class="xh">About this test series</h4><div class="xdesc">${esc(d)}</div>`:''}
+   ${B?bkSpecs(x,b):''}
+   ${d?`<h4 class="xh">About this ${B?'book':'test series'}</h4><div class="xdesc">${esc(d)}</div>`:''}
    ${F.length?`<h4 class="xh">What you get</h4><ul class="feat">${F.map(f=>`<li>${I('check')}<span>${esc(f)}</span></li>`).join('')}</ul>`:''}`;
 }
-// Resources: the schedule and demo test 1 / 2 (an empty one shows "Coming soon")
+// a book: what is inside (class, board, subject, papers, pages, format, language, edition, solutions) and how it comes
+function bkSpecs(x,b){
+  const R=[['books','Class',BCLS[b.cls]],['shield','Board',b.board],['bulb','Subject',b.subject],['layers','Sample papers',b.papers?String(b.papers):''],
+    ['file','Pages',b.pages?String(b.pages):''],[b.format==='print'?'books':'dl','Format',b.format==='print'?'Printed book':'PDF / eBook'],
+    ['globe','Language',BLANG[b.lang]],['cal','Edition',b.edition],['check','Solutions',b.solved?'Included':'']].filter(r=>r[2]);
+  return `<div class="bkspec">${R.map(([ic,l,v])=>`<div><span>${I(ic)}${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
+   <div class="callout ${b.format==='print'?'gold':'info'} mt12">${I(b.format==='print'?'books':'bookopen')}<div><b>${b.format==='print'?'Posted to your address':'Opens in “My books”'}</b><p>${b.format==='print'?'You write your delivery address after paying. We post the book once your payment is approved.':'After we approve your payment, open the store → Books → My books and tap “Open PDF”. Only your order code and number can open it.'}</p></div></div>`;
+}
+// Resources: the schedule and demo test 1 / 2 (an empty one shows "Coming soon"). A book: its free sample pages
 const fkind=m=>m==='application/pdf'?'PDF':'Photo';
 function xpRes(x){
+  if(isBook(x)){const D=(XD[x.id]||{}).demos||[];
+    return `<h4 class="xh">Free sample</h4><p class="sm mut">See real pages before you buy.</p>${[1,2].map(n=>{const d=D.find(z=>z.slot===n)||{};
+      return d.size>0?`<div class="xres"><span class="xri vio">${I(d.mime==='application/pdf'?'file':'img')}</span><div class="grow"><small class="lab">Sample ${n}</small><b>${esc(d.title||`Sample ${n}`)}</b><small>${fkind(d.mime)} · ${fsize(d.size)}</small></div><button class="btn soft sm" data-demo="${esc(x.id)}" data-slot="${n}">${I('eye')}Open</button></div>`
+       :n===1?`<div class="xres none"><span class="xri">${I('clock')}</span><div class="grow"><small class="lab">Sample</small><b>Coming soon</b></div></div>`:''}).join('')}`}
   const f=SCH[x.id],D=(XD[x.id]||{}).demos||[];
   const row=(ico,k,lab,t,sub,btn,none)=>`<div class="xres${none?' none':''}"><span class="xri ${none?'':k}">${I(none?'clock':ico)}</span><div class="grow"><small class="lab">${lab}</small><b>${t}</b>${sub?`<small>${sub}</small>`:''}</div>${btn}</div>`;
   const open=a=>`<button class="btn soft sm" ${a}>${I('eye')}Open</button>`;
@@ -590,7 +749,7 @@ function soonSheet(id){
   const done=LSg('store_notify',{})[id]===me.mobile;
   ovSet(modal({t:x.title,s:'Coming soon',cls:'narrow',
    body:`<div class="soonbox">${done?bigI('ok','ok'):bigI('rocket','gold')}<b>${done?'You are on the list':'Launching soon'}</b>
-    <p>${done?`We will message you on <b>${esc(me.mobile)}</b> as soon as this test series is live.`:'This test series is not available yet. Tap “Notify me” and we will message you as soon as it is live.'}</p>
+    <p>${done?`We will message you on <b>${esc(me.mobile)}</b> as soon as this ${what(x)} is live.`:`This ${what(x)} is not available yet. Tap “Notify me” and we will message you as soon as it is live.`}</p>
     ${done?'':`<p class="for">We will message: <b>${esc(me.name)} · ${esc(me.mobile)}</b> · <a href="#" data-soonme="${esc(id)}">change</a></p>`}</div><div class="err center" id="ner" role="alert"></div>`,
    foot:done?'<button class="btn line lg block" data-close>OK</button>':`<button class="btn gold lg block" id="ngo" data-notify="${esc(id)}">${I('bell')}Notify me</button>`}));
 }
@@ -670,18 +829,20 @@ async function buy(id,lang){
   if(bi&&!lang)return langSheet(id);
   const last=LSg('store_ord',null);
   // same series + same number (+ same medium) ordered in the last 24 h → continue that order instead of making a new code
-  if(last&&last.item===id&&last.mobile===me.mobile&&Date.now()-last.at<864e5&&(!bi||last.lang===lang)){attachRef(last.code,last.mobile);ORD=last;return payStep()}
+  if(last&&CODE_OK(last.code)&&last.item===id&&last.mobile===me.mobile&&Date.now()-last.at<864e5&&(!bi||last.lang===lang)&&+last.amount>=0){attachRef(last.code,last.mobile);ORD=last;bkAdd(ORD);return payStep()}
   const n=++BUYN;
   sheet(1,`<div class="ld"><span class="spin"></span><span>Getting your payment details…</span></div><div class="skel qrsk"></div>`);
   let r=bi?await rpc('cbt_store_order_lang',{p_item:IT.id,p_name:me.name,p_mobile:me.mobile,p_lang:lang}):null;
   if(!r||r.error==='missing')r=await rpc('cbt_store_order',{p_item:IT.id,p_name:me.name,p_mobile:me.mobile});
   if(n!==BUYN||!$('.ov'))return;   // closed or another series tapped meanwhile
   if(!r.ok){
-    const t=r.error==='busy'?'Too many tries. Please wait a while and try again.':r.error==='network'?'No internet. Please try again.':r.error==='item'?'This series is not available right now.':r.error==='mobile'||r.error==='name'?'Please check your name and mobile number.':'Something went wrong. Please try again.';
+    if(isBook(IT)&&(r.error==='server'||r.error==='item'))LSd(SC_KEY);   // the book may have been switched off since this list was kept
+    const t=r.error==='busy'?'Too many tries. Please wait a while and try again.':r.error==='network'?'No internet. Please try again.':r.error==='item'||(isBook(IT)&&r.error==='server')?`This ${what(IT)} is not available right now. Please refresh the page.`:r.error==='mobile'||r.error==='name'?'Please check your name and mobile number.':'Something went wrong. Please try again.';
     return sheet(1,`${bigI('alert','bad')}<p class="center lg b">${t}</p>
      <p class="for">For ${esc(me.name)} · ${esc(me.mobile)} · <a href="#" data-redo>change</a></p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`);
   }
-  ORD={item:IT.id,code:r.code,amount:r.amount,title:r.title,name:me.name,mobile:me.mobile,at:Date.now(),lang:bi?lang:''};LSs('store_ord',ORD);attachRef(r.code,me.mobile);
+  if(!CODE_OK(r.code)||!(+r.amount>=0))return sheet(1,`${bigI('alert','bad')}<p class="center lg b">Something went wrong. Please try again.</p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`);
+  ORD={item:IT.id,code:r.code,amount:r.amount,title:r.title,name:me.name,mobile:me.mobile,at:Date.now(),lang:bi?lang:''};LSs('store_ord',ORD);attachRef(r.code,me.mobile);bkAdd(ORD,IT);
   scratchOr(payStep);
 }
 /* ---------- scratch card (v60): a live code of the series, under a silver layer. The student scratches it, copies it,
@@ -750,7 +911,10 @@ function confetti(){
 }
 const upiLink=()=>{const s=ST.settings,e=encodeURIComponent;return `upi://pay?pa=${s.upi}&pn=${e(s.payee||'')}&am=${ORD.amount}&cu=INR&tn=${e(ORD.code)}`};
 const qrMake=t=>{const q=qrcode(0,'M');q.addData(t);q.make();return q};
-const upiOk=()=>/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(ST.settings.upi||'')&&!/[<>"`]/.test(ST.settings.payee||'');
+// STORE_UPI in config.js (optional): the only UPI IDs this page may show. If the ID saved in the admin panel is not one of
+// them (for example after someone got into the admin panel and changed it), the page stops payments instead of showing it.
+const upiAllowed=()=>{const L=[].concat(CFG.STORE_UPI||[]).map(v=>String(v).trim().toLowerCase()).filter(Boolean);return !L.length||L.includes(String(ST.settings.upi||'').trim().toLowerCase())};
+const upiOk=()=>/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(ST.settings.upi||'')&&!/[<>"`]/.test(ST.settings.payee||'')&&upiAllowed();
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isMob=()=>/android/i.test(navigator.userAgent)||isIOS();
 const cpBtn=(v,what)=>`<button class="btn xs soft" data-copy="${esc(v)}" data-what="${what}">${I('copy')}Copy</button>`;
@@ -939,7 +1103,9 @@ async function saveQr(){
 // message for the support chat (Telegram / WhatsApp); the student sends the payment screenshot with it
 // the order is a pre-booking: the series is still coming soon
 const preOrd=()=>{const x=ORD&&ST.items.find(i=>i.id===ORD.item);return !!x&&x.buy_on===false}
-function tgText(){return `Payment done ✅\nOrder code: ${ORD.code}\nSeries: ${ORD.title}${preOrd()?' (Pre-booking)':''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
+const ordItem=()=>ORD&&ST.items.find(i=>i.id===ORD.item);
+const shipTxt=a=>a?[a.name,a.phone,a.line1,a.line2,`${a.city}, ${a.state} - ${a.pin}`].filter(Boolean).join(', '):'';
+function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
 /* step 2: who paid (account holder name) + UTR, saved with the order */
 function paidStep(){
   sheet(2,`${bigI('receipt','ok')}<h3 class="center">Payment details</h3>
@@ -947,14 +1113,39 @@ function paidStep(){
    <div class="fld mt16"><label for="py">Name on the account you paid from <span class="req">*</span></label><input class="inp" id="py" maxlength="60" autocomplete="off" value="${esc(ORD.payer||'')}" placeholder="As shown in your UPI app, e.g. Ramesh Kumar"><span class="hint">If a parent or friend paid, write their name.</span></div>
    <div class="fld mt12"><label for="pu">UTR / Transaction ID <span class="mut">(recommended)</span></label><input class="inp mono" id="pu" maxlength="30" inputmode="text" autocomplete="off" value="${esc(ORD.utr||'')}" placeholder="12-digit number in your UPI app"></div>
    <details class="hint2"><summary>${I('info')}Where do I find the UTR?</summary><p>Open your UPI app → payment history → tap this payment. Look for <b>UTR</b>, <b>UPI Ref No.</b> or <b>Transaction ID</b> (usually 12 digits).</p></details>
+   ${bkPrint(ordItem())?shipForm():''}
    <div class="err" id="er" role="alert"></div>`,
    `<div class="row"><button class="btn line lg" data-step="back1" aria-label="Back to payment">${I('back')}Back</button><button class="btn pri lg grow" id="pgo" data-paidgo>Save &amp; continue ${I('next')}</button></div>`);
+}
+/* a printed book: where to post it (asked once, kept on this phone for the next order) */
+const SHIPF=[['sh_n','name','Full name','user',60,'name','Who receives the book'],['sh_p','phone','Mobile number','phone',14,'tel','10-digit number for the courier'],
+  ['sh_1','line1','House / street / area','home',120,'address-line1','e.g. 12, Gandhi Nagar, near post office'],['sh_2','line2','Landmark (optional)','pin',120,'address-line2',''],
+  ['sh_c','city','City','pin',40,'address-level2',''],['sh_s','state','State','globe',40,'address-level1',''],['sh_z','pin','PIN code','qr',6,'postal-code','6 digits']];
+function shipForm(){
+  const a=ORD.ship||LSg('store_ship',null)||{name:ORD.name,phone:ORD.mobile};
+  return `<div class="shipbox mt16"><div class="card-h"><span class="hic gold">${I('books')}</span><div class="grow"><h3>Delivery address</h3><p class="sub">We post your printed book here after approving the payment.</p></div></div>
+   <div class="shipg">${SHIPF.map(([id,k,l,ic,mx,ac,ph])=>`<div class="fld${k==='line1'||k==='line2'?' full':''}"><label for="${id}">${l}${k==='line2'?'':' <span class="req">*</span>'}</label><div class="inp-wrap">${I(ic)}<input class="inp" id="${id}" maxlength="${mx}" autocomplete="${ac}"${k==='phone'||k==='pin'?' inputmode="numeric"':''} value="${esc((a&&a[k])||'')}" placeholder="${esc(ph)}"></div></div>`).join('')}</div></div>`;
+}
+function shipRead(){
+  const v=k=>{const f=SHIPF.find(z=>z[1]===k),e=f&&$('#'+f[0]);return e?e.value.trim().replace(/\s+/g,' ').replace(/[<>"`\\]/g,''):''};
+  const a={name:v('name').slice(0,60),phone:v('phone').replace(/\D/g,'').slice(-10),line1:v('line1').slice(0,120),line2:v('line2').slice(0,120),city:v('city').slice(0,40),state:v('state').slice(0,40),pin:v('pin').replace(/\D/g,'').slice(0,6)};
+  const bad=a.name.length<2?['name','Please write the name of the person who receives the book.']:!/^[6-9]\d{9}$/.test(a.phone)?['phone','Please enter a valid 10-digit mobile number for delivery.']
+    :a.line1.length<5?['line1','Please write the house, street and area.']:a.city.length<2?['city','Please write the city.']:a.state.length<2?['state','Please write the state.']:!/^[1-9]\d{5}$/.test(a.pin)?['pin','Please enter the 6-digit PIN code.']:null;
+  return {a,bad};
 }
 async function paidGo(){
   const py=$('#py').value.trim(),pu=$('#pu').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase(),er=$('#er');
   if(py.length<2){er.textContent='Please write the name on the account you paid from.';shake($('#py'));return}
   if(pu&&pu.length<6){er.textContent='This UTR looks too short. Check it, or leave it empty.';shake($('#pu'));return}
+  const pr=bkPrint(ordItem()),sh=pr?shipRead():null;
+  if(sh&&sh.bad){const f=SHIPF.find(z=>z[1]===sh.bad[0]);er.textContent=sh.bad[1];shake($('#'+f[0]));return}
   const b=$('#pgo');b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…';er.textContent='';
+  if(sh){
+    const s2=await rpc('cbt_store_ship',{p_code:ORD.code,p_mobile:ORD.mobile,p_ship:sh.a});
+    if(!s2.ok&&!['missing','server','locked'].includes(s2.error)){b.disabled=false;b.innerHTML=`Save &amp; continue ${I('next')}`;
+      return er.textContent=s2.error==='address'?'Please check the delivery address.':s2.error==='print_off'?'Printed books are not sent right now. Please message support about this order.':s2.error==='network'?'No internet. Please try again.':s2.error==='busy'?'Too many tries. Please wait a while and try again.':'Could not save the address. Please try again.'}
+    ORD.ship=sh.a;LSs('store_ship',sh.a);
+  }
   const r=await rpc('cbt_store_paid',{p_code:ORD.code,p_mobile:ORD.mobile,p_payer:py,p_utr:pu});
   b.disabled=false;b.innerHTML=`Save &amp; continue ${I('next')}`;
   // if the server is not updated yet, the details still go in the chat message
@@ -979,6 +1170,43 @@ function helpSheet(){
   ovSet(modal({t:'Chat with support',s:'Questions about a series, payment or login',cls:'narrow',
    body:`${supHtml()}<p class="sm mut center mt12">Chat only — calls are not available.${ORD&&ORD.code?` Your order code: <b class="code">${esc(ORD.code)}</b>`:''}</p>`}));
 }
+/* the Menu (v131): the ☰ button at the top left of phones opens a drawer from the left — every page, My books, your
+   order, your exam, the theme and the store's pages. A row goes to its page after the drawer has closed (data-mgo), so
+   the phone's Back button still comes back to Home. */
+function menuSheet(){
+  const m=ME(),c=course(),o=lastOrd(),mb=bkList().length,nb=BOOKS().length,s=themeSaved(),r=LOADED===1?rvStat():{count:0},
+   help=!!(waUrl('')||tgUser()),T=[['','auto','Auto'],['light','sun','Light'],['dark','moon','Dark']],nm=CFG.SITE_NAME||'Aspiron Education';
+  const row=(at,ic,k,l,sub,on,tag)=>`<button type="button" class="dr-i${on?' on':''}" ${at}${on?' aria-current="page"':''}><span class="dr-ic ${k}">${I(ic)}</span><span class="grow"><b>${l}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${tag||''}${I('cr','dr-cr')}</button>`;
+  const L=[['faq.html','FAQ'],['about.html','About'],['contact.html','Contact'],['privacy.html','Privacy'],['terms.html','Terms'],['refund.html','Refunds']];
+  ovSet(`<div class="modal drw" role="dialog" aria-modal="true" aria-label="Menu">
+   <div class="drw-h"><img class="drw-mk" src="icon-192.png" alt=""><span class="grow"><b>${esc(nm)}</b><small>Store</small></span><button class="ibtn" data-close aria-label="Close the menu">${I('x')}</button></div>
+   <div class="drw-b">
+    ${m?`<button type="button" class="drw-me" data-mgo="me"><span class="av">${esc(m.name[0].toUpperCase())}</span><span class="grow"><b>${esc(m.name)}</b><small>${esc([CN[c],m.cls].filter(Boolean).join(' · '))} · ${esc(m.mobile)}</small></span>${I('cr','dr-cr')}</button>`:''}
+    <p class="drw-g">Store</p>
+    <nav class="drw-l" aria-label="Store pages">
+     ${row('data-mgo="home"','home','info','Home',CN[c]+' test series',VW==='home')}
+     ${BKO.on?row('data-mgo="books"','bookopen','vio','Books &amp; PDFs',nb?plural(nb,'book')+' · Class 10 · 12':'Sample papers',VW==='books','<em class="drw-new">New</em>'):''}
+     ${mb?row('data-mgo="books"','file','ok','My books',plural(mb,'book order'),false):''}
+     ${row('data-mgo="search" data-focus','search','pri','Search','Test series & books',VW==='search')}
+     ${row('data-mgo="reviews"','star','gold','Reviews',r.count?r.avg.toFixed(1)+' ★ · '+plural(r.count,'review'):'From our students',VW==='reviews')}
+     ${row('data-mgo="refer"','gift','rose','Refer &amp; earn',WAL&&WAL.balance?'Wallet '+inr(WAL.balance):'Earn wallet money',VW==='refer')}
+    </nav>
+    <p class="drw-g">Help</p>
+    <nav class="drw-l" aria-label="Help">
+     ${o?row('data-mgo="me"','receipt','gold','Your order',o.code+' · '+inr(o.amount),false):''}
+     ${row('data-mgo="help"','help','info','Help &amp; FAQ','How to buy · payments',VW==='help')}
+     ${help?row('data-help','chat','ok','Chat with us','Telegram · WhatsApp',false):''}
+     ${row('data-mgo="me"','user','pri','Profile &amp; settings','Your details · sign out',VW==='me')}
+    </nav>
+    <p class="drw-g" id="dcl">Your exam</p>
+    <div class="mcrs" role="radiogroup" aria-labelledby="dcl">${Object.keys(CN).map(k=>`<button type="button" role="radio" aria-checked="${k===c}" data-course="${k}">${CN[k]}</button>`).join('')}</div>
+    <p class="drw-g" id="dtl">Theme</p>
+    <div class="seg tseg" role="radiogroup" aria-labelledby="dtl">${T.map(([k,ic,l])=>`<button type="button" role="radio" class="${k===s?'on':''}" aria-checked="${k===s}" data-theme-set="${k}">${I(ic)}${l}</button>`).join('')}</div>
+    <p class="drw-safe">${I('shield')}<span><b>Safe UPI payment.</b> Every order has its own code. We never ask for your UPI PIN or OTP.</span></p>
+    <nav class="drw-ft" aria-label="About the store">${L.map(([h,l])=>`<a href="${h}">${l}</a>`).join('')}</nav>
+   </div></div>`);
+  $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','true'));
+}
 // no support chat set up: hide every "Chat with support"
 function supportUi(){
   const any=!!(waUrl('')||tgUser());
@@ -990,11 +1218,12 @@ function vStep(){
   const tg=tgUser(),wa=waUrl(''),msg=tgText(),v=x=>x?esc(x):'<i class="nil">—</i>';
   sheet(3,`<div class="sum">
    <div class="sumh"><div class="grow"><b>Summary</b><span>Please check your details once</span></div><button class="btn sm line" data-edit>${I('edit')}Edit</button></div>
-   <dl><div><dt>Series name</dt><dd>${esc(ORD.title)}</dd></div>${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
+   <dl><div><dt>${isBook(ordItem())?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.ship&&isBook(ordItem())?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
    <dl><div><dt>Student name</dt><dd>${esc(ORD.name)}</dd></div><div><dt>Mobile no.</dt><dd>${esc(ORD.mobile)}</dd></div></dl>
    <dl><div><dt>Order code</dt><dd class="code">${esc(ORD.code)}</dd></div><div><dt>Paid from account of</dt><dd>${v(ORD.payer)}</dd></div><div><dt>UTR / Transaction ID</dt><dd class="code">${v(ORD.utr)}</dd></div></dl>
    <p class="sumok">${I('ok')}Payment done</p></div>
-   <div class="callout gold mt12">${I('info')}<span><b>Note:</b> Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>`,
+   <div class="callout gold mt12">${I('info')}<span><b>Note:</b> Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>
+   ${isBook(ordItem())?`<div class="callout info mt12">${I('bookopen')}<span>${bkPrint(ordItem())?'After approval we post the book to your address. You can check the status in <b>Books → My books</b>.':'After approval your PDF opens in <b>Books → My books</b> on this phone (order code + this number).'}</span></div>`:''}`,
    `${tg?`<a class="btn tg lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(tgLink(msg))}">${I('tg')}Verify on Telegram</a>`:''}${wa?`<a class="btn wa lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(waUrl(msg))}">${I('wa')}Verify on WhatsApp</a>`:''}`);
 }
 /* Edit (small box over the summary): name, mobile, account holder, UTR. Series and order code stay as they are.
@@ -1027,6 +1256,7 @@ async function editSave(){
     const cc=ORD.coupon_code||'',wl=+ORD.wallet_used>0,was=+ORD.amount;
     Object.assign(ORD,{code:r.code,amount:r.amount,title:r.title,name:n,mobile:m,at:Date.now(),list_price:0,coupon_code:'',coupon_off:0,wallet_used:0});attachRef(r.code,m);
     if(ORD.promo_uc)rpc('cbt_promo_use',{p_order:r.code,p_mobile:m,p_code:ORD.promo_uc});
+    bkAdd(ORD);if(ORD.ship&&bkPrint(ordItem()))rpc('cbt_store_ship',{p_code:r.code,p_mobile:m,p_ship:ORD.ship});
     if(cc||wl){
       let x=await rpc('cbt_store_order_apply',Object.assign({p_code:r.code,p_mobile:m,p_coupon:cc,p_wallet:wl},wl?appAuth(m)||{}:{}));
       if(!x.ok&&wl&&cc)x=await rpc('cbt_store_order_apply',{p_code:r.code,p_mobile:m,p_coupon:cc,p_wallet:false});
@@ -1041,7 +1271,7 @@ async function editSave(){
 }
 
 /* ---------- Profile: details, course, theme, the last order (24 h) and the "Notify me" list ---------- */
-const lastOrd=()=>{const o=LSg('store_ord',null),m=ME();return o&&m&&o.mobile===m.mobile&&Date.now()-o.at<864e5&&ST.items.some(i=>i.id===o.item)?o:null};
+const lastOrd=()=>{const o=LSg('store_ord',null),m=ME();return o&&m&&CODE_OK(o.code)&&UUID_OK(o.item)&&o.mobile===m.mobile&&Date.now()-o.at<864e5&&ST.items.some(i=>i.id===o.item)?o:null};
 const ago=ms=>{const m=Math.max(1,Math.round((Date.now()-ms)/6e4));return m<60?plural(m,'minute')+' ago':plural(Math.round(m/60),'hour')+' ago'};
 function meDraw(){
   const box=$('#mebox'),m=ME();if(!box||!m)return;
@@ -1051,6 +1281,7 @@ function meDraw(){
    ${o?`<div class="card ord"><div class="card-h"><span class="hic gold">${I('receipt')}</span><div class="grow"><h3>Your order</h3><p class="sub">Made ${ago(o.at)} · continue within 24 hours</p></div></div>
      <div class="ordb"><div class="grow"><b>${esc(o.title)}</b><span>${inr(o.amount)} · Order code <b class="code">${esc(o.code)}</b></span></div>
      ${o.payer?`<button class="btn pri" data-ordv>${I('shield')}Verify payment</button>`:(o.lang?`<button class="btn pri" data-lid="${esc(o.item)}" data-lang="${esc(o.lang)}">${I('card')}Continue payment</button>`:`<button class="btn pri" data-buy="${esc(o.item)}">${I('card')}Continue payment</button>`)}</div></div>`:''}
+   ${bkList().length?`<button class="card rfpro" data-go="books"><span class="hic vio">${I('bookopen')}</span><span class="grow"><b>My books</b><small>${plural(bkList().length,'book order')} · open your PDF once the payment is approved</small></span>${I('cr')}</button>`:''}
    <button class="card rfpro" data-go="refer"><span class="hic gold">${I('gift')}</span><span class="grow"><b>Refer &amp; earn</b><small>Share your link · get money in your wallet for every friend who buys${WAL&&WAL.balance?` · wallet ${inr(WAL.balance)}`:''}</small></span>${I('cr')}</button>
    <div class="pgrid">
     <div class="card"><div class="card-h"><span class="hic">${I('target')}</span><div class="grow"><h3 id="pcl">Your exam</h3><p class="sub">You see the test series of this exam.</p></div></div>${crsHtml(c,'course','pcl')}</div>
@@ -1070,7 +1301,7 @@ function acctSheet(del){
    warn=o?`<div class="callout warn">${I('alert')}<span>You have an open order <b class="code">${esc(o.code)}</b>. Note the code first — after this you cannot continue it here. If you already paid, verify it on Telegram / WhatsApp before you go.</span></div>`:'';
   ovSet(modal({t:del?'Delete account?':'Sign out?',s:who,cls:'narrow',
    body:del?`<div class="soonbox">${bigI('trash','bad')}<b>Delete everything saved on this phone</b>
-    <p>Your name, mobile number, course, open order, “Notify me” list and referral link are removed. You will go back to the welcome screen.</p>${warn}
+    <p>Your name, mobile number, course, open order, “My books” list, delivery address, “Notify me” list and referral link are removed. You will go back to the welcome screen.</p>${warn}
     <p>Paid orders and payment records stay with ${esc(CFG.SITE_NAME||'us')} — they are needed to unlock your test series. To have your data removed from our server too, message support.</p>
     ${tgUser()?`<a class="btn line block mt12" target="_blank" rel="noopener" href="${esc(tgLink(`Please delete my data. Name: ${m.name}, mobile: ${m.mobile}`))}">${I('tg')}Ask support to delete my data</a>`:''}</div>`
      :`<div class="soonbox">${bigI('logout','info')}<b>Sign out of the store on this phone</b>
@@ -1079,7 +1310,7 @@ function acctSheet(del){
 }
 function accountWipe(del){
   ['store_me','store_ord'].forEach(k=>LSd(k));
-  if(del){['store_notify','store_ref','store_rc'].forEach(k=>LSd(k));try{Object.keys(sessionStorage).filter(k=>k.indexOf('ref_')===0).forEach(k=>sessionStorage.removeItem(k))}catch(_){}}
+  if(del){['store_notify','store_ref','store_rc','store_bk','store_ship'].forEach(k=>LSd(k));try{Object.keys(sessionStorage).filter(k=>k.indexOf('ref_')===0).forEach(k=>sessionStorage.removeItem(k))}catch(_){}}
   MEM=null;CRS='';ORD=null;IT=null;AFTER=null;WAL=null;OFFER=null;BUYN++;
   document.documentElement.classList.remove('has-me');document.body.classList.remove('boot');
   $$('.app,.dock').forEach(e=>e.inert=true);
@@ -1124,7 +1355,7 @@ async function fileSheet(id,o){
     `${pdf?`<a class="btn pri lg block" href="${esc(SCHURL)}" target="_blank" rel="noopener">${I('eye')}${o.open}</a>`:''}<a class="btn line lg block" href="${esc(SCHURL)}" download="${esc(fname)}">${I('dl')}Download</a>${buyBtn(x)}`);
 }
 function schedule(id){const f=SCH[id];if(f)fileSheet(id,{icon:'cal',k:'gold',name:f.name||'Schedule',size:f.size,open:'Open schedule',load:()=>rpc('cbt_store_schedule',{p_item:id})})}
-function demo(id,n){const d=((XD[id]||{}).demos||[]).find(z=>z.slot===n);if(d&&d.size)fileSheet(id,{icon:'file',k:'vio',name:d.title||`Demo Test ${n}`,size:d.size,open:'Open demo test',load:()=>rpc('cbt_store_demo',{p_item:id,p_slot:n})})}
+function demo(id,n){const d=((XD[id]||{}).demos||[]).find(z=>z.slot===n),bk=isBook(ST.items.find(i=>i.id===id));if(d&&d.size)fileSheet(id,{icon:'file',k:'vio',name:d.title||(bk?`Sample ${n}`:`Demo Test ${n}`),size:d.size,open:bk?'Open sample':'Open demo test',load:()=>rpc('cbt_store_demo',{p_item:id,p_slot:n})})}
 
 /* ---------- ratings & reviews (from students whose series is unlocked; managed in the admin panel) ---------- */
 let RV={};
@@ -1202,6 +1433,8 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button,a,[data-view]');if(!t)return;
   const d=t.dataset;
   if('help' in d){e.preventDefault();helpSheet();return}
+  if('menu' in d){e.preventDefault();menuSheet();return}
+  if(d.mgo){e.preventDefault();const v=d.mgo,f='focus' in d;closeSheet();setTimeout(()=>go(v,f),RM?60:300);return}
   if(d.go){e.preventDefault();go(d.go,'focus' in d);return}
   if('themeToggle' in d)themeToggle(e);
   else if('themeSet' in d)themeSet(d.themeSet,e);
@@ -1226,7 +1459,11 @@ document.addEventListener('click',e=>{
   else if(d.buy){closeSheet();buy(d.buy)}
   else if(d.lang&&d.lid){closeSheet();buy(d.lid,d.lang)}
   else if('ordv' in d){const o=lastOrd();if(o){ORD=o;IT=ST.items.find(i=>i.id===o.item);vStep()}}
-  else if(d.explore)explore(d.explore);
+  else if(d.explore)explore(d.explore,d.xt);
+  else if('bkc' in d){BKF.cls=d.bkc;BKF.anim=1;bkDraw()}
+  else if('bkf' in d){BKF.fmt=d.bkf;BKF.anim=1;bkDraw()}
+  else if(d.bkget)bkGet(d.bkget,t);
+  else if('bkadd' in d)bkAddGo(t);
   else if(d.soon)soonSheet(d.soon);
   else if(d.notify)notifyGo(d.notify);
   else if(d.soonme){e.preventDefault();const id=d.soonme;meSheet(()=>soonSheet(id))}
@@ -1267,6 +1504,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!$('.ov')&&!$('#xp')&&hasMe()){e.preventDefault();go('search',1);return}
   if(e.key!=='Enter'||/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))return;   // a focused button: its own tap does it
   if(e.target&&e.target.id==='cpi'){e.preventDefault();cpGo($('[data-cpgo]'));return}
+  if(e.target&&e.target.id==='bkcode'){e.preventDefault();const b=$('[data-bkadd]');if(b)bkAddGo(b);return}
   if($('#esave'))editSave();
   else if(!hasMe()&&$('#gate'))gateGo();
   else if($('#go'))meSaveGo();

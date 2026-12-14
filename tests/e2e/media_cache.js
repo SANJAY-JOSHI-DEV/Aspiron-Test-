@@ -65,7 +65,7 @@ const n = fn => calls.filter(c => c === fn).length;
   ok(n('cbt_media') >= 1, `store: the picture came once from cbt_media (${n('cbt_media')})`);
   const kept = await p.evaluate(async () => { const c = await caches.open('cbt-media-v1'); return (await c.keys()).length; });
   ok(kept >= 1, `store: the picture is kept in the phone (${kept} kept)`);
-  const ls = await p.evaluate(() => localStorage.getItem('store_cache') || '');
+  const ls = await p.evaluate(() => localStorage.getItem('store_cache2') || '');
   ok(ls.length > 0 && !ls.includes('data:image'), `store: the list is kept for 10 minutes without picture text (${ls.length} characters)`);
   await p.close();
 
@@ -113,7 +113,7 @@ const n = fn => calls.filter(c => c === fn).length;
   missing = new Set(['cbt_store_lite', 'cbt_media']); calls = [];
   await p2.goto(BASE + 'store.html'); const shown3 = await picShown(p2, `img[src^="data:image/png"]`);
   ok(shown3 && n('cbt_store') === 1, `before v116 is installed: the old full list is used and the picture shows (full ${n('cbt_store')})`);
-  const ls2 = await p2.evaluate(() => localStorage.getItem('store_cache'));
+  const ls2 = await p2.evaluate(() => localStorage.getItem('store_cache2'));
   ok(!ls2, 'before v116: the full list (with picture text) is not kept in localStorage');
   missing = new Set();
 
