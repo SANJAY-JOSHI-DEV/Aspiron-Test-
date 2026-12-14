@@ -77,12 +77,16 @@ async function rpcRoute(route) {
     await page.fill('#lg-p', 'OwnerPass2026x'); await page.click('#lg-go'); await page.waitForSelector('#ax-page');
     await page.goto(BASE + 'cp-dt764twzf54s5m.html#/seriespage'); await page.waitForTimeout(2500);
     const card = page.locator(`details[data-sid="${SER}"]`); await card.locator('summary').click(); await page.waitForTimeout(400);
-    const f = card.locator(`form[data-form="${SER}"]`);
+    const f = card.locator(`form[data-form="${SER}"]`), tab = k => card.locator(`.sp-tabs [data-k="${k}"]`).click();
+    ok(await f.locator('[data-pane=basic]').isVisible() && !(await f.locator('[data-pane=desc]').isVisible()), 'admin 0 a series opens on Dates & plans, the other parts are in tabs');
+    await tab('desc');
     ok(await f.locator('[name=vt]').inputValue() === 'How it works', 'admin 1 the saved video title is filled in');
     await f.locator('[name=vt]').fill('Watch this first'); await f.locator('[name=vl]').fill('Hinglish');
     await f.locator('[name=vp]').fill('0:00 || Start\n2:05 || Solutions');
     await f.locator('[name=st]').fill('Every Sunday || Give the test || 45 questions\nSame evening || Result');
-    await f.locator('[data-tile=schedule]').uncheck();
+    ok(await card.locator('.sp-tabs [data-k=desc]').evaluate(b => b.classList.contains('dirty')), 'admin 0b a changed tab is marked until it is saved');
+    await tab('secs'); await f.locator('.sp-chip:has([data-tile=schedule])').click();
+    ok(!(await f.locator('[data-tile=schedule]').isChecked()), 'admin 0c tapping a tile chip turns it off');
     await f.locator('[data-sec=about] [data-show]').uncheck();
     const order = () => f.locator('[data-sec]').evaluateAll(L => L.map(e => e.dataset.sec));
     const before = await order(); await f.locator('[data-sec=val] [data-act=secMv][data-d="1"]').click();
@@ -92,9 +96,40 @@ async function rpcRoute(route) {
     ok(pg.vt === 'Watch this first' && pg.vl === 'Hinglish' && pg.vp.length === 2 && pg.vp[1].at === '2:05', 'admin 3 video title, language and parts are saved');
     ok(pg.st.length === 2 && pg.st[0].w === 'Every Sunday' && pg.st[1].t === 'Result', 'admin 4 How it works steps are saved');
     ok(pg.tl.includes('schedule') && pg.off.includes('about') && JSON.stringify(pg.ord) === JSON.stringify(after), 'admin 5 hidden tile, hidden section and the new order are saved');
+    ok(!(await card.locator('.sp-tabs .dirty').count()), 'admin 5b after saving no tab is marked as changed');
+    await tab('desc');
     await f.locator('[name=vp]').fill('soon || Start'); await f.locator('[data-act=xSave]').click(); await page.waitForTimeout(800);
     pg = (await q(`select page from cbt_private.series_extra where series_id = $1`, [SER]))[0].page;
     ok(pg.vp.length === 2, 'admin 6 a part without a time is refused (nothing saved)');
+    // v130: the name on the series page
+    await f.locator('[name=vp]').fill('0:00 || Start\n2:05 || Solutions');
+    await tab('name'); await f.locator('label.hdf:has(input[value=cinzel])').click(); await f.locator('[name=hdt]').fill('Bio <Major>'); await f.locator('[name=hdk]').fill('Aspiron Education');
+    await f.locator('[name=hdz]').selectOption('l'); await f.locator('[name=hdc]').selectOption('g'); await f.locator('[name=hdn]').uncheck();
+    if (process.env.SHOTS) await f.locator('.hdf-g').screenshot({ path: process.env.SHOTS + '/admin-fonts.png' });
+    await f.locator('[data-act=xSave]').click(); await page.waitForTimeout(1200);
+    pg = (await q(`select page from cbt_private.series_extra where series_id = $1`, [SER]))[0].page;
+    ok(pg.hd && pg.hd.f === 'cinzel' && pg.hd.t === 'Bio Major' && pg.hd.k === 'Aspiron Education' && pg.hd.z === 'l' && pg.hd.c === 'g' && pg.hd.n === false, 'admin 7 the name settings are saved (font, words cleaned, size, colour, numbers off)');
+    ok(await f.locator('.hdf b').first().evaluate(e => getComputedStyle(e).fontFamily.includes('Instrument Serif')) && await f.locator('.hdf').count() === 7, 'admin 8 seven font cards, each shows the name in its own font');
+    // Dates & plans tab: what it includes + an upgrade plan, saved with its own Save
+    await tab('basic'); ok(await f.locator('[data-act=sSave]').isVisible() && !(await f.locator('[data-act=xSave]').isVisible()), 'admin 9 Dates & plans shows its own Save');
+    await f.locator('[name=features]').fill('Mock tests\nAll India rank');
+    const it0 = f.locator('.sp-up').first(); await it0.locator('input[type=checkbox]').check(); await it0.locator('[data-lab]').fill('Pro');
+    await f.locator('[data-act=sSave]').click(); await page.waitForTimeout(1200);
+    const sm = (await q(`select features, upgrades from cbt_private.series_meta where series_id = $1`, [SER]))[0] || {};
+    ok(JSON.stringify(sm.features) === '["Mock tests","All India rank"]' && (sm.upgrades || []).some(u => u.label === 'Pro'), 'admin 10 includes and the upgrade plan are saved ' + JSON.stringify(sm));
+    // Syllabus tab: one test saves on its own, no footer Save there
+    await tab('syl'); ok(!(await f.locator('.sp-foot').isVisible()), 'admin 11 Syllabus has a Save on each test, not at the bottom');
+    const syl = f.locator('[data-syl]').first(), tid = await syl.getAttribute('data-syl');
+    await syl.fill('Mole concept, Atomic structure'); await f.locator(`[data-act=tSave][data-tid="${tid}"]`).click(); await page.waitForTimeout(1000);
+    ok(((await q(`select syllabus from cbt_private.test_meta where test_id = $1`, [tid]))[0] || {}).syllabus === 'Mole concept, Atomic structure', 'admin 12 the syllabus of a test is saved');
+    // Tests tab banner: its own page tab, the link is checked and saved
+    await page.click('.sp-ptabs [data-k=banner]'); ok(await page.isVisible('#sp-pf') && !(await card.isVisible()), 'admin 13 the banner has its own tab');
+    await page.fill('#sp-pf [name=link]', 'javascript:alert(1)'); await page.click('[data-act=pSave]'); await page.waitForTimeout(500);
+    ok(/must start/.test(await page.textContent('#sp-pf [data-err=link]')), 'admin 14 a bad banner link is refused on the page');
+    await page.fill('#sp-pf [name=link]', 'https://example.com/x'); await page.click('[data-act=pSave]'); await page.waitForTimeout(1000);
+    ok((await q(`select public.cbt_series_meta() as r`))[0].r.promo_link === 'https://example.com/x', 'admin 15 the banner link is saved and students read it');
+    for (const [bad, tag] of [[{ hd: { f: 'comic' } }, 'an unknown font'], [{ hd: { z: 'xl' } }, 'an unknown size'], [{ hd: { n: 'yes' } }, 'numbers that is not true/false'], [{ hd: 'x' }, 'hd that is not an object']])
+      ok((await adm('save', Object.assign({}, base, { page: bad }))).error === 'page', 'sql 7 refused: ' + tag);
     ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   } finally { await br.close(); server.close(); await db.end(); }
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);

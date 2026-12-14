@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=161;
+const V3VER=166;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1287,22 +1287,30 @@ let SPA=0,SPM=null,SPPL=null,SPR=0,SPRO=null;
 function spName(t){t=String(t||'').replace(/\s+/g,' ').trim();const m=/^(.*?)[\s\-–—:|,·]*\btest\s*series\b[\s\-–—:|,·]*(.*)$/i.exec(t);
   if(m&&m[1].trim()){const r=m[2].trim();return {b:pfCase(m[1].trim()),s:'Test series'+(r?' · '+pfCase(r):'')}}
   return {b:pfCase(t),s:''}}
-function spHero(sid){const s=sOf(sid),N=spName(s.title),k=seriesStats(s),P=[];
+/* v162: how the name on the cover looks, set in Admin → Series page (v130): font, size, colour, own words, the small line
+   above it and whether the numbers show. A font other than the default is fetched from Google Fonts only when a series uses it. */
+const SPF={serif:['Instrument Serif','Instrument+Serif',400,'-.01em'],play:['Playfair Display','Playfair+Display:wght@700',700,'-.015em'],cinzel:['Cinzel','Cinzel:wght@600',600,'.02em'],
+ bebas:['Bebas Neue','Bebas+Neue',400,'.03em'],pop:['Poppins','Poppins:wght@700',700,'-.03em'],rozha:['Rozha One','Rozha+One',400,'0em'],dm:['DM Serif Display','DM+Serif+Display',400,'-.01em']};
+const SPZ={s:.8,m:1,l:1.2};
+function spHd(sid){const s=sOf(sid),N=spName(s&&s.title),X=EX(sid),P=X.p&&typeof X.p==='object'?X.p:{},H=P.hd&&typeof P.hd==='object'?P.hd:{},f=SPF[H.f]?H.f:'serif',F=SPF[f];
+  if(f!=='serif'&&!document.getElementById('spf-'+f)){try{const l=document.createElement('link');l.id='spf-'+f;l.rel='stylesheet';l.href=`https://fonts.googleapis.com/css2?family=${F[1]}&display=swap`;document.head.appendChild(l)}catch(e){}}
+  const z=SPZ[H.z]?H.z:'m',fs=Math.round(40*SPZ[z]);
+  return {b:String(H.t||'').trim()||N.b,s:String(H.s||'').trim()||N.s||(s&&sOk(s)?'Test series':'Explore'),k:String(H.k||'').trim(),f,fs,c:H.c==='g'?'g':'w',n:H.n!==false,
+   ff:F[0],fw:F[2],css:`--spff:'${F[0]}';--spfw:${F[2]};--spfs:${fs}px;--spls:${F[3]}`}}
+function spHero(sid){const s=sOf(sid),Hd=spHd(sid),k=seriesStats(s),P=[];
   if(sOk(s))resGroups(sid).forEach(g=>pfItems(g).forEach(x=>{if(!x.lk)P.push(x)}));
-  const seen=P.filter(x=>pfSeen(x.id)).length,sub=N.s||(sOk(s)?'Test series':'Explore'),
-   st=P.length?[[P.length,P.length===1?'Paper':'Papers'],[seen,'Opened'],[k.n,k.n===1?'Test':'Tests']]:[[k.n,k.n===1?'Test':'Tests'],[k.done,'Attempted'],[k.live,'Live now']],
-   sh=P.slice(0,16).sort((a,b)=>pfSeen(b.id)-pfSeen(a.id));
-  return `<header class="spc-h"><i class="spc-gl" aria-hidden="true"></i><div class="spc-cv"><i class="spc-ln" aria-hidden="true"></i>${['a','b','c','d'].map(c=>`<i class="spc-cn ${c}" aria-hidden="true"></i>`).join('')}
-   <span class="spc-k">Aspiron Education</span><h1 class="spc-t" data-b="${esc3(N.b)}">${esc3(N.b)}</h1><p class="spc-s">${esc3(sub)}</p>
-   <div class="spc-or" aria-hidden="true"><i></i><b>✦</b><i></i></div>
-   <div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div>
-   ${sh.length?`<div class="spc-sf" aria-hidden="true">${sh.map((x,i)=>`<i class="${pfSeen(x.id)?'':'dm'}" style="--bc:${x.c};--h:${16+(i*5%7)}px;--i:${i}"></i>`).join('')}</div><p class="spc-sl">Your shelf · ${seen} of ${P.length} opened</p>`:''}</div></header>`}
+  const seen=P.filter(x=>pfSeen(x.id)).length,
+   st=P.length?[[P.length,P.length===1?'Paper':'Papers'],[seen,'Opened'],[k.n,k.n===1?'Test':'Tests']]:[[k.n,k.n===1?'Test':'Tests'],[k.done,'Attempted'],[k.live,'Live now']];
+  /* v161: a short cover (name, one small line, one row of numbers) so the tabs start high on the screen */
+  return `<header class="spc-h c-${Hd.c}" style="${Hd.css}"><i class="spc-gl" aria-hidden="true"></i><div class="spc-cv">
+   ${Hd.k?`<span class="spc-k">${esc3(Hd.k)}</span>`:''}<h1 class="spc-t" data-b="${esc3(Hd.b)}">${esc3(Hd.b)}</h1><p class="spc-s">${esc3(Hd.s)}</p>
+   ${Hd.n?`<div class="spc-st">${st.map((x,i)=>`${i?'<i aria-hidden="true"></i>':''}<div><b data-c="${+x[0]||0}">${fmtN(+x[0]||0)}</b><small>${x[1]}</small></div>`).join('')}</div>`:''}</div></header>`}
 /* the floating name (it lives on the page, over the top bar) and the small line under it when it is docked */
-function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();SPM=null;if(SPRO){SPRO.disconnect();SPRO=null}}
-function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}const N=spName(s.title);let f=scr.querySelector('.spc-fx');
+function spFxOff(){const f=scr&&scr.querySelector('.spc-fx');if(f)f.remove();if(scr)scr.classList.remove('sda');SPM=null;if(SPRO){SPRO.disconnect();SPRO=null}}
+function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}const N=spHd(sid);let f=scr.querySelector('.spc-fx');
   if(!f||f.dataset.id!==sid){if(f)f.remove();f=document.createElement('div');f.className='spc-fx';f.dataset.id=sid;f.setAttribute('aria-hidden','true');
-   f.innerHTML=`<b class="spc-mt"></b><span class="spc-dk"><b></b><small></small></span>`;scr.appendChild(f);if(!RM)f.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'})}
-  f.querySelector('.spc-mt').textContent=N.b;f.querySelector('.spc-dk b').textContent=N.b;f.querySelector('.spc-dk small').textContent=$('.spc-s').textContent;
+   f.innerHTML=`<b class="spc-mt"><span></span></b><span class="spc-ms"><span></span></span><span class="spc-dk"><b></b><small></small></span>`;scr.appendChild(f);if(!RM)f.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'})}
+  f.querySelector('.spc-mt>span').textContent=N.b;f.style.cssText=N.css;f.classList.toggle('c-g',N.c==='g');f.querySelector('.spc-dk b').textContent=N.b;f.querySelector('.spc-dk small').textContent=f.querySelector('.spc-ms>span').textContent=$('.spc-s').textContent;
   const b=$('#scrB');if(!b.dataset.spc){b.dataset.spc=1;b.addEventListener('scroll',()=>{if(SPM&&!SPR)SPR=requestAnimationFrame(()=>{SPR=0;spDraw()})},{passive:true})}
   spMeasure();spPill();
   /* the cover can change size after this (a font arrives, data comes in): measure again then, so the name never sits off its place */
@@ -1310,7 +1318,7 @@ function spFx(sid){const s=sOf(sid),h=$('.spc-t');if(!s||!h){spFxOff();return}co
    if(document.fonts&&!document.fonts.__sp){document.fonts.__sp=1;document.fonts.addEventListener('loadingdone',()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}})}}catch(e){}
   [250,900].forEach(d=>setTimeout(()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}},d));
   /* the serif name is measured in its own font: until that font is here the floating name waits (no jump) */
-  try{const FF='56px "Instrument Serif"',re=()=>{f.style.visibility='';if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}};
+  try{const FF=`${N.fw} ${N.fs}px "${N.ff}"`,re=()=>{f.style.visibility='';if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}};
    if(document.fonts&&!document.fonts.check(FF)){f.style.visibility='hidden';Promise.race([document.fonts.load(FF),new Promise(r=>setTimeout(r,2500))]).then(re,re)}
    else if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(re)}catch(e){}}
 addEventListener('resize',()=>{if(SPM&&top()&&top().key==='sp'){spMeasure();spPill()}},{passive:true});
@@ -1321,29 +1329,46 @@ function spMeasure(){const f=scr.querySelector('.spc-fx'),h=$('.spc-t'),tb=$('.s
   const one=w<=av+1,hh=m.offsetHeight,tx=bk.right-R.left+8,room=Math.max(60,rr.left-bk.right-20),ts=Math.min(21/fs,room/w),hc=(hd.top+hd.bottom)/2-R.top;
   if(h.style.fontSize!==fs+'px')h.style.fontSize=fs+'px';h.classList.toggle('fx',one);f.classList.toggle('one',one);
   const cv=$('.spc-cv'),ct=cv&&cv.style.transform;if(cv)cv.style.transform='none';const hr=h.getBoundingClientRect();if(cv)cv.style.transform=ct;
-  const dk=f.querySelector('.spc-dk');dk.style.left=tx+'px';dk.style.maxWidth=room+'px';dk.classList.toggle('t',!one);const ty=one?hc-(hh*ts+12)/2:hc-15;
-  SPM={one,fs,w,hh,sx:hr.left-R.left+(hr.width-w)/2,base:hr.top-R.top+(hr.height-hh)/2+y,tx,ts,ty,hc,D:Math.max(80,$('.spc-h').getBoundingClientRect().bottom-hd.bottom+y)};scr.style.setProperty('--sph',Math.round(hd.bottom-B.getBoundingClientRect().top)+'px');
-  dk.style.top=(one?ty+hh*ts+2:ty)+'px';spDraw()}
-const spE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,spC=v=>Math.max(0,Math.min(1,v));
-function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;const y=Math.max(0,$('#scrB').scrollTop),p=spC(y/M.D),q=spE(p),m=f.querySelector('.spc-mt'),cv=$('.spc-cv'),gl=$('.spc-gl'),dk=f.querySelector('.spc-dk');
-  if(M.one){m.style.transform=`translate3d(${(M.sx+(M.tx-M.sx)*q).toFixed(2)}px,${(M.base+(M.ty-M.base)*q).toFixed(2)}px,0) scale(${(1+(M.ts-1)*q).toFixed(4)})`;m.style.opacity=1}else m.style.opacity=0;
-  if(cv){cv.style.opacity=spC(1-p*2.6);cv.style.transform=`translate3d(0,${(y*.42).toFixed(1)}px,0) scale(${(1-p*.07).toFixed(4)})`}
+  const dk=f.querySelector('.spc-dk'),ms=f.querySelector('.spc-ms'),sp=$('.spc-s');dk.style.left=tx+'px';dk.style.maxWidth=room+'px';dk.classList.toggle('t',!one);
+  const ty=one?hc-(hh*ts+13)/2:hc-15,D=Math.max(80,$('.spc-h').getBoundingClientRect().bottom-hd.bottom+y);
+  /* v163: the line under the name ("Test series") travels with the name and docks under it, its first letter in line with
+     the first letter of the name. A serif letter starts a little right of its box, so that gap is measured. */
+  let ink=parseFloat(getComputedStyle(m).paddingLeft)||0;try{const c=SPCX||(SPCX=document.createElement('canvas').getContext('2d')),cs=getComputedStyle(m.firstChild);c.font=`${cs.fontWeight} ${fs}px ${cs.fontFamily}`;ink+=Math.max(0,-c.measureText(m.textContent).actualBoundingBoxLeft)}catch(e){}
+  let S0=null;if(one&&sp&&ms){const sr=sp.getBoundingClientRect(),mc=getComputedStyle(ms),ws=ms.offsetWidth,k=Math.min(1,8.5/(parseFloat(mc.fontSize)||9.5));
+   S0={sx:sr.left-R.left+(sr.width-ws)/2,sy:sr.top-R.top+y,tx:tx+ink*ts-(parseFloat(mc.paddingLeft)||0)*k,ty:ty+hh*ts+1,k}}
+  if(sp)sp.classList.toggle('fx',!!S0);
+  SPM={one,fs,w,hh,sx:hr.left-R.left+(hr.width-w)/2,base:hr.top-R.top+(hr.height-hh)/2+y,tx,ts,ty,hc,D,S:S0};scr.style.setProperty('--sph',Math.round(hd.bottom-B.getBoundingClientRect().top)+'px');
+  dk.style.top=(one?ty+hh*ts+2:ty)+'px';
+  /* v162: where the browser can tie an animation to the scroll (Chrome / Android 115+), the name, the cover, the light and the
+     top bar move on the compositor, in step with the finger: no lag, no jitter. These numbers tell the CSS where to go.
+     v163: the name now takes the whole way to the top bar (not only the first part), gently, so it does not rush. */
+  if(SDA){const M=SPM,Z=S0||{sx:0,sy:0,tx:0,ty:0,k:1},V={'--spB':M.base,'--spTy':M.ty,'--spSx':M.sx,'--spTx':M.tx,'--spTs':M.ts,'--spR':M.D,'--spCv':one?22:26,'--spD':M.D,'--spK0':26,'--spK1':56,
+    '--spMx':Z.sx,'--spMy':Z.sy,'--spMtx':Z.tx,'--spMty':Z.ty,'--spMs':Z.k};
+   for(const k in V)scr.style.setProperty(k,/Ts$|Ms$/.test(k)?(+V[k]).toFixed(4):(+V[k]).toFixed(2)+'px');scr.classList.add('sda')}
+  spDraw()}
+const spE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,spS=t=>(1-Math.cos(Math.PI*t))/2,spC=v=>Math.max(0,Math.min(1,v));let SPCX=null;
+const SDA=(()=>{try{return !!(window.CSS&&CSS.supports('animation-timeline','scroll()')&&CSS.supports('animation-range','0px 10px')&&CSS.supports('timeline-scope','--a'))}catch(e){return false}})();
+function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;const y=Math.max(0,$('#scrB').scrollTop);
+  if(SDA){scr.classList.toggle('spd',y>=M.D-1);return}
+  const p=spC(y/M.D),m=f.querySelector('.spc-mt'),cv=$('.spc-cv'),gl=$('.spc-gl'),dk=f.querySelector('.spc-dk');
+  /* the name and the line under it glide to the top bar over the whole way there (gentle in and out) */
+  const r=spS(spC(y/M.D)),ms=f.querySelector('.spc-ms'),Z=M.S;
+  if(M.one){m.style.transform=`translate3d(${(M.sx+(M.tx-M.sx)*r).toFixed(2)}px,${(M.base+(M.ty-M.base)*r).toFixed(2)}px,0) scale(${(1+(M.ts-1)*r).toFixed(4)})`;m.style.opacity=1;
+   if(ms&&Z)ms.style.transform=`translate3d(${(Z.sx+(Z.tx-Z.sx)*r).toFixed(2)}px,${(Z.sy+(Z.ty-Z.sy)*r).toFixed(2)}px,0) scale(${(1+(Z.k-1)*r).toFixed(4)})`}else m.style.opacity=0;
+  /* the numbers (and a name on two lines) are gone before they reach the name or the top bar */
+  if(cv){cv.style.opacity=spC(1-y/(M.one?22:26));cv.style.transform='none'}
   if(gl){gl.style.transform=`translate3d(0,${(y*.6).toFixed(1)}px,0) scale(${1+p*.3})`;gl.style.opacity=1-p}
-  const dp=spC((p-(M.one?.82:.7))/(M.one?.18:.3));dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`;
+  if(!M.one){const dp=spC((y-26)/30);dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`}
   scr.style.setProperty('--hb',spC((p-.12)/.45).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
-/* the light tab under the open tab name; with "from" it glides there and stretches a little on the way */
-function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-6,w=on.offsetWidth+12;SPPL={x,w};
+/* the light button under the open tab name; with "from" it glides there and stretches a little on the way */
+function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-1,w=on.offsetWidth+2;SPPL={x,w};
   pl.style.width=w+'px';pl.style.transform=`translate3d(${x}px,0,0)`;
   if(from&&!RM&&(from.x!==x||from.w!==w))pl.animate([{transform:`translate3d(${from.x}px,0,0)`,width:from.w+'px'},{transform:`translate3d(${(from.x+x)/2}px,0,0) scaleY(.92)`,width:Math.max(from.w,w)+Math.min(40,Math.abs(x-from.x)/3)+'px',offset:.45},{transform:`translate3d(${x}px,0,0)`,width:w+'px'}],{duration:560,easing:'cubic-bezier(.3,1.15,.4,1)'})}
-/* first open: the frame draws in, the name rises out of a blur and a gold light runs over it, numbers count, spines stand up */
+/* first open: the name rises out of a blur and a gold light runs over it, the numbers count */
 function spIntro(){const EZ='cubic-bezier(.2,.85,.2,1)',SP='cubic-bezier(.3,1.3,.4,1)',A=(el,k,o)=>{try{el&&el.animate(k,Object.assign({easing:EZ,fill:'backwards'},o))}catch(e){}},f=scr.querySelector('.spc-fx');
-  A($('.spc-ln'),[{opacity:0,transform:'scale(1.04)'},{opacity:1,transform:'none'}],{duration:1000,delay:80});
-  $$('.spc-cn').forEach((c,i)=>A(c,[{opacity:0,transform:`translate(${i%2?7:-7}px,${i<2?-7:7}px)`},{opacity:1,transform:'none'}],{duration:800,delay:160}));
-  const m=f&&f.querySelector('.spc-mt'),t=$('.spc-t'),tg=SPM&&SPM.one?m:t;if(tg){A(tg,[{opacity:0,filter:'blur(8px)',translate:'0 12px'},{opacity:1,filter:'blur(0)',translate:'0 0'}],{duration:1000,delay:140});
+  const m=f&&f.querySelector('.spc-mt>span'),t=$('.spc-t'),tg=SPM&&SPM.one?m:t;if(tg){A(tg,[{opacity:0,filter:'blur(8px)',translate:'0 12px'},{opacity:1,filter:'blur(0)',translate:'0 0'}],{duration:1000,delay:140});
    try{tg.animate([{backgroundPosition:'100% 0'},{backgroundPosition:'0% 0'}],{duration:1500,delay:850,easing:'ease-in-out'})}catch(e){}}
-  [['.spc-k',0],['.spc-s',2],['.spc-or',3],['.spc-st',4],['.spc-sl',6]].forEach(([q,d])=>A($(q),[{opacity:0,transform:'translate3d(0,10px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:120+d*90}));
-  A($('.spc-or b'),[{transform:'rotate(-120deg) scale(0)'},{transform:'none'}],{duration:800,delay:420,easing:SP});
-  $$('.spc-sf i').forEach((s,i)=>A(s,[{transform:'scaleY(0)',opacity:0},{transform:'none'}],{duration:620,delay:620+i*40,easing:SP}));
+  [[SPM&&SPM.S&&f?f.querySelector('.spc-ms>span'):'.spc-s',2],['.spc-st',4]].forEach(([q,d])=>A(typeof q==='string'?$(q):q,[{opacity:0,transform:'translate3d(0,10px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:120+d*90}));
   A($('.spc-tr'),[{opacity:0,transform:'translate3d(0,14px,0)'},{opacity:1,transform:'none'}],{duration:700,delay:620});
   $$('.spc-st b[data-c]').forEach(b=>{const n=+b.dataset.c,t0=performance.now()+520,D=900;if(!n)return;b.textContent='0';
    const f2=()=>{const k=spC((performance.now()-t0)/D);if(!b.isConnected)return;b.textContent=fmtN(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f2)};requestAnimationFrame(f2)})}
@@ -1357,13 +1382,14 @@ function spRoute(sid){const T=testsOf(sid).filter(t=>t.opens_at).sort((a,b)=>a.o
    <b class="spc-rn">${nx?`${nm(nx)} <span>· ${when}</span>`:'All tests are done'}</b>
    <span class="spc-tk" style="--n:${n}"><i class="spc-fl" style="--w:${fill.toFixed(2)}%"></i>${S.map((t,i)=>{const dt=new Date(t.opens_at),c=i<k?'dn':i===k?'nx':'';
     return `<span class="spc-sp ${c}"><b>${esc3((i===k?fD(t.opens_at,{weekday:'short'})+' '+dt.getDate():fD(t.opens_at,{day:'2-digit',month:'short'})).toUpperCase())}</b><small>${nm(t)}</small></span>`}).join('')}</span></button>`}
-/* a folder as a pocket: its newest papers peek out, the front has the name and how many are opened */
+/* a folder as a glass pocket: its newest papers stand in it and show through the front; the front has the name and the number of files */
+/* each folder keeps its own colour (not the theme's) */
 const SPKC=[['#2d3f60','#1a2440'],['#2a4a44','#16261f'],['#4c3240','#26171f'],['#5c4c2c','#2d2516'],['#3b3d6e','#1e1f42'],['#5a3a2e','#2b1a14']];
-function spPocket(sid,g,i){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>pfSeen(x.id)).length,cal=/schedul|plan/i.test(g.t)&&!g.p.length,c=SPKC[i%SPKC.length],
+function spPocket(sid,g,i){const L=pfItems(g),U=L.filter(x=>!x.lk),cal=/schedul|plan/i.test(g.t)&&!g.p.length,c=SPKC[i%SPKC.length],
    B=(U.length?U:L).slice().sort((a,b)=>(parseInt(a.n,10)||0)-(parseInt(b.n,10)||0)).slice(cal?-1:-3);
   return `<button class="spk${g.lk?' lk':''}${cal?' cal':''}" style="--i:${i};--k1:${c[0]};--k2:${c[1]}" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}" aria-label="${esc3(g.t)}, ${nFiles(g.n)}${g.lk?', locked':''}">
-   <span class="spk-bc" aria-hidden="true"></span><span class="spk-bs" aria-hidden="true">${B.map((x,j)=>`<span class="spk-b" style="--bc:${g.lk?'#70747c':cal?'#ece7da':x.c};--j:${j}"><i></i><em>${cal?'PLAN':g.lk?ic('lock',12):x.pn?esc3(x.n):ic('file',13)}</em></span>`).join('')}</span>
-   <span class="spk-f"><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small>${g.lk?`<span class="spk-lk">${ic('lock',14)}</span>`:U.length&&!cal?`<span class="spk-pg"><i><i style="--p:${(seen/U.length*100).toFixed(1)}%"></i></i><em>${seen}/${U.length}</em></span>`:''}</span></button>`}
+   <span class="spk-bc" aria-hidden="true"></span><span class="spk-bs" aria-hidden="true">${B.map((x,j)=>`<span class="spk-b" style="--bc:${g.lk?'#70747c':cal?'#c9a24d':x.c};--j:${j}"><i></i><em>${cal?'PLAN':g.lk?ic('lock',12):x.pn?esc3(x.n):ic('file',13)}</em></span>`).join('')}</span>
+   <span class="spk-f"><b>${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small>${g.lk?`<span class="spk-lk">${ic('lock',14)}</span>`:''}</span></button>`}
 
 function ownedPage(sid){const s0=sOf(sid);let fresh=1,intro=0;return {t:(s0||{}).title||'Test series',s:s0&&!sOk(s0)?'Explore':'Your test series',store:1,key:'sp',right:()=>spRight(sid),
   after(){try{xpLoad();purLoad()}catch(e){}if(!sOf(sid))return;spFx(sid);if(!intro){intro=1;if(!RM)spIntro()}},leave:()=>spFxOff(),
