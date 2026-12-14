@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=159;
+const V3VER=160;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -303,7 +303,7 @@ let layH=false,popIgnore=0,settleQ=[],settleT=0;
 function flushSettle(){popIgnore=0;clearTimeout(settleT);const q=settleQ;settleQ=[];q.forEach(f=>{try{f()}catch(e){console.error(e)}})}
 function settled(fn){if(!popIgnore){fn();return}settleQ.push(fn)}
 function openLayer(el){if(!layer&&!layH){try{history.pushState({v3l:1},'',location.href);layH=true}catch(e){}}if(layer&&layer!==el)layer.classList.remove('open');$('#app3').classList.add('lay');lastF=root.activeElement;layer=el;scrim.classList.add('open');el.classList.add('open');setTimeout(()=>{const f=el.querySelector('button,input');f&&f.focus({preventScroll:true})},80)}
-function closeLayer(fromBack){if(!layer)return;$('#app3').classList.remove('lay');layer.classList.remove('open');scrim.classList.remove('open');layer=null;sheet.onclick=null;lastF&&lastF.focus&&lastF.focus({preventScroll:true});
+function closeLayer(fromBack){if(!layer)return;layer.querySelectorAll('iframe.spv-f').forEach(f=>f.remove());$('#app3').classList.remove('lay');layer.classList.remove('open');scrim.classList.remove('open');layer=null;sheet.onclick=null;lastF&&lastF.focus&&lastF.focus({preventScroll:true});
   if(layH){layH=false;if(fromBack!==true){popIgnore++;clearTimeout(settleT);settleT=setTimeout(flushSettle,700);try{history.back()}catch(e){flushSettle()}}}}
 function openSheet(h){sheet.onclick=null;sheet.innerHTML='<div class="grab"></div>'+h;sheet.scrollTop=0;openLayer(sheet)}
 /* keyboard: lift the sheet above the on-screen keyboard (visual viewport shrinks, fixed bottom does not).
@@ -1123,24 +1123,53 @@ A.spCmp=el=>{const sid=el.dataset.id,s=sOf(sid);if(!s)return;const it=itemOfSeri
   cols.forEach(c=>c.L.forEach(x=>{if(!seen.has(key(x))){seen.add(key(x));rows.push(x)}}));
   openSheet(`<h2 id="sheetT">Compare plans</h2><div class="card pl-tab" style="--n:${cols.length};margin-top:10px"><div class="pl-row pl-hd"><span class="pl-l">What you get</span>${cols.map(c=>`<span class="pl-c">${esc3(c.t)}</span>`).join('')}</div>
    ${rows.length?rows.map(r=>`<div class="pl-row"><span class="pl-l">${esc3(r)}</span>${cols.map(c=>plCell(c.L.some(x=>key(x)===key(r))?'yes':'no')).join('')}</div>`).join(''):'<p class="hint" style="padding:14px">Plan details are coming soon.</p>'}</div>`)};
-function spDesc(sid){const s=sOf(sid),it=itemOfSeries(sid),m=MT(sid),ups=upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]),d=String((it&&XD&&XD[it.id]||{}).description||s.description||'').trim(),X=EX(sid);
-   if(TQ.plan==null||TQ.plan>ups.length)TQ.plan=ups.length?1:0;const sel=TQ.plan?ups[TQ.plan-1]:null,inc=sel?(sel.it.features||[]):F;
-   pdf3Ask();const k=seriesStats(s),G=resGroups(sid).slice(0,5),med=it&&LANGS.has(it.id)?'Hindi + English':'English',H=t=>`<div class="sh" style="margin:0"><h2>${t}</h2></div>`;
-   const vid=X.v&&/^https:\/\//.test(X.v)?X.v:'',yt=ytId(vid),det=Array.isArray(X.d)?X.d:[],mat=(Array.isArray(X.m)?X.m:[]).filter(x=>okImg(x.img)),faq=Array.isArray(X.q)?X.q:[];
-   return `<div class="xcv x3d">${coverOf(it||{title:s.title},'Your test series')}</div>
-   <div class="sgl"><div><span>${ic('tests',17)}</span><b>${k.n}</b><small>${k.n===1?'Test':'Tests'}</small></div><div><span>${ic('check',17)}</span><b>${k.done}</b><small>Attempted</small></div><div><span>${ic('book',17)}</span><b>${med==='English'?'English':'Hi + En'}</b><small>Medium</small></div></div>
-   ${validity(sid)?`<div class="card p">${validity(sid)}</div>`:''}
-   ${ups.length&&!expired(s)?`<div class="stack" style="gap:12px"><div class="sh sh-cmp" style="margin:0"><h2>Choose a plan</h2><button class="btn sm" data-a="spCmp" data-id="${esc3(sid)}">Compare plans</button></div>
-    <div class="plans">${[{label:s.title,cur:1}].concat(ups).map((p,i)=>`<button class="plan t${i%3}${TQ.plan===i?' on':''}" data-a="plan" data-i="${i}" aria-pressed="${TQ.plan===i}">${i?'':'<em class="ptag">Current</em>'}<b>${esc3(i?p.label:'Your plan')}</b><small>${i?`₹${fmtN(p.it.price)}`:'Active now'}</small><i>${ic('check',14)}</i></button>`).join('')}</div>
-    ${inc.length?`<div class="card pinc"><p class="pinc-h">${esc3(sel?sel.label:s.title)} includes</p><div class="pinc-g">${inc.map(f=>`<span>${ic('star',15).replace('class="i"','class="i fill"')}${esc3(f)}</span>`).join('')}</div></div>`:''}</div>`:''}
-   ${F.length&&!(ups.length&&!sel)?`<div class="stack" style="gap:10px">${H('This series includes')}<div class="card rows">${F.map(featRow).join('')}</div></div>`:''}
-   ${vid?`<div class="stack" style="gap:10px">${H('Orientation video')}<a class="vidc" href="${esc3(vid)}" target="_blank" rel="noopener noreferrer" aria-label="Watch the orientation video">${yt?`<img src="https://img.youtube.com/vi/${yt}/hqdefault.jpg" alt="" loading="lazy">`:''}<span class="vidc-p">${ic('play',26)}</span></a></div>`:''}
-   ${G.length?`<div class="stack" style="gap:10px">${H('Schedule, syllabus &amp; PDFs')}<div class="card rows">${G.map(g=>`<button class="row" data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(g.k)}"><span class="ti g">${ic(g.lk?'lock':rsIc(g),19)}</span><span><b style="font-weight:500">${esc3(g.t)}</b><small>${g.lk?'Buy to open':nFiles(g.n)}</small></span>${ic('right',18)}</button>`).join('')}</div></div>`:''}
-   ${det.length?`<details class="card dtl" open><summary><b>Other details</b>${ic('down',18)}</summary><ol>${det.map((t,i)=>`<li><i>${numL(i)}</i><span>${esc3(t)}</span></li>`).join('')}</ol></details>`:''}
-   ${mat.length?`<div class="stack" style="gap:10px">${H('Recommended study material')}<div class="matg">${mat.map(x=>{const im=`<img src="${esc3(x.img)}" alt="${esc3(x.t||'Study material')}" loading="lazy">`;return /^https:\/\//.test(x.link||'')?`<a class="mat" href="${esc3(x.link)}" target="_blank" rel="noopener noreferrer">${im}</a>`:`<div class="mat">${im}</div>`}).join('')}</div></div>`:''}
-   ${d?`<div class="card p stack" style="gap:8px"><b style="font-size:15px">About this test series</b><p class="mut" style="white-space:pre-wrap;font-size:14.5px;line-height:1.65">${esc3(d)}</p></div>`:''}
-   ${faq.length?`<div class="stack" style="gap:10px">${H('FAQs')}${faq.map(f=>`<details class="faq"><summary><b>${esc3(f.q)}</b>${ic('down',18)}</summary><p>${esc3(f.a)}</p></details>`).join('')}</div>`:''}
-   ${sel?`<div class="buybar"><span class="price"><b>₹${fmtN(sel.it.price)}</b>${offPct(sel.it)?`<s>₹${fmtN(sel.it.mrp)}</s><span class="badge off">${offPct(sel.it)}% off</span>`:''}</span><a class="btn gold" href="${buyHref(sel.it)}">Upgrade now</a></div>`:''}`}
+/* v160: the Description tab. Every section comes from Admin → Series page (v64 meta + v104/v129 extras); the admin picks
+   their order and hides any of them. A section with nothing in it is not shown. */
+const DSEC=['val','tiles','how','get','plans','inside','books','about','faq'];
+const arrOf=x=>Array.isArray(x)?x:[];
+const vSec=t=>{const p=String(t||'').split(':').map(Number);return p.some(isNaN)?0:p.reduce((a,b)=>a*60+b,0)};
+function spDesc(sid){const s=sOf(sid),it=itemOfSeries(sid),m=MT(sid),ups=expired(s)?[]:upgradesOf(sid),F=(m.f&&m.f.length?m.f:(it&&it.features)||[]),d=String((it&&XD&&XD[it.id]||{}).description||s.description||'').trim(),X=EX(sid),P=X.p&&typeof X.p==='object'?X.p:{};
+   if(TQ.plan==null||TQ.plan>ups.length)TQ.plan=0;const sel=TQ.plan?ups[TQ.plan-1]:null;
+   pdf3Ask();const k=seriesStats(s),G=resGroups(sid),med=it&&LANGS.has(it.id)?'हि + En':'English',H=t=>`<div class="sh" style="margin:0"><h2>${t}</h2></div>`;
+   const vid=X.v&&/^https:\/\//.test(X.v)?X.v:'',yt=ytId(vid),det=arrOf(X.d),mat=arrOf(X.m).filter(x=>okImg(x.img)),faq=arrOf(X.q),steps=arrOf(P.st).filter(x=>x&&x.t),tOff=new Set(arrOf(P.tl)),off=new Set(arrOf(P.off));
+   const ord=arrOf(P.ord).filter(x=>DSEC.includes(x));DSEC.forEach(x=>{if(!ord.includes(x))ord.push(x)});
+   const B={
+    val:()=>{const now=nowMs(),e=m.e,st=m.s,left=e?Math.max(0,Math.ceil((e-now)/864e5)):0,fr=e?(st&&e>st?Math.max(0,Math.min(1,(e-now)/(e-st))):left?1:0):1;
+     return `<div class="card dz-val"><span class="dz-ring" style="--p:${Math.round(fr*100)}">${e?`<b>${fmtN(left)}</b><small>${left===1?'DAY':'DAYS'}</small>`:ic('check',22)}</span>
+      <div><b>${e?(e<now?'Ended on ':'Valid till ')+dLong(e):'Open now'}</b><p>${st?(st>now?'Starts on ':'Started on ')+dLong(st):e?'':'No end date'}</p></div><span class="dz-md">${med}</span></div>`},
+    tiles:()=>{const up=testsOf(sid).filter(t=>tState(t)==='up'&&t.opens_at).sort((a,b)=>a.opens_at-b.opens_at)[0],sg=G.find(g=>/schedul/.test(g.k)),yg=G.find(g=>/syllab/.test(g.k)),nk=pdfT(sid).length;
+     const tl=(a,i,kk,b,sm,x)=>`<button class="dz-tl" ${a}><span class="dz-ti">${ic(i,16)}</span><span class="dz-k">${kk}</span>${b}<small>${sm}</small>${x||''}</button>`,T=[];
+     if(!tOff.has('tests'))T.push(tl('data-a="xt" data-v="t"','tests','Tests',`<b class="dz-big">${k.n}</b>`,`${k.done} done`,`<i class="dz-pg"><em style="width:${k.n?Math.round(k.done*100/k.n):0}%"></em></i>`));
+     if(!tOff.has('schedule')&&(sg||up))T.push(tl(sg?`data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(sg.k)}"`:'data-a="xt" data-v="t"','cal','Schedule',`<b>${up?'Next: '+fD(up.opens_at,{weekday:'short',day:'numeric'}):'Full schedule'}</b>`,up?fT(up.opens_at):sg.lk?'Buy to open':nFiles(sg.n)));
+     if(!tOff.has('syllabus')&&yg)T.push(tl(`data-a="resOpen" data-id="${esc3(sid)}" data-k="${esc3(yg.k)}"`,'file','Syllabus',`<b>${yg.n===1?'Full PDF':nFiles(yg.n)}</b>`,yg.lk?'Buy to open':'Tap to open'));
+     if(!tOff.has('keys')&&nk)T.push(tl('data-a="xt" data-v="r"','dl','Answer keys',`<b>${nk} PDF${nk===1?'':'s'}</b>`,'Download any time'));
+     const v=vid?`<button class="dz-vd" data-a="spVid" data-id="${esc3(sid)}" aria-label="Play the video">${yt?`<img src="https://img.youtube.com/vi/${yt}/hqdefault.jpg" alt="" loading="lazy">`:''}<span class="dz-k">Watch first</span><span class="dz-pl">${ic('play',22)}</span><b>${esc3(P.vt||'How this series works')}</b>${P.vl?`<small>${esc3(P.vl)}</small>`:''}</button>`:'';
+     return v||T.length?`<div class="dz-bn${v?'':' nv'}${v&&T.length<2?' t'+T.length:''}">${v}${T.join('')}</div>`:''},
+    how:()=>steps.length?`<div class="stack" style="gap:12px">${H('How it works')}<div class="dz-fl">${steps.map((x,i)=>`<div class="dz-st"><span class="dz-n">${featIc(x.t+' '+(x.l||''))?ic(featIc(x.t+' '+(x.l||'')),18):numL(i)}</span><div>${x.w?`<em>${esc3(x.w)}</em>`:''}<b>${esc3(x.t)}</b>${x.l?`<small>${esc3(x.l)}</small>`:''}</div></div>`).join('')}</div></div>`:'',
+    get:()=>F.length?`<div class="stack" style="gap:12px">${H('What you get')}<div class="dz-inc">${F.map(f=>`<span><i>${ic('check',13)}</i>${esc3(f)}</span>`).join('')}</div></div>`:'',
+    plans:()=>{if(!ups.length)return '';const cols=[{t:'Your plan',L:F}].concat(ups.map(u=>({t:u.label,L:u.it.features||[]}))),key=x=>String(x).trim().toLowerCase(),rows=[],seen=new Set();
+     cols.forEach(c=>c.L.forEach(x=>{if(!seen.has(key(x))){seen.add(key(x));rows.push(x)}}));const hl=i=>i===TQ.plan?' class="hl"':'';
+     return `<div class="stack" style="gap:12px">${H('Compare plans')}<div class="card dz-cmp"><div class="dz-seg" role="tablist">${cols.map((c,i)=>`<button role="tab" aria-selected="${TQ.plan===i}" class="${TQ.plan===i?'on':''}" data-a="plan" data-i="${i}">${esc3(i?c.t:'Your plan')}</button>`).join('')}</div>
+      <div class="dz-tw"><table class="dz-tb"><thead><tr><th>What you get</th>${cols.map((c,i)=>`<th${hl(i)}>${esc3(i?c.t:'Yours')}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(r=>`<tr><td>${esc3(r)}</td>${cols.map((c,i)=>`<td${hl(i)}>${c.L.some(x=>key(x)===key(r))?`<span class="y">${ic('check',16)}</span>`:'<span class="n">—</span>'}</td>`).join('')}</tr>`).join('')}
+      <tr class="pr"><td>Price</td>${cols.map((c,i)=>`<td${hl(i)}>${i?'₹'+fmtN(ups[i-1].it.price):'<span class="y">Active</span>'}</td>`).join('')}</tr></tbody></table></div></div></div>`},
+    inside:()=>det.length?`<div class="stack" style="gap:12px">${H('Inside this series')}<div class="card dz-ls">${det.map((t,i)=>`<div><i>${numL(i)}</i><span>${esc3(t)}</span></div>`).join('')}</div></div>`:'',
+    books:()=>mat.length?`<div class="stack" style="gap:10px">${H('Recommended study material')}<div class="matg">${mat.map(x=>{const im=`<img src="${esc3(x.img)}" alt="${esc3(x.t||'Study material')}" loading="lazy">`;return /^https:\/\//.test(x.link||'')?`<a class="mat" href="${esc3(x.link)}" target="_blank" rel="noopener noreferrer">${im}</a>`:`<div class="mat">${im}</div>`}).join('')}</div></div>`:'',
+    about:()=>d?`<div class="stack" style="gap:12px">${H('About this series')}<div class="card dz-ab${d.length>240?' clip':''}"><p>${esc3(d)}</p>${d.length>240?`<button class="dz-more" data-a="spMore">Read more ${ic('down',15)}</button>`:''}</div></div>`:'',
+    faq:()=>`<div class="stack" style="gap:10px">${faq.length?H('Questions')+faq.map(f=>`<details class="faq"><summary><b>${esc3(f.q)}</b>${ic('down',18)}</summary><p>${esc3(f.a)}</p></details>`).join(''):''}
+     ${/^https:\/\//.test(P.ask||'')?`<a class="dz-ask" href="${esc3(P.ask)}" target="_blank" rel="noopener noreferrer">`:'<button class="dz-ask" data-a="spAsk">'}${ic('doubt',18)}<span>Still have a question? Ask us</span>${ic('right',16)}${/^https:\/\//.test(P.ask||'')?'</a>':'</button>'}</div>`};
+   return `${ord.filter(x=>!off.has(x)).map(x=>B[x]()).join('')}
+   ${sel?`<div class="buybar"><span class="price"><b>₹${fmtN(sel.it.price)}</b>${offPct(sel.it)?`<s>₹${fmtN(sel.it.mrp)}</s><span class="badge off">${offPct(sel.it)}% off</span>`:''}</span><a class="btn gold" href="${buyHref(sel.it)}">Upgrade to ${esc3(sel.label)}</a></div>`:''}`}
+/* the orientation video plays inside the app (YouTube, privacy mode); the admin's parts jump to their time */
+const spYt=(id,t)=>`https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1&modestbranding=1${t?'&autoplay=1&start='+t:''}`;
+A.spVid=el=>{const X=EX(el.dataset.id),P=X.p&&typeof X.p==='object'?X.p:{},v=X.v&&/^https:\/\//.test(X.v)?X.v:'',id=ytId(v);if(!v)return;
+  if(!id){window.open(v,'_blank','noopener');return}
+  const parts=arrOf(P.vp).filter(x=>x&&x.t);hap(6);
+  openSheet(`<h2 id="sheetT">${esc3(P.vt||'How this series works')}</h2>${P.vl?`<p class="sub">${esc3(P.vl)}</p>`:''}<div class="dz-fr"><iframe class="spv-f" src="${spYt(id)}" title="${esc3(P.vt||'Video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+   ${parts.length?`<p class="gh" style="margin-top:16px">In this video</p><div class="dz-vp">${parts.map(x=>`<button data-a="spVidAt" data-v="${esc3(id)}" data-s="${vSec(x.at)}"><span>${esc3(x.t)}</span><small>${esc3(x.at)}</small></button>`).join('')}</div>`:''}`)};
+A.spVidAt=el=>{const f=sheet.querySelector('iframe.spv-f');if(!f||!/^[\w-]{11}$/.test(el.dataset.v))return;f.src=spYt(el.dataset.v,Math.max(1,+el.dataset.s||0));sheet.querySelectorAll('.dz-vp button').forEach(b=>b.classList.toggle('on',b===el))};
+A.spMore=el=>{const c=el.closest('.dz-ab');if(!c)return;const o=c.classList.toggle('clip');el.innerHTML=(o?'Read more ':'Show less ')+ic('down',15)};
+A.spAsk=()=>openF('doubts');
 A.plan=el=>{TQ.plan=+el.dataset.i;redraw()};
 /* Resources: the series' files (schedule, syllabus, notes) grouped, each group opens its own list */
 /* Resources: one grid of folders. The admin's file folders (schedule, syllabus, notes) and test folders (answer keys of the

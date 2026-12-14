@@ -8,8 +8,11 @@
 'use strict';
 const { h, raw, icon, join, ui: UI } = AX;
 const can = () => AX.can('store', 'manage');
+const DSEC = [['val', 'Validity'], ['tiles', 'Video and tiles'], ['how', 'How it works'], ['get', 'What you get'], ['plans', 'Compare plans'], ['inside', 'Inside this series (other details)'], ['books', 'Recommended study material'], ['about', 'About this series'], ['faq', 'Questions and Ask us']];
+const DTILE = [['tests', 'Tests'], ['schedule', 'Schedule'], ['syllabus', 'Syllabus'], ['keys', 'Answer keys']];
+const TIME_RE = /^[0-9]{1,2}(:[0-5][0-9]){1,2}$/;
 const LINK_RE = /^(https:\/\/|#\/|store\.html#)[^\s"'<>\\]*$/;
-const ERR = { date: 'The end must be after the start.', upgrades: 'Pick at most 4 plans that are still in the store.', features: 'Too many lines (20 at most).', series: 'This series no longer exists.', link: 'That link does not look right', image: 'The picture is too big. Try a smaller one.', video: 'The video link must start with https://', details: 'Too many lines in Other details (20 at most).', faq: 'Too many FAQs (12 at most).', material: 'Each study material needs a picture link starting with https:// (8 at most).' };
+const ERR = { page: 'Check the Description page settings (video parts, How it works, Ask us link).', date: 'The end must be after the start.', upgrades: 'Pick at most 4 plans that are still in the store.', features: 'Too many lines (20 at most).', series: 'This series no longer exists.', link: 'That link does not look right', image: 'The picture is too big. Try a smaller one.', video: 'The video link must start with https://', details: 'Too many lines in Other details (20 at most).', faq: 'Too many FAQs (12 at most).', material: 'Each study material needs a picture link starting with https:// (8 at most).' };
 
 AX.mod({
   id: 'seriespage', title: 'Series page', short: 'Series page', icon: 'layers', group: 'Sales & billing', order: 23, perm: 'store',
@@ -50,6 +53,17 @@ AX.mod({
             ${AX.f.textarea({ name: 'details', label: 'Other details (one per line, shown as a numbered list, 20 at most)', value: (e.d || []).join('\n'), rows: 5, placeholder: 'Two sets of faculty will be provided.\nPDF notes of every class are uploaded in the app.', disabled: !edit })}
             ${AX.f.textarea({ name: 'faq', label: 'FAQs (one per line: Question || Answer, 12 at most)', value: (e.q || []).map(x => x.q + ' || ' + x.a).join('\n'), rows: 5, placeholder: 'Can I re-attempt a test? || Yes, once more after the first attempt.', disabled: !edit })}
             ${AX.f.textarea({ name: 'material', label: 'Recommended study material (one per line: Title || picture link || open link (optional), 8 at most)', value: (e.m || []).map(x => [x.t, x.img, x.link].filter((v, i) => i < 2 || v).join(' || ')).join('\n'), rows: 4, placeholder: 'NEET Modules || https://…/modules.jpg || https://…/buy', disabled: !edit })}
+            ${(() => { const P = e.p && typeof e.p === 'object' ? e.p : {}, offS = new Set(P.off || []), offT = new Set(P.tl || []),
+                ord = (P.ord || []).filter(k => DSEC.some(d => d[0] === k)).concat(DSEC.map(d => d[0]).filter(k => !(P.ord || []).includes(k)));
+              return h`<div class="section-t">Description page (v129)</div>
+            <div class="grid g2">${AX.f.input({ name: 'vt', label: 'Video title', value: P.vt || '', max: 80, disabled: !edit, placeholder: 'How this series works' })}${AX.f.input({ name: 'vl', label: 'Video language (shown under the title)', value: P.vl || '', max: 30, disabled: !edit, placeholder: 'Hindi' })}</div>
+            ${AX.f.textarea({ name: 'vp', label: 'Video parts (one per line: 0:00 || Part name, 12 at most; tapping one jumps there)', value: (P.vp || []).map(x => x.at + ' || ' + x.t).join('\n'), rows: 3, placeholder: '0:00 || Test day, step by step\n1:10 || How the rank works', disabled: !edit })}
+            ${AX.f.textarea({ name: 'st', label: 'How it works (one per line: When || Title || One line, 5 at most)', value: (P.st || []).map(x => [x.w, x.t, x.l].join(' || ')).join('\n'), rows: 4, placeholder: 'Every Sunday · 10 AM || Give the test || 45 questions, 60 minutes\nSame evening || Result and All India rank || See where you stand', disabled: !edit })}
+            ${AX.f.input({ name: 'ask', label: '"Still have a question? Ask us" link (empty = the student\'s Doubts page)', value: P.ask || '', max: 300, inputmode: 'url', disabled: !edit, placeholder: 'https://wa.me/91…' })}
+            <div class="fld"><label>Tiles shown (counts and files come from Tests and Resources)</label><div class="row wrap" style="gap:14px">${join(DTILE, t => h`<label class="check"><input type="checkbox" data-tile="${t[0]}" ${offT.has(t[0]) ? '' : raw('checked')} ${edit ? '' : raw('disabled')}><span>${t[1]}</span></label>`)}</div></div>
+            <div class="fld"><label>Sections: order and show (empty sections never show)</label><div class="col gap8" data-secs>${join(ord, k => { const d = DSEC.find(x => x[0] === k); return h`<div class="row" data-sec="${k}" style="gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface2,#f4f5f8)">
+              <label class="check grow"><input type="checkbox" data-show ${offS.has(k) ? '' : raw('checked')} ${edit ? '' : raw('disabled')}><span>${d[1]}</span></label>
+              ${edit ? h`<button type="button" class="btn sm ghost" data-act="secMv" data-d="-1" aria-label="Move up">${icon('chevU', 15)}</button><button type="button" class="btn sm ghost" data-act="secMv" data-d="1" aria-label="Move down">${icon('chevD', 15)}</button>` : ''}</div>`; })}</div></div>`; })()}
             ${edit ? h`<div class="row end"><button type="button" class="btn pri" data-act="xSave" data-sid="${s.id}">${icon('check', 16)} Save page details</button></div>` : ''}</div>`; })()
             : h`<div class="callout info">${icon('info')}<div class="sm">Video, other details, FAQs and study material need <b>supabase_v104_series_extra.sql</b>: run it once in Supabase → SQL Editor, then supabase_v35_admin_team.sql again.</div></div>`}
           <div class="fld"><label>Syllabus of each test (shown under "View syllabus")</label>
@@ -97,10 +111,23 @@ AX.mod({
         if (faq.length > 12) return UI.toast(ERR.faq, { tone: 'bad' });
         const material = lines(d.material).map(l => { const p = l.split('||').map(x => x.trim()); return { t: p[0] || '', img: p[1] || '', link: p[2] || '' }; });
         if (material.length > 8 || material.some(m => !/^https:\/\//.test(m.img) || (m.link && !/^https:\/\//.test(m.link)))) return UI.toast(ERR.material, { tone: 'bad' });
-        await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_extra', 'save', { series_id: sid, video, details, faq, material });
+        const vp = lines(d.vp).map(l => { const i = l.indexOf('||'); return i < 0 ? null : { at: l.slice(0, i).trim(), t: l.slice(i + 2).trim() }; });
+        if (vp.length > 12 || vp.some(x => !x || !TIME_RE.test(x.at) || !x.t)) return UI.toast('Write each video part as: 0:00 || Part name (12 at most)', { tone: 'bad' });
+        const st = lines(d.st).map(l => { const p = l.split('||').map(x => x.trim()); return p.length === 1 ? { w: '', t: p[0], l: '' } : { w: p[0] || '', t: p[1] || '', l: p[2] || '' }; });
+        if (st.length > 5 || st.some(x => !x.t)) return UI.toast('Write each step as: When || Title || One line (5 at most)', { tone: 'bad' });
+        const ask = String(d.ask || '').trim();
+        if (ask && !/^https:\/\/[^\s"'<>\\]+$/.test(ask)) return UI.toast('The Ask us link must start with https://', { tone: 'bad' });
+        const secs = [...f.querySelectorAll('[data-sec]')];
+        const page = { vt: String(d.vt || '').trim(), vl: String(d.vl || '').trim(), vp, st, ask,
+          ord: secs.map(r => r.dataset.sec), off: secs.filter(r => !r.querySelector('[data-show]').checked).map(r => r.dataset.sec),
+          tl: [...f.querySelectorAll('[data-tile]')].filter(c => !c.checked).map(c => c.dataset.tile) };
+        await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_extra', 'save', { series_id: sid, video, details, faq, material, page });
           if (!x.ok) return UI.toast(ERR[x.error] || 'Could not save', { tone: 'bad' });
-          extra[sid] = { v: video, d: details, q: faq, m: material };
+          extra[sid] = { v: video, d: details, q: faq, m: material, p: page };
           UI.toast('Saved. Students see it the next time they open the series.'); AX.emit('data:changed'); }); },
+      secMv(btn) { const r = btn.closest('[data-sec]'), box = r && r.parentNode; if (!box) return;
+        if (btn.dataset.d === '-1' && r.previousElementSibling) box.insertBefore(r, r.previousElementSibling);
+        else if (btn.dataset.d === '1' && r.nextElementSibling) box.insertBefore(r.nextElementSibling, r); },
       async tSave(btn) { const tid = btn.dataset.tid, ta = ctx.el.querySelector(`[data-syl="${tid}"]`);
         await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_meta', 'save_syllabus', { test_id: tid, syllabus: ta.value.trim() });
           if (!x.ok) return UI.err(x); UI.toast('Syllabus saved'); }); }
