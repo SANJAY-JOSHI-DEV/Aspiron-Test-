@@ -1,5 +1,5 @@
 -- =====================================================================
---  v130: Books & PDFs on the store — sample papers in the Class 10 / Class 12 board format, sold like a test series
+--  v131: Books & PDFs on the store — sample papers in the Class 10 / Class 12 board format, sold like a test series
 --
 --  What it adds:
 --  • A store item can now be a test series (as before) or a book: cbt_store_items.kind = 'series' | 'book', and
@@ -12,7 +12,10 @@
 --    order is approved (status 'paid') and the code and the mobile number belong together. Wrong tries are counted per
 --    device and the store stops answering a device after 12 wrong tries in an hour (and everyone after 3000).
 --  • A printed book asks for the delivery address once (cbt_store_ship); the admin sees it on the order.
---  • Admin: cbt_admin_store_book ('get' · 'save') — Store permission; team members without Contacts see the phone cut.
+--  • Admin: cbt_admin_store_book ('get' · 'save' · 'opts') — Store permission; team members without Contacts see the phone cut.
+--  • Two switches in Admin → Store → Books & PDFs (cbt_private.store_book_opts): the whole Books section on / off
+--    (default on) and printed books with home delivery on / off (default OFF — online PDFs only). What is switched off is
+--    not in the public list, cannot be ordered (a check on new orders) and takes no delivery address.
 --
 --  Run ONCE in Supabase → SQL Editor (after v129). Safe to run again. Nothing that exists is changed or deleted.
 --  Then run supabase_v35_admin_team.sql again (this file adds a new admin function: cbt_admin_store_book).
@@ -77,16 +80,52 @@ alter table cbt_private.store_ship enable row level security;
 alter table cbt_private.store_book_tries enable row level security;
 revoke all on cbt_private.store_book_files, cbt_private.store_ship, cbt_private.store_book_tries from public, anon, authenticated;
 
+-- the two switches (one row; no row = Books on, printed books off)
+create table if not exists cbt_private.store_book_opts (
+  id         int primary key default 1 check (id = 1),
+  books_on   boolean not null default true,
+  print_on   boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table cbt_private.store_book_opts enable row level security;
+revoke all on cbt_private.store_book_opts from public, anon, authenticated;
+create or replace function cbt_private.book_opts() returns jsonb language sql stable set search_path = cbt_private, pg_temp as $$
+  select jsonb_build_object('on', coalesce((select books_on from store_book_opts where id = 1), true),
+                            'print', coalesce((select print_on from store_book_opts where id = 1), false))
+$$;
+revoke all on function cbt_private.book_opts() from public, anon, authenticated;
+-- is this item sold right now? (a test series always; a book only while Books — and, for a printed one, printed books — are on)
+create or replace function cbt_private.book_sold(p_kind text, p_book jsonb) returns boolean language sql stable set search_path = cbt_private, pg_temp as $$
+  select coalesce(p_kind, 'series') <> 'book'
+      or ((cbt_private.book_opts()->>'on')::boolean
+          and (coalesce(p_book->>'format', 'pdf') <> 'print' or (cbt_private.book_opts()->>'print')::boolean))
+$$;
+revoke all on function cbt_private.book_sold(text, jsonb) from public, anon, authenticated;
+-- a new order for a book that is switched off is refused, whichever order function makes it
+create or replace function cbt_private.store_book_order_guard() returns trigger language plpgsql security definer
+set search_path = cbt_private, public, pg_temp as $$
+declare i record;
+begin
+  select kind, book into i from public.cbt_store_items where id = new.item_id;
+  if found and not cbt_private.book_sold(i.kind, i.book) then raise exception 'book_off'; end if;
+  return new;
+end $$;
+revoke all on function cbt_private.store_book_order_guard() from public, anon, authenticated;
+drop trigger if exists store_book_order_guard on public.cbt_store_orders;
+create trigger store_book_order_guard before insert on public.cbt_store_orders
+  for each row execute function cbt_private.store_book_order_guard();
+
 -- ---------- public: what the store page shows (as in v54, plus kind and book; prebook read safely) ----------
 create or replace function public.cbt_store()
-returns jsonb language sql security definer set search_path = public stable as $$
+returns jsonb language sql security definer set search_path = public, pg_temp stable as $$
   select jsonb_build_object('ok', true,
     'settings', (select jsonb_build_object('upi', upi, 'payee', payee, 'telegram', telegram, 'note', note, 'sections', sections) from public.cbt_store_settings where id = 1),
     'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'title', i.title, 'subtitle', i.subtitle, 'price', i.price, 'mrp', i.mrp, 'badge', i.badge,
               'features', i.features, 'color', i.color, 'image', i.image, 'buy_on', i.buy_on, 'course', i.course, 'section', i.section,
               'prebook', coalesce((to_jsonb(i)->>'prebook')::boolean, false),   -- v54 (Pre-booking), false where v54 is not installed
               'kind', i.kind, 'book', case when i.kind = 'book' then i.book else '{}'::jsonb end)
-              order by i.sort_order, i.created_at) from public.cbt_store_items i where i.active), '[]'::jsonb));
+              order by i.sort_order, i.created_at) from public.cbt_store_items i where i.active and cbt_private.book_sold(i.kind, i.book)), '[]'::jsonb),
+    'books', cbt_private.book_opts());
 $$;
 grant execute on function public.cbt_store() to anon, authenticated;
 
@@ -171,6 +210,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'not_print');
   end if;
   if o.status <> 'pending' then return jsonb_build_object('ok', false, 'error', 'locked'); end if;
+  if not (book_opts()->>'print')::boolean then return jsonb_build_object('ok', false, 'error', 'print_off'); end if;
   insert into store_ship (code, name, phone, line1, line2, city, state, pin)
   values (o.code, v_name, v_ph, v_l1, v_l2, v_city, v_st, v_pin)
   on conflict (code) do update set name = excluded.name, phone = excluded.phone, line1 = excluded.line1, line2 = excluded.line2,
@@ -190,7 +230,7 @@ begin
   if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
 
   if p_action = 'get' then
-    return jsonb_build_object('ok', true,
+    return jsonb_build_object('ok', true, 'opts', book_opts(),
       'items', coalesce((select jsonb_object_agg(i.id::text, jsonb_build_object('kind', i.kind, 'book', i.book, 'file', coalesce(f.url, '')))
                            from public.cbt_store_items i left join store_book_files f on f.item_id = i.id), '{}'::jsonb),
       'ship', coalesce((select jsonb_object_agg(s.code, jsonb_build_object('name', s.name, 'phone', s.phone, 'line1', s.line1, 'line2', s.line2,
@@ -209,6 +249,9 @@ begin
     if v_file <> '' and (v_kind <> 'book' or length(v_file) > 500 or v_file !~ '^https://[^\s"''<>\\]+$') then
       return jsonb_build_object('ok', false, 'error', 'file');
     end if;
+    if v_kind = 'book' and v_book->>'format' = 'print' and not (book_opts()->>'print')::boolean then
+      return jsonb_build_object('ok', false, 'error', 'print_off');
+    end if;
     perform set_config('cbt.detail', left(v_kind || ' ' || v_item::text, 120), true);
     update public.cbt_store_items set kind = v_kind, book = v_book where id = v_item;
     if v_file = '' then delete from store_book_files where item_id = v_item;
@@ -216,10 +259,20 @@ begin
          on conflict (item_id) do update set url = excluded.url, updated_at = now();
     end if;
     return jsonb_build_object('ok', true);
+  elsif p_action = 'opts' then
+    -- {books: true|false, print: true|false}; a missing key keeps its value
+    if (p_data ? 'books' and jsonb_typeof(p_data->'books') <> 'boolean') or (p_data ? 'print' and jsonb_typeof(p_data->'print') <> 'boolean') then
+      return jsonb_build_object('ok', false, 'error', 'opts');
+    end if;
+    perform set_config('cbt.detail', left('books ' || coalesce(p_data->>'books', '-') || ' print ' || coalesce(p_data->>'print', '-'), 120), true);
+    insert into store_book_opts (id, books_on, print_on)
+    values (1, coalesce((p_data->>'books')::boolean, (book_opts()->>'on')::boolean), coalesce((p_data->>'print')::boolean, (book_opts()->>'print')::boolean))
+    on conflict (id) do update set books_on = excluded.books_on, print_on = excluded.print_on, updated_at = now();
+    return jsonb_build_object('ok', true, 'opts', book_opts());
   end if;
   return jsonb_build_object('ok', false, 'error', 'action');
 end $$;
 revoke all on function public.cbt_admin_store_book(text, text, jsonb) from public;
 grant execute on function public.cbt_admin_store_book(text, text, jsonb) to anon, authenticated;
 
-select 'v130 installed: Books & PDFs on the store — now run supabase_v35_admin_team.sql again' as status;
+select 'v131 installed: Books & PDFs on the store — now run supabase_v35_admin_team.sql again' as status;

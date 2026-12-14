@@ -5,7 +5,7 @@
    step at a time (no Google or email sign-in). Then: Buy now → pay with UPI →
    payment details → verify on Telegram / WhatsApp (message + screenshot). Prices, UPI ID and Telegram come only
    from the database.
-   v130: Books & PDFs — sample papers in the Class 10 / 12 board format, sold with the same checkout. A PDF book unlocks
+   v131: Books & PDFs — sample papers in the Class 10 / 12 board format, sold with the same checkout. A PDF book unlocks
    in "My books" once the order is approved (the link comes from the server only for that order code + number); a
    printed book asks for the delivery address on the payment details step. */
 // never run inside someone else's page (stops look-alike sites from framing the real store)
@@ -39,11 +39,24 @@ async function rpc(fn,args){
   }catch(e){return{ok:false,error:'network'}}
   finally{clearTimeout(tm)}
 }
-/* ---------- Books & PDFs (v130): a store item with kind 'book' ---------- */
+/* ---------- Books & PDFs (v131): a store item with kind 'book' ---------- */
 const isBook=x=>!!x&&x.kind==='book';
 const BKD=x=>(x&&x.book&&typeof x.book==='object')?x.book:{};
 const bkPrint=x=>BKD(x).format==='print';
 const SER=()=>(ST.items||[]).filter(x=>!isBook(x));     // the test series
+/* the two switches of Admin → Store → Books & PDFs (cbt_store().books). The server already leaves out the books that are
+   switched off (and refuses an order for one); here the menu items, the Books page and the words about posting follow. */
+let BKO={on:true,print:false};
+const bkReach=()=>BKO.on||bkList().length>0;   // with Books off, a student who bought one still opens it in My books
+function bkOpts(r){
+  const b=r&&r.books&&typeof r.books==='object'?r.books:null;
+  BKO={on:b?b.on!==false:true,print:b?b.print===true:BOOKS().some(bkPrint)};
+  document.documentElement.classList.toggle('nobk',!BKO.on);
+  $$('.sd [data-go=books],.dock [data-go=books]').forEach(a=>a.hidden=!BKO.on);
+  const ps=$('#bkps');if(ps)ps.textContent='Class 10 and Class 12 sample paper books — '+(BKO.print?'as a PDF on your phone or a printed book at home':'as a PDF you open on your phone, right after we approve your payment')+'. See free sample pages before you buy.';
+  navUi();
+  if(VW==='books'&&!bkReach())go('home');else if(VW==='books')bkDraw();
+}
 const BOOKS=()=>(ST.items||[]).filter(isBook);           // the books
 // what is sold: "test series" or "book", for the words on buttons and messages
 const what=x=>isBook(x)?(bkPrint(x)?'printed book':'PDF book'):'test series';
@@ -235,11 +248,11 @@ function meSaveGo(){
 /* ---------- pages: Home · Search · Reviews · Help · Profile. Home is the first history entry; another page goes on
    top of it (one entry), so the phone's Back button comes back to Home. ---------- */
 const VIEWS={home:'Home',books:'Books & PDFs',search:'Search',reviews:'Reviews',help:'Help',me:'Profile & settings',refer:'Refer & earn'},VK=Object.keys(VIEWS);
-const DK=['home','books','search','help','me'];   // the phone's menu bar, in order
+const DK=()=>[...$$('.dock a[data-go]')].filter(a=>!a.hidden).map(a=>a.dataset.go);   // the phone's menu bar, in order (Books goes when it is off)
 let VW='',VH=false;const VS={};   // the page shown; VH = it has its own history entry; VS = where each page was scrolled to
 const vHash=()=>{const m=location.hash.match(/^#\/(\w+)/);return m&&VIEWS[m[1]]?m[1]:'home'};
 function go(v,focus){
-  if(!VIEWS[v])return;
+  if(!VIEWS[v])return;if(v==='books'&&!bkReach())v='home';
   if(v===VW){if(v==='search'&&focus)qFocus();else scrollTo({top:0,behavior:RM?'auto':'smooth'});return}
   if(v==='home'){if(VH){history.back();return}history.replaceState(null,'',location.pathname+location.search)}
   else{try{history[VW==='home'?'pushState':'replaceState']({v:1},'','#/'+v)}catch(_){}if(VW==='home')VH=true}
@@ -265,7 +278,7 @@ function navUi(){
   $$('.ni[data-go],.me[data-go],.dock [data-go]').forEach(a=>{const on=a.dataset.go===VW;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const n=$('.nav .ni.on'),ind=$('.nav .ind');
   if(ind){ind.classList.toggle('on',!!n);if(n)ind.style.setProperty('--y',n.offsetTop+'px')}
-  const dk=$('.dock'),k=DK.indexOf(VW==='refer'?'me':VW);if(dk){dk.style.setProperty('--k',Math.max(0,k));dk.classList.toggle('noind',k<0)}
+  const dk=$('.dock'),k=DK().indexOf(VW==='refer'?'me':VW);if(dk){dk.style.setProperty('--n',[...$$('.dock>a')].filter(a=>!a.hidden).length);dk.style.setProperty('--k',Math.max(0,k));dk.classList.toggle('noind',k<0)}
   $$('.dock [data-go=me]').forEach(a=>a.classList.toggle('on',VW==='me'||VW==='refer'));
 }
 function qFocus(){const q=$('#q');if(q)q.focus({preventScroll:true})}
@@ -276,7 +289,7 @@ function under(st,hash){try{history.replaceState(null,'',location.pathname+locat
 // media.js per version), so opening the store again does not download everything again. Prices that are paid are
 // always the server's (the order's amount), never this copy. ?fresh in the address, or a change saved in the admin
 // on this phone, loads them new at once.
-const SC_KEY='store_cache2',SC_TTL=600000;   // v130: a new name, so a copy kept before Books (no 'kind') is not used
+const SC_KEY='store_cache2',SC_TTL=600000;   // v131: a new name, so a copy kept before Books (no 'kind') is not used
 async function storeLists(){
   const c=LSg(SC_KEY,null),fresh=/[?&]fresh\b/.test(location.search);
   let d=c&&Array.isArray(c.d)&&c.d.length===5&&!fresh&&Date.now()-c.t<SC_TTL&&c.t<=Date.now()?c.d:null;
@@ -300,7 +313,7 @@ async function load(){
     sDraw();rvAllDraw();bkDraw();return;
   }
   ST=r;ST.items=ST.items||[];ST.settings=ST.settings||{};LOADED=1;
-  supportUi();
+  bkOpts(r);supportUi();
   if(ST.settings.payee)$$('[data-payee]').forEach(e=>e.textContent=ST.settings.payee);
   if(!ST.items.length){$('#kpis').hidden=true;$('#list').innerHTML=emptyHtml('rocket','New test series coming soon','Please check back in a little while.','gold');sDraw();rvAllDraw();bkDraw();return}
   draw(true);if(VW==='search')sDraw();if(VW==='me')meDraw();if(VW==='books'){bkDraw();bkAuto()}
@@ -462,6 +475,7 @@ function bkDraw(){
   const box=$('#bkbox');if(!box)return;
   if(LOADED===0){box.innerHTML='<div class="bkgrid">'+'<div class="sc skel"></div>'.repeat(4)+'</div>';return}
   const B=BOOKS(),mine=bkMineHtml(!B.length);
+  if(!BKO.on){box.innerHTML=mine+emptyHtml('bookopen','Books are not on sale right now','The books you bought still open here. For help, message support.','gold');return}
   if(!B.length){box.innerHTML=mine+emptyHtml('bookopen','Books are coming soon','Sample papers for Class 10 and Class 12 in the board exam format will be here. Please check back in a little while.','gold');return}
   const cls=[...new Set(B.map(x=>BKD(x).cls).filter(Boolean))].sort((a,b)=>a-b),fm=[...new Set(B.map(x=>BKD(x).format||'pdf'))];
   if(!BKF.init){BKF.init=1;const m=ME(),c=m&&String(m.cls||'').replace('Class ','');if(cls.includes(c)&&cls.length>1)BKF.cls=c}
@@ -475,7 +489,7 @@ function bkDraw(){
    <div class="card bkhow"><div class="card-h"><span class="hic gold">${I('info')}</span><div class="grow"><h3>How you get your book</h3><p class="sub">Same safe checkout as the test series</p></div></div>
     <ol class="tl"><li><i>1</i><div><b>Buy now &amp; pay with UPI</b><p>Coupons and wallet balance work here too.</p></div></li>
      <li><i>2</i><div><b>Verify on Telegram or WhatsApp</b><p>Send the message with your payment screenshot.</p></div></li>
-     <li><i>3</i><div><b>PDF: open it in “My books”</b><p>It unlocks on this page once we approve your payment. A printed book is posted to your address.</p></div></li></ol></div>`;
+     <li><i>3</i><div><b>PDF: open it in “My books”</b><p>It unlocks on this page once we approve your payment.${BKO.print?' A printed book is posted to your address.':''}</p></div></li></ol></div>`;
   BKF.anim=0;
 }
 /* My books: the book orders made on this phone (store_bk). The link to a PDF comes from the server only for an approved
@@ -502,7 +516,7 @@ function bkMineHtml(none){
    ${L.length?`<div class="list">${L.map(bkRow).join('')}</div>`:''}
    <div class="bkadd"><div class="inp-wrap grow">${I('receipt')}<input class="inp" id="bkcode" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Order code, e.g. ASP-1A2B3" aria-label="Order code"></div><button class="btn line" data-bkadd>${I('check')}Add</button></div><div class="err" id="bker" role="alert"></div></div>`;
 }
-const BKERR={busy:'Too many tries from this phone. Please wait an hour and try again.',order:'This order code is not on your mobile number.',missing:'Books open here soon. Please message support for your book.',network:'No internet. Please try again.',not_book:'This order is a test series — it opens in the student app.'};
+const BKERR={print_off:'Printed books are not sent right now. Please message support.',busy:'Too many tries from this phone. Please wait an hour and try again.',order:'This order code is not on your mobile number.',missing:'Books open here soon. Please message support for your book.',network:'No internet. Please try again.',not_book:'This order is a test series — it opens in the student app.'};
 async function bkGet(code,btn,quiet){
   const m=ME();if(!m||!CODE_OK(code))return {ok:false,error:'order'};
   if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span>Checking…'}
@@ -582,6 +596,7 @@ function ovEl(){
 // put a sheet in the layer; a sheet that replaces another one (next checkout step) changes in place instead of popping up again
 function ovSet(html){
   const ov=ovEl(),swap=!!ov.firstElementChild;ov.innerHTML=html;
+  ov.classList.toggle('drwo',!!ov.querySelector(':scope>.drw'));
   if(swap&&ov.firstElementChild)ov.firstElementChild.classList.add('swap');
   if(FINE){const f=ov.querySelector('.m-b .inp')||ov.querySelector('[data-close]');if(f)f.focus({preventScroll:true})}
   return ov;
@@ -602,7 +617,8 @@ function gone(e,cls,ms){e.className=cls;e.removeAttribute('id');e.querySelectorA
 // close the sheet (it slides away). pop = the phone's Back button already took its history entry
 function closeSheet(pop){
   closeEdit();const o=$('.ov');
-  if(o){gone(o,'ovx',280);if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
+  $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','false'));
+  if(o){gone(o,o.classList.contains('drwo')?'ovx drwo':'ovx',280);if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
   document.body.style.overflow=$('#xp')?'hidden':'';
   // take the sheet's history entry back, unless another sheet opened right away (it keeps the entry)
   if(!pop&&OVH)setTimeout(()=>{if(OVH&&!$('.ov')){OVH=false;IGNPOP=true;history.back()}},0);
@@ -820,7 +836,8 @@ async function buy(id,lang){
   if(!r||r.error==='missing')r=await rpc('cbt_store_order',{p_item:IT.id,p_name:me.name,p_mobile:me.mobile});
   if(n!==BUYN||!$('.ov'))return;   // closed or another series tapped meanwhile
   if(!r.ok){
-    const t=r.error==='busy'?'Too many tries. Please wait a while and try again.':r.error==='network'?'No internet. Please try again.':r.error==='item'?`This ${what(IT)} is not available right now.`:r.error==='mobile'||r.error==='name'?'Please check your name and mobile number.':'Something went wrong. Please try again.';
+    if(isBook(IT)&&(r.error==='server'||r.error==='item'))LSd(SC_KEY);   // the book may have been switched off since this list was kept
+    const t=r.error==='busy'?'Too many tries. Please wait a while and try again.':r.error==='network'?'No internet. Please try again.':r.error==='item'||(isBook(IT)&&r.error==='server')?`This ${what(IT)} is not available right now. Please refresh the page.`:r.error==='mobile'||r.error==='name'?'Please check your name and mobile number.':'Something went wrong. Please try again.';
     return sheet(1,`${bigI('alert','bad')}<p class="center lg b">${t}</p>
      <p class="for">For ${esc(me.name)} · ${esc(me.mobile)} · <a href="#" data-redo>change</a></p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`);
   }
@@ -1126,7 +1143,7 @@ async function paidGo(){
   if(sh){
     const s2=await rpc('cbt_store_ship',{p_code:ORD.code,p_mobile:ORD.mobile,p_ship:sh.a});
     if(!s2.ok&&!['missing','server','locked'].includes(s2.error)){b.disabled=false;b.innerHTML=`Save &amp; continue ${I('next')}`;
-      return er.textContent=s2.error==='address'?'Please check the delivery address.':s2.error==='network'?'No internet. Please try again.':s2.error==='busy'?'Too many tries. Please wait a while and try again.':'Could not save the address. Please try again.'}
+      return er.textContent=s2.error==='address'?'Please check the delivery address.':s2.error==='print_off'?'Printed books are not sent right now. Please message support about this order.':s2.error==='network'?'No internet. Please try again.':s2.error==='busy'?'Too many tries. Please wait a while and try again.':'Could not save the address. Please try again.'}
     ORD.ship=sh.a;LSs('store_ship',sh.a);
   }
   const r=await rpc('cbt_store_paid',{p_code:ORD.code,p_mobile:ORD.mobile,p_payer:py,p_utr:pu});
@@ -1152,6 +1169,43 @@ function supHtml(){
 function helpSheet(){
   ovSet(modal({t:'Chat with support',s:'Questions about a series, payment or login',cls:'narrow',
    body:`${supHtml()}<p class="sm mut center mt12">Chat only — calls are not available.${ORD&&ORD.code?` Your order code: <b class="code">${esc(ORD.code)}</b>`:''}</p>`}));
+}
+/* the Menu (v131): the ☰ button at the top left of phones opens a drawer from the left — every page, My books, your
+   order, your exam, the theme and the store's pages. A row goes to its page after the drawer has closed (data-mgo), so
+   the phone's Back button still comes back to Home. */
+function menuSheet(){
+  const m=ME(),c=course(),o=lastOrd(),mb=bkList().length,nb=BOOKS().length,s=themeSaved(),r=LOADED===1?rvStat():{count:0},
+   help=!!(waUrl('')||tgUser()),T=[['','auto','Auto'],['light','sun','Light'],['dark','moon','Dark']],nm=CFG.SITE_NAME||'Aspiron Education';
+  const row=(at,ic,k,l,sub,on,tag)=>`<button type="button" class="dr-i${on?' on':''}" ${at}${on?' aria-current="page"':''}><span class="dr-ic ${k}">${I(ic)}</span><span class="grow"><b>${l}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${tag||''}${I('cr','dr-cr')}</button>`;
+  const L=[['faq.html','FAQ'],['about.html','About'],['contact.html','Contact'],['privacy.html','Privacy'],['terms.html','Terms'],['refund.html','Refunds']];
+  ovSet(`<div class="modal drw" role="dialog" aria-modal="true" aria-label="Menu">
+   <div class="drw-h"><img class="drw-mk" src="icon-192.png" alt=""><span class="grow"><b>${esc(nm)}</b><small>Store</small></span><button class="ibtn" data-close aria-label="Close the menu">${I('x')}</button></div>
+   <div class="drw-b">
+    ${m?`<button type="button" class="drw-me" data-mgo="me"><span class="av">${esc(m.name[0].toUpperCase())}</span><span class="grow"><b>${esc(m.name)}</b><small>${esc([CN[c],m.cls].filter(Boolean).join(' · '))} · ${esc(m.mobile)}</small></span>${I('cr','dr-cr')}</button>`:''}
+    <p class="drw-g">Store</p>
+    <nav class="drw-l" aria-label="Store pages">
+     ${row('data-mgo="home"','home','info','Home',CN[c]+' test series',VW==='home')}
+     ${BKO.on?row('data-mgo="books"','bookopen','vio','Books &amp; PDFs',nb?plural(nb,'book')+' · Class 10 · 12':'Sample papers',VW==='books','<em class="drw-new">New</em>'):''}
+     ${mb?row('data-mgo="books"','file','ok','My books',plural(mb,'book order'),false):''}
+     ${row('data-mgo="search" data-focus','search','pri','Search','Test series & books',VW==='search')}
+     ${row('data-mgo="reviews"','star','gold','Reviews',r.count?r.avg.toFixed(1)+' ★ · '+plural(r.count,'review'):'From our students',VW==='reviews')}
+     ${row('data-mgo="refer"','gift','rose','Refer &amp; earn',WAL&&WAL.balance?'Wallet '+inr(WAL.balance):'Earn wallet money',VW==='refer')}
+    </nav>
+    <p class="drw-g">Help</p>
+    <nav class="drw-l" aria-label="Help">
+     ${o?row('data-mgo="me"','receipt','gold','Your order',o.code+' · '+inr(o.amount),false):''}
+     ${row('data-mgo="help"','help','info','Help &amp; FAQ','How to buy · payments',VW==='help')}
+     ${help?row('data-help','chat','ok','Chat with us','Telegram · WhatsApp',false):''}
+     ${row('data-mgo="me"','user','pri','Profile &amp; settings','Your details · sign out',VW==='me')}
+    </nav>
+    <p class="drw-g" id="dcl">Your exam</p>
+    <div class="mcrs" role="radiogroup" aria-labelledby="dcl">${Object.keys(CN).map(k=>`<button type="button" role="radio" aria-checked="${k===c}" data-course="${k}">${CN[k]}</button>`).join('')}</div>
+    <p class="drw-g" id="dtl">Theme</p>
+    <div class="seg tseg" role="radiogroup" aria-labelledby="dtl">${T.map(([k,ic,l])=>`<button type="button" role="radio" class="${k===s?'on':''}" aria-checked="${k===s}" data-theme-set="${k}">${I(ic)}${l}</button>`).join('')}</div>
+    <p class="drw-safe">${I('shield')}<span><b>Safe UPI payment.</b> Every order has its own code. We never ask for your UPI PIN or OTP.</span></p>
+    <nav class="drw-ft" aria-label="About the store">${L.map(([h,l])=>`<a href="${h}">${l}</a>`).join('')}</nav>
+   </div></div>`);
+  $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','true'));
 }
 // no support chat set up: hide every "Chat with support"
 function supportUi(){
@@ -1379,6 +1433,8 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button,a,[data-view]');if(!t)return;
   const d=t.dataset;
   if('help' in d){e.preventDefault();helpSheet();return}
+  if('menu' in d){e.preventDefault();menuSheet();return}
+  if(d.mgo){e.preventDefault();const v=d.mgo,f='focus' in d;closeSheet();setTimeout(()=>go(v,f),RM?60:300);return}
   if(d.go){e.preventDefault();go(d.go,'focus' in d);return}
   if('themeToggle' in d)themeToggle(e);
   else if('themeSet' in d)themeSet(d.themeSet,e);

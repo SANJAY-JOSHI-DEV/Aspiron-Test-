@@ -231,8 +231,8 @@ select 57, 'supabase_v116_light_store_and_timer.sql', case when to_regprocedure(
   and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%') then 'ok'
   else 'MISSING — run this file (after v115; again after re-running v36 or v82)' end
 union all
--- v130: 'ok' when the store sells Books & PDFs (book details, the paid PDF link, delivery addresses); run v35 again after it
-select 58, 'supabase_v130_store_books.sql', case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cbt_store_items' and column_name = 'kind')
+-- v131: 'ok' when the store sells Books & PDFs (book details, the paid PDF link, delivery addresses); run v35 again after it
+select 58, 'supabase_v131_store_books.sql', case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cbt_store_items' and column_name = 'kind')
   and to_regprocedure('public.cbt_store_book_get(text,text)') is not null and to_regprocedure('public.cbt_store_ship(text,text,jsonb)') is not null
   and pg_get_functiondef(to_regprocedure('public.cbt_store()')) like '%''kind''%' then 'ok'
   else 'MISSING — run this file, then v35 again (run it again after re-running v13 or v54)' end

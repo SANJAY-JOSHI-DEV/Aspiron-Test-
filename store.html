@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="store.css?v=12">
+<link rel="stylesheet" href="store.css?v=13">
 </head>
 <body>
 <!-- icons: the admin console's line icons (24 grid, 1.8 stroke), plus the WhatsApp / Telegram logos -->
@@ -83,6 +83,7 @@
 <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
 <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
 <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></symbol>
 <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
 <symbol id="i-steth" viewBox="0 0 24 24"><path d="M6.5 3h-1A1.5 1.5 0 0 0 4 4.5V9a5 5 0 0 0 10 0V4.5A1.5 1.5 0 0 0 12.5 3h-1"/><path d="M9 14v1.5a5.5 5.5 0 0 0 11 0V13"/><circle cx="20" cy="11" r="2"/></symbol>
@@ -137,6 +138,7 @@
 
   <div class="main">
     <header class="tb glass" id="tb">
+      <button class="ibtn tb-menu" data-menu aria-label="Open the menu" aria-haspopup="dialog" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
       <a class="tb-mk" href="#" data-go="home" aria-label="Home"><img src="icon-192.png" alt=""></a>
       <div class="crumb"><span class="cb-s">Store</span><svg class="i cb-c" aria-hidden="true"><use href="#i-cr"/></svg><b id="crumb">Home</b></div>
       <b class="tb-name" data-sname>Aspiron Education</b>
@@ -173,9 +175,9 @@
         </div>
       </section>
 
-      <!-- Books & PDFs (v130): sample papers in the Class 10 / 12 board format; My books opens a bought PDF -->
+      <!-- Books & PDFs (v131): sample papers in the Class 10 / 12 board format; My books opens a bought PDF -->
       <section class="view" id="v-books" data-v="books" hidden>
-        <div class="ph bkph"><div class="pt"><span class="eyebrow">Books &amp; PDFs</span><h2 class="ph-t">Sample papers in the board exam format</h2><p class="ps">Class 10 and Class 12 sample paper books — as a PDF on your phone or a printed book at home. See free sample pages before you buy.</p></div>
+        <div class="ph bkph"><div class="pt"><span class="eyebrow">Books &amp; PDFs</span><h2 class="ph-t">Sample papers in the board exam format</h2><p class="ps" id="bkps">Class 10 and Class 12 sample paper books — as a PDF you open on your phone, right after we approve your payment. See free sample pages before you buy.</p></div>
           <div class="bkpts"><span><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Latest board pattern</span><span><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Solutions inside</span><span><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Opens only for you</span></div></div>
         <div id="bkbox"></div>
       </section>
@@ -213,7 +215,7 @@
             <div class="card faq">
               <div class="card-h"><span class="hic vio"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></span><h3>Questions</h3></div>
               <details><summary>When do I get my test series?<svg class="i" aria-hidden="true"><use href="#i-cd"/></svg></summary><p>After we check your payment screenshot on Telegram or WhatsApp. We then send your login details there.</p></details>
-              <details><summary>How do I get a PDF book?<svg class="i" aria-hidden="true"><use href="#i-cd"/></svg></summary><p>Buy it like a test series and verify your payment. Once we approve it, open <b>Books &amp; PDFs → My books</b> on the same phone and tap “Open PDF”. On another phone, add your order code there. A printed book is posted to the address you write after paying.</p></details>
+              <details><summary>How do I get a PDF book?<svg class="i" aria-hidden="true"><use href="#i-cd"/></svg></summary><p>Buy it like a test series and verify your payment. Once we approve it, open <b>Books &amp; PDFs → My books</b> on the same phone and tap “Open PDF”. On another phone, add your order code there.</p></details>
               <details><summary>Which apps can I pay with?<svg class="i" aria-hidden="true"><use href="#i-cd"/></svg></summary><p>Any UPI app — Google Pay, PhonePe, Paytm, BHIM or your bank's app.</p></details>
               <details><summary>Are the reviews real?<svg class="i" aria-hidden="true"><use href="#i-cd"/></svg></summary><p>Yes. A review can only be written from a student's own account, after their test series is unlocked. Each student can review a series only once.</p></details>
               <details><summary>Can I use it on my phone?<svg class="i" aria-hidden="true"><use href="#i-cd"/></svg></summary><p>Yes. It works on any phone or computer with a browser, and you can add it to your home screen like an app.</p></details>
@@ -254,6 +256,6 @@
 <script src="config.js?v=15"></script>
 <script src="media.js?v=1"></script>
 <script src="qrcode.js"></script>
-<script src="store.js?v=45"></script>
+<script src="store.js?v=46"></script>
 </body>
 </html>

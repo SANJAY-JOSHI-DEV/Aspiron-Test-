@@ -970,7 +970,7 @@ html.anim .secs:not(.noanim) .sech{animation:rise .55s var(--out) backwards;anim
 @media (prefers-reduced-motion:reduce){.confetti{display:none}}
 
 /* =====================================================================
-   v130 — the admin console's look (see the tokens at the top) + Books & PDFs.
+   v131 — the admin console's look (see the tokens at the top) + Books & PDFs.
    Computer: pastel frame, the menu floats on it (white pill = open page), the page sits in a white inset panel.
    Tablet: icon rail. Phone: mist header, floating glass dock with a black pill on the open page.
    ===================================================================== */
@@ -1294,3 +1294,77 @@ mark{background:var(--p-yel);color:var(--p-yel-i)}
 @media (min-width:520px) and (max-width:759px){.bkgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bkgrid .sc-m.bkm{aspect-ratio:4/3}}
 @media (max-width:420px){.shipg{grid-template-columns:minmax(0,1fr)}.bkadd{flex-wrap:wrap}.bkadd .btn{width:100%}}
 @media print{html{background:#fff}.main{margin:0;border:0;box-shadow:none}}
+
+/* ===== v131: the ☰ Menu — a drawer from the left (phones) ===== */
+.dk-ind{width:calc((100% - 12px)/var(--n,5))}
+@media (max-width:759px){.dk-ind{width:calc((100% - 16px)/var(--n,5))}.tb [data-go=me]{display:none}}
+.dock a[hidden],.nav .ni[hidden]{display:none!important}
+.tb-menu{display:none}
+@media (max-width:759px){.tb-menu{display:grid;place-items:center;flex:none;margin-right:-2px}.tb-menu .i{width:21px;height:21px;stroke-width:2.2}}
+.ov.drwo,.ovx.drwo{justify-content:flex-start;align-items:stretch;padding:0}
+.ov.drwo .modal.drw,.ovx.drwo .modal.drw{width:min(340px,86vw);height:100%;max-height:none;border-radius:0 26px 26px 0;border:0;border-right:1px solid var(--line);box-shadow:var(--shadow-pop);animation:drwin .44s var(--out)}
+.ovx.drwo .modal.drw{animation:drwout .26s var(--in) forwards}
+@keyframes drwin{from{transform:translate3d(-100%,0,0)}to{transform:none}}
+@keyframes drwout{to{transform:translate3d(-100%,0,0)}}
+.drw-h{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 14px 12px 18px;border-bottom:1px solid var(--line)}
+.drw-mk{width:38px;height:38px;border-radius:12px;box-shadow:var(--shadow-tile);flex:none}
+.drw-h b{display:block;font-family:var(--font-display);font-size:17px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.drw-h small{display:block;font-size:12px;color:var(--mut)}
+.drw-b{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 12px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.drw-me{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--solid-2);color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.drw-me .av{width:42px;height:42px;font-size:16px;flex:none}
+.drw-me .grow,.dr-i .grow{min-width:0}
+.drw-me b{display:block;font-size:15px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drw-me small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drw-g{margin:18px 8px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.drw-l{display:flex;flex-direction:column;gap:2px}
+.dr-i{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 8px;border:0;border-radius:14px;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer;transition:background-color var(--fast) var(--ease)}
+.dr-i:hover{background:var(--hover)}
+.dr-i:active{background:var(--hover);transform:scale(.985)}
+.dr-i.on{background:var(--ink);color:var(--on-ink)}
+.dr-i.on small{color:inherit;opacity:.7}
+.dr-i b{display:block;font-size:14.5px;font-weight:650;letter-spacing:-.01em}
+.dr-i small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-ic{--mc:var(--p-vio);--mi:var(--p-vio-i);display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--mc);color:var(--mi);flex:none}
+.dr-ic .i{width:18px;height:18px}
+.dr-ic.info{--mc:var(--p-blue);--mi:var(--p-blue-i)}.dr-ic.vio{--mc:var(--p-lav);--mi:var(--p-lav-i)}.dr-ic.ok{--mc:var(--p-grn);--mi:var(--p-grn-i)}
+.dr-ic.gold{--mc:var(--p-yel);--mi:var(--p-yel-i)}.dr-ic.rose{--mc:var(--p-pink);--mi:var(--p-pink-i)}
+.dr-i.on .dr-ic{background:rgba(255,255,255,.16);color:inherit}
+html[data-theme=dark] .dr-i.on .dr-ic{background:rgba(0,0,0,.1)}
+.dr-cr{width:16px;height:16px;color:var(--ghost);flex:none}
+.dr-i.on .dr-cr{color:inherit;opacity:.6}
+.drw-new{font-style:normal;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--ok-soft);color:var(--ok);flex:none}
+.mcrs{display:flex;gap:6px;flex-wrap:wrap;padding:0 4px}
+.mcrs button{height:36px;padding:0 15px;border-radius:var(--r-pill);border:1px solid var(--line-2);background:var(--panel);color:var(--tx-2);font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.mcrs button[aria-checked=true]{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.drw .tseg{margin:0 4px}
+.drw-safe{display:flex;gap:10px;align-items:flex-start;margin:20px 4px 0;padding:12px;border-radius:var(--r-md);background:var(--ok-soft);color:var(--tx-2);font-size:12px;line-height:1.45}
+.drw-safe .i{flex:none;width:18px;height:18px;color:var(--ok)}
+.drw-safe b{color:var(--tx)}
+.drw-ft{display:flex;flex-wrap:wrap;gap:4px 14px;margin:16px 8px 0;font-size:12.5px}
+.drw-ft a{color:var(--mut);text-decoration:none;font-weight:600}
+.drw-ft a:hover{color:var(--tx);text-decoration:underline}
+/* phones: taps answer at once (no double-tap zoom wait), no grey flash */
+@media (max-width:759px){
+  a,button,.sc,.kpi,.chip{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+}
+/* the rails reach the screen edge: the same 14px as the phone page (it was 16px, 2px too wide) */
+@media (max-width:759px){.rail{margin:-4px -14px -10px;padding:4px 14px 22px;scroll-padding:0 14px}}
+/* phones: the Books page lists each book as an app row — the cover on the left, the details and buttons on the right */
+@media (max-width:519px){
+  .bkgrid{gap:12px}
+  .bkgrid .sc.bk{display:grid;grid-template-columns:116px minmax(0,1fr);align-items:stretch}
+  .bkgrid .sc.bk .sc-m.bkm{aspect-ratio:3/4;margin:10px 0 10px 10px;align-self:start;border-radius:12px}
+  .bkgrid .sc.bk .sc-b{padding:12px 12px 12px 14px;gap:5px}
+  .bkgrid .sc.bk .sc-t{font-size:14.5px}
+  .bkgrid .sc.bk .sc-s{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .bkgrid .sc.bk .tag.off{display:none}
+  .bkgrid .sc.bk .tag{top:6px;left:6px;height:20px;padding:0 7px;font-size:9px}
+  .bkgrid .sc.bk .bkmeta span{height:20px;padding:0 7px;font-size:10.5px}
+  .bkgrid .sc.bk .bkmeta span:nth-child(n+3){display:none}
+  .bkgrid .sc.bk .sc-a{padding-top:8px;gap:6px}
+  .bkgrid .sc.bk .sc-a .btn{height:38px;font-size:13px;padding:0 8px}
+  .bkgrid .sc.skel{height:200px}
+}
+/* Books switched off in the admin: the Books page keeps only "My books" (bought PDFs still open) */
+html.nobk #v-books .bkph{display:none}

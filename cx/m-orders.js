@@ -42,11 +42,12 @@ S.load = async (force) => {
   S.cur = D;
   return D;
 };
-// v130 Books & PDFs: { items: { item id: { kind, book, file } }, ship: { order code: address } }; null = supabase_v130 not run yet
+// v131 Books & PDFs: { items: { item id: { kind, book, file } }, ship: { order code: address }, opts: { on, print } (the two
+// switches of Store → Books & PDFs) }; null = supabase_v131 not run yet
 S.books = async (force) => {
   if (!AX.can('store')) return null;
   const r = await AX.cache.get('store:books', () => AX.api.call('cbt_admin_store_book', 'get'), 30000, force).catch(() => null);
-  return r && r.ok ? { items: r.items || {}, ship: r.ship || {} } : null;
+  return r && r.ok ? { items: r.items || {}, ship: r.ship || {}, opts: Object.assign({ on: true, print: false }, r.opts || {}) } : null;
 };
 S.bookOf = (id, D) => { const b = D && D.bk && D.bk.items && D.bk.items[id]; return b && b.kind === 'book' ? Object.assign({ book: {}, file: '' }, b) : null; };
 S.shipOf = (code, D) => (D && D.bk && D.bk.ship && D.bk.ship[code]) || null;
@@ -174,7 +175,7 @@ S.approve = async (code) => {
   S.doneSheet({ title: unlocked ? 'Approved' : 'Partly done', name: o.name, mobile: o.mobile, code: o.code, steps, acc,
     msg: S.stuMsg({ sid, name: o.name, title: o.item_title, order: o.code, mobile: o.mobile, code: acc, keep: !acc }) });
 };
-// v130: a book order — check the payment, mark it paid; the PDF then opens for the student in the store (My books)
+// v131: a book order — check the payment, mark it paid; the PDF then opens for the student in the store (My books)
 async function approveBook(o, bk, D) {
   const pr = bk.book.format === 'print', ship = S.shipOf(o.code, D);
   const twin = S.paidTwin(o, D.orders);

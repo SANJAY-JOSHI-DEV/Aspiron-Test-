@@ -1,6 +1,7 @@
 /* =====================================================================
    Store — setup of the public store page and its numbers.
-   Tabs: Overview (sales, funnel, payments to verify) · Items (test series cards) · Layout (sections / rows / order)
+   Tabs: Overview (sales, funnel, payments to verify) · Items (test series cards) · Books & PDFs (v131: on / off, printed
+         books on / off, every book and its PDF link) · Layout (sections / rows / order)
          · Explore pages (description, demo tests) · Coming soon (Buy now on/off, waiting lists) · Settings (UPI + history)
    Server: cbt_admin_store (get, save_item, delete_item, save_settings, series_cover) · cbt_admin_series_cover ·
            cbt_admin_store_schedule · cbt_store_schedules (public) · cbt_admin_store_audit · cbt_admin_store_launch ·
@@ -21,7 +22,7 @@ const SECI = [[/full|complete|mock|grand|all india/i, 'layers'], [/subject/i, 'b
 const secIcon = n => (SECI.find(([r]) => r.test(n || '')) || [0, 'sparkle'])[1];
 const clean40 = v => String(v || '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const TABS = [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'items', title: 'Items', icon: 'layers' }, { id: 'layout', title: 'Layout', icon: 'grid' },
+const TABS = [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'items', title: 'Items', icon: 'layers' }, { id: 'books', title: 'Books & PDFs', icon: 'book' }, { id: 'layout', title: 'Layout', icon: 'grid' },
   { id: 'explore', title: 'Explore pages', icon: 'compass' }, { id: 'soon', title: 'Coming soon', icon: 'bell' }, { id: 'settings', title: 'Payment settings', icon: 'settings' }];
 const T = { bk: undefined, plans: undefined, day: null, money: null, cf: '', dp: '30', tab: 'overview', cat: null, notify: undefined, demos: undefined, sched: undefined, view: null };
 const can = () => AX.can('store', 'manage');
@@ -57,7 +58,8 @@ const v32 = () => { const it = D().items; return !it.length || 'section' in it[0
 const visible = x => !T.cf || !x.course || x.course === T.cf;
 const sold = x => D().orders.filter(o => o.item_id === x.id && S.seg(o) === 'done').length;
 const waiting = x => ((T.notify || {})[x.id] || []);
-// v130 Books & PDFs: kind / book details / PDF link of an item (T.bk null = supabase_v130_store_books.sql not run yet)
+// v131 Books & PDFs: kind / book details / PDF link of an item (T.bk null = supabase_v131_store_books.sql not run yet)
+const bkOpt = () => (T.bk && T.bk.opts) || { on: true, print: false };
 const bkOf = x => (x && x.id && T.bk && T.bk.items && T.bk.items[x.id]) || null;
 const isBk = x => (bkOf(x) || {}).kind === 'book';
 const BCLS = [{ value: '', label: '—' }, { value: '9', label: 'Class 9' }, { value: '10', label: 'Class 10' }, { value: '11', label: 'Class 11' }, { value: '12', label: 'Class 12' }];
@@ -168,7 +170,7 @@ AX.mod({
 AX.creates.push({ label: 'Store item', icon: 'store', perm: ['store', 'manage'], async run() { AX.go('store/items'); await loadAll(false); setTimeout(() => editItem(null), 300); } });
 
 function paint(ctx) {
-  const f = { overview, items, layout, explore, soon, settings }[T.tab];
+  const f = { overview, items, books, layout, explore, soon, settings }[T.tab];
   f(ctx.el);
 }
 
@@ -241,6 +243,43 @@ function itemCard(x) {
       <div class="row gap6 st-ft">${m ? h`<button class="btn sm grow" data-act="edit" data-id="${x.id}">${icon('edit', 14)} Edit</button>` : h`<a class="btn sm grow" href="store.html#p=${x.id}" target="_blank" rel="noopener">${icon('eye', 14)} View</a>`}<button class="ibtn sm line" data-act="imenu" data-id="${x.id}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button></div>
     </div></article>`;
 }
+/* ---------- Books & PDFs (v131): the two switches + every book ---------- */
+function books(el) {
+  const m = can(), o = bkOpt(), L = D().items.filter(isBk), pdfs = L.filter(x => (bkOf(x).book || {}).format !== 'print'), prints = L.filter(x => (bkOf(x).book || {}).format === 'print');
+  const noFile = pdfs.filter(x => !bkOf(x).file), sw = (k, on, t, sub) => h`<label class="sw st-bksw"><input type="checkbox" data-act="bksw" data-k="${k}" ${on ? raw('checked') : ''} ${!m || T.bk === null ? raw('disabled') : ''} aria-label="${t}"><i></i><span><b>${t}</b><span class="xs mut" style="display:block">${sub}</span></span></label>`;
+  const row = x => { const b = bkOf(x), k = b.book || {}, pr = k.format === 'print', off = !o.on || (pr && !o.print);
+    return h`<div class="li"><span class="st-bkic ${pr ? 'pr' : ''}">${icon(pr ? 'home' : 'fileText', 16)}</span><div class="grow"><b class="ell">${x.title}</b><div class="xs mut">${bkLine(x)} · ${fmt.inr(x.price)} · ${fmt.num(sold(x))} sold</div></div>
+      ${off ? UI.pill(pr && o.on ? 'Printed off' : 'Hidden', 'gold') : x.active === false ? UI.pill('Hidden', '') : !pr && !b.file ? UI.pill('No PDF link', 'bad') : UI.pill('On sale', 'ok')}
+      ${m ? h`<button class="ibtn sm line" data-act="edit" data-id="${x.id}" title="Edit" aria-label="Edit ${x.title}">${icon('edit', 15)}</button>` : ''}</div>`; };
+  AX.set(el, h`${T.bk === null ? h`<div class="callout warn">${icon('db', 16)}<div><b>Books need a one-time setup.</b> Open Supabase → SQL Editor and run <span class="mono">supabase_v131_store_books.sql</span>, then <span class="mono">supabase_v35_admin_team.sql</span> again. Then refresh.</div></div>` : ''}
+    <div class="grid st-2" style="align-items:start">
+      <div class="card"><div class="card-h">${icon('settings')}<h3 class="grow">What the store sells</h3></div>
+        <p class="sm mut" style="margin:-4px 0 16px">Turned off, the books are not shown on the store and no new order can be made for them. Orders already paid stay — students still open their PDF in “My books”.</p>
+        <div class="col gap16">
+          ${sw('books', o.on, 'Books & PDFs section on the store', o.on ? 'On — students see “Books & PDFs” in the menu, on Home and in Search.' : 'Off — the Books page and every book are hidden.')}
+          ${sw('print', o.print, 'Printed books — home delivery', o.print ? 'On — printed books are sold; the student writes a delivery address after paying.' : 'Off — only PDF books are sold (online). Printed books stay hidden until you turn this on.')}
+          ${!m ? h`<div class="callout gold sm">${icon('lock', 16)}<div>View only — ask the owner for full Store access to change these.</div></div>` : ''}
+        </div></div>
+      <div class="card"><div class="card-h">${icon('book')}<h3 class="grow">Books</h3>${m ? h`<button class="btn sm pri" data-act="addbk">${icon('plus', 15)} Add book</button>` : ''}</div>
+        <div class="row gap8 wrap" style="margin:-4px 0 12px">${UI.pill(fmt.num(pdfs.length) + ' PDF', 'info')}${UI.pill(fmt.num(prints.length) + ' printed', prints.length && !o.print ? 'gold' : '')}${noFile.length ? UI.pill(fmt.num(noFile.length) + ' without a PDF link', 'bad') : ''}</div>
+        ${L.length ? h`<div class="list">${join(L, row)}</div>` : UI.empty({ icon: 'book', title: 'No books yet', text: 'Add a book: Add item → “Book / PDF”. Class 10 and 12 sample papers in the board exam format.' })}
+        <p class="xs faint" style="margin-top:12px">The PDF link is never shown on the store: only a student whose order you approved gets it, with their order code and mobile number.</p></div>
+    </div>`);
+}
+async function bookSwitch(inp) {
+  const k = inp.dataset.k, on = !!inp.checked, o = bkOpt();
+  if (!on && !(await UI.confirm({ title: k === 'books' ? 'Hide all books from the store?' : 'Stop printed books?', text: k === 'books' ? 'The Books & PDFs section and every book are hidden, and no new book order can be made. Paid orders stay, and students still open their PDFs.' : 'Printed books are hidden and no new printed-book order can be made. PDF books are not changed.', yes: 'Turn off' }))) { inp.checked = true; return; }
+  if (on && k === 'print' && !(await UI.confirm({ title: 'Sell printed books?', text: 'Students can then buy a printed book and write a delivery address. Turn this on only when you can post books to their homes.', yes: 'Turn on' }))) { inp.checked = false; return; }
+  inp.disabled = true;
+  const r = await AX.api.call('cbt_admin_store_book', 'opts', { books: k === 'books' ? on : o.on, print: k === 'print' ? on : o.print });
+  if (!r.ok) { inp.checked = !on; inp.disabled = false; return UI.toast(r.error === 'action' || r.error === 'missing' ? 'Run supabase_v131_store_books.sql again, then supabase_v35_admin_team.sql' : AX.errText(r), { tone: 'bad' }); }
+  if (T.bk) T.bk.opts = Object.assign({ on: true, print: false }, r.opts || {});
+  AX.cache.drop('store:books');
+  try { localStorage.removeItem('store_cache2'); } catch (e) { /* private mode */ }
+  UI.toast(k === 'books' ? (on ? 'Books are on the store' : 'Books are hidden from the store') : (on ? 'Printed books are on sale' : 'Printed books are off — PDF only'));
+  if (T.view && T.view.alive()) T.view.paint();
+}
+
 function items(el) {
   const d = D(), L = d.items.filter(visible), on = d.items.filter(x => x.active !== false).length, m = can();
   AX.set(el, h`<div class="row wrap between" style="margin-bottom:14px"><div><b>${fmt.plural(d.items.length, 'test series', 'test series')}</b> <span class="sm mut">· ${on} shown · ${d.items.length - on} hidden</span></div>
@@ -294,7 +333,7 @@ function wirePlace(el) {
   AX.f.wireSeg(el);
   el.addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (!b) return; const i = el.querySelector('[name=section]'); i.value = b.dataset.sec; i.dispatchEvent(new Event('input', { bubbles: true })); });
 }
-function editItem(x0) {
+function editItem(x0, kind0) {
   if (!can()) return UI.toast('You can view the store but not change it.', { tone: 'warn' });
   const isNew = !x0;
   const x = Object.assign({ title: '', subtitle: '', price: '', mrp: '', badge: '', features: [], color: 'blue', series_id: '', active: true, sort_order: nextOrd(), course: '', section: '', buy_on: true }, x0 ? JSON.parse(JSON.stringify(x0)) : {});
@@ -302,15 +341,16 @@ function editItem(x0) {
   const sch = () => { const s = !isNew && T.sched && T.sched[x.id]; return pendSched ? h`${icon('fileText', 15)} <b>${pendSched.name}</b> · ${kb(pendSched.size)} <span class="mut">(saved when you press Save)</span>` : s ? h`${icon('fileText', 15)} <b>${s.name || 'Schedule'}</b> · ${kb(s.size || 0)}` : T.sched === null ? h`<span class="mut">Schedules list is not available (supabase_v18_store_schedule.sql).</span>` : h`<span class="mut">No schedule yet</span>`; };
   const photo = () => h`${img ? h`<img class="st-thumb" src="${img}" alt="">` : h`<span class="st-thumb ph">${icon('image', 20)}</span>`}<div class="grow xs mut">${img ? 'Photo on the card · ' + kb(img.length * 3 / 4) : 'No photo — a coloured card with the first letter is shown'}</div>`;
   const b0 = bkOf(x) || {}, bk = Object.assign({ format: 'pdf', cls: '', board: 'CBSE', subject: '', papers: '', pages: '', edition: '', lang: '', solved: true }, b0.book || {});
-  let kind = b0.kind === 'book' ? 'book' : 'series';
+  let kind = b0.kind === 'book' || (!x0 && kind0 === 'book') ? 'book' : 'series';
   UI.drawer({ title: isNew ? 'Add to the store' : kind === 'book' ? 'Edit book' : 'Edit test series', sub: isNew ? 'A test series or a book / PDF — it appears on the store page as a card.' : x.title, size: 'wide',
     body: h`<div class="st-ed"><div class="st-edp"><div class="lbl" style="margin-bottom:8px">Preview — how students see it</div><div id="st-pv">${preview(x, img)}</div></div>
       <form class="col gap20 st-edf" id="st-f" autocomplete="off">
         <section class="col gap16"><div class="st-sh">${icon('layers', 16)} What are you selling?</div>
           ${AX.f.seg({ name: 'kind', value: kind, options: [{ value: 'series', label: 'Test series' }, { value: 'book', label: 'Book / PDF' }] })}
-          ${T.bk === null ? h`<div class="callout warn sm">${icon('db', 16)}<div><b>Books need a one-time setup.</b> Open Supabase → SQL Editor and run <span class="mono">supabase_v130_store_books.sql</span>, then <span class="mono">supabase_v35_admin_team.sql</span> again. Then refresh.</div></div>` : ''}</section>
+          ${T.bk === null ? h`<div class="callout warn sm">${icon('db', 16)}<div><b>Books need a one-time setup.</b> Open Supabase → SQL Editor and run <span class="mono">supabase_v131_store_books.sql</span>, then <span class="mono">supabase_v35_admin_team.sql</span> again. Then refresh.</div></div>` : ''}</section>
         <section class="col gap16" data-only="book"><div class="st-sh">${icon('book', 16)} Book details</div>
-          <div class="fld"><label>Format</label>${AX.f.seg({ name: 'bk_format', value: bk.format === 'print' ? 'print' : 'pdf', options: [{ value: 'pdf', label: 'PDF / eBook' }, { value: 'print', label: 'Printed book (posted)' }] })}</div>
+          <div class="fld"><label>Format</label>${AX.f.seg({ name: 'bk_format', value: bk.format === 'print' ? 'print' : 'pdf', options: [{ value: 'pdf', label: 'PDF / eBook' }, { value: 'print', label: 'Printed book (posted)' }] })}
+            ${!bkOpt().print ? h`<div class="hint" data-only="print">Printed books are <b>off</b>: this book is not shown on the store. Turn them on in Store → Books &amp; PDFs when you can post books.</div>` : ''}</div>
           <div class="form-grid">
             ${AX.f.select({ name: 'bk_cls', label: 'Class', value: bk.cls || '', options: BCLS })}
             ${AX.f.input({ name: 'bk_board', label: 'Board', value: bk.board || '', max: 24, placeholder: 'e.g. CBSE' })}
@@ -394,7 +434,7 @@ function editItem(x0) {
           const num = (k, mx) => { const n = parseInt(fv[k], 10); return n > 0 ? Math.min(n, mx) : 0; };
           const book = kind === 'book' ? { format: fv.bk_format === 'print' ? 'print' : 'pdf', cls: fv.bk_cls || '', board: clean40(fv.bk_board).slice(0, 24), subject: clean40(fv.bk_subject), papers: num('bk_papers', 500), pages: num('bk_pages', 5000), edition: clean40(fv.bk_edition).slice(0, 30), lang: fv.bk_lang || '', solved: !!fv.bk_solved } : {};
           if (file && (file.length > 500 || !/^https:\/\/[^\s"'<>\\]+$/.test(file))) return AX.f.error(f, 'bk_file', 'The PDF link must start with https:// and have no spaces');
-          if (kind === 'book' && T.bk === null) return UI.toast('Run supabase_v130_store_books.sql once in Supabase (then supabase_v35_admin_team.sql again) to sell books', { tone: 'warn', ms: 7000 });
+          if (kind === 'book' && T.bk === null) return UI.toast('Run supabase_v131_store_books.sql once in Supabase (then supabase_v35_admin_team.sql again) to sell books', { tone: 'warn', ms: 7000 });
           const bkChanged = kind !== (b0.kind === 'book' ? 'book' : 'series') || file !== (b0.file || '') || (kind === 'book' && JSON.stringify(book) !== JSON.stringify(Object.assign({}, bk, { papers: +bk.papers || 0, pages: +bk.pages || 0 })));
           await UI.busy(btn, async () => {
             let image = img; if (image && image.length > 700000) image = (await compress(image, 800, .7)) || image;
@@ -406,7 +446,7 @@ function editItem(x0) {
             if (fillDesc && T.demos !== null) { const s = await AX.api.call('cbt_admin_store_explore', 'desc', { item: id, description: fillDesc }); if (!s.ok) warn = 'Saved — but the Explore page description could not be saved.'; }
             if (v32() && (v.course !== (x0 ? x0.course || '' : '') || v.section !== (x0 ? x0.section || '' : ''))) { const s = await lay('place', { item: id, course: v.course || '', section: v.section || '' }); if (!s.ok) warn = s.error === 'missing' || s.error === 'course' ? (v.course === 'cbse' || v.course === 'cuet' ? 'Saved — but run supabase_v100_student_category.sql once in Supabase to set CBSE / CUET' : 'Saved — but run supabase_v32_store_layout.sql once in Supabase to set NEET / JEE and the section') : 'Saved — but NEET / JEE and the section could not be saved. Try again.'; }
             if (v.buy_on !== (x0 ? x0.buy_on !== false : true)) { const s = await AX.api.call('cbt_admin_store_launch', 'buy', { item: id, on: v.buy_on }); if (!s.ok) warn = s.error === 'missing' ? 'Saved — but run supabase_v31_store_soon.sql once in Supabase to turn Buy now off' : 'Saved — but Buy now could not be changed. Try again.'; }
-            if (bkChanged && T.bk !== null) { const s = await AX.api.call('cbt_admin_store_book', 'save', { item: id, kind, book, file }); if (!s.ok) warn = s.error === 'file' ? 'Saved — but the PDF link was not saved: it must start with https://' : s.error === 'missing' ? 'Saved — but run supabase_v130_store_books.sql (then supabase_v35_admin_team.sql) once in Supabase to save the book details' : 'Saved — but the book details could not be saved. Try again.'; else AX.cache.drop('store:books'); }
+            if (bkChanged && T.bk !== null) { const s = await AX.api.call('cbt_admin_store_book', 'save', { item: id, kind, book, file }); if (!s.ok) warn = s.error === 'file' ? 'Saved — but the PDF link was not saved: it must start with https://' : s.error === 'print_off' ? 'Saved — but printed books are off. Turn them on in Store → Books & PDFs first, or choose PDF.' : s.error === 'missing' ? 'Saved — but run supabase_v131_store_books.sql (then supabase_v35_admin_team.sql) once in Supabase to save the book details' : 'Saved — but the book details could not be saved. Try again.'; else AX.cache.drop('store:books'); }
             if (!!v.prebook !== (x0 ? x0.prebook === true : false)) { const s = await AX.api.call('cbt_admin_store_launch', 'prebook', { item: id, on: !!v.prebook }); if (!s.ok) warn = s.error === 'action' || s.error === 'missing' ? 'Saved — but run supabase_v54_prebook.sql once in Supabase to turn Pre-booking on' : 'Saved — but Pre-booking could not be changed. Try again.'; }
             close();
             await refresh();
@@ -683,6 +723,7 @@ const ACTS = {
   // a day bar on the overview chart (data-pick) or "Add from your series"
   pick: el => { if (el.dataset.pick == null) return pickSeries(); const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - (13 - Number(el.dataset.pick))); T.day = t.getTime(); T.view.paint(); },
   add: () => editItem(null),
+  addbk: () => editItem(null, 'book'),
   edit: el => editItem(byId(el.dataset.id)),
   imenu: el => itemMenu(el, byId(el.dataset.id)),
   resync: el => resync(el),
@@ -696,10 +737,12 @@ const ACTS = {
   pset: el => saveSettings(el),
   audit: el => loadAudit(el.closest('.grid'))
 };
-const CHG = { buy: el => setBuy(el, byId(el.dataset.id)) };
+const CHG = { buy: el => setBuy(el, byId(el.dataset.id)), bksw: el => bookSwitch(el) };
 
 AX.css('store', `
 .st-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.st-bksw{align-items:flex-start}.st-bksw b{font-weight:650}
+.st-bkic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--info-soft);color:var(--info)}.st-bkic.pr{background:var(--gold-soft);color:var(--gold)}
 @media (max-width:900px){.st-2{grid-template-columns:minmax(0,1fr)}}
 .st-banner{display:flex;align-items:center;gap:14px;margin-bottom:16px;color:var(--tx);text-decoration:none!important;border-color:color-mix(in srgb,var(--gold) 40%,var(--line));background:var(--gold-soft)}
 .st-li{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);flex:none}
