@@ -95,6 +95,17 @@ async function rpcRoute(route) {
     await f.locator('[name=vp]').fill('soon || Start'); await f.locator('[data-act=xSave]').click(); await page.waitForTimeout(800);
     pg = (await q(`select page from cbt_private.series_extra where series_id = $1`, [SER]))[0].page;
     ok(pg.vp.length === 2, 'admin 6 a part without a time is refused (nothing saved)');
+    // v130: the name on the series page
+    await f.locator('[name=vp]').fill('0:00 || Start\n2:05 || Solutions');
+    await f.locator('label.hdf:has(input[value=cinzel])').click(); await f.locator('[name=hdt]').fill('Bio <Major>'); await f.locator('[name=hdk]').fill('Aspiron Education');
+    await f.locator('[name=hdz]').selectOption('l'); await f.locator('[name=hdc]').selectOption('g'); await f.locator('[name=hdn]').uncheck();
+    if (process.env.SHOTS) await f.locator('.hdf-g').screenshot({ path: process.env.SHOTS + '/admin-fonts.png' });
+    await f.locator('[data-act=xSave]').click(); await page.waitForTimeout(1200);
+    pg = (await q(`select page from cbt_private.series_extra where series_id = $1`, [SER]))[0].page;
+    ok(pg.hd && pg.hd.f === 'cinzel' && pg.hd.t === 'Bio Major' && pg.hd.k === 'Aspiron Education' && pg.hd.z === 'l' && pg.hd.c === 'g' && pg.hd.n === false, 'admin 7 the name settings are saved (font, words cleaned, size, colour, numbers off)');
+    ok(await f.locator('.hdf b').first().evaluate(e => getComputedStyle(e).fontFamily.includes('Instrument Serif')) && await f.locator('.hdf').count() === 7, 'admin 8 seven font cards, each shows the name in its own font');
+    for (const [bad, tag] of [[{ hd: { f: 'comic' } }, 'an unknown font'], [{ hd: { z: 'xl' } }, 'an unknown size'], [{ hd: { n: 'yes' } }, 'numbers that is not true/false'], [{ hd: 'x' }, 'hd that is not an object']])
+      ok((await adm('save', Object.assign({}, base, { page: bad }))).error === 'page', 'sql 7 refused: ' + tag);
     ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   } finally { await br.close(); server.close(); await db.end(); }
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);

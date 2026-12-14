@@ -11,8 +11,19 @@ const can = () => AX.can('store', 'manage');
 const DSEC = [['val', 'Validity'], ['tiles', 'Video and tiles'], ['how', 'How it works'], ['get', 'What you get'], ['plans', 'Compare plans'], ['inside', 'Inside this series (other details)'], ['books', 'Recommended study material'], ['about', 'About this series'], ['faq', 'Questions and Ask us']];
 const DTILE = [['tests', 'Tests'], ['schedule', 'Schedule'], ['syllabus', 'Syllabus'], ['keys', 'Answer keys']];
 const TIME_RE = /^[0-9]{1,2}(:[0-5][0-9]){1,2}$/;
+// v130: fonts for the name on the series page (the same list is in v3.js SPF and in supabase_v130_series_heading.sql)
+const HFONT = [['serif', 'Instrument Serif', 400, 'Classic serif (default)'], ['play', 'Playfair Display', 700, 'Elegant bold serif'], ['cinzel', 'Cinzel', 600, 'Royal capitals'],
+  ['bebas', 'Bebas Neue', 400, 'Tall and strong'], ['pop', 'Poppins', 700, 'Bold and modern, also Hindi'], ['rozha', 'Rozha One', 400, 'Heavy serif, also Hindi'], ['dm', 'DM Serif Display', 400, 'Soft display serif']];
+const HFONT_URL = 'https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Playfair+Display:wght@700&family=Cinzel:wght@600&family=Bebas+Neue&family=Poppins:wght@700&family=Rozha+One&family=DM+Serif+Display&display=swap';
+// the big part of a series title, as the student page shows it ("BIOLOGY PRO TEST SERIES" -> "Biology Pro")
+const bigName = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); const m = /^(.*?)[\s\-–—:|,·]*\btest\s*series\b/i.exec(t); const b = m && m[1].trim() ? m[1].trim() : t;
+  return b.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/\b(Neet|Jee|Aiims|Ncert)\b/g, w => w.toUpperCase()); };
+const HCSS = `.hdf-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hdf{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 12px 10px;border-radius:14px;background:linear-gradient(165deg,#2b2d32,#111215);color:#fff;cursor:pointer;outline:2px solid transparent;transition:outline-color .2s}
+.hdf input{position:absolute;opacity:0;pointer-events:none}.hdf:has(input:checked){outline-color:var(--pri,#3f72b8)}.hdf:has(input:disabled){cursor:default}
+.hdf b{font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.hdf small{font-size:11px;opacity:.7;text-align:center}`;
 const LINK_RE = /^(https:\/\/|#\/|store\.html#)[^\s"'<>\\]*$/;
-const ERR = { page: 'Check the Description page settings (video parts, How it works, Ask us link).', date: 'The end must be after the start.', upgrades: 'Pick at most 4 plans that are still in the store.', features: 'Too many lines (20 at most).', series: 'This series no longer exists.', link: 'That link does not look right', image: 'The picture is too big. Try a smaller one.', video: 'The video link must start with https://', details: 'Too many lines in Other details (20 at most).', faq: 'Too many FAQs (12 at most).', material: 'Each study material needs a picture link starting with https:// (8 at most).' };
+const ERR = { page: 'Check the Description page settings (video parts, How it works, Ask us link, name on the page). If it says this again, run supabase_v130_series_heading.sql once.', date: 'The end must be after the start.', upgrades: 'Pick at most 4 plans that are still in the store.', features: 'Too many lines (20 at most).', series: 'This series no longer exists.', link: 'That link does not look right', image: 'The picture is too big. Try a smaller one.', video: 'The video link must start with https://', details: 'Too many lines in Other details (20 at most).', faq: 'Too many FAQs (12 at most).', material: 'Each study material needs a picture link starting with https:// (8 at most).' };
 
 AX.mod({
   id: 'seriespage', title: 'Series page', short: 'Series page', icon: 'layers', group: 'Sales & billing', order: 23, perm: 'store',
@@ -55,7 +66,15 @@ AX.mod({
             ${AX.f.textarea({ name: 'material', label: 'Recommended study material (one per line: Title || picture link || open link (optional), 8 at most)', value: (e.m || []).map(x => [x.t, x.img, x.link].filter((v, i) => i < 2 || v).join(' || ')).join('\n'), rows: 4, placeholder: 'NEET Modules || https://…/modules.jpg || https://…/buy', disabled: !edit })}
             ${(() => { const P = e.p && typeof e.p === 'object' ? e.p : {}, offS = new Set(P.off || []), offT = new Set(P.tl || []),
                 ord = (P.ord || []).filter(k => DSEC.some(d => d[0] === k)).concat(DSEC.map(d => d[0]).filter(k => !(P.ord || []).includes(k)));
-              return h`<div class="section-t">Description page (v129)</div>
+              const H = P.hd && typeof P.hd === 'object' ? P.hd : {}, hf = HFONT.some(x => x[0] === H.f) ? H.f : 'serif', nm = bigName(s.title);
+              if (!document.getElementById('spf-admin')) { const l = document.createElement('link'); l.id = 'spf-admin'; l.rel = 'stylesheet'; l.href = HFONT_URL; document.head.appendChild(l); }
+              return h`<div class="section-t">Name on the series page (v130)</div><style>${raw(HCSS)}</style>
+            <div class="fld"><label>Font of the name (tap one)</label><div class="hdf-g">${join(HFONT, x => h`<label class="hdf"><input type="radio" name="hdf" value="${x[0]}" ${x[0] === hf ? raw('checked') : ''} ${edit ? '' : raw('disabled')}><b style="font-family:'${x[1]}',Georgia,serif;font-weight:${x[2]}">${String(H.t || '').trim() || nm}</b><small>${x[3]}</small></label>`)}</div></div>
+            <div class="grid g2">${AX.f.input({ name: 'hdt', label: 'Big name (empty = from the series title)', value: H.t || '', max: 40, disabled: !edit, placeholder: nm })}${AX.f.input({ name: 'hds', label: 'Line under the name (empty = "Test series")', value: H.s || '', max: 40, disabled: !edit, placeholder: 'Test series' })}</div>
+            <div class="grid g2">${AX.f.input({ name: 'hdk', label: 'Small line above the name (optional)', value: H.k || '', max: 40, disabled: !edit, placeholder: 'Aspiron Education' })}${AX.f.select({ name: 'hdz', label: 'Size of the name', value: H.z || 'm', disabled: !edit, options: [{ value: 's', label: 'Small' }, { value: 'm', label: 'Medium' }, { value: 'l', label: 'Large' }] })}</div>
+            <div class="grid g2">${AX.f.select({ name: 'hdc', label: 'Colour of the name', value: H.c || 'w', disabled: !edit, options: [{ value: 'w', label: 'White with a shine' }, { value: 'g', label: 'Theme accent (gold in the default theme)' }] })}<div class="fld"><label>Numbers row</label><label class="check"><input type="checkbox" name="hdn" ${H.n === false ? '' : raw('checked')} ${edit ? '' : raw('disabled')}><span>Show papers, opened and tests under the name</span></label></div></div>
+            <p class="xs mut">Colours follow each student's theme. Students see the change the next time they open the series.</p>
+            <div class="section-t">Description page (v129)</div>
             <div class="grid g2">${AX.f.input({ name: 'vt', label: 'Video title', value: P.vt || '', max: 80, disabled: !edit, placeholder: 'How this series works' })}${AX.f.input({ name: 'vl', label: 'Video language (shown under the title)', value: P.vl || '', max: 30, disabled: !edit, placeholder: 'Hindi' })}</div>
             ${AX.f.textarea({ name: 'vp', label: 'Video parts (one per line: 0:00 || Part name, 12 at most; tapping one jumps there)', value: (P.vp || []).map(x => x.at + ' || ' + x.t).join('\n'), rows: 3, placeholder: '0:00 || Test day, step by step\n1:10 || How the rank works', disabled: !edit })}
             ${AX.f.textarea({ name: 'st', label: 'How it works (one per line: When || Title || One line, 5 at most)', value: (P.st || []).map(x => [x.w, x.t, x.l].join(' || ')).join('\n'), rows: 4, placeholder: 'Every Sunday · 10 AM || Give the test || 45 questions, 60 minutes\nSame evening || Result and All India rank || See where you stand', disabled: !edit })}
@@ -120,7 +139,9 @@ AX.mod({
         const secs = [...f.querySelectorAll('[data-sec]')];
         const page = { vt: String(d.vt || '').trim(), vl: String(d.vl || '').trim(), vp, st, ask,
           ord: secs.map(r => r.dataset.sec), off: secs.filter(r => !r.querySelector('[data-show]').checked).map(r => r.dataset.sec),
-          tl: [...f.querySelectorAll('[data-tile]')].filter(c => !c.checked).map(c => c.dataset.tile) };
+          tl: [...f.querySelectorAll('[data-tile]')].filter(c => !c.checked).map(c => c.dataset.tile),
+          hd: { f: HFONT.some(x => x[0] === d.hdf) ? d.hdf : 'serif', t: String(d.hdt || '').trim(), s: String(d.hds || '').trim(), k: String(d.hdk || '').trim(),
+            z: ['s', 'm', 'l'].includes(d.hdz) ? d.hdz : 'm', c: d.hdc === 'g' ? 'g' : 'w', n: d.hdn !== false } };
         await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_extra', 'save', { series_id: sid, video, details, faq, material, page });
           if (!x.ok) return UI.toast(ERR[x.error] || 'Could not save', { tone: 'bad' });
           extra[sid] = { v: video, d: details, q: faq, m: material, p: page };
