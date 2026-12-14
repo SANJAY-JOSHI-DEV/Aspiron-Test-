@@ -4071,3 +4071,38 @@ sup,sub{font-size:.72em;line-height:0}
 .dz-vp button.on{color:var(--acc);font-weight:650}
 @media (min-width:600px){.dz-bn{grid-template-columns:repeat(3,1fr)}.dz-inc{grid-template-columns:repeat(3,1fr)}}
 .dz-bn.t1 .dz-vd{grid-row:auto;min-height:150px}.dz-bn.t0 .dz-vd{grid-column:1/-1;grid-row:auto;min-height:180px}
+/* v166 · Reviews tab of the series page, design A: summary, "Rate this series" stars, filters, one card per review */
+.rva-sum{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;padding:16px 18px}
+.rva-big{display:flex;flex-direction:column;align-items:center;min-width:88px}
+.rva-big b{font-size:46px;font-weight:600;line-height:1;letter-spacing:-.03em;color:var(--tx)}
+.rva-big .rva-s{margin-top:6px;font-size:14px;letter-spacing:1.5px}
+.rva-big small{margin-top:4px;font-size:12px;color:var(--mut)}
+.rva-s{color:#e3a72f;white-space:nowrap}.rva-s i{font-style:normal;color:var(--line)}
+.rva-bars{display:flex;flex-direction:column;gap:6px}
+.rva-bars div{display:grid;grid-template-columns:10px 1fr;gap:9px;align-items:center;font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.rva-bars i{display:block;height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.rva-bars em{display:block;height:100%;border-radius:99px;background:#e3a72f}
+.rva-w{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px}
+.rva-w>div{flex:1;min-width:0}
+.rva-w b{display:block;font-size:15px;font-weight:650;color:var(--tx)}
+.rva-w small{display:block;margin-top:1px;font-size:12px;color:var(--mut)}
+.rva-t{display:flex;flex:none}
+.rva-t button{width:34px;height:40px;display:grid;place-items:center;border:0;background:none;padding:0;color:color-mix(in srgb,var(--tx) 24%,transparent);cursor:pointer;transition:transform .25s cubic-bezier(.3,1.6,.5,1),color .2s}
+.rva-w .rva-t button .i{stroke-width:1.6;stroke:var(--mut);opacity:.5;transition:opacity .2s}
+.rva-t button.on{transform:scale(1.12)}.rva-w .rva-t button.on .i{fill:#e3a72f;stroke:#e3a72f;opacity:1}
+.rva-t button:active{transform:scale(.86)}
+.rva-t button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:10px}
+@media (hover:hover){.rva-w .rva-t:hover button .i{stroke:#e3a72f;opacity:1}.rva-w .rva-t button:hover~button .i{stroke:var(--mut);opacity:.5}}
+.rva-f{margin-top:2px}
+.rva-c{padding:14px 16px;display:grid;gap:9px}
+.rva-h{display:flex;align-items:center;gap:11px}
+.rva-h .rvc2-av{width:38px;height:38px;font-size:15px}
+.rva-n{flex:1;min-width:0}
+.rva-n b{display:block;font-size:14.5px;font-weight:650;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rva-m{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font-size:11.5px;color:var(--mut)}
+.rva-m .rva-s{font-size:12px;letter-spacing:1px}
+.rva-v{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:#1f8a5e}
+.rva-b{font-size:14px;line-height:1.55;color:var(--tx);white-space:pre-wrap;overflow-wrap:anywhere}
+.rva-re{font-size:13px;line-height:1.5;color:var(--tx);background:var(--surface2);border-left:3px solid var(--acc);border-radius:4px 12px 12px 4px;padding:9px 12px}
+.rva-re b{display:block;font-size:11.5px;font-weight:650;color:var(--acc);margin-bottom:2px}
+@media (prefers-reduced-motion:reduce){.rva-t button{transition:none}}

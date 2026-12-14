@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=165;
+const V3VER=166;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -786,7 +786,7 @@ A.openNote=el=>{const n=(NOTES||[]).find(x=>String(x.id)===el.dataset.id);if(!n)
 async function noteImg(id){try{if(typeof ANNIMG!=='undefined'&&ANNIMG[id])return ANNIMG[id]}catch(e){}let r=null;try{r=await rpc('cbt_notice_img',{p_id:id})}catch(e){}const im=r&&r.ok&&imgOk(r.image)?r.image:null;try{if(im&&typeof ANNIMG!=='undefined')ANNIMG[id]=im}catch(e){}return im}
 
 /* ================= TESTS: store + my test series, the store's own data (photos, descriptions, reviews) ================= */
-const TQ={q:'',f:{e:[],c:[],s:[]},mf:'paid',cat:'all',sf:'all',xt:'d',tile:'',tf:'all',ts:'all',plan:null,all:false};
+const TQ={q:'',f:{e:[],c:[],s:[]},mf:'paid',cat:'all',sf:'all',xt:'d',rf:'all',tile:'',tf:'all',ts:'all',plan:null,all:false};
 let XD=null,SRV={},SCHD={},LANGS=new Set(),SMAP={},extrasBusy=null;
 function loadExtras(){if(extrasBusy||XD)return extrasBusy;const q=(fn,auth)=>rpc(fn,{},!auth).catch(()=>null);
   extrasBusy=Promise.all([q('cbt_store_explore'),q('cbt_store_reviews'),q('cbt_store_schedules'),q('cbt_store_langs'),q('cbt_store_map',true)]).then(([x,r,s,l,m])=>{
@@ -1272,11 +1272,29 @@ A.tsF=()=>openSheet(`<h2 id="sheetT">Show tests</h2><div>${TSF.map(f=>`<button c
 A.tsPick=el=>{if(TQ.ts!==el.dataset.v)arm();TQ.ts=el.dataset.v;closeLayer();redraw()};
 A.syl=el=>{const t=tOf(el.dataset.id),x=((META||{}).syl||{})[el.dataset.id];if(!x)return;openSheet(`<h2 id="sheetT">Syllabus</h2><p class="sub">${esc3(t?t.title:'')}</p><p style="font-size:15px;line-height:1.7;white-space:pre-wrap">${esc3(x)}</p>`)};
 /* Reviews: the series' reviews and the student's own */
-function spRev(sid){const it=itemOfSeries(sid),ok=sOk(sOf(sid));   // v89: a clear "write a review" card above the reviews
-  return `${ok?`<section class="card rvw"><i class="rvg-glow" aria-hidden="true"></i><div class="rvw-t"><span class="rvw-i">${ic('star',22).replace('class="i"','class="i fill"')}</span><div><b>Share your experience</b><small>Rate this series and help other students.</small></div></div>
-     <button class="btn rvw-b" data-a="rvWrite" data-id="${esc3(sid)}">${ic('pen',17)}Write or edit your review</button></section>`
-   :`<section class="card rvw lk"><div class="rvw-t"><span class="rvw-i">${ic('lock',20)}</span><div><b>Reviews are for students of this series</b><small>You can read every review. Buy the series to write yours.</small></div></div></section>`}${rvBlock(it)}`}
-A.rvWrite=el=>{const s=sOf(el.dataset.id);if(s)rvAsk(s.id,s.title,true)};
+/* v166 · design A (owner's pick): the rating summary, "Rate this series" with five stars (a tap opens the review popup with
+   those stars), filters All / 5 / 4 / 3 and below / With reply, and one card per review. Only this tab: the store keeps rvBlock. */
+const RVF=[['all','All'],['5','5 ★'],['4','4 ★'],['3','3 ★ & below'],['re','With reply']];
+const rvFit=(v,f)=>{const n=Math.round(+v.rating||0);return f==='all'||(f==='re'?!!String(v.reply||'').trim():f==='3'?n<=3:n===+f)};
+function rvaCard(v){const nm=String(v.name||'Student').trim()||'Student',h=[...nm].reduce((q,c)=>(q*31+c.charCodeAt(0))%6,0),rt=Math.max(0,Math.min(5,Math.round(Number(v.rating)||0)));
+  return `<article class="card rva-c"><div class="rva-h">${v.photo&&imgOk(v.photo)?`<img class="rvc2-av" src="${esc3(v.photo)}" alt="" loading="lazy">`:`<span class="rvc2-av t${h}">${esc3((nm[0]||'S').toUpperCase())}</span>`}
+   <div class="rva-n"><b>${esc3(nm)}</b><div class="rva-m"><span class="rva-s" aria-label="${rt} out of 5">${'★'.repeat(rt)}<i>${'★'.repeat(5-rt)}</i></span>${v.at?`<span>${fD(v.at,{day:'numeric',month:'short'})}</span>`:''}<span class="rva-v">${ic('check',11)}Verified</span></div></div></div>
+   <p class="rva-b">${v.body?esc3(v.body):`Gave ${rt} star${rt===1?'':'s'}`}</p>${v.reply?`<div class="rva-re"><b>Reply from Aspiron</b>${esc3(v.reply)}</div>`:''}</article>`}
+function spRev(sid){const it=itemOfSeries(sid),ok=sOk(sOf(sid)),f=RVF.some(x=>x[0]===TQ.rf)?TQ.rf:'all';
+  const rate=ok?`<section class="card rva-w"><div><b>Rate this series</b><small>Tap a star to write</small></div><span class="rva-t" role="group" aria-label="Rate this series">${[1,2,3,4,5].map(n=>`<button data-a="rvStar" data-id="${esc3(sid)}" data-r="${n}" aria-label="${n} star${n>1?'s':''}">${ic('star',27)}</button>`).join('')}</span></section>`
+   :`<section class="card rvw lk"><div class="rvw-t"><span class="rvw-i">${ic('lock',20)}</span><div><b>Reviews are for students of this series</b><small>You can read every review. Buy the series to write yours.</small></div></div></section>`;
+  const none=`<div class="card empty"><span class="ti">${ic('star',22)}</span><b>No reviews yet</b><p>Reviews are written by students whose series is unlocked.</p></div>`;
+  if(!it)return rate+none;if(!XD)return `<div class="card sk" style="height:120px"></div>${rate}`;
+  const r=rvOf(it);if(!r)return rate+none;
+  const st=r.stars||[],L=(r.list||[]).slice(0,30),V=L.filter(v=>rvFit(v,f)),n=Math.round(+r.avg||0);
+  return `<section class="card rva-sum"><div class="rva-big"><b>${(+r.avg).toFixed(1)}</b><span class="rva-s" aria-label="${(+r.avg).toFixed(1)} out of 5">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span><small>${fmtN(r.count)} review${r.count===1?'':'s'}</small></div>
+   <div class="rva-bars">${[5,4,3,2,1].map((k,i)=>`<div><span>${k}</span><i><em style="width:${r.count?Math.round((st[i]||0)*100/r.count):0}%"></em></i></div>`).join('')}</div></section>
+   ${rate}<div class="chips rva-f" role="group" aria-label="Show reviews">${RVF.map(([k,l])=>`<button class="${k===f?'on':''}" data-a="rvF" data-v="${k}" aria-pressed="${k===f}">${l}</button>`).join('')}</div>
+   <div class="stack" style="gap:10px">${V.length?V.map(rvaCard).join(''):`<div class="card empty"><span class="ti">${ic('star',22)}</span><b>No reviews here</b><p>Try another filter.</p></div>`}</div>`}
+A.rvStar=el=>{const s=sOf(el.dataset.id),n=+el.dataset.r||0;   /* data-r, not data-n: [data-n] is the number count-up */if(!s||n<1||n>5)return;
+  el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.r<=n));setTimeout(()=>el.parentNode&&el.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on')),900);
+  rvAsk(s.id,s.title,true,null,n)};
+A.rvF=el=>{const v=el.dataset.v;if(!RVF.some(x=>x[0]===v))return;if(TQ.rf!==v)arm();TQ.rf=v;redraw()};
 
 /* ================= v158 · the series page cover =================
    A dark book cover: the series name in a serif, three numbers, a shelf with one spine per paper (lit = opened). Scrolling up,
@@ -4172,7 +4190,7 @@ const RVI={star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 2.3
   heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 5.6 5 5 0 0 1 21.2 11C19 15.6 12 20 12 20z"/></svg>'};
 const RVW=['','Poor','Could be better','Good','Very good','Excellent'];
 function rvClose(){if(!rvHost)return;const h=rvHost;rvHost=null;try{if(h._lock){document.documentElement.style.overflow=h._lock[0];document.body.style.overflow=h._lock[1]}}catch(e){}try{if(h._vvf){visualViewport.removeEventListener('resize',h._vvf);visualViewport.removeEventListener('scroll',h._vvf)}}catch(e){}const w=h.shadowRoot.querySelector('.w');w.classList.remove('on');setTimeout(()=>h.remove(),RM?0:420)}
-async function rvAsk(sid,title,manual,test){
+async function rvAsk(sid,title,manual,test,pre){
   if(rvHost||(!sid&&!test)||typeof rpc!=='function')return;
   if(!manual&&document.body.classList.contains('intest'))return;
   let mine=null;
@@ -4185,7 +4203,7 @@ async function rvAsk(sid,title,manual,test){
   const d=rvDark(),T=d?{s:'#1e1f22',s2:'#27282c',tx:'#ededee',mut:'#a3a5aa',line:'#34353a',line2:'#45464c',ink:'#ededee',on:'#161719',acc:'#d6b878',soft:'#2c271d'}
     :{s:'#ffffff',s2:'#f3f3f1',tx:'#17181b',mut:'#5e6066',line:'#e2e2de',line2:'#d4d4cf',ink:'#1d1e22',on:'#ffffff',acc:'#85672c',soft:'#f4ecdc'};
   rvHost=document.createElement('div');rvHost.id='rvAsk';document.body.appendChild(rvHost);const R=rvHost.attachShadow({mode:'open'});
-  let rating=mine?mine.rating:0,nudged=false;
+  let rating=pre>=1&&pre<=5?Math.round(pre):mine?mine.rating:0,nudged=false;
   R.innerHTML=`<style>${RVCSS}:host{--s:${T.s};--s2:${T.s2};--tx:${T.tx};--mut:${T.mut};--line:${T.line};--line2:${T.line2};--ink:${T.ink};--on:${T.on};--acc:${T.acc};--soft:${T.soft}}</style>
    <div class="w" role="dialog" aria-modal="true" aria-labelledby="rvT"><div class="bg"></div><div class="c"><button class="x" aria-label="Close">${RVI.x}</button><div class="body"></div></div></div>`;
   const W=R.querySelector('.w'),B=R.querySelector('.body');

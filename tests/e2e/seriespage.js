@@ -57,6 +57,12 @@ const PIX = 'https://example.com/a.png';
     [SID, JSON.stringify(['Two sets of faculty will be provided.', 'PDF notes of every class.']), JSON.stringify([{ q: 'Can I re-attempt a test?', a: 'Yes, once more after the first attempt.' }]), JSON.stringify([{ t: 'Modules', img: PIX, link: 'https://example.com/buy' }]), JSON.stringify({ vt: 'How this series works', vl: 'Hindi', vp: [{ at: '0:00', t: 'Test day, step by step' }, { at: '1:10', t: 'How the rank works' }], st: [{ w: 'Every Sunday', t: 'Give the test', l: '45 questions, 60 minutes' }, { w: 'Same evening', t: 'Result and All India rank', l: '' }], ask: '', ord: ['val', 'tiles', 'how', 'get', 'plans', 'inside', 'faq', 'books'], off: ['about'], tl: [], hd: { f: 'play', z: 'm', c: 'g', n: true, t: '', s: 'Major series', k: 'Aspiron Education' } })]);
   await q(`update cbt_private.plans set price = 999, mrp = 1999 where key = 'pro'`); await q(`update cbt_private.plans set price = 1999, mrp = 3999 where key = 'ultra'`);
   await q(`delete from public.cbt_store_orders where code = 'SPG1'`);
+  // three shown reviews for the Reviews tab (v166 design A): 5★ with a reply, 4★, 2★
+  await q(`delete from public.cbt_reviews where series_id = $1`, [SID]);
+  await q(`insert into public.cbt_reviews (series_id, student_id, name, rating, body, status, reply, created_at) values
+    ($1, gen_random_uuid(), 'Riya S.', 5, 'The questions feel exactly like NEET.', 'shown', 'Thank you Riya!', now() - interval '3 days'),
+    ($1, gen_random_uuid(), 'Aman K.', 4, 'Rank list every Sunday keeps me going.', 'shown', '', now() - interval '2 days'),
+    ($1, gen_random_uuid(), 'Kabir M.', 2, '', 'shown', '', now() - interval '1 day')`, [SID]);
   await q(`insert into public.cbt_store_orders(code,item_title,amount,name,mobile,status,list_price,coupon_code,coupon_off,paid_at) values ('SPG1','NEET Series',499,'Paid Student',$1,'paid',499,null,0,now())`, [MOB]);
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
   const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -130,7 +136,24 @@ const PIX = 'https://example.com/a.png';
     // bell → announcements page
     await click(p, '#scrR [data-a=annOpen]'); await wait(1200);
     ok(await S(p, 'return root.querySelector("#scrT").innerText==="Announcements"'), 'bell 1 the bell opens the Announcements page'); await shot(p, 'announcements'); await p.goBack(); await wait(800);
-    // Ultra Learning
+    // Reviews tab (v166 design A)
+    await click(p, '.utabs [data-v=v]'); await wait(1500);
+    ok(await S(p, 'const b=root.querySelector(".rva-big b");return !!b&&b.innerText.trim()==="3.7"&&root.querySelectorAll(".rva-bars>div").length===5'), 'reviews 1 the summary shows the average and five bars');
+    ok(await S(p, 'return root.querySelectorAll(".rva-t [data-a=rvStar]").length===5&&/Rate this series/.test(root.querySelector(".rva-w").innerText)'), 'reviews 2 Rate this series has five stars (the series is unlocked)');
+    ok(await S(p, 'const c=[...root.querySelectorAll(".rva-c")];return c.length===3&&/Reply from Aspiron/.test(c[2].innerText)&&/Gave 2 stars/.test(c[0].innerText)'), 'reviews 3 one card per review, newest first; an empty review says Gave 2 stars; the reply shows');
+    await shot(p, 'reviews');
+    await click(p, '.rva-f [data-v=re]'); await wait(700);
+    ok(await S(p, 'const c=root.querySelectorAll(".rva-c");return c.length===1&&/Riya/.test(c[0].innerText)'), 'reviews 4 With reply shows only the replied review');
+    await click(p, '.rva-f [data-v="3"]'); await wait(700);
+    ok(await S(p, 'const c=root.querySelectorAll(".rva-c");return c.length===1&&/Kabir/.test(c[0].innerText)'), 'reviews 5 3 stars & below shows only the 2-star review');
+    await click(p, '.rva-f [data-v="5"]'); await wait(500); await click(p, '.rva-f [data-v=all]'); await wait(700);
+    ok(await S(p, 'return root.querySelectorAll(".rva-c").length===3'), 'reviews 6 All shows every review again');
+    await click(p, '.rva-t [data-r="4"]'); await wait(1500);
+    ok(await p.evaluate(() => { const h = document.getElementById('rvAsk'); return !!h && h.shadowRoot.querySelectorAll('.st button.on').length === 4; }), 'reviews 7 tapping the 4th star opens the review popup with 4 stars');
+    await shot(p, 'reviews-write');
+    await p.evaluate(() => document.getElementById('rvAsk').shadowRoot.querySelector('.x').click()); await wait(700);
+    ok(await p.evaluate(() => !document.getElementById('rvAsk')), 'reviews 8 the popup closes');
+    await click(p, '.utabs [data-v=d]'); await wait(900);
     await click(p, '.utabs [data-v=p]'); await wait(1500);
     let pu = await scr();
     ok(await S(p, 'return root.querySelectorAll(".ulseg button").length===2&&root.querySelector(".ulseg .on").innerText.trim()==="Pro"'), 'ultra 1 a Pro | Ultra switch, Pro is open for a Basic student');
