@@ -4071,3 +4071,80 @@ sup,sub{font-size:.72em;line-height:0}
 .dz-vp button.on{color:var(--acc);font-weight:650}
 @media (min-width:600px){.dz-bn{grid-template-columns:repeat(3,1fr)}.dz-inc{grid-template-columns:repeat(3,1fr)}}
 .dz-bn.t1 .dz-vd{grid-row:auto;min-height:150px}.dz-bn.t0 .dz-vd{grid-column:1/-1;grid-row:auto;min-height:180px}
+/* v166 · Reviews tab of the series page, design A: summary, "Rate this series" stars, filters, one card per review */
+.rva-sum{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;padding:16px 18px}
+.rva-big{display:flex;flex-direction:column;align-items:center;min-width:88px}
+.rva-big b{font-size:46px;font-weight:600;line-height:1;letter-spacing:-.03em;color:var(--tx)}
+.rva-big .rva-s{margin-top:6px;font-size:14px;letter-spacing:1.5px}
+.rva-big small{margin-top:4px;font-size:12px;color:var(--mut)}
+.rva-s{color:#e3a72f;white-space:nowrap}.rva-s i{font-style:normal;color:var(--line)}
+.rva-bars{display:flex;flex-direction:column;gap:6px}
+.rva-bars div{display:grid;grid-template-columns:10px 1fr;gap:9px;align-items:center;font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.rva-bars i{display:block;height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.rva-bars em{display:block;height:100%;border-radius:99px;background:#e3a72f}
+.rva-w{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px}
+.rva-w>div{flex:1;min-width:0}
+.rva-w b{display:block;font-size:15px;font-weight:650;color:var(--tx)}
+.rva-w small{display:block;margin-top:1px;font-size:12px;color:var(--mut)}
+.rva-t{display:flex;flex:none}
+.rva-t button{width:34px;height:40px;display:grid;place-items:center;border:0;background:none;padding:0;color:color-mix(in srgb,var(--tx) 24%,transparent);cursor:pointer;transition:transform .25s cubic-bezier(.3,1.6,.5,1),color .2s}
+.rva-w .rva-t button .i{stroke-width:1.6;stroke:var(--mut);opacity:.5;transition:opacity .2s}
+.rva-t button.on{transform:scale(1.12)}.rva-w .rva-t button.on .i{fill:#e3a72f;stroke:#e3a72f;opacity:1}
+.rva-t button:active{transform:scale(.86)}
+.rva-t button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:10px}
+@media (hover:hover){.rva-w .rva-t:hover button .i{stroke:#e3a72f;opacity:1}.rva-w .rva-t button:hover~button .i{stroke:var(--mut);opacity:.5}}
+.rva-f{margin-top:2px}
+.rva-c{padding:14px 16px;display:grid;gap:9px}
+.rva-h{display:flex;align-items:center;gap:11px}
+.rva-h .rvc2-av{width:38px;height:38px;font-size:15px}
+.rva-n{flex:1;min-width:0}
+.rva-n b{display:block;font-size:14.5px;font-weight:650;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rva-m{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font-size:11.5px;color:var(--mut)}
+.rva-m .rva-s{font-size:12px;letter-spacing:1px}
+.rva-v{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:#1f8a5e}
+.rva-b{font-size:14px;line-height:1.55;color:var(--tx);white-space:pre-wrap;overflow-wrap:anywhere}
+.rva-re{font-size:13px;line-height:1.5;color:var(--tx);background:var(--surface2);border-left:3px solid var(--acc);border-radius:4px 12px 12px 4px;padding:9px 12px}
+.rva-re b{display:block;font-size:11.5px;font-weight:650;color:var(--acc);margin-bottom:2px}
+@media (prefers-reduced-motion:reduce){.rva-t button{transition:none}}
+/* v167 · folder page header (design C): three newest papers fanned out, the newest in the middle; name, series, counts.
+   The top bar's title stays hidden until this name scrolls away (.pfx / .pfxt, set by pfxScroll). */
+.scr.pfx .scr-h{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;transition:background .25s ease,box-shadow .25s ease}
+.scr.pfx.pfxt .scr-h{background:var(--hdr);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
+.scr.pfx .scr-h>div{transition:opacity .25s ease,transform .25s ease}
+.scr.pfx:not(.pfxt) .scr-h>div{opacity:0;transform:translateY(4px);pointer-events:none}
+.pfo{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 0 8px}
+.pfo-fan{position:relative;width:200px;height:116px;margin-bottom:12px}
+.pfo-fan i{position:absolute;left:50%;bottom:0;width:66px;height:92px;margin-left:-33px;border-radius:8px 10px 10px 8px;background:var(--bc);overflow:hidden;
+  box-shadow:inset 4px 0 0 rgba(0,0,0,.16);transform-origin:50% 125%}
+.pfo-fan i:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.24),transparent 55%)}
+.pfo-fan i:after{content:"";position:absolute;left:10px;right:10px;top:11px;height:3px;border-radius:2px;background:rgba(255,255,255,.45);box-shadow:0 6px 0 rgba(255,255,255,.28)}
+.pfo-fan i b{position:absolute;left:9px;bottom:7px;font:400 30px/1 var(--pfs);letter-spacing:-.02em;color:#fff}
+.pfo-fan i b .i{width:22px;height:22px}
+.pfo-fan.n3 i:nth-child(1){transform:rotate(-16deg) translateX(-8px)}
+.pfo-fan.n3 i:nth-child(3){transform:rotate(16deg) translateX(8px)}
+.pfo-fan.n2 i:nth-child(1){transform:rotate(-10deg) translateX(-14px)}
+.pfo-fan.n2 i:nth-child(2){transform:rotate(7deg) translateX(10px)}
+.pfo-fan i.m{z-index:2;translate:0 -6px}
+.pfo-t{margin:0;font:400 38px/1.05 var(--pfs);letter-spacing:-.01em;color:var(--tx);overflow-wrap:anywhere;max-width:100%}
+.pfo-k{margin-top:6px;font:600 10.5px/1.4 ui-monospace,"JetBrains Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.pfo-r{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:14px}
+.pfo-p{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--tx);background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.pfo-p i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.pfo-p .i{width:13px;height:13px}
+.pf.an .pfo-fan i{animation:pfFan .7s var(--spring) backwards;animation-delay:calc(var(--i)*70ms)}
+.pf.an .pfo-t,.pf.an .pfo-k,.pf.an .pfo-r{animation:pfUp .5s var(--out) .15s backwards}
+@keyframes pfFan{from{opacity:0;transform:translateY(26px) rotate(0)}}
+@media (prefers-reduced-motion:reduce){.scr.pfx .scr-h>div{transition:none}}
+/* v169 · the name and the papers dock in the top bar while scrolling (pfxBuild / pfxDraw) */
+.pfo-fx{--pfs:"Instrument Serif",Georgia,"Times New Roman",serif;position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+.pfo-ft{position:absolute;transform-origin:0 50%;white-space:nowrap;font:400 38px var(--pfs);letter-spacing:-.01em;color:var(--tx);will-change:transform}
+.pfo-ft span{display:inline-block}
+.pfo-ff{position:absolute;transform-origin:50% 50%;will-change:transform}
+.pfo-ff .pfo-fan{margin:0}
+.pfo.fxon .pfo-t,.pfo.fxon .pfo-fan{visibility:hidden}
+.pfo .pfo-k,.pfo .pfo-r{opacity:calc(1 - var(--pp,0)*1.8)}
+.scr.pfx.pfxf .scr-h>div{opacity:0!important}
+.pfo-fx.an .pfo-fan i{animation:pfFan .7s var(--spring) backwards;animation-delay:calc(var(--i)*70ms)}
+.pfo-fx.an .pfo-ft span{animation:pfUp .5s var(--out) .15s backwards}
+/* v170 · folder page: the back button is a plain arrow (no box) */
+.scr.pfx .scr-h #scrBack{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}

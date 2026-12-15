@@ -94,24 +94,35 @@ AX.mod({
   id: 'integrity', title: 'Integrity', icon: 'shieldCheck', group: 'Tests & questions', order: 50, perm: 'integrity',
   sub: 'Cheating tags and suspensions.',
   async render(ctx) {
+    AX.css('m-integrity', `.ig-s{display:flex;flex-direction:column;gap:10px;border-left:3px solid var(--bad)}
+.ig-h{display:flex;align-items:center;gap:12px;min-width:0}.ig-who{flex:1;min-width:0;display:flex;flex-direction:column}.ig-who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ig-when{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}.ig-when svg{flex:none}
+.ig-r{margin:0;font-size:13.5px;line-height:1.45;color:var(--tx-2);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.ig-r.open{display:block}
+.ig-f{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--line)}.ig-f .btn{flex:1 1 140px;justify-content:center}
+@media (max-width:759px){.ig-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ig-k>.kpi{min-width:0;min-height:0;padding:12px;gap:6px}.ig-k .k-l{flex-direction:column;align-items:flex-start;gap:6px;font-size:11.5px;line-height:1.25}.ig-k .k-v{font-size:22px}.ig-k .k-f:empty,.ig-k .k-f:not(:has(span:not(:empty))){display:none}
+.ax-integ .li{flex-wrap:wrap}.ax-integ .li .grow{flex:1 1 calc(100% - 52px);min-width:0}.ax-integ .li .btn{flex:1 1 auto;justify-content:center}}`);
     ctx.head({ title: 'Integrity', sub: 'Report cheating from Results (🚩), suspend from here or from a student\'s profile. A suspended student sees a full-screen notice with a Support button until you lift it.' });
     AX.set(ctx.el, UI.skeleton(4));
     const [r, cat, sp] = await Promise.all([load(true), AX.data.catalog(), AX.api.call('cbt_admin_suspects', 'get', { days: 30 })]);
     if (!ctx.alive()) return;
     if (!r.ok) { AX.set(ctx.el, r.error === 'missing' ? h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time setup needed', text: 'Run supabase_v24_cheating.sql once in Supabase → SQL Editor.' })}</div>` : UI.errorBox(r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     const tt = id => ((cat.ok && cat.tests) || []).find(t => t.id === id)?.title || 'Test';
-    AX.set(ctx.el, h`<div class="kpis">${UI.kpi({ label: 'Suspended now', value: CH.suspended.length, icon: 'ban', tone: 'bad' })}${UI.kpi({ label: 'Results tagged', value: CH.flags.length, icon: 'flag', tone: 'warn' })}${UI.kpi({ label: 'Students tagged', value: new Set(CH.flags.map(f => f.mobile)).size, icon: 'users' })}</div>
+    AX.set(ctx.el, h`<div class="kpis ig-k">${UI.kpi({ label: 'Suspended now', value: CH.suspended.length, icon: 'ban', tone: 'bad' })}${UI.kpi({ label: 'Results tagged', value: CH.flags.length, icon: 'flag', tone: 'warn' })}${UI.kpi({ label: 'Students tagged', value: new Set(CH.flags.map(f => f.mobile)).size, icon: 'users' })}</div>
       ${suspHtml(sp)}
       <div class="section-t">Suspended now · ${CH.suspended.length}</div>
-      <div class="col gap16">${CH.suspended.length ? join(CH.suspended, s => h`<div class="card row wrap" style="gap:14px;border-left:3px solid var(--bad)">${UI.avatar(s.name || 'Student', s.mobile)}<div class="grow"><b>${s.name || 'Student'}</b> <span class="xs mut">${fmt.mobile(s.mobile)}</span><div class="sm mut">Since ${fmt.dt(s.at)} · ${s.until ? 'until ' + fmt.dt(s.until) : 'until you lift it'}</div>${s.reason ? h`<p class="sm mt4">${s.reason}</p>` : ''}</div>
-          <a class="btn sm" href="${AX.u.wa(s.mobile, 'Hi ' + String(s.name || '').split(' ')[0] + ', ')}" target="_blank" rel="noopener">${icon('whatsapp', 15)} WhatsApp</a>${can() ? h`<button class="btn sm soft" data-act="lift" data-m="${s.mobile}" data-n="${s.name || ''}">${icon('check', 15)} Lift suspension</button>` : ''}</div>`)
+      <div class="col gap12">${CH.suspended.length ? join(CH.suspended, s => h`<div class="card ig-s">
+          <div class="ig-h">${UI.avatar(s.name || 'Student', s.mobile)}<div class="ig-who"><b>${s.name || 'Student'}</b><span class="xs mut">${fmt.mobile(s.mobile)}</span></div>${UI.pill('Suspended', 'bad')}</div>
+          <div class="ig-when">${icon('clock', 14)}<span>${fmt.dt(s.at)} → ${s.until ? fmt.dt(s.until) : 'until you lift it'}</span></div>
+          ${s.reason ? h`<p class="ig-r" data-act="igMore" title="Tap to read all">${s.reason}</p>` : ''}
+          <div class="ig-f"><a class="btn sm" href="${AX.u.wa(s.mobile, 'Hi ' + String(s.name || '').split(' ')[0] + ', ')}" target="_blank" rel="noopener">${icon('whatsapp', 15)} WhatsApp</a>${can() ? h`<button class="btn sm soft" data-act="lift" data-m="${s.mobile}" data-n="${s.name || ''}">${icon('check', 15)} Lift suspension</button>` : ''}</div></div>`)
         : h`<div class="card">${UI.empty({ icon: 'checkCircle', title: 'Nobody is suspended' })}</div>`}</div>
       <div class="section-t">Results tagged as cheating · ${CH.flags.length}</div>
-      <div class="card pad0 list">${CH.flags.length ? join(CH.flags, f => { const sus = API.isSuspended(f.mobile); return h`<div class="li"><span class="av sm" style="--c:#ef4444">${icon('flag', 14)}</span><div class="grow"><div class="t">${f.name || 'Student'} <span class="xs mut">${fmt.mobile(f.mobile)}</span></div><div class="s">${tt(f.test_id)} · ${fmt.dt(f.at)}${f.note ? ' · ' + f.note : ''}</div></div>
+      <div class="card pad0 list ax-integ">${CH.flags.length ? join(CH.flags, f => { const sus = API.isSuspended(f.mobile); return h`<div class="li"><span class="av sm" style="--c:#ef4444">${icon('flag', 14)}</span><div class="grow"><div class="t">${f.name || 'Student'} <span class="xs mut">${fmt.mobile(f.mobile)}</span></div><div class="s">${tt(f.test_id)} · ${fmt.dt(f.at)}${f.note ? ' · ' + f.note : ''}</div></div>
           ${sus ? UI.pill('Suspended', 'bad') : can() ? h`<button class="btn sm danger" data-act="sus" data-m="${f.mobile}" data-n="${f.name || ''}" data-t="${tt(f.test_id)}">Suspend</button>` : ''}${can() ? h`<button class="btn sm ghost" data-act="unflag" data-m="${f.mobile}" data-t="${f.test_id}">Remove tag</button>` : ''}</div>`; })
         : UI.empty({ icon: 'flag', title: 'No cheating reports', text: 'Tag a result from Results & analytics with the 🚩 button.' })}</div>`);
     AX.act(ctx.el, {
       retry: () => ctx.reload(),
+      igMore(el) { el.classList.toggle('open'); },
       tag(el) { const x = SUSP.find(s => s.id === el.dataset.id); if (x) API.report({ id: x.id, student: x.name || 'Student', mobile: x.mobile, test_id: x.test_id, title: x.title, score: x.score, max: x.max }); },
       async fine(el) {
         const y = await AX.api.call('cbt_admin_suspects', 'ok', { result_id: el.dataset.id });
