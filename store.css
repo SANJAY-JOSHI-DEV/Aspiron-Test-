@@ -1875,3 +1875,169 @@ html[data-theme=dark] .pr-row.dng .pr-ic{background:rgba(255,120,120,.12);color:
   .view.vin,#mebox>*,.pr-av,.pr-hero::before,.rpl,.dock a.on .i,.dock a.on .av,.bmk-w.go .bmk-s{animation:none!important}
   .sc.tilt{transform:none!important}
 }
+
+/* ===== v135: checkout on a full screen — a dark top with the amount, the steps as cards, the open one a ticket ===== */
+:root{--ck-h:#17181B;--ck-ok:#0E8A55}
+html[data-theme=dark]{--ck-h:#26272C;--ck-ok:#2DB57A}
+.ov.ckov,.ovx.ckov{padding:0;align-items:stretch;justify-content:stretch;background:rgba(10,10,12,.4)}
+.ov .modal.cko,.ovx .modal.cko{width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--canvas);box-shadow:none;overflow:hidden;display:flex;flex-direction:column;transform:none}
+.ov .modal.cko.ck-in{animation:ckin .62s var(--glide) both}
+.ov .modal.cko.swap:not(.ck-in){animation:none}
+.modal.cko.swap .m-b{animation:none}
+.ovx .modal.cko{animation:ckout .36s var(--in) forwards}
+@keyframes ckin{from{transform:translate3d(0,100%,0)}}
+@keyframes ckout{to{transform:translate3d(0,100%,0)}}
+@media (min-width:760px){
+  @keyframes ckin{from{opacity:0;transform:translate3d(0,36px,0) scale(.985)}}
+  @keyframes ckout{to{opacity:0;transform:translate3d(0,28px,0) scale(.99)}}
+}
+.m-b.ck-sc{flex:1;min-height:0;padding:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ck-w{max-width:600px;margin:0 auto}
+/* the dark top */
+.ck-hero{position:relative;background:var(--ck-h);color:#EDEDEF;padding:calc(10px + env(safe-area-inset-top)) 0 86px;border-radius:0 0 32px 32px;overflow:hidden;isolation:isolate}
+.ck-hero::before,.ck-hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none;z-index:-1}
+.ck-hero::before{right:-90px;top:-80px;width:300px;height:300px;border:1.5px solid rgba(255,255,255,.07);box-shadow:0 0 0 42px rgba(255,255,255,.022),0 0 0 84px rgba(255,255,255,.014);animation:ckring 16s ease-in-out infinite alternate}
+.ck-hero::after{left:-140px;bottom:-190px;width:280px;height:280px;background:radial-gradient(closest-side,rgba(120,140,255,.16),transparent);animation:ckring 20s ease-in-out infinite alternate-reverse}
+@keyframes ckring{to{transform:translate3d(-36px,24px,0) scale(1.08)}}
+.ck-nav{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 0}
+.ck-ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;border:0;padding:0;background:rgba(255,255,255,.09);color:#fff;text-decoration:none;cursor:pointer;transition:background-color .2s var(--ease),transform .4s var(--bounce)}
+.ck-ib .i{width:19px;height:19px}
+.ck-ib:active{transform:scale(.88)}
+@media (hover:hover){.ck-ib:hover{background:rgba(255,255,255,.16)}}
+.ck-ib.ph{visibility:hidden}
+.ck-ib:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ck-dots{display:flex;gap:6px;align-items:center}
+.ck-dots i{width:7px;height:7px;border-radius:9px;background:rgba(255,255,255,.22)}
+.ck-dots i.on{width:22px;background:#fff;animation:ckdot .7s var(--glide)}
+.ck-dots i.ok{background:#46C88C}
+@keyframes ckdot{from{width:7px;opacity:.4}}
+.ck-hx{padding:14px 22px 0}
+.ck-hx small{display:block;font:600 12.5px/1.3 var(--font);color:#A6A8AF;letter-spacing:0}
+.ck-amt{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:8px 0 0;text-align:left}
+.ck-amt b,.amt.ck-amt b{display:inline-block;font:800 46px/1 var(--font-display);letter-spacing:-.05em;color:#fff;font-variant-numeric:tabular-nums;margin:0}
+.ck-amt b.bump{animation:ckbump .6s var(--bounce)}
+@keyframes ckbump{40%{transform:scale(1.08);color:#8EE0B8}}
+.ck-amt s{font:600 15px/1 var(--font);color:#8F9198}
+.ck-sk{display:block;width:150px;height:46px;border-radius:12px;background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(255,255,255,.16),rgba(255,255,255,.07)) 0 0/200% 100%;animation:cksk 1.2s linear infinite}
+@keyframes cksk{to{background-position:-200% 0}}
+.ck-pls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ck-pl{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:99px;background:rgba(255,255,255,.09);color:#D4D5D9;font:600 11.5px/1 var(--font)}
+.ck-pl.ok{background:rgba(70,200,140,.16);color:#8EE0B8}
+.ck-pl .i{width:13px;height:13px}
+.ck-it{font:600 14px/1.35 var(--font);color:#D4D5D9;margin-top:10px}
+.ck-t{font:800 29px/1.12 var(--font-display);letter-spacing:-.04em;color:#fff;margin-top:8px;overflow-wrap:anywhere}
+.ck-hx p:not(.ck-it){font:500 14px/1.4 var(--font);color:#C9CACF;margin-top:8px}
+.ck-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.ck-tags span{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:99px;background:rgba(255,255,255,.09);font:600 11.5px/1 var(--font);color:#D4D5D9}
+.ck-tags a{font:600 12px/1 var(--font);color:#fff;opacity:.8;text-decoration:underline;text-underline-offset:3px;padding:6px 4px}
+/* the steps */
+.ck-steps{position:relative;z-index:2;max-width:600px;margin:-62px auto 0;padding:0 14px 28px;display:grid;gap:10px}
+.ck-st{position:relative;border-radius:24px;background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.ck-st.on{border-color:transparent;box-shadow:0 30px 50px -30px rgba(15,17,23,.5),0 0 0 1px rgba(15,17,23,.05)}
+html[data-theme=dark] .ck-st.on{box-shadow:0 30px 50px -28px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.08)}
+.ck-sh{display:flex;align-items:center;gap:12px;padding:13px 16px}
+.ck-sh .grow{min-width:0}
+.ck-sh b{display:block;font:700 14.5px/1.25 var(--font-display);letter-spacing:-.015em;color:var(--tx)}
+.ck-sh small{display:block;font-size:12px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}
+.ck-sh .code{font-size:11.5px}
+.ck-n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 12.5px/1 var(--font);background:var(--solid-3);color:var(--mut)}
+.ck-st.on .ck-n{background:var(--ink);color:var(--on-ink)}
+.ck-st.done .ck-n{background:var(--ck-ok);color:#fff}
+.ck-n .i{width:14px;height:14px;stroke-width:2.8}
+.ck-chg{flex:none;border:0;background:none;padding:8px;margin:-8px -6px -8px 0;color:var(--pri);font:650 13px/1 var(--font);cursor:pointer}
+.ck-lk{width:16px;height:16px;color:var(--faint)}
+.ck-st.lock b{color:var(--tx-2)}
+.ck-sb{padding:0 16px 16px}
+.ck-sb .ld{padding:4px 0 14px}
+/* Pay: Scan QR | Pay to UPI ID */
+.ck-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:var(--solid-3)}
+.ck-seg button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;height:38px;border:0;border-radius:11px;background:none;color:var(--mut);font:600 13px/1 var(--font);cursor:pointer;transition:color .3s var(--ease)}
+.ck-seg button .i{width:15px;height:15px}
+.ck-seg button[aria-selected=true]{color:var(--tx)}
+.ck-pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:11px;background:var(--solid);box-shadow:0 1px 2px rgba(15,17,23,.08),0 4px 10px -4px rgba(15,17,23,.16);transition:transform .5s var(--bounce)}
+html[data-theme=dark] .ck-pill{background:#3A3B42;box-shadow:none}
+.ck-pay[data-tab=id] .ck-pill{transform:translate3d(100%,0,0)}
+.ck-pn{display:none}
+.ck-pay[data-tab=qr] .qrp,.ck-pay[data-tab=id] .idp{display:block;animation:ckpn .45s var(--glide)}
+@keyframes ckpn{from{opacity:0;transform:translate3d(0,8px,0)}}
+.ck-pay .qrw{margin:16px 0 2px;gap:8px}
+.ck-pay .qr{padding:10px;border-radius:18px;box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.ck-pay .qr img{width:178px;height:178px}
+.ck-scan{position:absolute;left:8px;right:8px;top:10px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#3550E0 30%,#7b8cff 50%,#3550E0 70%,transparent);box-shadow:0 0 14px 3px rgba(53,80,224,.35);opacity:0;pointer-events:none}
+.ck-in .ck-scan,.ck-fwd .ck-scan,.ck-back .ck-scan{animation:ckscan 1.9s .75s ease-in-out 2}
+@keyframes ckscan{0%{opacity:0;transform:translate3d(0,0,0)}12%,88%{opacity:1}100%{opacity:0;transform:translate3d(0,176px,0)}}
+.ck-tip{display:flex;gap:8px;align-items:flex-start;max-width:330px;margin-top:4px;padding:10px 12px;border-radius:12px;background:var(--solid-3);font-size:12px;line-height:1.45;color:var(--tx-2);text-align:left}
+.ck-tip .i{width:15px;height:15px;flex:none;margin-top:1px;color:var(--mut)}
+.ck-pay .kvl{margin:14px 0 10px}
+/* the ticket's tear line */
+.ck-perf{position:relative;height:22px;margin:10px -16px 8px}
+.ck-perf::before{content:"";position:absolute;left:22px;right:22px;top:50%;border-top:2px dashed var(--line-2)}
+.ck-perf::after{content:"";position:absolute;top:0;bottom:0;left:-12px;right:-12px;background:radial-gradient(circle at 11px 50%,var(--canvas) 10.5px,transparent 11px),radial-gradient(circle at calc(100% - 11px) 50%,var(--canvas) 10.5px,transparent 11px)}
+.ck-kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.ck-kv span{display:block;font-size:11.5px;font-weight:600;color:var(--faint)}
+.ck-kv b{display:flex;align-items:center;gap:4px;margin-top:3px;font:700 13.5px/1.3 var(--font);min-width:0;overflow-wrap:anywhere}
+.ck-kv b .code{font-size:13px}
+.ck-cp{flex:none;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease),transform .35s var(--bounce)}
+.ck-cp .i{width:15px;height:15px}
+.ck-cp:active{transform:scale(.85)}
+@media (hover:hover){.ck-cp:hover{background:var(--solid-3);color:var(--tx)}}
+.cpd{animation:ckcp .5s var(--bounce)}
+.ck-cp.cpd,.btn.cpd{color:var(--ck-ok)!important}
+@keyframes ckcp{40%{transform:scale(1.18)}}
+.cko #offer{margin-top:14px}
+.cko .offer{margin:0}
+.ck-safe{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--p-grn);color:var(--p-grn-i);font-size:12.5px;line-height:1.45}
+.ck-safe .i{width:15px;height:15px;flex:none;margin-top:1px}
+.ck-safe b{font-weight:700}
+/* the receipt */
+.ck-rc{position:relative;padding-top:2px}
+.ck-rc small{display:block;font:600 12px/1 var(--font);color:var(--mut)}
+.ck-rc b{display:block;font:800 30px/1.1 var(--font-display);letter-spacing:-.04em;margin-top:6px;font-variant-numeric:tabular-nums}
+.ck-stamp{position:absolute;right:2px;top:4px;padding:6px 11px;border:2.5px solid var(--ck-ok);border-radius:10px;color:var(--ck-ok);font:800 14px/1 var(--font);letter-spacing:.16em;text-transform:uppercase;transform:rotate(-12deg)}
+.cko .sum{border:0;border-radius:0;background:none;overflow:visible}
+.cko .sum dl{padding:8px 0;border-bottom:1px solid var(--line)}
+.cko .sum dl:last-child{border-bottom:0;padding-bottom:0}
+.cko .sum dl div{font-size:13px}
+/* the bar at the bottom */
+.m-f.ck-f{position:relative;z-index:3;flex:none;display:block;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--canvas) 90%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+.ck-fi{max-width:568px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.ck-row{display:flex;gap:10px}
+.ck-row .btn.line{flex:none}
+.ck-row .grow{flex:1}
+.ck-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ck-fi1{display:grid;gap:10px}
+.cko .btn.lg{border-radius:16px}
+@media (min-width:760px){
+  .ck-hero{padding-bottom:96px;border-radius:0}
+  .ck-amt b,.amt.ck-amt b{font-size:56px}
+  .ck-t{font-size:34px}
+  .ck-steps{margin-top:-70px}
+}
+/* motion: a new screen rises in, a step that moves forward slides up, back slides down, the receipt is stamped */
+.ck-in .ck-hx>*{animation:ckup .7s var(--glide) both}
+.ck-in .ck-hx>:nth-child(1){animation-delay:.18s}.ck-in .ck-hx>:nth-child(2){animation-delay:.23s}.ck-in .ck-hx>:nth-child(3){animation-delay:.28s}.ck-in .ck-hx>:nth-child(n+4){animation-delay:.33s}
+.ck-in .ck-st{animation:ckcard .75s var(--glide) both;animation-delay:calc(.26s + var(--d) * .07s)}
+.ck-in .ck-f{animation:ckup .6s .34s var(--glide) both}
+.ck-fwd .ck-hx>*{animation:ckup .55s var(--glide) both}
+.ck-fwd .ck-hx>:nth-child(2){animation-delay:.04s}.ck-fwd .ck-hx>:nth-child(3){animation-delay:.08s}.ck-fwd .ck-hx>:nth-child(n+4){animation-delay:.12s}
+.ck-fwd .ck-st.on{animation:ckcard .62s .06s var(--glide) both}
+.ck-fwd .ck-st.lock{animation:ckup .5s .14s var(--glide) both}
+.ck-st.nw{animation:ckfold .55s var(--glide) both}
+.ck-st.nw .ck-n{animation:ckpop .6s .12s var(--bounce) both}
+.ck-back .ck-hx>*{animation:ckdown .5s var(--glide) both}
+.ck-back .ck-st.on{animation:ckdown .55s .04s var(--glide) both}
+.ck-fwd .ck-f,.ck-back .ck-f{animation:ckup .45s .08s var(--glide) both}
+.ck-in .qr,.ck-fwd .qr{animation:ckqr .7s .4s var(--bounce) both}
+.ck-in .ck-stamp,.ck-fwd .ck-stamp{animation:ckstamp .7s .55s var(--bounce) both}
+.ck-same .ck-sb>*{animation:none}
+@keyframes ckup{from{opacity:0;transform:translate3d(0,14px,0)}}
+@keyframes ckdown{from{opacity:0;transform:translate3d(0,-14px,0)}}
+@keyframes ckcard{from{opacity:0;transform:translate3d(0,30px,0) scale(.97)}}
+@keyframes ckfold{from{transform:scale(1.03);box-shadow:0 30px 50px -30px rgba(15,17,23,.5)}}
+@keyframes ckpop{0%{transform:scale(.3)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+@keyframes ckqr{from{opacity:0;transform:scale(.86)}}
+@keyframes ckstamp{0%{opacity:0;transform:rotate(-12deg) scale(2.4)}60%{opacity:1;transform:rotate(-12deg) scale(.92)}100%{opacity:1;transform:rotate(-12deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .ov .modal.cko,.ovx .modal.cko,.cko *,.ck-hero::before,.ck-hero::after{animation:none!important;transition:none!important}
+}
+.confetti{z-index:400}

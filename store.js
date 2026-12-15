@@ -650,8 +650,10 @@ function ovEl(){
 function ovSet(html){
   const ov=ovEl(),swap=!!ov.firstElementChild;ov.innerHTML=html;
   ov.classList.toggle('drwo',!!ov.querySelector(':scope>.drw'));
+  const ck=!!ov.querySelector(':scope>.cko');ov.classList.toggle('ckov',ck);
+  if(ck)$$('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=document.documentElement.dataset.theme==='dark'?'#26272c':'#17181b'});else themeMeta();
   if(swap&&ov.firstElementChild)ov.firstElementChild.classList.add('swap');
-  if(FINE){const f=ov.querySelector('.m-b .inp')||ov.querySelector('[data-close]');if(f)f.focus({preventScroll:true})}
+  if(FINE){const f=ov.querySelector('.m-b .inp:not(#cpi)')||ov.querySelector('[data-close]');if(f)f.focus({preventScroll:true})}
   return ov;
 }
 // t = title, s = small line under it (HTML), top = under the title (checkout steps), body, foot = buttons at the bottom
@@ -671,7 +673,7 @@ function gone(e,cls,ms){e.className=cls;e.removeAttribute('id');e.querySelectorA
 function closeSheet(pop){
   closeEdit();const o=$('.ov');
   $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','false'));
-  if(o){gone(o,o.classList.contains('drwo')?'ovx drwo':'ovx',280);if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
+  if(o){const ck=o.classList.contains('ckov');gone(o,o.classList.contains('drwo')?'ovx drwo':ck?'ovx ckov':'ovx',ck?380:280);if(ck)themeMeta();if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
   document.body.style.overflow=$('#xp')?'hidden':'';
   // take the sheet's history entry back, unless another sheet opened right away (it keeps the entry)
   if(!pop&&OVH)setTimeout(()=>{if(OVH&&!$('.ov')){OVH=false;IGNPOP=true;history.back()}},0);
@@ -830,9 +832,42 @@ function liveCheck(){
 
 /* ---------- checkout: pay → payment details → verify on Telegram / WhatsApp (3 steps; name + mobile are already known) ---------- */
 const STEPS=['Pay','Payment details','Verify'],STS=['Pay','Details','Verify'];
-function sheet(step,body,foot){
-  ovSet(modal({t:IT.title,s:`${IT.buy_on===false?'Pre-booking · ':''}Step ${step} of 3 · ${STEPS[step-1]}`,cls:'co',body,foot,
-   top:`<div class="steps" aria-hidden="true">${STS.map((s,i)=>`<div class="st${i+1<step?' done':i+1===step?' on':''}"><i>${i+1<step?I('check'):i+1}</i><span>${s}</span></div>${i<2?`<span class="sl${i+1<step?' fill':''}${i+2===step?' now':''}"></span>`:''}`).join('')}</div>`}));
+/* v135 checkout: a full screen. A dark top holds the amount (or the step's title); below it the three steps are cards:
+   a done step folds into one green line, the open one is a ticket, the later ones wait with a lock. o.k names what the
+   open card shows, so the same step drawn again (a coupon applied) changes in place, while a new step slides in. */
+const CKH=[['Pay','By any UPI app'],['Payment details','Who paid, and the UTR'],['Verify on chat','Telegram or WhatsApp']];
+let CKS=0;
+function sheet(step,body,foot,o){
+  o=o||{};
+  const was=$('.ov>.modal.cko'),k=o.k||'s'+step,
+   dir=!was?'in':step>CKS?'fwd':step<CKS?'back':was.dataset.k!==k?'fwd':'same';
+  CKS=step;
+  const t=(IT&&IT.title)||(ORD&&ORD.title)||'Checkout',pre=!!IT&&IT.buy_on===false,paid=ORD&&+ORD.amount===0?'Paid from your wallet':`Paid ${ORD?inr(ORD.amount):''}`;
+  const hero=o.hero||`<small>${pre?'Pre-booking · ':''}Step ${step} of 3</small><div class="ck-t">${esc(t)}</div>`;
+  const done=i=>i===0?[paid,ORD&&ORD.code?`Order code <span class="code">${esc(ORD.code)}</span>`:'',step===2?'<button type="button" class="ck-chg" data-step="back1">Change</button>':'']
+   :['Payment details',ORD&&ORD.payer?`From ${esc(ORD.payer)}${ORD.utr?` · UTR <span class="code">${esc(ORD.utr)}</span>`:''}`:'Saved',''];
+  const cards=CKH.map(([ct,cs],i)=>{const n=i+1;
+    if(n<step){const [a,b,c]=done(i);return `<div class="ck-st done${n===step-1&&dir==='fwd'?' nw':''}" style="--d:${i}"><div class="ck-sh"><span class="ck-n">${I('check')}</span><div class="grow"><b>${a}</b>${b?`<small>${b}</small>`:''}</div>${c}</div></div>`}
+    if(n===step){const h=o.head||[ct,cs,''];return `<section class="ck-st on" style="--d:${i}" aria-label="Step ${n} of 3: ${esc(ct)}"><div class="ck-sh"><span class="ck-n">${n}</span><div class="grow"><b>${h[0]}</b>${h[1]?`<small>${h[1]}</small>`:''}</div>${h[2]||''}</div><div class="ck-sb">${body}</div></section>`}
+    return `<div class="ck-st lock" style="--d:${i}"><div class="ck-sh"><span class="ck-n">${n}</span><div class="grow"><b>${ct}</b><small>${cs}</small></div>${I('lock','ck-lk')}</div></div>`}).join('');
+  const back=step===2?`<button type="button" class="ck-ib" data-step="back1" aria-label="Back to payment">${I('back')}</button>`:`<button type="button" class="ck-ib" data-close aria-label="Close">${I(step===3?'x':'back')}</button>`;
+  const sup=waUrl(ORD&&ORD.code?`Order code: ${ORD.code} — I need help with my payment`:'')||(tgUser()?tgLink(ORD&&ORD.code?`Order code: ${ORD.code} — I need help with my payment`:''):'');
+  const help=sup?`<a class="ck-ib" href="${esc(sup)}" target="_blank" rel="noopener" aria-label="Chat with support">${I('help')}</a>`:'<span class="ck-ib ph" aria-hidden="true"></span>';
+  const oldN=was?+((was.querySelector('.ck-amt b')||{}).dataset||{}).n:NaN;
+  ovSet(`<div class="modal cko ck-${dir}" data-k="${k}" role="dialog" aria-modal="true" aria-label="${esc(t)}, step ${step} of 3">
+   <div class="m-b ck-sc"><header class="ck-hero"><div class="ck-w"><div class="ck-nav">${back}<span class="ck-dots" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<step?'ok':n===step?'on':''}"></i>`).join('')}</span>${help}</div><div class="ck-hx">${hero}</div></div></header>
+    <div class="ck-steps">${cards}</div></div>
+   ${foot?`<div class="m-f ck-f"><div class="ck-fi">${foot}</div></div>`:''}</div>`);
+  const b=$('.cko .ck-amt b');
+  if(b&&!RM){if(!was||!was.querySelector('.ck-amt b'))ckCount(b);else if(dir==='same'&&oldN!==+b.dataset.n)b.classList.add('bump')}
+  if(step===3&&dir!=='same'&&ORD&&ORD.code&&!LSg('store_ck3',{})[ORD.code]){const m=LSg('store_ck3',{});m[ORD.code]=1;LSs('store_ck3',m);setTimeout(confetti,650)}
+}
+// the amount counts up the first time it shows
+function ckCount(b){
+  const to=+b.dataset.n;if(!(to>0))return;
+  const t0=performance.now(),D=800;b.textContent=inr(0);
+  const f=t=>{if(!b.isConnected)return;const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);b.textContent=inr(Math.round(to*e));if(k<1)requestAnimationFrame(f);else b.textContent=inr(to)};
+  requestAnimationFrame(f);
 }
 let BUYN=0;
 /* ---------- promotion link: store?ref=CODE. The last link opened is remembered for 30 days. Each new visit to a link
@@ -884,7 +919,8 @@ async function buy(id,lang){
   // same series + same number (+ same medium) ordered in the last 24 h → continue that order instead of making a new code
   if(last&&CODE_OK(last.code)&&last.item===id&&last.mobile===me.mobile&&Date.now()-last.at<864e5&&(!bi||last.lang===lang)&&+last.amount>=0){attachRef(last.code,last.mobile);ORD=last;bkAdd(ORD);return payStep()}
   const n=++BUYN;
-  sheet(1,`<div class="ld"><span class="spin"></span><span>Getting your payment details…</span></div><div class="skel qrsk"></div>`);
+  sheet(1,`<div class="ld"><span class="spin"></span><span>Getting your payment details…</span></div><div class="skel qrsk"></div>`,'',
+   {k:'load',hero:`<small>${IT.buy_on===false?'Pre-booking · ':''}Amount to pay</small><div class="ck-amt"><span class="ck-sk"></span></div><p class="ck-it">${esc(IT.title)}</p>`});
   let r=bi?await rpc('cbt_store_order_lang',{p_item:IT.id,p_name:me.name,p_mobile:me.mobile,p_lang:lang}):null;
   if(!r||r.error==='missing')r=await rpc('cbt_store_order',{p_item:IT.id,p_name:me.name,p_mobile:me.mobile});
   if(n!==BUYN||!$('.ov'))return;   // closed or another series tapped meanwhile
@@ -892,9 +928,9 @@ async function buy(id,lang){
     if(isBook(IT)&&(r.error==='server'||r.error==='item'))LSd(SC_KEY);   // the book may have been switched off since this list was kept
     const t=r.error==='busy'?'Too many tries. Please wait a while and try again.':r.error==='network'?'No internet. Please try again.':r.error==='item'||(isBook(IT)&&r.error==='server')?`This ${what(IT)} is not available right now. Please refresh the page.`:r.error==='mobile'||r.error==='name'?'Please check your name and mobile number.':'Something went wrong. Please try again.';
     return sheet(1,`${bigI('alert','bad')}<p class="center lg b">${t}</p>
-     <p class="for">For ${esc(me.name)} · ${esc(me.mobile)} · <a href="#" data-redo>change</a></p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`);
+     <p class="for">For ${esc(me.name)} · ${esc(me.mobile)} · <a href="#" data-redo>change</a></p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`,{k:'err'});
   }
-  if(!CODE_OK(r.code)||!(+r.amount>=0))return sheet(1,`${bigI('alert','bad')}<p class="center lg b">Something went wrong. Please try again.</p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`);
+  if(!CODE_OK(r.code)||!(+r.amount>=0))return sheet(1,`${bigI('alert','bad')}<p class="center lg b">Something went wrong. Please try again.</p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`,{k:'err'});
   ORD={item:IT.id,code:r.code,amount:r.amount,title:r.title,name:me.name,mobile:me.mobile,at:Date.now(),lang:bi?lang:''};LSs('store_ord',ORD);attachRef(r.code,me.mobile);bkAdd(ORD,IT);
   scratchOr(payStep);
 }
@@ -971,24 +1007,37 @@ const upiOk=()=>/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(ST.settings.upi||'
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isMob=()=>/android/i.test(navigator.userAgent)||isIOS();
 const cpBtn=(v,what)=>`<button class="btn xs soft" data-copy="${esc(v)}" data-what="${what}">${I('copy')}Copy</button>`;
-/* step 1: QR, UPI ID and order code; at the bottom "Save QR to pay" (phones) and "I have already paid" */
+/* step 1: Scan QR or Pay to UPI ID, then Pay to and the order code; at the bottom "Save QR" (phones) and "I have paid" */
 function payStep(){
-  if(!upiOk())return sheet(1,`${bigI('alert','bad')}<h3 class="center">Payment is paused</h3><p class="sm mut center mt8">Please message support. Do not pay anywhere else.</p>`,`<a class="btn tg lg block" target="_blank" rel="noopener" href="${esc(tgLink(''))}">${I('tg')}Message support</a>`);
+  if(!upiOk())return sheet(1,`${bigI('alert','bad')}<p class="sm mut center">Please message support. Do not pay anywhere else.</p>`,`<a class="btn tg lg block" target="_blank" rel="noopener" href="${esc(tgLink(''))}">${I('tg')}Message support</a>`,
+   {k:'paused',hero:`<small>Payment</small><div class="ck-t">Payment is paused</div>`,head:['Payment is paused','For your safety','']});
   const s=ST.settings,mob=isMob();
   if(OFFER!==false&&!ORD.payer&&!WAL)walLoad().then(()=>{if($('#offer')&&(OFFER===false||(WAL&&WAL.balance>0)))offerUi()});
   if(+ORD.amount===0)return walletPaidStep();
-  sheet(1,`<div class="amt"><span>Amount to pay</span><b>${inr(ORD.amount)}</b>${priceSplit()}</div>
+  const a=inr(ORD.amount);
+  sheet(1,`<div class="ck-pay" data-tab="qr">
+    <div class="ck-seg" role="tablist" aria-label="How to pay"><i class="ck-pill" aria-hidden="true"></i><button type="button" role="tab" aria-selected="true" data-ckt="qr">${I('qr')}Scan QR</button><button type="button" role="tab" aria-selected="false" data-ckt="id">${I('card')}Pay to UPI ID</button></div>
+    <div class="ck-pn qrp" role="tabpanel"><div class="qrw"><div class="qr"><img src="${qrMake(upiLink()).createDataURL(8,2)}" alt="UPI QR code to pay ${a}"><i class="ck-scan" aria-hidden="true"></i></div><p class="sm mut">Scan, check the name, pay ${a}</p>${mob?`<p class="ck-tip">${I('dl')}<span>On this phone? Tap <b>Save QR</b>, then in your UPI app: Scan → Gallery → this QR.</span></p>`:''}</div></div>
+    <div class="ck-pn idp" role="tabpanel"><div class="kvl"><div><span>UPI ID</span><b>${esc(s.upi)}</b>${cpBtn(s.upi,'UPI ID copied')}</div>
+     <div><span>Amount</span><b>${a}</b>${cpBtn(ORD.amount,'Amount copied')}</div>
+     <div><span>Order code</span><b class="code">${esc(ORD.code)}</b>${cpBtn(ORD.code,'Code copied')}</div></div>
+     <p class="sm mut">Write the order code <b class="code">${esc(ORD.code)}</b> in the payment note.</p></div>
+   </div>
+   <div class="ck-perf" aria-hidden="true"></div>
+   <div class="ck-kv"><div><span>Pay to</span><b>${esc(s.payee)}</b></div><div><span>Order code</span><b><span class="code">${esc(ORD.code)}</span><button type="button" class="ck-cp" data-copy="${esc(ORD.code)}" data-what="Code copied" aria-label="Copy the order code">${I('copy')}</button></b></div></div>
    <div id="offer">${offerHtml()}</div>
-   <div class="qrw"><div class="qr"><img src="${qrMake(upiLink()).createDataURL(8,2)}" alt="UPI QR code"></div><p class="sm mut">Scan with GPay, PhonePe, Paytm or any UPI app</p></div>
-   <div class="callout warn">${I('alert')}<span>Before paying, check that the name shown in your UPI app is <b>${esc(s.payee)}</b>. Pay only to the UPI ID below.</span></div>
-   <div class="kvl"><div><span>UPI ID</span><b>${esc(s.upi)}</b>${cpBtn(s.upi,'UPI ID copied')}</div>
-    <div><span>Amount</span><b>${inr(ORD.amount)}</b>${cpBtn(ORD.amount,'Amount copied')}</div>
-    <div><span>Order code</span><b class="code">${esc(ORD.code)}</b>${cpBtn(ORD.code,'Code copied')}</div></div>
-   <p class="sm mut">If you pay with the UPI ID, write the order code <b class="code">${esc(ORD.code)}</b> in the payment note.</p>
-   ${s.note?`<p class="sm mut mt8">${esc(s.note)}</p>`:''}
-   <p class="for">For ${esc(ORD.name)} · ${esc(ORD.mobile)} · <a href="#" data-redo>change</a></p>`,
-   `${mob?`<button class="btn pri lg block two" data-saveqr>${I('dl')}<span class="bl"><b>Save QR to pay</b><small>Then: UPI app → Scan → Gallery → this QR</small></span></button>`:''}
-    <button class="btn ${mob?'line':'pri'} lg block" data-step="paid">${I('check')}I have already paid ${I('next')}</button>`);
+   <p class="ck-safe">${I('shield')}<span>Pay only if your UPI app shows <b>${esc(s.payee)}</b>. Pay nowhere else.</span></p>
+   ${s.note?`<p class="sm mut mt8">${esc(s.note)}</p>`:''}`,
+   mob?`<div class="ck-row"><button class="btn line lg" data-saveqr>${I('dl')}Save QR</button><button class="btn pri lg grow" data-step="paid">I have paid ${I('next')}</button></div>`
+     :`<button class="btn pri lg block" data-step="paid">${I('check')}I have paid ${I('next')}</button>`,
+   {k:'pay',head:[`Pay ${a}`,'GPay, PhonePe, Paytm or any UPI app',''],hero:ckHero('Amount to pay')});
+}
+// the top of Pay: the amount (with the price before the coupon / wallet), the series, the medium and who it is for
+function ckHero(lab){
+  const pre=!!IT&&IT.buy_on===false,cut=(+ORD.coupon_off||0)+(+ORD.wallet_used||0),mrp=IT&&+IT.mrp>+ORD.amount?+IT.mrp:0,was=cut?Math.max(listP(),mrp):mrp;
+  const pl=`${ORD.coupon_off?`<span class="ck-pl ok">${I('gift')}${esc(ORD.coupon_code||'Coupon')} −${inr(ORD.coupon_off)}</span>`:''}${ORD.promo_uc&&ORD.promo_uc!==ORD.coupon_code?`<span class="ck-pl">${I('check')}Code ${esc(ORD.promo_uc)}</span>`:''}${ORD.wallet_used?`<span class="ck-pl">${I('card')}Wallet −${inr(ORD.wallet_used)}</span>`:''}`;
+  return `<small>${pre?'Pre-booking · ':''}${lab}</small><div class="amt ck-amt"><b data-n="${+ORD.amount}">${inr(ORD.amount)}</b>${was>+ORD.amount?`<s>${inr(was)}</s>`:''}</div>${pl?`<div class="ck-pls">${pl}</div>`:''}
+   <p class="ck-it">${esc(ORD.title||(IT&&IT.title)||'')}</p><div class="ck-tags">${ORD.lang?`<span>${ORD.lang==='hi'?'हिंदी माध्यम':'English medium'}</span>`:''}<span>For ${esc(String(ORD.name||'').split(' ')[0])} · ${esc(ORD.mobile)}</span><a href="#" data-redo>Change</a></div>`;
 }
 /* ---------- coupon code + wallet (supabase_v52): applied on the server to this order; the page never sets a price ---------- */
 let OFFER=null,WAL=null,CPN=true,CPUB={},PCN=false;   // PCN = an influencer code is on (Admin → Promotions): the box takes it too
@@ -1071,11 +1120,12 @@ async function promoBtn(v,btn){
 }
 /* the wallet pays the whole price: no UPI — the order goes to the admin for approval as it is */
 function walletPaidStep(){
-  sheet(1,`${bigI('card','ok')}<h3 class="center">Paid from your wallet</h3><p class="sm mut center mt4">${inr(listP())} ${ORD.coupon_off?`− coupon ${inr(ORD.coupon_off)} `:''}− wallet ${inr(ORD.wallet_used)} = <b>₹0 to pay</b></p>
-   <div class="offer mt16"><button type="button" class="walb on" role="switch" aria-checked="true" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${inr(ORD.wallet_used)} used · tap to pay by UPI instead</small></span><span class="tgl" aria-hidden="true"></span></button><div class="err" id="cper" role="alert"></div></div>
-   <div class="kvl"><div><span>Order code</span><b class="code">${esc(ORD.code)}</b>${cpBtn(ORD.code,'Code copied')}</div></div>
-   <p class="for">For ${esc(ORD.name)} · ${esc(ORD.mobile)}</p>`,
-   `<button class="btn pri lg block" id="wgo" data-walgo>${I('check')}Confirm order ${I('next')}</button>`);
+  sheet(1,`<div class="offer"><button type="button" class="walb on" role="switch" aria-checked="true" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${inr(ORD.wallet_used)} used · tap to pay by UPI instead</small></span><span class="tgl" aria-hidden="true"></span></button><div class="err" id="cper" role="alert"></div></div>
+   <div class="ck-perf" aria-hidden="true"></div>
+   <div class="ck-kv"><div><span>Price</span><b>${inr(listP())}</b></div><div><span>Order code</span><b><span class="code">${esc(ORD.code)}</span><button type="button" class="ck-cp" data-copy="${esc(ORD.code)}" data-what="Code copied" aria-label="Copy the order code">${I('copy')}</button></b></div></div>
+   <p class="ck-safe">${I('ok')}<span>${inr(listP())} ${ORD.coupon_off?`− coupon ${inr(ORD.coupon_off)} `:''}− wallet ${inr(ORD.wallet_used)} = <b>₹0 to pay</b></span></p>`,
+   `<button class="btn pri lg block" id="wgo" data-walgo>${I('check')}Confirm order ${I('next')}</button>`,
+   {k:'wal',head:['Paid from your wallet','Nothing to pay by UPI',''],hero:ckHero('Amount to pay')});
 }
 async function walGo(){
   const b=$('#wgo');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…'}
@@ -1161,14 +1211,13 @@ const shipTxt=a=>a?[a.name,a.phone,a.line1,a.line2,`${a.city}, ${a.state} - ${a.
 function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
 /* step 2: who paid (account holder name) + UTR, saved with the order */
 function paidStep(){
-  sheet(2,`${bigI('receipt','ok')}<h3 class="center">Payment details</h3>
-   <p class="sm mut center mt4">This helps us find your payment quickly.</p>
-   <div class="fld mt16"><label for="py">Name on the account you paid from <span class="req">*</span></label><input class="inp" id="py" maxlength="60" autocomplete="off" value="${esc(ORD.payer||'')}" placeholder="As shown in your UPI app, e.g. Ramesh Kumar"><span class="hint">If a parent or friend paid, write their name.</span></div>
-   <div class="fld mt12"><label for="pu">UTR / Transaction ID <span class="mut">(recommended)</span></label><input class="inp mono" id="pu" maxlength="30" inputmode="text" autocomplete="off" value="${esc(ORD.utr||'')}" placeholder="12-digit number in your UPI app"></div>
+  sheet(2,`<div class="fld"><label for="py">Name on the account you paid from <span class="req">*</span></label><div class="inp-wrap">${I('user')}<input class="inp" id="py" maxlength="60" autocomplete="off" value="${esc(ORD.payer||'')}" placeholder="As shown in your UPI app, e.g. Ramesh Kumar"></div><span class="hint">If a parent or friend paid, write their name.</span></div>
+   <div class="fld mt12"><label for="pu">UTR / Transaction ID <span class="mut">(recommended)</span></label><div class="inp-wrap">${I('receipt')}<input class="inp mono" id="pu" maxlength="30" inputmode="text" autocomplete="off" value="${esc(ORD.utr||'')}" placeholder="12-digit number in your UPI app"></div></div>
    <details class="hint2"><summary>${I('info')}Where do I find the UTR?</summary><p>Open your UPI app → payment history → tap this payment. Look for <b>UTR</b>, <b>UPI Ref No.</b> or <b>Transaction ID</b> (usually 12 digits).</p></details>
    ${bkPrint(ordItem())?shipForm():''}
    <div class="err" id="er" role="alert"></div>`,
-   `<div class="row"><button class="btn line lg" data-step="back1" aria-label="Back to payment">${I('back')}Back</button><button class="btn pri lg grow" id="pgo" data-paidgo>Save &amp; continue ${I('next')}</button></div>`);
+   `<button class="btn pri lg block" id="pgo" data-paidgo>Save &amp; continue ${I('next')}</button>`,
+   {head:['Payment details','Takes 20 seconds',''],hero:`<small>Step 2 of 3</small><div class="ck-t">Who paid?</div><p>This helps us find your payment quickly</p>`});
 }
 /* a printed book: where to post it (asked once, kept on this phone for the next order) */
 const SHIPF=[['sh_n','name','Full name','user',60,'name','Who receives the book'],['sh_p','phone','Mobile number','phone',14,'tel','10-digit number for the courier'],
@@ -1299,16 +1348,18 @@ function supportUi(){
 }
 /* step 3 (last): summary of what goes in the chat message (editable), then verify on Telegram / WhatsApp */
 function vStep(){
-  const tg=tgUser(),wa=waUrl(''),msg=tgText(),v=x=>x?esc(x):'<i class="nil">—</i>';
-  sheet(3,`<div class="sum">
-   <div class="sumh"><div class="grow"><b>Summary</b><span>Please check your details once</span></div><button class="btn sm line" data-edit>${I('edit')}Edit</button></div>
-   <dl><div><dt>${isBook(ordItem())?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.ship&&isBook(ordItem())?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
+  const tg=tgUser(),wa=waUrl(''),msg=tgText(),v=x=>x?esc(x):'<i class="nil">—</i>',two=!!(tg&&wa),bk=isBook(ordItem());
+  sheet(3,`<div class="ck-rc"><small>Amount</small><b>${inr(ORD.amount)}</b><span class="ck-stamp" aria-label="Sent for verification">Sent</span></div>
+   <div class="ck-perf" aria-hidden="true"></div>
+   <div class="sum">
+   <dl><div><dt>${bk?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.ship&&bk?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
    <dl><div><dt>Student name</dt><dd>${esc(ORD.name)}</dd></div><div><dt>Mobile no.</dt><dd>${esc(ORD.mobile)}</dd></div></dl>
-   <dl><div><dt>Order code</dt><dd class="code">${esc(ORD.code)}</dd></div><div><dt>Paid from account of</dt><dd>${v(ORD.payer)}</dd></div><div><dt>UTR / Transaction ID</dt><dd class="code">${v(ORD.utr)}</dd></div></dl>
-   <p class="sumok">${I('ok')}Payment done</p></div>
-   <div class="callout gold mt12">${I('info')}<span><b>Note:</b> Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>
-   ${isBook(ordItem())?`<div class="callout info mt12">${I('bookopen')}<span>${bkPrint(ordItem())?'After approval we post the book to your address. You can check the status in <b>Books → My books</b>.':'After approval your PDF opens in <b>Books → My books</b> on this phone (order code + this number).'}</span></div>`:''}`,
-   `${tg?`<a class="btn tg lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(tgLink(msg))}">${I('tg')}Verify on Telegram</a>`:''}${wa?`<a class="btn wa lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(waUrl(msg))}">${I('wa')}Verify on WhatsApp</a>`:''}`);
+   <dl><div><dt>Order code</dt><dd class="code">${esc(ORD.code)}</dd></div><div><dt>Paid from account of</dt><dd>${v(ORD.payer)}</dd></div><div><dt>UTR / Transaction ID</dt><dd class="code">${v(ORD.utr)}</dd></div></dl></div>
+   <div class="callout gold mt12">${I('info')}<span>Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>
+   ${bk?`<div class="callout info mt12">${I('bookopen')}<span>${bkPrint(ordItem())?'After approval we post the book to your address. You can check the status in <b>Books → My books</b>.':'After approval your PDF opens in <b>Books → My books</b> on this phone (order code + this number).'}</span></div>`:''}`,
+   `<div class="${two?'ck-two':'ck-fi1'}">${tg?`<a class="btn tg lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(tgLink(msg))}">${I('tg')}${two?'Telegram':'Verify on Telegram'}</a>`:''}${wa?`<a class="btn wa lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(waUrl(msg))}">${I('wa')}${two?'WhatsApp':'Verify on WhatsApp'}</a>`:''}</div>`,
+   {head:['Your receipt','Check it once',`<button type="button" class="btn sm line" data-edit>${I('edit')}Edit</button>`],
+    hero:`<small>Order placed</small><div class="ck-t">Thank you, ${esc(String(ORD.name||'').split(' ')[0])}!</div><p>Last step: send it to us on chat to verify</p>`});
 }
 /* Edit (small box over the summary): name, mobile, account holder, UTR. Series and order code stay as they are.
    A new name / mobile updates the order on the server (a new mobile gets its own order code, like Buy now). */
@@ -1583,7 +1634,8 @@ document.addEventListener('click',e=>{
   else if(d.share)share(d.share,!!t.closest('.xp'));
   else if('close' in d)closeSheet();
   else if('redo' in d){e.preventDefault();const id=IT.id,lg=ORD&&ORD.lang||undefined;meSheet(()=>{LSd('store_ord');closeSheet();buy(id,lg)})}
-  else if(d.copy)copy(d.copy,d.what);
+  else if(d.copy){copy(d.copy,d.what);t.classList.remove('cpd');void t.offsetWidth;t.classList.add('cpd');setTimeout(()=>t.classList.remove('cpd'),1400)}
+  else if(d.ckt){const w=t.closest('.ck-pay');if(w){w.dataset.tab=d.ckt;w.querySelectorAll('[data-ckt]').forEach(b=>b.setAttribute('aria-selected',b===t))}}
   else if('saveqr' in d)saveQr();
   else if('verify' in d){try{navigator.clipboard.writeText(tgText())}catch(_){}}
   else if('edit' in d)editBox();
