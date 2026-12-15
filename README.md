@@ -601,21 +601,33 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Two switches — Admin → Store → Books & PDFs:** *Books & PDFs section on the store* (on by default) and *Printed books —
   home delivery* (**off by default**: only PDF books are sold online). A switched-off book is left out of the store list by
   the server, and a new order for it is refused (`book_off`); a printed book's address step answers `print_off`. Orders
-  already paid stay: with Books off, a student who bought a PDF still opens it in *My books* (Profile or the ☰ menu).
+  already paid stay: with Books off, a student who bought a PDF still opens it in *My books* (the *My orders* tab).
   The same tab lists every book with its state (On sale / Hidden / Printed off / No PDF link) and an *Add book* button.
 - **Admin → Store → Items → Add / Edit:** *What are you selling?* → **Test series** or **Book / PDF**. A book has: format
   (PDF / eBook or Printed book), class 9–12, board, subject (big on the drawn cover), number of sample papers, pages, edition,
   language, "Solutions inside", and for a PDF the **link to the full PDF** (`https://` only — e.g. Google Drive set to
   "Anyone with the link"). Free sample pages: Explore pages → Demo test 1 / 2 (the store shows them as *Sample 1 / 2*).
-- **Cards (v132, clean):** photo (the medium, *English + हिंदी*, on the photo), name with an ⓘ for its short description,
-  rating, price, then **Explore now** and **Buy now** side by side in one line. Buttons press softly and cards glide
-  (no motion with the phone's *reduce motion* setting).
+- **Look (v133, premium):** one typeface (Geist; Noto Sans Devanagari for Hindi), a plain background (no colour washes),
+  black and white with one blue for links, hairline borders, smaller type. Light and dark.
+- **Home (v133):** a short greeting and *Pick your NEET test series* (the words rise in), then a **3D stack** of the
+  course's top three series (with a photo first): swipe it or tap a side cover to bring it forward, it turns by itself every
+  few seconds while untouched and on screen, and on a computer it tilts towards the mouse; the line under it shows the front
+  series' name, price and *Explore*. Then **jump chips** — one per section set in *Store setup* (the "batches"), Books and
+  Reviews — the section rows, the **book shelf** (books stand in 3D; a tap opens one), one strip of four reasons, Refer & earn,
+  reviews and the checkout card (its steps behind an ⓘ). The exam is changed in the ☰ menu or on Profile.
+- **Dock and menu (v133):** phones: **Home · Books · My orders · Profile** at the bottom; Search is the 🔍 in the top bar
+  (computers: the search box, or `/`); Help, Reviews, Refer & earn, the exam and the theme are in the ☰ menu.
+  **My orders** (`#/orders`) shows the open order (continue paying or verify), *My books* and a link to the student app,
+  where bought test series open.
+- **Cards (v132, clean; v133 smaller):** photo (the medium, *English + हिंदी*, on the photo), name, rating, price, then
+  **Explore now** and **Buy now** side by side in one line. The short description is on the Explore page. Cards grow as they
+  slide into a row. Every motion stops with the phone's *reduce motion* setting.
 - **ⓘ info buttons (v132, the whole store page):** explanations are not written out on the page. The line under a page's
-  title, Books' points, a card's small line, an empty box's text, the reviews note, the privacy line and the sidebar's safe-UPI
+  title, Books' points, an empty box's text, the reviews note, the privacy line and the sidebar's safe-UPI
   note sit behind an ⓘ next to their heading; tapping it shows them in a small bubble (tap outside, scroll or Esc closes it).
   One observer in `store.js` (`tipify`) adds the ⓘ to anything drawn later. Sheets (checkout, forms, menu) keep their words.
 - **☰ Menu (phones):** the three-line button at the top left opens a drawer from the left: your details, every page
-  (Home, Books & PDFs, My books, Search, Reviews, Refer & earn), your open order, Help & FAQ, Chat with us, Profile, your
+  (Home, Books & PDFs, My orders, Search, Reviews, Refer & earn), your open order, Help & FAQ, Chat with us, Profile, your
   exam, the theme and the store's pages (FAQ, About, Contact, Privacy, Terms, Refunds). Back or Esc closes it.
 - **Store page:** a *Books & PDFs* page (menu, dock on phones, `#/books`) with class chips (the student's class first),
   PDF / Printed filter, book cards with a drawn cover, and a row of books on Home. Checkout is the same UPI checkout as a test
