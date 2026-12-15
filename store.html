@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#f7f7f6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#080a14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)">
 <title>Test Series &amp; Sample Paper Books Store | Aspiron Education</title>
 <meta name="description" content="Buy Aspiron NEET, JEE and CBSE test series and Class 10 / 12 sample paper books and PDFs online. See samples, price and reviews, then pay safely with UPI.">
 <link rel="canonical" href="https://aspironeducation.com/store">
@@ -31,8 +31,8 @@
 <script src="store-theme.js?v=5"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="store.css?v=13">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="store.css?v=16">
 </head>
 <body>
 <!-- icons: the admin console's line icons (24 grid, 1.8 stroke), plus the WhatsApp / Telegram logos -->
@@ -125,14 +125,14 @@
       <span class="ng">Store</span>
       <a class="ni" href="#" data-go="home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span class="lt">Home</span></a>
       <a class="ni" href="#/books" data-go="books"><svg class="i" aria-hidden="true"><use href="#i-bookopen"/></svg><span class="lt">Books &amp; PDFs</span><em class="nb new">New</em></a>
-      <a class="ni" href="#/search" data-go="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span class="lt">Search</span><kbd class="kbd">/</kbd></a>
+      <a class="ni" href="#/orders" data-go="orders"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg><span class="lt">My orders</span></a>
       <a class="ni" href="#/reviews" data-go="reviews"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg><span class="lt">Reviews</span><em class="nb" id="nrv" hidden></em></a>
       <a class="ni" href="#/refer" data-go="refer"><svg class="i" aria-hidden="true"><use href="#i-gift"/></svg><span class="lt">Refer &amp; earn</span></a>
       <span class="ng">Support</span>
       <a class="ni" href="#/help" data-go="help"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span class="lt">Help &amp; FAQ</span></a>
       <a class="ni" href="#" data-help><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span class="lt">Chat with us</span></a>
     </nav>
-    <div class="sd-safe"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><span><b>Safe UPI payment</b>Every order has its own code, so your payment is matched correctly.</span></div>
+    <div class="sd-safe tipbox"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><span><b class="tiph">Safe UPI payment</b><span class="tip">Every order has its own code, so your payment is matched correctly.</span></span></div>
     <a class="me" href="#/me" data-go="me"><span class="av" data-meini>S</span><span class="grow"><b data-mename>You</b><small id="mesub">NEET</small></span><svg class="i" aria-hidden="true"><use href="#i-cr"/></svg></a>
   </aside>
 
@@ -143,6 +143,7 @@
       <div class="crumb"><span class="cb-s">Store</span><svg class="i cb-c" aria-hidden="true"><use href="#i-cr"/></svg><b id="crumb">Home</b></div>
       <b class="tb-name" data-sname>Aspiron Education</b>
       <button class="sbtn" data-go="search" data-focus><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Search test series &amp; books…</span><kbd class="kbd">/</kbd></button>
+      <button class="ibtn line tbq" data-go="search" data-focus aria-label="Search test series and books"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button class="ibtn line" data-theme-toggle aria-label="Switch light / dark theme"><svg class="i sun" aria-hidden="true"><use href="#i-sun"/></svg><svg class="i moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <button class="ibtn line" data-go="me" aria-label="Settings and profile" title="Settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></button>
     </header>
@@ -150,27 +151,27 @@
     <main class="page">
       <!-- Home: the student's course, one row per section -->
       <section class="view" id="v-home" data-v="home">
-        <div class="ph"><div class="pt"><span class="eyebrow" id="hey"><span data-cname>NEET</span> test series</span><h1 id="hh">Choose your <span class="gt" data-cname>NEET</span> test series</h1><p class="ps" id="hs">Real exam pattern, All-India rank — pay with any UPI app.</p></div></div>
-        <button class="qpill" data-go="search" data-focus><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span class="grow">Search <span data-cname>NEET</span> test series</span><small>Subject · chapter · full test</small></button>
-        <div class="kpis" id="kpis"><div class="kpi skel"></div><div class="kpi skel"></div><div class="kpi skel"></div><div class="kpi skel"></div></div>
+        <!-- v133 hero: a short greeting and the title; on the right (below on phones) a 3D stack of the top series -->
+        <div class="hero3">
+          <div class="ph"><div class="pt"><p class="hgreet" id="hey"><span data-cname>NEET</span> test series</p><h1 id="hh">Pick your <span data-cname>NEET</span> test series</h1></div></div>
+          <div class="stage" id="stage"><div class="stg"><div class="stk"><span class="stc skel"></span></div></div></div>
+          <nav class="bjump" id="bjump" aria-label="Jump to" hidden></nav>
+        </div>
         <div class="secs" id="list"><div class="sec"><div class="sech"><span class="secic skel"></span><div class="grow"><span class="skel line" style="width:150px"></span></div></div><div class="rail"><div class="sc skel"></div><div class="sc skel"></div><div class="sc skel"></div><div class="sc skel"></div></div></div></div>
 
         <div class="secs" id="bkhome" hidden></div>
 
-        <section class="blk rvl" id="why" aria-labelledby="whyh">
-          <div class="bh"><div class="grow"><span class="eyebrow">Why us</span><h2 id="whyh">Why students choose us</h2></div></div>
-          <div class="why">
-            <div class="wcard"><span class="wic pri"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg></span><b>Real <span data-cname>NEET</span> pattern</b><p>Same pattern, marking and timing as the real exam.</p></div>
-            <div class="wcard"><span class="wic gold"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg></span><b>All-India rank</b><p>See where you stand after every test.</p></div>
-            <div class="wcard"><span class="wic vio"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg></span><b>Detailed analysis</b><p>Subject-wise, chapter-wise and time analysis.</p></div>
-            <div class="wcard"><span class="wic info"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></span><b>Solutions</b><p>Clear explanation for every question.</p></div>
-          </div>
+        <section class="trust rvl" id="why" aria-label="Why students choose us">
+          <span><i class="pri"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg></i><span>Real <span data-cname>NEET</span> pattern</span></span>
+          <span><i class="gold"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg></i>All-India rank</span>
+          <span><i class="vio"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg></i>Detailed analysis</span>
+          <span><i class="info"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></i>Solution for every question</span>
         </section>
-        <a class="card rfpro rvl" href="#/refer" data-go="refer"><span class="hic gold"><svg class="i" aria-hidden="true"><use href="#i-gift"/></svg></span><span class="grow"><b>Refer &amp; earn</b><small>Share your link — get wallet money for every friend who buys a test series.</small></span><svg class="i" aria-hidden="true"><use href="#i-cr"/></svg></a>
+        <a class="card rfpro rvl" href="#/refer" data-go="refer"><span class="hic gold"><svg class="i" aria-hidden="true"><use href="#i-gift"/></svg></span><span class="grow"><b>Refer &amp; earn</b><small>Wallet money for every friend who buys</small></span><svg class="i" aria-hidden="true"><use href="#i-cr"/></svg></a>
         <section class="blk rvl" id="rvhome" hidden></section>
-        <div class="cta rvl">
+        <div class="cta tipbox rvl">
           <span class="cta-ic"><svg class="i" aria-hidden="true"><use href="#i-card"/></svg></span>
-          <div class="grow"><span class="eyebrow">Easy checkout</span><h3>Buy in 3 steps with any UPI app</h3><p>Buy now → pay with UPI → verify on Telegram or WhatsApp. We send your login details there.</p></div>
+          <div class="grow"><h3 class="tiph">Buy in 3 steps with any UPI app</h3><p class="tip">Buy now, pay with UPI, then verify on Telegram or WhatsApp. We send your login details there.</p></div>
           <div class="cta-a"><a class="btn line" href="#/help" data-go="help"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>How to buy</a><a class="btn pri" href="#" data-help><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Chat with support</a></div>
         </div>
       </section>
@@ -180,6 +181,12 @@
         <div class="ph bkph"><div class="pt"><span class="eyebrow">Books &amp; PDFs</span><h2 class="ph-t">Sample papers in the board exam format</h2><p class="ps" id="bkps">Class 10 and Class 12 sample paper books — as a PDF you open on your phone, right after we approve your payment. See free sample pages before you buy.</p></div>
           <div class="bkpts"><span><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Latest board pattern</span><span><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Solutions inside</span><span><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Opens only for you</span></div></div>
         <div id="bkbox"></div>
+      </section>
+
+      <!-- My orders (v133): the open order, My books, and where a bought test series opens -->
+      <section class="view" id="v-orders" data-v="orders" hidden>
+        <div class="ph"><div class="pt"><h2 class="ph-t">My orders</h2></div></div>
+        <div class="col" id="ordbox"></div>
       </section>
 
       <!-- Search: name, subject, chapter … with a section filter -->
@@ -248,14 +255,13 @@
   <span class="dk-ind" aria-hidden="true"></span>
   <a href="#" data-go="home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
   <a href="#/books" data-go="books"><svg class="i" aria-hidden="true"><use href="#i-bookopen"/></svg><span>Books</span></a>
-  <a href="#/search" data-go="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span></a>
-  <a href="#/help" data-go="help"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
+  <a href="#/orders" data-go="orders"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg><span>My orders</span></a>
   <a href="#/me" data-go="me"><span class="av xs" data-meini>S</span><span>Profile</span></a>
 </nav>
 <div id="tst" aria-live="polite"></div>
 <script src="config.js?v=15"></script>
 <script src="media.js?v=1"></script>
 <script src="qrcode.js"></script>
-<script src="store.js?v=46"></script>
+<script src="store.js?v=49"></script>
 </body>
 </html>

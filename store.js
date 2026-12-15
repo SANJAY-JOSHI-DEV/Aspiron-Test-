@@ -84,7 +84,7 @@ const tgUser=()=>String((CFG.SUPPORT_URL||'').replace(/^.*t\.me\//,'').replace(/
    is drawn). A new theme grows as a circle from the button that was tapped. ---------- */
 function themeMeta(){
   const t=document.documentElement.dataset.theme;
-  $$('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=t==='light'?'#f7f7f6':'#080a14'});
+  $$('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=t==='light'?'#f4f4f6':'#0a0a0c'});
 }
 const themeSaved=()=>{try{const t=localStorage.getItem('store_theme');return t==='light'||t==='dark'?t:''}catch(_){return ''}};
 const themeOs=()=>matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
@@ -247,7 +247,7 @@ function meSaveGo(){
 
 /* ---------- pages: Home · Search · Reviews · Help · Profile. Home is the first history entry; another page goes on
    top of it (one entry), so the phone's Back button comes back to Home. ---------- */
-const VIEWS={home:'Home',books:'Books & PDFs',search:'Search',reviews:'Reviews',help:'Help',me:'Profile & settings',refer:'Refer & earn'},VK=Object.keys(VIEWS);
+const VIEWS={home:'Home',books:'Books & PDFs',orders:'My orders',search:'Search',reviews:'Reviews',help:'Help',me:'Profile & settings',refer:'Refer & earn'},VK=Object.keys(VIEWS);
 const DK=()=>[...$$('.dock a[data-go]')].filter(a=>!a.hidden).map(a=>a.dataset.go);   // the phone's menu bar, in order (Books goes when it is off)
 let VW='',VH=false;const VS={};   // the page shown; VH = it has its own history entry; VS = where each page was scrolled to
 const vHash=()=>{const m=location.hash.match(/^#\/(\w+)/);return m&&VIEWS[m[1]]?m[1]:'home'};
@@ -260,7 +260,7 @@ function go(v,focus){
   if(v==='search'&&(focus||matchMedia('(hover:hover)').matches))qFocus();
 }
 function show(v){
-  const was=VW,el=$('#v-'+v);if(!el)return;
+  const was=VW,el=$('#v-'+v);if(!el)return;tipClose();
   if(was)VS[was]=scrollY;
   $$('.view').forEach(o=>{if(o!==el){o.hidden=true;o.classList.remove('vin')}});
   VW=v;document.body.dataset.v=v;el.hidden=false;
@@ -269,7 +269,7 @@ function show(v){
   $('#crumb').textContent=VIEWS[v];
   document.title=(v==='home'?'Store':VIEWS[v]+' · Store')+' · '+(CFG.SITE_NAME||'Aspiron Education');
   navUi();
-  if(v==='search')sDraw();else if(v==='me')meDraw();else if(v==='refer')rfDraw(true);else if(v==='books'){bkDraw();if(LOADED===1)bkAuto()}
+  if(v==='search')sDraw();else if(v==='me')meDraw();else if(v==='refer')rfDraw(true);else if(v==='books'){bkDraw();if(LOADED===1)bkAuto()}else if(v==='orders'){ordDraw();if(LOADED===1)bkAuto()}
   scrollTo(0,v==='home'?VS.home||0:0);
   if(v==='home')requestAnimationFrame(railsInit);
 }
@@ -308,15 +308,15 @@ async function load(){
   if(of&&of.ok)CPN=of.coupons!==false;
   if(lg&&lg.ok)LANGS=new Set((lg.items||[]).map(String));
   if(!r.ok){
-    LOADED=-1;$('#kpis').hidden=true;
+    LOADED=-1;$('#stage').hidden=true;
     $('#list').innerHTML=emptyHtml(r.error==='network'?'alert':'rocket',r.error==='network'?'No internet':'Store is opening soon',r.error==='network'?'Check your connection and refresh.':'Please check back in a little while.',r.error==='network'?'bad':'gold');
     sDraw();rvAllDraw();bkDraw();return;
   }
   ST=r;ST.items=ST.items||[];ST.settings=ST.settings||{};LOADED=1;
   bkOpts(r);supportUi();
   if(ST.settings.payee)$$('[data-payee]').forEach(e=>e.textContent=ST.settings.payee);
-  if(!ST.items.length){$('#kpis').hidden=true;$('#list').innerHTML=emptyHtml('rocket','New test series coming soon','Please check back in a little while.','gold');sDraw();rvAllDraw();bkDraw();return}
-  draw(true);if(VW==='search')sDraw();if(VW==='me')meDraw();if(VW==='books'){bkDraw();bkAuto()}
+  if(!ST.items.length){$('#stage').hidden=true;$('#list').innerHTML=emptyHtml('rocket','New test series coming soon','Please check back in a little while.','gold');sDraw();rvAllDraw();bkDraw();return}
+  draw(true);if(VW==='search')sDraw();if(VW==='me')meDraw();if(VW==='books'){bkDraw();bkAuto()}if(VW==='orders'){ordDraw();bkAuto()}
   loadSch();loadRv();loadXp();
   if(ME()){liveCheck();jump();rfJoin()}
 }
@@ -338,39 +338,90 @@ function greet(){const h=new Date().getHours();return h>=5&&h<12?'Good morning':
 function hero(){
   const c=course(),m=ME(),n=SER().filter(x=>forC(x,c)).length;
   $('#hey').textContent=m?`${greet()}, ${m.name.split(' ')[0]}`:`${CN[c]} test series`;
-  $('#hh').innerHTML=`Choose your <span class="gt">${CN[c]}</span> test series`;
-  const b=BOOKS().length;
-  if(LOADED===1)$('#hs').textContent=(n?`${n} ${CN[c]} test series`:`${CN[c]} test series are coming soon`)+(b?` · ${plural(b,'book')} & PDFs`:'')+' · pay with any UPI app';
+  const h=$('#hh'),t=`Pick your ${CN[c]} test series`;
+  if(h.dataset.t!==t){h.dataset.t=t;h.setAttribute('aria-label',t);h.innerHTML=t.split(' ').map((w,i)=>`<span class="w" aria-hidden="true"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ')}
 }
-// a new tile (first draw, other course, the rating arrived) rises in and its number counts up from zero; the rest stay
-function kpis(anim){
-  const box=$('#kpis');if(!box||LOADED!==1||!ST.items.length)return;
-  const c=course(),n=SER().filter(x=>forC(x,c)).length,b=BOOKS().length,r=rvStat();
-  // pastel tiles like the admin console; the first one is the black "hero" tile
-  const K=[['layers','Test series',n,0,`for ${CN[c]}`,'hero','list'],
-    b?['bookopen','Books & PDFs',b,0,'Class 10 · 12 sample papers','vio','books']:['trophy','Rank','AIR',-1,'after every test','vio','list'],
-    r.count?['star','Rating',r.avg,1,plural(r.count,'review'),'gold','reviews']:['bulb','Solutions','Every Q',-1,'clear explanations','gold','list'],
-    ['shield','Pay with','UPI',-1,'Any UPI app · safe','info','help']];
-  const key=k=>k[1]+k[2]+k[4];
-  const tile=(k,i)=>{const [ic,l,v,d,f,cls,to]=k;return `<button class="kpi ${cls}" style="--i:${i}" data-kpi="${to}" data-k="${esc(key(k))}"><span class="k-l">${I(ic)}<span>${l}</span></span><b class="k-v"${d>=0&&!RM?` data-to="${v}" data-dec="${d}">0`:`>${d>=0?Number(v).toFixed(d):esc(v)}`}</b><span class="k-f">${esc(f)}</span></button>`};
-  box.hidden=false;
-  const T=box.querySelectorAll('.kpi:not(.skel)');
-  if(anim||T.length!==K.length)box.innerHTML=K.map(tile).join('');
-  else K.forEach((k,i)=>{if(T[i].dataset.k!==key(k))T[i].outerHTML=tile(k,i)});
-  box.querySelectorAll('[data-to]').forEach(countUp);
+/* ---------- the 3D stage (v133): the course's top three series as covers standing in space. The front one is big;
+   the other two lean back on each side. Swipe or tap a side cover to bring it forward; on a computer the stack tilts
+   towards the mouse. It turns by itself every few seconds while nobody touches it (never with reduced motion). ---------- */
+let STG={ids:[],f:0,t:0,idle:0,swiped:0};
+function stageItems(){
+  const c=course(),G=groups(SER().filter(x=>forC(x,c))).flatMap(g=>g.items);
+  return G.filter(x=>okImg(x.image)).concat(G.filter(x=>!okImg(x.image))).slice(0,3);
 }
-function countUp(e){
-  const to=+e.dataset.to,d=+e.dataset.dec||0,t0=performance.now(),T=900;e.removeAttribute('data-to');
-  const f=t=>{const p=Math.min(1,(t-t0)/T),k=1-Math.pow(1-p,3);e.textContent=(to*k).toFixed(d);if(p<1)requestAnimationFrame(f)};
-  requestAnimationFrame(f);
+function stage(anim){
+  const box=$('#stage');if(!box||LOADED!==1)return;
+  const L=stageItems();
+  if(!L.length){box.hidden=true;STG.ids=[];clearInterval(STG.t);return}
+  const ids=L.map(x=>x.id);
+  if(!anim&&ids.join()===STG.ids.join()&&box.querySelector('.stc[data-stg]'))return stagePlate();
+  STG.ids=ids;STG.f=0;box.hidden=false;
+  box.innerHTML=`<div class="stg" role="group" aria-roledescription="carousel" aria-label="Top test series"><div class="stk">${L.map((x,i)=>`<button type="button" class="stc" data-stg="${i}" aria-label="${esc(x.title)}">${mediaHtml(x)}<i class="stg-sh" aria-hidden="true"></i></button>`).join('')}</div><i class="stg-fl" aria-hidden="true"></i></div>
+   <div class="stp"><div class="stp-t"><b id="stpn"></b><span id="stpp"></span></div><button class="btn pri" id="stpx" data-explore="">${I('compass')}Explore</button></div>
+   ${L.length>1?`<div class="sdots">${L.map((x,i)=>`<button type="button" data-stg="${i}" aria-label="Show ${esc(x.title)}"></button>`).join('')}</div>`:''}`;
+  stagePos();stagePlate();
+  if(anim&&!RM){box.classList.remove('in');requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add('in')))}else box.classList.add('in');
+  stageAuto();
+}
+// which place each cover stands in: 0 = front, 1 = right, 2 = left
+function stagePos(){
+  const n=STG.ids.length;
+  $$('#stage .stc').forEach((b,i)=>{const p=(i-STG.f+n)%n;b.dataset.pos=p;b.tabIndex=p?-1:0;b.setAttribute('aria-hidden',p?'true':'false')});
+  $$('#stage .sdots [data-stg]').forEach((b,i)=>b.setAttribute('aria-current',i===STG.f?'true':'false'));
+}
+function stagePlate(){
+  const x=ST.items.find(i=>i.id===STG.ids[STG.f]);if(!x)return;
+  const n=$('#stpn'),p=$('#stpp'),b=$('#stpx'),pl=$('#stage .stp');if(!n)return;
+  const set=()=>{n.textContent=x.title;p.innerHTML=`<b>${inr(x.price)}</b>${offPct(x)?`<s>${inr(x.mrp)}</s>`:''}`;b.dataset.explore=x.id;b.setAttribute('aria-label',`Explore ${x.title}`)};
+  if(RM||!n.textContent){set();return}
+  pl.classList.add('sw');setTimeout(()=>{set();pl.classList.remove('sw')},180);
+}
+function stageTo(i){
+  const n=STG.ids.length;if(!n)return;i=((i%n)+n)%n;if(i===STG.f)return;
+  STG.f=i;stagePos();stagePlate();
+}
+// turns by itself only while Home is open, the stage is on screen, the tab is visible and nobody touched it for 8 s
+function stageAuto(){
+  clearInterval(STG.t);if(RM||STG.ids.length<2)return;
+  STG.t=setInterval(()=>{
+    const b=$('#stage');if(!b||VW!=='home'||document.hidden||Date.now()-STG.idle<8000||b.matches(':hover'))return;
+    const r=b.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
+    stageTo(STG.f+1);
+  },4800);
+}
+{ // tilt towards the mouse; with a finger the stack leans as it is dragged, and a swipe turns it
+  let sx=null,sy=0;
+  const box=()=>$('#stage .stg'),flat=g=>{if(g){g.classList.remove('drag');['--rx','--ry','--dx'].forEach(k=>g.style.removeProperty(k))}};
+  document.addEventListener('pointermove',e=>{
+    const g=box();if(!g||RM)return;
+    if(e.pointerType==='mouse'){const r=g.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(g.style.getPropertyValue('--ry'))flat(g);return}
+      g.style.setProperty('--ry',(((e.clientX-r.left)/r.width-.5)*16).toFixed(2)+'deg');g.style.setProperty('--rx',(-((e.clientY-r.top)/r.height-.5)*10).toFixed(2)+'deg');return}
+    if(sx===null)return;const dx=e.clientX-sx;g.classList.add('drag');g.style.setProperty('--dx',(dx*.35).toFixed(1)+'px');g.style.setProperty('--ry',Math.max(-16,Math.min(16,dx/7)).toFixed(2)+'deg');
+  },{passive:true});
+  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&e.target.closest('#stage .stg')){sx=e.clientX;sy=e.clientY;STG.idle=Date.now()}},{passive:true});
+  document.addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;flat(box());
+    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(e.clientY-sy)){STG.swiped=Date.now();stageTo(STG.f+(dx<0?1:-1))}},{passive:true});
+  document.addEventListener('pointercancel',()=>{sx=null;flat(box())},{passive:true});
+}
+// the jump chips under the hero: one per section of the course (the "batches" set in the admin panel), then Books, Reviews
+function bjump(){
+  const nav=$('#bjump');if(!nav)return;
+  if(LOADED!==1){nav.hidden=true;return}
+  const c=course(),G=groups(SER().filter(x=>forC(x,c))),C=G.map((g,k)=>[`s-${k}`,g.name?secIco(g.name):'spark',g.name||'All test series',g.items.length]);
+  if(BOOKS().length)C.push(['s-books','bookopen','Books',BOOKS().length]);
+  const r=rvStat();if(r.count&&!$('#rvhome').hidden)C.push(['rvhome','star','Reviews',r.count]);
+  if(C.length<2){nav.hidden=true;nav.innerHTML='';return}
+  nav.hidden=false;
+  nav.innerHTML=C.map(([id,ic,l,n],i)=>`<button type="button" class="bj" data-jump="${id}" style="--i:${i}">${I(ic)}<span>${esc(l)}</span><em>${Number(n)||0}</em></button>`).join('');
 }
 function draw(anim){
   const A=ST.items||[];if(!A.length)return;
   const c=course(),L=SER().filter(x=>forC(x,c)),box=$('#list');
-  hero();kpis(anim);
+  hero();stage(anim);
   box.classList.toggle('noanim',!anim);
   box.innerHTML=SER().length||!BOOKS().length?secsHtml(L,c):'';
-  bkHome(anim);
+  bkHome(anim);bjump();
   railsInit();
 }
 // sections in the order set in the admin panel (Store setup ↑ ↓), then any others; series without a section last
@@ -391,7 +442,7 @@ function secsHtml(L,c){
     return emptyHtml('rocket',`${CN[c]} test series are coming soon`,'Please check back in a little while.','gold',n?`<button class="btn pri" data-course="${o}">See ${CN[o]} test series ${I('next')}</button>`:'')}
   const G=groups(L);
   return G.map((g,k)=>{const nm=g.name||(G.length>1?'More test series':'All test series');
-    return `<section class="sec" aria-label="${esc(nm)}" style="--s:${k}"><div class="sech"><span class="secic ${SECK[k%SECK.length]}" aria-hidden="true">${I(g.name?secIco(g.name):'spark')}</span><div class="grow"><h2>${esc(nm)}</h2><span class="secn">${g.items.length} test series</span></div>
+    return `<section class="sec" id="s-${k}" aria-label="${esc(nm)}" style="--s:${k}"><div class="sech"><span class="secic ${SECK[k%SECK.length]}" aria-hidden="true">${I(g.name?secIco(g.name):'spark')}</span><div class="grow"><h2>${esc(nm)}</h2><span class="secn">${g.items.length} test series</span></div>
      <button class="lnk" data-all aria-expanded="false" hidden><span>See all</span>${I('cr')}</button><span class="rarr" hidden><button class="ibtn line sm" data-rl="-1" aria-label="Previous">${I('cl')}</button><button class="ibtn line sm" data-rl="1" aria-label="Next">${I('cr')}</button></span></div>
      <div class="rail">${g.items.map(cardHtml).join('')}</div></section>`}).join('');
 }
@@ -414,21 +465,17 @@ function mediaHtml(x){
 function priceHtml(x,short){
   const off=offPct(x);return `<div class="pr"><b>${inr(x.price)}</b>${off?`<s>${inr(x.mrp)}</s><span class="pill ok">Save ${inr(x.mrp-x.price)}${short?'':` · ${off}% off`}</span>`:''}</div>`;
 }
-// a card: photo, name, rating (one thin line), short description, price, then Explore and Buy now (everything else is on the Explore page)
-// the offers still open on a series: "20% off · 37 of 50 left" (no code is shown here)
-function cpnLine(id){
-  if(!CPN||!CPUB[id]||!CPUB[id].length)return '';
-  const c=CPUB[id].slice().sort((a,b)=>(b.value>0)-(a.value>0))[0];
-  const off=c.kind==='pct'?`${c.value}% off`:`${inr(c.value)} off`;
-  const left=c.left!=null?` · ${c.left} of ${c.total} left`:'';
-  return `<div class="cpl">${I('gift')}<b>${off}</b><span>${esc(left.replace(/^ · /,''))}</span></div>`;
-}
+// a card (v132, clean): photo (with the medium on it), name + ⓘ (the short description), rating, price, then Explore now and
+// Buy now side by side in one line. Everything else is on the Explore page.
+const scLang=x=>LANGS.has(x.id)?`<span class="sc-lg">${I('globe')}English + हिंदी</span>`:'';
+// sr = the name is drawn on the picture (no photo): then the ⓘ sits at the end of the price line instead
+const scTitle=(x,sr)=>`<div class="sc-tr"><h3 class="sc-t${sr?' sr':''}">${esc(x.title)}</h3></div>`;
 function cardHtml(x,i){
   const off=offPct(x),ph=!okImg(x.image),bdg=x.badge||(x.buy_on===false?'Coming soon':'');
-  return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${mediaHtml(x)}</div>
-   <div class="sc-b"><h3 class="sc-t${ph?' sr':''}">${esc(x.title)}</h3>${LANGS.has(x.id)?`<div class="lgs">${I('globe')}English + हिंदी medium</div>`:''}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
-   ${cpnLine(x.id)}${priceHtml(x,1)}
-   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore</button>${buyBtn(x,1)}</div></div></article>`;
+  return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${mediaHtml(x)}${scLang(x)}</div>
+   <div class="sc-b tipbox">${scTitle(x,ph)}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>
+   <div class="sc-pr">${priceHtml(x,1)}</div>
+   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore now</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Buy now, or — for a series not launched yet (Buy now off in the admin panel) — "Coming soon · Notify me". short = on a card
 function buyBtn(x,short){
@@ -454,20 +501,26 @@ function bookCover(x,big){
 function bookCard(x,i){
   const off=offPct(x),bdg=x.badge||(x.buy_on===false?'Coming soon':''),hs=bkSample(x);
   return `<article class="sc bk" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m bkm" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${off?`<span class="tag off">${off}% off</span>`:''}${bookCover(x)}</div>
-   <div class="sc-b"><div class="bkmeta">${bkMeta(x).map(t=>`<span>${esc(t)}</span>`).join('')}</div><h3 class="sc-t">${esc(x.title)}</h3><div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>${x.subtitle?`<p class="sc-s">${esc(x.subtitle)}</p>`:''}
-   ${cpnLine(x.id)}${priceHtml(x,1)}
-   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}"${hs?' data-xt="r"':''}>${I(hs?'eye':'compass')}${hs?'Sample':'Details'}</button>${buyBtn(x,1)}</div></div></article>`;
+   <div class="sc-b tipbox"><div class="bkmeta">${bkMeta(x).map(t=>`<span>${esc(t)}</span>`).join('')}</div>${scTitle(x)}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>
+   ${priceHtml(x,1)}
+   <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}"${hs?' data-xt="r"':''}>${I(hs?'eye':'compass')}${hs?'Sample':'Explore now'}</button>${buyBtn(x,1)}</div></div></article>`;
 }
-// Home: one row of books (the student's class first), "Open" goes to the Books page
+// a book as a real 3D object: the cover in front, the page edges on the right (the admin's photo, or the drawn cover)
+function book3d(x){
+  const b=BKD(x),face=okImg(x.image)?`<img src="${esc(x.image)}" alt="" loading="lazy">`
+    :`<span class="bk-in"><small>${esc(String(b.board||'CBSE').toUpperCase())}${b.cls?` · CLASS ${esc(b.cls)}`:''}</small><b>${esc(b.subject||x.title)}</b><span class="bk-rb">${b.papers?`${Number(b.papers)||0} Sample Papers`:'Sample Papers'}</span><em>${esc(CFG.SITE_NAME||'Aspiron Education')}</em></span>`;
+  return `<span class="b3 c-${colOf(x)}" aria-hidden="true"><span class="b3-f">${face}</span><span class="b3-pg"></span><span class="b3-bk"></span></span>`;
+}
+// Home (v133): the books stand on a glass shelf (the student's class first); a tap opens the book, "See all" the Books page
 function bkHome(){
   const box=$('#bkhome');if(!box)return;const B=BOOKS();
   if(!B.length){box.hidden=true;box.innerHTML='';return}
   const m=ME(),cl=m&&/^Class (9|10|11|12)$/.test(m.cls||'')?m.cls.split(' ')[1]:'';
   const L=B.slice().sort((a,b)=>(BKD(b).cls===cl)-(BKD(a).cls===cl));
   box.hidden=false;
-  box.innerHTML=`<section class="sec bks" aria-label="Books and sample papers"><div class="sech"><span class="secic vio" aria-hidden="true">${I('bookopen')}</span><div class="grow"><h2>Books &amp; sample papers</h2><span class="secn">${plural(B.length,'book')} · board exam format</span></div>
+  box.innerHTML=`<section class="sec bks" id="s-books" aria-label="Books and sample papers"><div class="sech"><div class="grow"><h2>Books &amp; sample papers</h2></div>
    <a class="lnk" href="#/books" data-go="books"><span>See all</span>${I('cr')}</a><span class="rarr" hidden><button class="ibtn line sm" data-rl="-1" aria-label="Previous">${I('cl')}</button><button class="ibtn line sm" data-rl="1" aria-label="Next">${I('cr')}</button></span></div>
-   <div class="rail">${L.slice(0,12).map(bookCard).join('')}</div></section>`;
+   <div class="shelf"><div class="rail shf">${L.slice(0,12).map((x,i)=>`<button type="button" class="shb" data-explore="${esc(x.id)}" style="--i:${Math.min(i,7)}">${book3d(x)}<span class="shb-t">${esc(x.title)}</span><span class="shb-p"><b>${inr(x.price)}</b>${offPct(x)?`<s>${inr(x.mrp)}</s>`:''}</span></button>`).join('')}</div></div></section>`;
 }
 // the Books page: My books, then class / format filters and every book
 let BKF={cls:'',fmt:'',init:0};
@@ -524,7 +577,7 @@ async function bkGet(code,btn,quiet){
   if(r.ok){BKS[code]=r.format==='print'?{st:'print'}:URL_OK(r.url)?{st:'ready',url:r.url}:{st:'file_soon'};if(BKS[code].st==='ready'&&!quiet)toast('Your book is ready — tap “Open PDF”','bookopen')}
   else if(['pending','rejected','file_soon'].includes(r.error)){BKS[code]={st:r.error};if(!quiet&&r.error==='pending')toast('Your payment is being checked. The PDF opens here once it is approved.','clock')}
   else if(!quiet)toast(BKERR[r.error]||'Something went wrong. Please try again.','alert','bad');
-  if(VW==='books')bkDraw();
+  if(VW==='books')bkDraw();if(VW==='orders')ordDraw();
   return r;
 }
 async function bkAddGo(btn){
@@ -532,7 +585,7 @@ async function bkAddGo(btn){
   if(!CODE_OK(v)){if(er)er.textContent='Type the order code from your payment message, like ASP-1A2B3.';shake(i);return}
   if(bkList().some(o=>o.code===v)){bkGet(v,null);return}
   btn.disabled=true;const r=await bkGet(v,null,true);btn.disabled=false;
-  if(r.ok||['pending','rejected','file_soon'].includes(r.error)){const m=ME();bkAdd({code:v,title:r.title||'Book',mobile:m.mobile,print:r.format==='print'});toast('Added to My books','bookopen');if(VW==='books')bkDraw()}
+  if(r.ok||['pending','rejected','file_soon'].includes(r.error)){const m=ME();bkAdd({code:v,title:r.title||'Book',mobile:m.mobile,print:r.format==='print'});toast('Added to My books','bookopen');if(VW==='books')bkDraw();if(VW==='orders')ordDraw()}
   else{const e=$('#bker');if(e)e.textContent=BKERR[r.error]||'Something went wrong. Please try again.';shake($('#bkcode'))}
 }
 // once per visit: check the open book orders by themselves, so a ready PDF shows without a tap
@@ -939,7 +992,7 @@ function payStep(){
 }
 /* ---------- coupon code + wallet (supabase_v52): applied on the server to this order; the page never sets a price ---------- */
 let OFFER=null,WAL=null,CPN=true,CPUB={},PCN=false;   // PCN = an influencer code is on (Admin → Promotions): the box takes it too
-   // CPUB = the live coupons per series, without the codes (for "37 of 50 left")
+   // CPUB = the live coupons per series, without the codes (v132: no longer shown on the cards — the code is given at checkout)
    // CPN = the coupon box is on (Admin → Coupons & Refer → Coupons)
    // OFFER false = the server has no coupons yet (v52 not run) · WAL = {balance, code, …} of this number
 async function walLoad(make){
@@ -1186,14 +1239,14 @@ function menuSheet(){
     <nav class="drw-l" aria-label="Store pages">
      ${row('data-mgo="home"','home','info','Home',CN[c]+' test series',VW==='home')}
      ${BKO.on?row('data-mgo="books"','bookopen','vio','Books &amp; PDFs',nb?plural(nb,'book')+' · Class 10 · 12':'Sample papers',VW==='books','<em class="drw-new">New</em>'):''}
-     ${mb?row('data-mgo="books"','file','ok','My books',plural(mb,'book order'),false):''}
+     ${row('data-mgo="orders"','receipt','ok','My orders',mb?plural(mb,'book order'):'Order, books, test series',VW==='orders')}
      ${row('data-mgo="search" data-focus','search','pri','Search','Test series & books',VW==='search')}
      ${row('data-mgo="reviews"','star','gold','Reviews',r.count?r.avg.toFixed(1)+' ★ · '+plural(r.count,'review'):'From our students',VW==='reviews')}
      ${row('data-mgo="refer"','gift','rose','Refer &amp; earn',WAL&&WAL.balance?'Wallet '+inr(WAL.balance):'Earn wallet money',VW==='refer')}
     </nav>
     <p class="drw-g">Help</p>
     <nav class="drw-l" aria-label="Help">
-     ${o?row('data-mgo="me"','receipt','gold','Your order',o.code+' · '+inr(o.amount),false):''}
+     ${o?row('data-mgo="orders"','card','gold','Your open order',o.code+' · '+inr(o.amount),false):''}
      ${row('data-mgo="help"','help','info','Help &amp; FAQ','How to buy · payments',VW==='help')}
      ${help?row('data-help','chat','ok','Chat with us','Telegram · WhatsApp',false):''}
      ${row('data-mgo="me"','user','pri','Profile &amp; settings','Your details · sign out',VW==='me')}
@@ -1207,6 +1260,37 @@ function menuSheet(){
    </div></div>`);
   $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','true'));
 }
+/* ⓘ info buttons (v132): the store's explanations are not written out on the page any more. The line under a page's
+   title, Books' points, a card's small line, the text of an empty box and the reviews note are hidden, and an ⓘ next to
+   their heading shows them in a small bubble. One observer does it for every page, so text drawn later gets its ⓘ too.
+   Sheets (checkout, forms, menu) keep their words on screen: they guide a payment. */
+const TIPB=[['.ph','.ps,.bkpts','h1,.ph-t'],['.card-h','.sub','h3'],['.card.empty','p','h4'],['.tipbox','.tip','.tiph']];
+let TIPQ=0,TIPO=null;
+function tipify(){
+  for(const [b,t,h] of TIPB)document.querySelectorAll(b).forEach(box=>{
+    if(box.closest('.ov,.tipp'))return;
+    const tips=[...box.querySelectorAll(t)].filter(e=>e.closest(b)===box),hd=box.querySelector(h);
+    if(!tips.length||!hd||hd.closest('button,a'))return;
+    box.dataset.tipd='';tips.forEach(e=>e.classList.add('tip'));
+    if(!hd.querySelector('.ib'))hd.insertAdjacentHTML('beforeend',`<button type="button" class="ib" data-tip aria-label="More information" aria-expanded="false">${I('info')}</button>`);
+  });
+}
+function tipOpen(b){
+  const again=TIPO&&TIPO.b===b;tipClose();if(again)return;
+  const box=b.closest('[data-tipd]');if(!box)return;
+  const p=document.createElement('div');p.className='tipp';p.id='tipp';p.setAttribute('role','dialog');p.setAttribute('aria-label','More information');
+  box.querySelectorAll('.tip').forEach(e=>{if(e.closest('[data-tipd]')!==box)return;const c=e.cloneNode(true);c.classList.remove('tip');c.removeAttribute('id');c.querySelectorAll('[id]').forEach(z=>z.removeAttribute('id'));p.appendChild(c)});
+  if(!p.childNodes.length)return;
+  document.body.appendChild(p);b.setAttribute('aria-expanded','true');b.setAttribute('aria-controls','tipp');TIPO={b,p};tipPlace();
+}
+function tipPlace(){
+  if(!TIPO)return;const r=TIPO.b.getBoundingClientRect(),p=TIPO.p,W=document.documentElement.clientWidth,w=Math.min(320,W-24);
+  p.style.width=w+'px';const x=Math.max(12,Math.min(r.left+r.width/2-w/2,W-w-12)),h=p.offsetHeight,up=r.bottom+10+h>innerHeight-12&&r.top-10-h>12;
+  p.classList.toggle('up',up);p.style.left=x+'px';p.style.top=(up?r.top-10-h:r.bottom+10)+'px';p.style.setProperty('--ax',Math.round(r.left+r.width/2-x)+'px');
+}
+function tipClose(){if(!TIPO)return;TIPO.b.setAttribute('aria-expanded','false');TIPO.p.remove();TIPO=null}
+new MutationObserver(()=>{if(!TIPQ)TIPQ=requestAnimationFrame(()=>{TIPQ=0;tipify()})}).observe(document.body,{childList:true,subtree:true});
+addEventListener('scroll',tipClose,{passive:true});addEventListener('resize',tipClose);
 // no support chat set up: hide every "Chat with support"
 function supportUi(){
   const any=!!(waUrl('')||tgUser());
@@ -1273,15 +1357,25 @@ async function editSave(){
 /* ---------- Profile: details, course, theme, the last order (24 h) and the "Notify me" list ---------- */
 const lastOrd=()=>{const o=LSg('store_ord',null),m=ME();return o&&m&&CODE_OK(o.code)&&UUID_OK(o.item)&&o.mobile===m.mobile&&Date.now()-o.at<864e5&&ST.items.some(i=>i.id===o.item)?o:null};
 const ago=ms=>{const m=Math.max(1,Math.round((Date.now()-ms)/6e4));return m<60?plural(m,'minute')+' ago':plural(Math.round(m/60),'hour')+' ago'};
+// the open order (made in the last 24 hours): continue paying, or verify the payment
+const ordHtml=o=>`<div class="card ord"><div class="card-h"><span class="hic gold">${I('receipt')}</span><div class="grow"><h3>Your order</h3><p class="sub">Made ${ago(o.at)} · continue within 24 hours</p></div></div>
+     <div class="ordb"><div class="grow"><b>${esc(o.title)}</b><span>${inr(o.amount)} · Order code <b class="code">${esc(o.code)}</b></span></div>
+     ${o.payer?`<button class="btn pri" data-ordv>${I('shield')}Verify payment</button>`:(o.lang?`<button class="btn pri" data-lid="${esc(o.item)}" data-lang="${esc(o.lang)}">${I('card')}Continue payment</button>`:`<button class="btn pri" data-buy="${esc(o.item)}">${I('card')}Continue payment</button>`)}</div></div>`;
+// My orders (v133, a tab of its own): the open order, My books, and where a bought test series opens
+function ordDraw(){
+  const box=$('#ordbox'),m=ME();if(!box||!m)return;
+  const o=LOADED===1?lastOrd():null,bk=bkReach()?bkMineHtml():'';
+  box.innerHTML=`${o?ordHtml(o):''}${bk}
+   <a class="card opapp" href="./"><span class="hic">${I('layers')}</span><span class="grow"><b>My test series</b><small>Bought test series open in the student app</small></span><span class="btn line sm">Open app</span></a>
+   ${!o&&!bkList().length?`<div class="ordnone"><p>No orders on this phone yet.</p><a class="btn pri" href="#" data-go="home">${I('compass')}Browse test series</a></div>`:''}`;
+}
 function meDraw(){
   const box=$('#mebox'),m=ME();if(!box||!m)return;
   const c=course(),o=lastOrd(),N=LSg('store_notify',{}),soon=ST.items.filter(x=>N[x.id]===m.mobile&&x.buy_on===false);
   const T=[['','auto','Auto'],['light','sun','Light'],['dark','moon','Dark']],s=themeSaved();
   box.innerHTML=`<div class="card pf"><span class="av lg">${esc(m.name[0].toUpperCase())}</span><div class="grow"><h2>${esc(m.name)}</h2><p class="mono">${esc(m.mobile)}</p><span class="pill pri">${I(crsIc(c))}${CN[c]}</span>${m.cls?`<span class="pill">${I('books')}${esc(m.cls)}</span>`:''}${m.city?`<span class="pill">${I('pin')}${esc(m.city)}</span>`:''}</div><button class="btn line sm" data-me>${I('edit')}Edit</button></div>
-   ${o?`<div class="card ord"><div class="card-h"><span class="hic gold">${I('receipt')}</span><div class="grow"><h3>Your order</h3><p class="sub">Made ${ago(o.at)} · continue within 24 hours</p></div></div>
-     <div class="ordb"><div class="grow"><b>${esc(o.title)}</b><span>${inr(o.amount)} · Order code <b class="code">${esc(o.code)}</b></span></div>
-     ${o.payer?`<button class="btn pri" data-ordv>${I('shield')}Verify payment</button>`:(o.lang?`<button class="btn pri" data-lid="${esc(o.item)}" data-lang="${esc(o.lang)}">${I('card')}Continue payment</button>`:`<button class="btn pri" data-buy="${esc(o.item)}">${I('card')}Continue payment</button>`)}</div></div>`:''}
-   ${bkList().length?`<button class="card rfpro" data-go="books"><span class="hic vio">${I('bookopen')}</span><span class="grow"><b>My books</b><small>${plural(bkList().length,'book order')} · open your PDF once the payment is approved</small></span>${I('cr')}</button>`:''}
+   ${o?ordHtml(o):''}
+   <button class="card rfpro" data-go="orders"><span class="hic vio">${I('receipt')}</span><span class="grow"><b>My orders</b><small>${bkList().length?plural(bkList().length,'book order'):'Your order, books and test series'}</small></span>${I('cr')}</button>
    <button class="card rfpro" data-go="refer"><span class="hic gold">${I('gift')}</span><span class="grow"><b>Refer &amp; earn</b><small>Share your link · get money in your wallet for every friend who buys${WAL&&WAL.balance?` · wallet ${inr(WAL.balance)}`:''}</small></span>${I('cr')}</button>
    <div class="pgrid">
     <div class="card"><div class="card-h"><span class="hic">${I('target')}</span><div class="grow"><h3 id="pcl">Your exam</h3><p class="sub">You see the test series of this exam.</p></div></div>${crsHtml(c,'course','pcl')}</div>
@@ -1291,7 +1385,7 @@ function meDraw(){
    ${soon.length?`<div class="card"><div class="card-h"><span class="hic gold">${I('bell')}</span><div class="grow"><h3>We will message you</h3><p class="sub">When these test series are live</p></div></div><div class="list">${soon.map(x=>`<button class="li" data-view="${esc(x.id)}">${thumb(x)}<span class="grow"><b>${esc(x.title)}</b><small>Coming soon</small></span>${I('cr')}</button>`).join('')}</div></div>`:''}
    <div class="card"><div class="card-h"><span class="hic">${I('user')}</span><div class="grow"><h3>Account</h3><p class="sub">Sign out of this phone, or delete your saved details.</p></div></div>
     <div class="acts"><button class="btn line" data-signout>${I('logout')}Sign out</button><button class="btn dng" data-delacct>${I('trash')}Delete account</button></div></div>
-   <p class="sm faint center mt16">${I('lock')} Your details are saved only on this phone and used for your orders.</p>`;
+   <p class="sm faint center mt16 tipbox"><span class="tiph">${I('lock')} Your privacy</span><span class="tip">Your details are saved only on this phone and used for your orders.</span></p>`;
 }
 // sign out (everything of this person on this phone) or delete (also the "Notify me" list and referral link). The student
 // app's own sign-in (cbt_auth) is a separate thing and stays. Orders and payments live on the server and stay there.
@@ -1367,7 +1461,7 @@ const rvWhen=ms=>{const d=Math.floor((Date.now()-ms)/864e5);return d<1?'Today':d
 const rvSort=(a,b)=>(b.pinned-a.pinned)||(!!b.body-!!a.body)||(b.at-a.at);
 const AVC=['#3b82f6','#10b981','#8b5cf6','#f59e0b','#f43f5e','#0ea5e9'];
 function rvAva(x){const n=String(x.name||'S').trim()||'S',h=[...n].reduce((a,c)=>a+c.charCodeAt(0),0);return `<span class="av sm round" style="--c:${AVC[h%AVC.length]}">${/^data:image\//.test(x.photo||'')?`<img src="${esc(x.photo)}" alt="">`:esc(n[0].toUpperCase())}</span>`}
-const RVNOTE=`<p class="rvnote">${I('shield')}<span><b>Verified</b> = written from the student's own account after their series was unlocked. One review per student.</span></p>`;
+const RVNOTE=`<p class="rvnote tipbox">${I('shield')}<span class="tiph"><b>Verified reviews</b></span><span class="tip"><b>Verified</b> = written from the student's own account after their series was unlocked. One review per student.</span></p>`;
 // on each card, under the name: one thin line (stars · average · count), opens the Reviews tab
 function rLine(id){const r=RV[id];return r&&r.count?`<button class="rline" data-rv="${esc(id)}">${stars(r.avg)}<b>${Number(r.avg).toFixed(1)}</b><span>(${plural(r.count,'review')})</span></button>`:''}
 // on the Explore page: stars · average · count, opens the Reviews tab
@@ -1406,7 +1500,7 @@ function rvStat(){
 function rvAllDraw(){
   const st=rvStat(),nb=$('#nrv');
   if(nb){nb.hidden=!st.count;nb.textContent=st.count}
-  rvHome(st);kpis();
+  rvHome(st);bjump();
   const box=$('#rvall');if(!box)return;
   if(!RVDONE&&LOADED>=0){box.innerHTML='<div class="skel box"></div>';return}
   if(!st.count){box.innerHTML=emptyHtml('chat','No reviews yet',`Reviews of ${CN[course()]} test series are written by students whose series is unlocked.`,'gold');return}
@@ -1430,8 +1524,10 @@ function rvHome(st){
 
 /* ---------- taps, keys ---------- */
 document.addEventListener('click',e=>{
+  if(TIPO&&!e.target.closest('.tipp,[data-tip]'))tipClose();
   const t=e.target.closest('button,a,[data-view]');if(!t)return;
   const d=t.dataset;
+  if('tip' in d){e.preventDefault();tipOpen(t);return}
   if('help' in d){e.preventDefault();helpSheet();return}
   if('menu' in d){e.preventDefault();menuSheet();return}
   if(d.mgo){e.preventDefault();const v=d.mgo,f='focus' in d;closeSheet();setTimeout(()=>go(v,f),RM?60:300);return}
@@ -1440,7 +1536,9 @@ document.addEventListener('click',e=>{
   else if('themeSet' in d)themeSet(d.themeSet,e);
   else if(d.gc){t.parentNode.querySelectorAll('[data-gc]').forEach(b=>b.setAttribute('aria-checked',b===t));if(t.closest('#gate'))$('#ger').textContent=''}
   else if(d.course)setCourse(d.course);
-  else if(d.kpi){if(d.kpi==='list'){const l=$('#list');if(l)l.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})}else go(d.kpi)}
+  else if(d.stg){const i=+d.stg;STG.idle=Date.now();if(STG.swiped&&Date.now()-STG.swiped<400)return;
+    if(t.classList.contains('stc')&&t.dataset.pos==='0')explore(STG.ids[i]);else stageTo(i)}
+  else if(d.jump){const s=document.getElementById(d.jump);if(s){s.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});s.classList.remove('flash');void s.offsetWidth;s.classList.add('flash')}}
   else if('qx' in d){qSet('');qFocus()}
   else if('sf' in d){SF=d.sf;sDraw()}
   else if('all' in d){const s=t.closest('.sec');if(s){const on=s.classList.toggle('all');t.firstChild.textContent=on?'Show less':'See all';t.setAttribute('aria-expanded',on);railsInit();if(!on)s.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})}}
@@ -1499,6 +1597,7 @@ document.addEventListener('click',e=>{
 const hasMe=()=>document.documentElement.classList.contains('has-me');
 document.addEventListener('keydown',e=>{
   if(e.target&&e.target.id==='q'){if(e.key==='Enter'){e.preventDefault();qSet(e.target.value);e.target.blur()}else if(e.key==='Escape'&&e.target.value){e.preventDefault();qSet('')}return}
+  if(e.key==='Escape'&&TIPO){tipClose();return}
   if(e.key==='Escape'){if($('.ebox'))closeEdit();else if($('.ov'))closeSheet();else if($('#xp'))xpBack();return}
   // "/" opens Search (computers)
   if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&!$('.ov')&&!$('#xp')&&hasMe()){e.preventDefault();go('search',1);return}
