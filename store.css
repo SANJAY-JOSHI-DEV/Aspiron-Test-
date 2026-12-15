@@ -1712,3 +1712,166 @@ html.anim #bkhome .b3{animation:bkrise 1s var(--out) both;animation-delay:calc(v
 /* sidebar: quiet labels in sentence case */
 .ng{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;color:var(--faint)}
 .brand .bs{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+
+/* ===== v134: the app's wordmark, a softer dark, an app-like dock, a fuller Profile, livelier motion ===== */
+:root{
+  --font:"Plus Jakarta Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-display:"Plus Jakarta Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --logo:#1a2040;--logo-e:#5f6680;
+  --pill:rgba(15,17,23,.07);--nav:rgba(255,255,255,.86);
+  --bounce:cubic-bezier(.34,1.56,.64,1);--glide:cubic-bezier(.22,1,.36,1);
+}
+/* dark: charcoal like the student app, not near-black, with lines and text that read clearly */
+html[data-theme=dark]{
+  --logo:#f2f2f3;--logo-e:#a3a5aa;
+  --canvas:#17181B;--canvas-2:#141518;--panel:#1C1D21;
+  --glass:rgba(32,33,37,.8);--glass-2:rgba(32,33,37,.94);--glass-brd:rgba(255,255,255,.09);
+  --solid:#202125;--solid-2:#24252A;--solid-3:#2B2C31;--hover:rgba(255,255,255,.06);
+  --line:#2E2F35;--line-2:#3A3B42;
+  --tx:#EDEDEF;--tx-2:#D4D5D9;--mut:#A6A8AF;--faint:#8F9198;--ghost:#5C5E66;
+  --ink:#EDEDEF;--on-ink:#17181B;
+  --pri:#A3B1FF;--pri-2:#BCC6FF;--pri-ink:#17181B;--pri-soft:rgba(163,177,255,.14);--pri-line:rgba(163,177,255,.38);
+  --vio:#EDEDEF;--vio-soft:rgba(255,255,255,.07);
+  --p-vio:rgba(255,255,255,.07);--p-vio-d:rgba(255,255,255,.11);--p-vio-i:#EDEDEF;--p-lav:rgba(255,255,255,.07);--p-lav-i:#EDEDEF;--p-blue:rgba(255,255,255,.07);--p-blue-d:rgba(255,255,255,.11);--p-blue-i:#EDEDEF;
+  --shadow-sm:0 0 0 1px rgba(255,255,255,.04),0 1px 2px rgba(0,0,0,.3);
+  --shadow:0 0 0 1px rgba(255,255,255,.05),0 12px 28px -16px rgba(0,0,0,.6);
+  --shadow-pop:0 0 0 1px rgba(255,255,255,.07),0 24px 48px -20px rgba(0,0,0,.65);
+  --shadow-win:0 0 0 1px rgba(255,255,255,.05);
+  --shadow-pill:0 6px 16px -8px rgba(0,0,0,.6);
+  --rim:inset 0 1px 0 rgba(255,255,255,.07);
+  --pill:rgba(237,237,239,.1);--nav:rgba(36,37,41,.86);
+  --scrim:rgba(8,8,10,.55);
+}
+body{font-family:var(--font);letter-spacing:-.011em;font-feature-settings:normal;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2,h3,h4{font-family:var(--font-display);letter-spacing:-.028em;font-weight:700}
+.btn,.bj,.dock a,input,select,textarea,button{font-family:inherit}
+
+/* the wordmark: ASPIRON drawn from the student app's own letter shapes, EDUCATION spaced out below */
+.bmk{display:inline-flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0;line-height:1}
+.bmk-e{display:block;font:600 8.5px/1 var(--font);letter-spacing:.86em;margin-right:-.86em;color:var(--logo-e);white-space:nowrap;transition:color .4s var(--ease)}
+.bmk-s{position:absolute;top:-10%;bottom:-10%;left:0;width:30%;transform:translateX(-120%) skewX(-18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.85) 50%,transparent);pointer-events:none}
+html[data-theme=dark] .bmk-s{background:linear-gradient(90deg,transparent,#9aa6ff 50%,transparent)}
+.bmk-w.go .bmk-s{animation:shine 1.5s var(--glide)}
+@keyframes shine{to{transform:translateX(420%) skewX(-18deg)}}
+.bmk-w{display:block;position:relative;overflow:hidden;height:20px;aspect-ratio:1298.6/132.7;max-width:100%;background:var(--logo);
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2.0 -2.0 1298.6 132.7'%3E%3Cpath fill-rule='evenodd' stroke='%23000' stroke-width='4' stroke-linejoin='round' d='M141.2 127.9C140.5 127.2 129.2 110.2 116.4 90.4C101.3 67.3 94.8 57.3 94.4 56.9C93.9 56.4 93.1 57.4 84.8 68.9C81.1 74.1 77.3 79.3 74.3 83.4C72 86.4 68.5 91.3 56.1 108.3C47.4 120.2 41.9 127.5 41.4 127.9C40.9 128.4 0.2 128.4 0 128C-0.1 127.8-0 127.5 0.2 127.3C0.3 127 1.1 125.9 1.9 124.8C3.4 122.5 12.3 110.6 32.3 83.9C40.2 73.4 55 53.7 67.4 37.5C73.2 29.9 78.7 22.7 82.8 17.1C84.4 14.9 86.5 12.1 87.5 10.9C88.5 9.6 90.7 6.7 92.5 4.3C94.6 1.5 95.9 0 96.1 0C96.3 0.1 97.8 2 99.3 4.4C100.8 6.7 103.7 11.1 105.7 14.1C107.7 17.1 110.9 22.1 112.8 25.1C114.7 28.1 118.2 33.4 120.4 36.9C122.6 40.3 125.8 45.1 127.3 47.6C128.9 50.1 131.2 53.6 132.4 55.5C133.6 57.4 134.8 59.3 135.1 59.9C135.7 60.8 141.8 70.4 144.7 74.8C146 76.8 150.6 83.9 152.5 86.9C153.6 88.7 155.4 91.4 161.7 101C163 103 164.7 105.6 165.4 106.8C166.2 107.9 168.1 110.8 169.6 113.2C174.2 120.6 177.6 125.8 178.1 126.6C178.4 126.9 178.6 127.5 178.6 127.8L178.5 128.4L160.1 128.4L141.7 128.5L141.2 127.9ZM248.6 128.3C248.3 128 248.4 127.3 249 126.9C249.2 126.6 249.9 125.7 250.5 124.9C252.9 121.3 264.5 106 266.2 104.2C268.3 101.8 265.5 102 307.4 101.9L343.3 101.9L344.9 101.3C351.8 98.7 352.5 87.8 346 84.4C344.2 83.5 343.7 83.5 311.1 83.4C278.4 83.3 277.7 83.3 274.2 82.3C258 78 249.1 66.1 249.1 49.1C249 30.6 260.7 17.1 279.8 13.4L282.8 12.9L330.8 12.9C375.8 12.9 378.8 12.9 378.9 13.3C378.9 13.5 378.3 14.4 377.5 15.3C375.6 17.4 364.9 29.7 362.2 32.9C359.5 36.1 357.7 38 356.9 38.4C355.5 39.1 350.5 39.2 318.3 39.2C288.8 39.2 285.9 39.3 284.8 39.7C276.8 42.4 276 53.3 283.6 56.4C284.8 56.9 285.5 56.9 317.8 57C354.7 57.2 353.3 57.1 359.1 59C373.4 63.6 381.4 76.4 380.6 93.5C379.7 114 367.6 126.9 348.2 128.2C344.1 128.5 248.9 128.6 248.6 128.3ZM454.1 128.5C452.7 128.5 451.4 128.4 451.2 128.2C450.8 127.8 450.8 64.7 451.2 64.3C451.5 64.1 464 64 495.8 63.9L540 63.9L541.5 63.3C551.9 59.1 551.1 41.5 540.4 39.5C539.6 39.3 527.3 39.2 506.1 39.2C470.2 39.2 468.5 39.2 467.3 38C466.9 37.7 465.4 35.5 463.9 33.3C462.3 31 459.9 27.5 458.4 25.5C457 23.5 454.8 20.3 453.5 18.4C452.2 16.5 450.9 14.6 450.6 14.2C449.4 12.6 445.7 12.7 499.9 12.8C553.8 12.9 549.7 12.8 555.3 14.4C564.2 16.9 572.9 24.5 575.9 32.4C576 32.8 576.4 33.7 576.7 34.5C579.9 42.9 579.7 57.9 576.3 67.3C572.1 79 563.7 86 549.9 89.2C545.1 90.3 544.3 90.4 511.7 90.3C483.9 90.2 480.9 90.3 480.6 90.6C480.2 91 480.2 93 480.2 109.5C480.2 124 480.1 128 479.9 128.2C479.6 128.4 459.7 128.7 454.1 128.5ZM650.4 128.5C648.4 128.5 646.9 128.4 646.7 128.2C646.2 127.8 646.2 13.5 646.7 13C647.2 12.5 675.2 12.6 675.7 13.1C676.2 13.7 676.3 127.8 675.8 128.2C675.5 128.5 657.8 128.7 650.4 128.5ZM762.8 128.5C751 128.4 749.1 128.3 748.9 128C748.5 127.4 748.6 64.7 748.9 64.3C749.2 64.1 759.5 64 793.9 64C842.3 64 839.8 64.1 842.6 62.7C850.2 59.1 850.7 44.9 843.5 40.6C841 39.2 842.7 39.2 804.4 39.2C782.2 39.2 768.6 39.1 767.5 39C764.1 38.5 764.2 38.6 757.1 29.1C751.9 22.1 746.9 15.5 745.8 13.9C744.9 12.7 741.9 12.7 796.6 12.8L847.3 12.9L850.4 13.5C869.6 17.1 879.6 30.9 878.8 52.6C878.1 72.3 868.3 84.4 850.3 88.2C848.6 88.5 848.7 88.8 856.2 96.9C860 101.1 864.7 106.3 866.5 108.4C868.4 110.4 871.3 113.8 873.1 115.8C874.9 117.7 877.4 120.6 878.7 122C880 123.4 881.6 125.3 882.3 126.1C883.3 127.1 883.6 127.7 883.6 128L883.5 128.6L864.5 128.6C854 128.5 845.2 128.4 845 128.3C844.9 128.2 843.6 126.8 842.3 125.2C840.9 123.7 838.7 121.2 837.4 119.8C836.1 118.3 833.9 115.8 832.5 114.2C829.8 111.1 827 108 822.7 103.4C821.2 101.7 819.1 99.4 818 98.1C816.9 96.9 814.9 94.7 813.5 93.2L810.9 90.5L795.1 90.5C783 90.4 779.2 90.5 778.9 90.7C778.6 90.9 778.5 93.9 778.5 109.5C778.5 119.8 778.3 128.1 778.2 128.3C777.8 128.6 777 128.6 762.8 128.5ZM1014 128.5C985.7 128.3 987 128.4 981.1 126.7C965.9 122.5 955.6 110.6 953.6 95.1C952.9 90.2 953.1 48.1 953.8 44.5C957.1 27.5 967.1 17.5 985 13.6L988 12.9L1018.9 12.8C1060.4 12.7 1062.7 12.9 1071.4 17.4C1081.9 22.9 1088.3 31.5 1090.9 43.6C1091.8 48.1 1092.2 88.1 1091.4 94.1C1089 111.5 1078.4 123.5 1062.5 127.2C1056.1 128.7 1054.1 128.8 1014 128.5ZM1049.1 101.6C1055.1 100.4 1059.8 95.9 1061.3 89.8C1061.9 87.3 1061.8 53.4 1061.2 50.8C1059.9 45 1055.5 40.7 1049.9 39.6C1046.8 39.1 998.8 39 995.5 39.6C989.5 40.7 985 44.7 983.4 50.5C983 52 983 53.7 983 70.6L983 89.1L983.6 90.9C985.7 97.1 990.1 100.8 996.5 101.7C999.4 102.1 1046.9 102 1049.1 101.6ZM1161.4 128.1C1160.9 127.6 1161 13.6 1161.5 13.1C1161.9 12.8 1163.6 12.8 1174.2 12.8L1186.4 12.8L1190 16.1C1191.9 18 1195.2 21 1197.2 22.9C1199.3 24.8 1202.7 28 1204.7 29.9C1210.7 35.5 1216.5 40.8 1220.4 44.4C1222.4 46.1 1225.5 49 1227.4 50.8C1229.2 52.5 1232 55 1233.5 56.4C1235 57.8 1238.7 61.2 1241.7 64C1244.8 66.8 1249.3 71.1 1251.9 73.4C1254.4 75.8 1256.7 77.9 1257 78.2C1258.1 79.5 1264.2 84.8 1264.5 84.8C1264.8 84.8 1264.9 80.3 1264.9 49C1264.9 19.9 1264.9 13.3 1265.2 13C1265.7 12.6 1293.3 12.7 1294.1 13.2L1294.6 13.5L1294.6 70.7C1294.6 114.9 1294.6 128 1294.3 128.2C1293.7 128.8 1265.2 128.6 1264.2 128C1263.3 127.4 1257.1 121.7 1247 112C1242.6 107.8 1238.1 103.5 1237 102.5C1235.9 101.5 1231.2 97 1226.6 92.6C1222 88.2 1215.9 82.4 1213.1 79.8C1207.4 74.3 1204.1 71.1 1196.8 64C1193.6 61 1191.7 59.2 1191.4 59.3C1191 59.4 1191 61.6 1191.1 93.3C1191.2 124.4 1191.1 127.3 1190.8 127.9L1190.4 128.5L1176 128.5C1164.1 128.5 1161.6 128.4 1161.4 128.1Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2.0 -2.0 1298.6 132.7'%3E%3Cpath fill-rule='evenodd' stroke='%23000' stroke-width='4' stroke-linejoin='round' d='M141.2 127.9C140.5 127.2 129.2 110.2 116.4 90.4C101.3 67.3 94.8 57.3 94.4 56.9C93.9 56.4 93.1 57.4 84.8 68.9C81.1 74.1 77.3 79.3 74.3 83.4C72 86.4 68.5 91.3 56.1 108.3C47.4 120.2 41.9 127.5 41.4 127.9C40.9 128.4 0.2 128.4 0 128C-0.1 127.8-0 127.5 0.2 127.3C0.3 127 1.1 125.9 1.9 124.8C3.4 122.5 12.3 110.6 32.3 83.9C40.2 73.4 55 53.7 67.4 37.5C73.2 29.9 78.7 22.7 82.8 17.1C84.4 14.9 86.5 12.1 87.5 10.9C88.5 9.6 90.7 6.7 92.5 4.3C94.6 1.5 95.9 0 96.1 0C96.3 0.1 97.8 2 99.3 4.4C100.8 6.7 103.7 11.1 105.7 14.1C107.7 17.1 110.9 22.1 112.8 25.1C114.7 28.1 118.2 33.4 120.4 36.9C122.6 40.3 125.8 45.1 127.3 47.6C128.9 50.1 131.2 53.6 132.4 55.5C133.6 57.4 134.8 59.3 135.1 59.9C135.7 60.8 141.8 70.4 144.7 74.8C146 76.8 150.6 83.9 152.5 86.9C153.6 88.7 155.4 91.4 161.7 101C163 103 164.7 105.6 165.4 106.8C166.2 107.9 168.1 110.8 169.6 113.2C174.2 120.6 177.6 125.8 178.1 126.6C178.4 126.9 178.6 127.5 178.6 127.8L178.5 128.4L160.1 128.4L141.7 128.5L141.2 127.9ZM248.6 128.3C248.3 128 248.4 127.3 249 126.9C249.2 126.6 249.9 125.7 250.5 124.9C252.9 121.3 264.5 106 266.2 104.2C268.3 101.8 265.5 102 307.4 101.9L343.3 101.9L344.9 101.3C351.8 98.7 352.5 87.8 346 84.4C344.2 83.5 343.7 83.5 311.1 83.4C278.4 83.3 277.7 83.3 274.2 82.3C258 78 249.1 66.1 249.1 49.1C249 30.6 260.7 17.1 279.8 13.4L282.8 12.9L330.8 12.9C375.8 12.9 378.8 12.9 378.9 13.3C378.9 13.5 378.3 14.4 377.5 15.3C375.6 17.4 364.9 29.7 362.2 32.9C359.5 36.1 357.7 38 356.9 38.4C355.5 39.1 350.5 39.2 318.3 39.2C288.8 39.2 285.9 39.3 284.8 39.7C276.8 42.4 276 53.3 283.6 56.4C284.8 56.9 285.5 56.9 317.8 57C354.7 57.2 353.3 57.1 359.1 59C373.4 63.6 381.4 76.4 380.6 93.5C379.7 114 367.6 126.9 348.2 128.2C344.1 128.5 248.9 128.6 248.6 128.3ZM454.1 128.5C452.7 128.5 451.4 128.4 451.2 128.2C450.8 127.8 450.8 64.7 451.2 64.3C451.5 64.1 464 64 495.8 63.9L540 63.9L541.5 63.3C551.9 59.1 551.1 41.5 540.4 39.5C539.6 39.3 527.3 39.2 506.1 39.2C470.2 39.2 468.5 39.2 467.3 38C466.9 37.7 465.4 35.5 463.9 33.3C462.3 31 459.9 27.5 458.4 25.5C457 23.5 454.8 20.3 453.5 18.4C452.2 16.5 450.9 14.6 450.6 14.2C449.4 12.6 445.7 12.7 499.9 12.8C553.8 12.9 549.7 12.8 555.3 14.4C564.2 16.9 572.9 24.5 575.9 32.4C576 32.8 576.4 33.7 576.7 34.5C579.9 42.9 579.7 57.9 576.3 67.3C572.1 79 563.7 86 549.9 89.2C545.1 90.3 544.3 90.4 511.7 90.3C483.9 90.2 480.9 90.3 480.6 90.6C480.2 91 480.2 93 480.2 109.5C480.2 124 480.1 128 479.9 128.2C479.6 128.4 459.7 128.7 454.1 128.5ZM650.4 128.5C648.4 128.5 646.9 128.4 646.7 128.2C646.2 127.8 646.2 13.5 646.7 13C647.2 12.5 675.2 12.6 675.7 13.1C676.2 13.7 676.3 127.8 675.8 128.2C675.5 128.5 657.8 128.7 650.4 128.5ZM762.8 128.5C751 128.4 749.1 128.3 748.9 128C748.5 127.4 748.6 64.7 748.9 64.3C749.2 64.1 759.5 64 793.9 64C842.3 64 839.8 64.1 842.6 62.7C850.2 59.1 850.7 44.9 843.5 40.6C841 39.2 842.7 39.2 804.4 39.2C782.2 39.2 768.6 39.1 767.5 39C764.1 38.5 764.2 38.6 757.1 29.1C751.9 22.1 746.9 15.5 745.8 13.9C744.9 12.7 741.9 12.7 796.6 12.8L847.3 12.9L850.4 13.5C869.6 17.1 879.6 30.9 878.8 52.6C878.1 72.3 868.3 84.4 850.3 88.2C848.6 88.5 848.7 88.8 856.2 96.9C860 101.1 864.7 106.3 866.5 108.4C868.4 110.4 871.3 113.8 873.1 115.8C874.9 117.7 877.4 120.6 878.7 122C880 123.4 881.6 125.3 882.3 126.1C883.3 127.1 883.6 127.7 883.6 128L883.5 128.6L864.5 128.6C854 128.5 845.2 128.4 845 128.3C844.9 128.2 843.6 126.8 842.3 125.2C840.9 123.7 838.7 121.2 837.4 119.8C836.1 118.3 833.9 115.8 832.5 114.2C829.8 111.1 827 108 822.7 103.4C821.2 101.7 819.1 99.4 818 98.1C816.9 96.9 814.9 94.7 813.5 93.2L810.9 90.5L795.1 90.5C783 90.4 779.2 90.5 778.9 90.7C778.6 90.9 778.5 93.9 778.5 109.5C778.5 119.8 778.3 128.1 778.2 128.3C777.8 128.6 777 128.6 762.8 128.5ZM1014 128.5C985.7 128.3 987 128.4 981.1 126.7C965.9 122.5 955.6 110.6 953.6 95.1C952.9 90.2 953.1 48.1 953.8 44.5C957.1 27.5 967.1 17.5 985 13.6L988 12.9L1018.9 12.8C1060.4 12.7 1062.7 12.9 1071.4 17.4C1081.9 22.9 1088.3 31.5 1090.9 43.6C1091.8 48.1 1092.2 88.1 1091.4 94.1C1089 111.5 1078.4 123.5 1062.5 127.2C1056.1 128.7 1054.1 128.8 1014 128.5ZM1049.1 101.6C1055.1 100.4 1059.8 95.9 1061.3 89.8C1061.9 87.3 1061.8 53.4 1061.2 50.8C1059.9 45 1055.5 40.7 1049.9 39.6C1046.8 39.1 998.8 39 995.5 39.6C989.5 40.7 985 44.7 983.4 50.5C983 52 983 53.7 983 70.6L983 89.1L983.6 90.9C985.7 97.1 990.1 100.8 996.5 101.7C999.4 102.1 1046.9 102 1049.1 101.6ZM1161.4 128.1C1160.9 127.6 1161 13.6 1161.5 13.1C1161.9 12.8 1163.6 12.8 1174.2 12.8L1186.4 12.8L1190 16.1C1191.9 18 1195.2 21 1197.2 22.9C1199.3 24.8 1202.7 28 1204.7 29.9C1210.7 35.5 1216.5 40.8 1220.4 44.4C1222.4 46.1 1225.5 49 1227.4 50.8C1229.2 52.5 1232 55 1233.5 56.4C1235 57.8 1238.7 61.2 1241.7 64C1244.8 66.8 1249.3 71.1 1251.9 73.4C1254.4 75.8 1256.7 77.9 1257 78.2C1258.1 79.5 1264.2 84.8 1264.5 84.8C1264.8 84.8 1264.9 80.3 1264.9 49C1264.9 19.9 1264.9 13.3 1265.2 13C1265.7 12.6 1293.3 12.7 1294.1 13.2L1294.6 13.5L1294.6 70.7C1294.6 114.9 1294.6 128 1294.3 128.2C1293.7 128.8 1265.2 128.6 1264.2 128C1263.3 127.4 1257.1 121.7 1247 112C1242.6 107.8 1238.1 103.5 1237 102.5C1235.9 101.5 1231.2 97 1226.6 92.6C1222 88.2 1215.9 82.4 1213.1 79.8C1207.4 74.3 1204.1 71.1 1196.8 64C1193.6 61 1191.7 59.2 1191.4 59.3C1191 59.4 1191 61.6 1191.1 93.3C1191.2 124.4 1191.1 127.3 1190.8 127.9L1190.4 128.5L1176 128.5C1164.1 128.5 1161.6 128.4 1161.4 128.1Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+/* the sidebar (computer and tablet): the wordmark in place of the logo */
+.brand.wm{flex-direction:column;align-items:flex-start;gap:8px;padding:22px 20px 14px}
+.brand.wm .bmk-w{height:17px}
+.brand.wm .bs{display:none}
+@media (max-width:1100px) and (min-width:760px){
+  .brand.wm{align-items:center;padding:18px 6px 12px}
+  .brand.wm .bmk-w{height:6px}
+  .brand.wm .bmk-e{display:none}
+  .brand.wm .bs{display:none}
+}
+/* the top bar: on a phone the wordmark sits in the middle, like the student app */
+.tbwm{display:none}
+@media (max-width:759px){
+  .tb{position:sticky}
+  .tb .crumb,body[data-v=home] .crumb{display:block;flex:1;visibility:hidden}
+  .tbwm{display:block;position:absolute;left:50%;top:calc(50% + env(safe-area-inset-top) / 2);transform:translate(-50%,-50%);text-decoration:none;-webkit-tap-highlight-color:transparent}
+  .tbwm .bmk-w{height:15px}
+  .tbwm .bmk-e{font-size:7.5px}
+  .tbwm:active .bmk{transform:scale(.95)}
+  .tbwm .bmk{transition:transform .35s var(--bounce)}
+}
+@media (max-width:359px){.tbwm .bmk-w{height:13px}}
+/* the menu's head */
+.drw-wm{display:flex;align-items:center;min-width:0}
+.drw-wm .bmk{align-items:flex-start}
+.drw-wm .bmk-w{height:16px}
+.drw-wm .bmk-e{font-size:8px;letter-spacing:.7em}
+
+/* the dock: the student app's floating bar, a soft pill glides under the open tab */
+@media (max-width:759px){
+  .dock{left:50%;right:auto;width:calc(100% - 24px);max-width:436px;transform:translateX(-50%);height:64px;padding:6px;gap:0;border-radius:26px;background:var(--nav);border:1px solid var(--line);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 16px 40px -14px rgba(15,17,23,.35),inset 0 1px 0 rgba(255,255,255,.2)}
+  html[data-theme=dark] .dock{box-shadow:0 16px 40px -14px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06)}
+  body.typing .dock,html:not(.has-me) .dock{transform:translate(-50%,140%)}
+  .boot .dock{animation:dockup .8s .15s var(--glide) backwards}
+  .dk-ind{top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/var(--n,4));border-radius:20px;background:var(--pill);box-shadow:none;transform:translate3d(calc(var(--k,0)*100%),0,0);transition:transform .5s var(--bounce),opacity .25s var(--ease)}
+  .dk-ind::before{content:none}
+  .dock.drag .dk-ind{transition:transform .28s var(--glide);transform:translate3d(calc(var(--k,0)*100%),0,0) scale(1.04)}
+  .dock a{gap:4px;border-radius:20px;color:var(--faint);font-size:10.5px;font-weight:500;letter-spacing:0;padding:0;-webkit-tap-highlight-color:transparent;transition:color .3s var(--ease)}
+  .dock a .i{width:24px;height:24px;stroke-width:1.6;color:inherit;transition:transform .45s var(--bounce)}
+  .dock a.on{color:var(--tx);font-weight:650}
+  .dock a.on .i{color:var(--tx);transform:translateY(-1px);animation:dkpop2 .6s var(--bounce)}
+  .dock a.on .av{animation:dkpop2 .6s var(--bounce)}
+  .dock.noind a.on .i{color:var(--tx)}
+  .dock a.hov{color:var(--tx)}
+  .dock .av{width:24px;height:24px;font-size:11px}
+  .dock a.on .av{box-shadow:0 0 0 2px var(--canvas),0 0 0 3.5px var(--tx)}
+}
+@keyframes dkpop2{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-3px) scale(1.14)}100%{transform:translateY(-1px) scale(1)}}
+@keyframes dockup{from{opacity:0;transform:translate(-50%,40px) scale(.96)}}
+
+/* Profile: a header card, three quick tiles, then grouped rows */
+#v-me .ph{margin-bottom:14px}
+.pr-hero{position:relative;display:flex;align-items:center;gap:14px;padding:18px;border-radius:22px;background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow-sm);overflow:hidden;isolation:isolate}
+.pr-hero::before{content:"";position:absolute;inset:-40% -10% auto auto;width:220px;height:220px;border-radius:50%;background:radial-gradient(closest-side,var(--pill),transparent);z-index:-1;animation:prglow 9s var(--ease) infinite alternate}
+@keyframes prglow{to{transform:translate(-40px,30px) scale(1.15)}}
+.pr-av{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font:700 25px/1 var(--font-display);color:var(--on-ink);background:linear-gradient(145deg,var(--ink),color-mix(in srgb,var(--ink) 70%,var(--mut)));box-shadow:0 0 0 3px var(--solid),0 0 0 4.5px var(--line-2),0 12px 24px -12px rgba(15,17,23,.5);animation:avin .7s var(--bounce) both}
+@keyframes avin{from{transform:scale(.6) rotate(-12deg);opacity:0}}
+.pr-hero h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.03em;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-hero p{margin:2px 0 0;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.pr-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pr-tags span{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:99px;background:var(--solid-3);color:var(--tx-2);font-size:12px;font-weight:600}
+.pr-tags .i{width:13px;height:13px;color:var(--mut)}
+.pr-ed{align-self:flex-start;flex:none}
+.pr-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+.pr-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--solid);color:var(--tx);text-align:left;box-shadow:var(--shadow-sm);cursor:pointer;min-width:0;transition:transform .45s var(--bounce),border-color .2s var(--ease),background-color .2s var(--ease)}
+.pr-tile .pr-ic{margin-bottom:8px}
+.pr-tile b{font:700 19px/1.15 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-tile small{font-size:12px;color:var(--mut);font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-tile:active{transform:scale(.96)}
+@media (hover:hover){.pr-tile:hover{transform:translateY(-3px);border-color:var(--line-2)}}
+.pr-ic{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--solid-3);color:var(--tx);transition:transform .45s var(--bounce)}
+.pr-ic .i{width:17px;height:17px}
+.pr-g{margin:22px 4px 8px;font-size:12.5px;font-weight:600;color:var(--mut);letter-spacing:0}
+.pr-list{border-radius:18px;border:1px solid var(--line);background:var(--solid);box-shadow:var(--shadow-sm);overflow:hidden}
+.pr-row{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;background:none;color:var(--tx);text-align:left;font:inherit;cursor:pointer;overflow:hidden;transition:background-color .2s var(--ease)}
+.pr-row+.pr-row::before{content:"";position:absolute;top:0;left:60px;right:0;height:1px;background:var(--line)}
+.pr-row b{display:block;font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.pr-row small{display:block;font-size:12.5px;color:var(--mut);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-row .grow{min-width:0}
+.pr-cr{width:16px;height:16px;color:var(--faint);flex:none;transition:transform .35s var(--bounce)}
+.pr-row:active{background:var(--hover)}
+.pr-row:active .pr-ic{transform:scale(.88)}
+@media (hover:hover){.pr-row:hover{background:var(--hover)}.pr-row:hover .pr-cr{transform:translateX(3px)}.pr-row:hover .pr-ic{transform:rotate(-6deg) scale(1.06)}}
+.pr-row.dng,.pr-row.dng b{color:#D23F3F}
+.pr-row.dng .pr-ic{background:rgba(210,63,63,.1);color:#D23F3F}
+html[data-theme=dark] .pr-row.dng,html[data-theme=dark] .pr-row.dng b{color:#FF8A8A}
+html[data-theme=dark] .pr-row.dng .pr-ic{background:rgba(255,120,120,.12);color:#FF8A8A}
+.pr-seg{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px;border-radius:18px;border:1px solid var(--line);background:var(--solid);box-shadow:var(--shadow-sm)}
+.pr-seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pr-seg button{display:flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 8px;border:0;border-radius:13px;background:none;color:var(--mut);font:600 13.5px/1 var(--font);cursor:pointer;min-width:0;white-space:nowrap;transition:background-color .3s var(--ease),color .3s var(--ease),transform .4s var(--bounce),box-shadow .3s var(--ease)}
+.pr-seg button .i{width:16px;height:16px;flex:none}
+.pr-seg button[aria-checked=true]{background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-pill)}
+.pr-seg button:active{transform:scale(.95)}
+@media (hover:hover){.pr-seg button[aria-checked=false]:hover{background:var(--hover);color:var(--tx)}}
+@media (min-width:760px){.pr-seg:not(.three){grid-template-columns:repeat(4,minmax(0,1fr))}}
+#mebox>.ordc,#mebox>.card{margin-top:12px}
+@media (min-width:760px){#mebox{max-width:640px}}
+@media (max-width:380px){.pr-tile{padding:12px}.pr-tile b{font-size:17px}.pr-hero{padding:16px;gap:12px}.pr-av{width:54px;height:54px;font-size:22px}}
+
+/* motion: each page glides in and its parts follow one after another */
+@keyframes vin{from{opacity:0;transform:translate3d(var(--dx,0),14px,0) scale(.985);filter:blur(4px)}}
+.view.vin{animation:vin .55s var(--glide) both}
+#mebox>*{animation:vup .6s var(--glide) both}
+#mebox>*:nth-child(2){animation-delay:.04s}#mebox>*:nth-child(3){animation-delay:.08s}#mebox>*:nth-child(4){animation-delay:.12s}#mebox>*:nth-child(5){animation-delay:.16s}#mebox>*:nth-child(6){animation-delay:.2s}#mebox>*:nth-child(n+7){animation-delay:.24s}
+@keyframes vup{from{opacity:0;transform:translateY(12px)}}
+/* a soft ripple where a finger lands */
+.rpl{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;background:currentColor;opacity:.14;transform:scale(0);pointer-events:none;animation:rpl .6s var(--glide) forwards}
+@keyframes rpl{to{transform:scale(1);opacity:0}}
+.btn,.bj,.pr-tile,.pr-seg button{position:relative;overflow:hidden}
+.btn:active,.bj:active,.ibtn:active{transform:scale(.96)}
+.btn,.ibtn{transition:transform .4s var(--bounce),background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease),box-shadow .3s var(--ease)}
+/* the theme switch spins as it changes */
+[data-theme-toggle] .i{transition:transform .6s var(--bounce),opacity .3s var(--ease)}
+[data-theme-toggle]:active .i{transform:rotate(-40deg) scale(.85)}
+/* cards lean slightly toward the pointer (computer only) */
+@media (hover:hover) and (pointer:fine){.sc.tilt{transform:perspective(900px) rotateX(var(--tx2,0deg)) rotateY(var(--ty2,0deg)) translateY(-4px);transition:transform .2s var(--ease)}}
+@media (prefers-reduced-motion:reduce){
+  .view.vin,#mebox>*,.pr-av,.pr-hero::before,.rpl,.dock a.on .i,.dock a.on .av,.bmk-w.go .bmk-s{animation:none!important}
+  .sc.tilt{transform:none!important}
+}

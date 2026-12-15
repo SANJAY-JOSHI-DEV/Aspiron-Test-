@@ -607,15 +607,27 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   (PDF / eBook or Printed book), class 9–12, board, subject (big on the drawn cover), number of sample papers, pages, edition,
   language, "Solutions inside", and for a PDF the **link to the full PDF** (`https://` only — e.g. Google Drive set to
   "Anyone with the link"). Free sample pages: Explore pages → Demo test 1 / 2 (the store shows them as *Sample 1 / 2*).
-- **Look (v133, premium):** one typeface (Geist; Noto Sans Devanagari for Hindi), a plain background (no colour washes),
-  black and white with one blue for links, hairline borders, smaller type. Light and dark.
+- **Look (v133, premium; v134 font and dark):** one typeface (Plus Jakarta Sans since v134; Noto Sans Devanagari for Hindi),
+  a plain background (no colour washes), black and white with one blue for links, hairline borders, smaller type. Light and
+  dark; since v134 dark is a soft charcoal like the student app (`#17181B`), with clearer lines and text.
+- **Wordmark (v134):** no logo picture at the top. The top bar (phones, centred), the sidebar and the ☰ menu show the
+  student app's **ASPIRON / EDUCATION** wordmark (the same letter shapes, `.bmk` in `store.css`); a light shine runs across it
+  on load and when it is tapped (tapping it opens Home).
+- **Profile (v134, `#/me`):** your card (initial, name, mobile, exam / class / city, ✎ edit), three tiles (book orders,
+  wallet, store rating), the open order, then grouped rows: *Your store* (My orders, Refer & earn, Reviews), *Your exam*
+  and *Theme* (switches), coming-soon items you asked about, *Help* (Help & FAQ, Chat with us) and *Account* (Sign out,
+  Delete account).
+- **Motion (v134):** pages glide in, Profile's parts follow one after another, a soft ripple where a finger lands, cards lean
+  to the mouse on a computer. All of it stops with *reduce motion*.
 - **Home (v133):** a short greeting and *Pick your NEET test series* (the words rise in), then a **3D stack** of the
   course's top three series (with a photo first): swipe it or tap a side cover to bring it forward, it turns by itself every
   few seconds while untouched and on screen, and on a computer it tilts towards the mouse; the line under it shows the front
   series' name, price and *Explore*. Then **jump chips** — one per section set in *Store setup* (the "batches"), Books and
   Reviews — the section rows, the **book shelf** (books stand in 3D; a tap opens one), one strip of four reasons, Refer & earn,
   reviews and the checkout card (its steps behind an ⓘ). The exam is changed in the ☰ menu or on Profile.
-- **Dock and menu (v133):** phones: **Home · Books · My orders · Profile** at the bottom; Search is the 🔍 in the top bar
+- **Dock and menu (v133; v134 like the student app):** phones: **Home · Books · My orders · Profile** on a floating bar
+  at the bottom (the student app's bar: a soft pill glides to the open tab; press and slide along the bar, the pill follows,
+  let go to open that tab); Search is the 🔍 in the top bar
   (computers: the search box, or `/`); Help, Reviews, Refer & earn, the exam and the theme are in the ☰ menu.
   **My orders** (`#/orders`) shows the open order (continue paying or verify), *My books* and a link to the student app,
   where bought test series open.
