@@ -623,7 +623,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   UPI ID*, then *Pay to* and the order code; the coupon box, wallet switch and the "pay only if your UPI app shows <name>"
   line), **2 Payment details** (name on the account, UTR; the address for a printed book) and **3 Verify on chat** (a receipt
   with a *Sent* stamp, *Edit*, then Telegram / WhatsApp). A done step folds into one green line (*Change* goes back to
-  Pay); the later steps wait with a lock. ← goes back or closes; the help button (top right) opens the support chat with the order code. The
+  Pay); the later steps wait with a lock. ← goes back or closes, and so does the phone's Back button (one step at a time: Verify → Payment details → Pay → closed). The green **Help** button (top right, v136) opens WhatsApp (else Telegram) with the order code, series, amount and mobile already written. The
   bottom bar keeps *Save QR* (phones) and *I have paid*. Moving forward slides the next card up, going back slides down;
   reaching step 3 the first time bursts confetti. Everything stops with *reduce motion*.
 - **Motion (v134):** pages glide in, Profile's parts follow one after another, a soft ripple where a finger lands, cards lean

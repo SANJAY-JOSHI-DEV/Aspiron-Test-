@@ -676,7 +676,8 @@ function closeSheet(pop){
   if(o){const ck=o.classList.contains('ckov');gone(o,o.classList.contains('drwo')?'ovx drwo':ck?'ovx ckov':'ovx',ck?380:280);if(ck)themeMeta();if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
   document.body.style.overflow=$('#xp')?'hidden':'';
   // take the sheet's history entry back, unless another sheet opened right away (it keeps the entry)
-  if(!pop&&OVH)setTimeout(()=>{if(OVH&&!$('.ov')){OVH=false;IGNPOP=true;history.back()}},0);
+  // the checkout's steps each added an entry: go back past all of them
+  if(!pop&&OVH)setTimeout(()=>{if(OVH&&!$('.ov')){OVH=false;IGNPOP=true;const c=history.state&&+history.state.ck||1;history.go(-c)}},0);
 }
 // phones: pull a sheet down by its top to close it
 let DRAG=null;
@@ -744,6 +745,8 @@ function xpBack(){if(XH)history.back();else{xpClose();history.replaceState(null,
 // the phone's Back button: first the open sheet, then the Explore page, then the page (Search, Reviews …) back to Home
 addEventListener('popstate',e=>{
   if(IGNPOP){IGNPOP=false;return}
+  // the checkout: Back goes to the step before (Verify → Payment details → Pay), and from Pay it closes
+  if(OVH&&e.state&&e.state.ov&&$('.ov>.modal.cko')&&(+e.state.ck||1)<CKS&&ORD){closeEdit();const k=+e.state.ck||1;if(k===1)payStep();else paidStep();return}
   if(OVH&&!(e.state&&e.state.ov)){OVH=false;closeSheet(true)}
   if($('#xp')&&!/[#&]x=/.test(location.hash)){XH=false;closeSheet(true);xpClose()}
   if(!/[#&]x=/.test(location.hash)){const v=vHash();VH=v!=='home'&&!!(history.state&&history.state.v);if(v!==VW)show(v)}
@@ -841,6 +844,7 @@ function sheet(step,body,foot,o){
   o=o||{};
   const was=$('.ov>.modal.cko'),k=o.k||'s'+step,
    dir=!was?'in':step>CKS?'fwd':step<CKS?'back':was.dataset.k!==k?'fwd':'same';
+  if(was&&step===CKS+1&&step>1){try{history.pushState(Object.assign({},history.state,{ov:1,ck:step}),'')}catch(_){}}
   CKS=step;
   const t=(IT&&IT.title)||(ORD&&ORD.title)||'Checkout',pre=!!IT&&IT.buy_on===false,paid=ORD&&+ORD.amount===0?'Paid from your wallet':`Paid ${ORD?inr(ORD.amount):''}`;
   const hero=o.hero||`<small>${pre?'Pre-booking · ':''}Step ${step} of 3</small><div class="ck-t">${esc(t)}</div>`;
@@ -851,8 +855,9 @@ function sheet(step,body,foot,o){
     if(n===step){const h=o.head||[ct,cs,''];return `<section class="ck-st on" style="--d:${i}" aria-label="Step ${n} of 3: ${esc(ct)}"><div class="ck-sh"><span class="ck-n">${n}</span><div class="grow"><b>${h[0]}</b>${h[1]?`<small>${h[1]}</small>`:''}</div>${h[2]||''}</div><div class="ck-sb">${body}</div></section>`}
     return `<div class="ck-st lock" style="--d:${i}"><div class="ck-sh"><span class="ck-n">${n}</span><div class="grow"><b>${ct}</b><small>${cs}</small></div>${I('lock','ck-lk')}</div></div>`}).join('');
   const back=step===2?`<button type="button" class="ck-ib" data-step="back1" aria-label="Back to payment">${I('back')}</button>`:`<button type="button" class="ck-ib" data-close aria-label="Close">${I(step===3?'x':'back')}</button>`;
-  const sup=waUrl(ORD&&ORD.code?`Order code: ${ORD.code} — I need help with my payment`:'')||(tgUser()?tgLink(ORD&&ORD.code?`Order code: ${ORD.code} — I need help with my payment`:''):'');
-  const help=sup?`<a class="ck-ib" href="${esc(sup)}" target="_blank" rel="noopener" aria-label="Chat with support">${I('help')}</a>`:'<span class="ck-ib ph" aria-hidden="true"></span>';
+  const hm=`Hi, I need help with my payment.${ORD&&ORD.code?`\nOrder code: ${ORD.code}`:''}\n${IT||ORD?'Series: '+t:''}${ORD&&+ORD.amount>=0?`\nAmount: ${inr(ORD.amount)}`:''}${ORD&&ORD.mobile?`\nMobile: ${ORD.mobile}`:''}`,
+   wa=waUrl(hm),sup=wa||(tgUser()?tgLink(hm):'');
+  const help=sup?`<a class="ck-help${wa?'':' tg'}" href="${esc(sup)}" target="_blank" rel="noopener" aria-label="Help: chat with us on ${wa?'WhatsApp':'Telegram'}">${I(wa?'wa':'tg')}<span>Help</span></a>`:'<span class="ck-ib ph" aria-hidden="true"></span>';
   const oldN=was?+((was.querySelector('.ck-amt b')||{}).dataset||{}).n:NaN;
   ovSet(`<div class="modal cko ck-${dir}" data-k="${k}" role="dialog" aria-modal="true" aria-label="${esc(t)}, step ${step} of 3">
    <div class="m-b ck-sc"><header class="ck-hero"><div class="ck-w"><div class="ck-nav">${back}<span class="ck-dots" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<step?'ok':n===step?'on':''}"></i>`).join('')}</span>${help}</div><div class="ck-hx">${hero}</div></div></header>
@@ -1642,7 +1647,7 @@ document.addEventListener('click',e=>{
   else if('editx' in d)closeEdit();
   else if('esave' in d)editSave();
   else if(d.step==='paid')paidStep();
-  else if(d.step==='back1')payStep();
+  else if(d.step==='back1'){if(history.state&&+history.state.ck>1)history.back();else payStep()}
   else if('paidgo' in d)paidGo();
   else if('cpgo' in d)cpGo(t);
   else if('scrnext' in d){const n=ORD&&ORD.scrNext;if(n){ORD.scrNext=null;n()}}
