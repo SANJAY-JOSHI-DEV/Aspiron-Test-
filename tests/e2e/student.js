@@ -376,7 +376,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     const fd = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('[data-a="resOpen"]')].map(b => b.querySelector('b').textContent + ':' + b.querySelector('small').textContent); });
     ok(fd.join('|') === 'Cumulative:1 file|Notes and PDFs:2 files|Problem series:1 file', 'Resources: the admin\'s folder order first; a PDF in the folder the admin chose (' + fd.join('|') + ')');
     await ev(() => { const r = document.getElementById('v3host').shadowRoot; r.querySelector('[data-a="resOpen"][data-k="cumulative"]').click(); }); await p10.waitForTimeout(1500);
-    const ins = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('.rs3r[data-a="pdfOpen"]')].map(b => b.dataset.id); });
+    const ins = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('.pf-it[data-a="pdfOpen"]')].map(b => b.dataset.id); });
     ok(ins.length === 1 && ins[0] === 'e0000000-0000-0000-0000-000000000002', 'Resources: a folder opens its own PDFs (' + ins.join(',') + ')');
     // entrance animation: a tab tap plays it once; nothing replays afterwards (data redraws stay still)
     await ev(() => { const r = document.getElementById('v3host').shadowRoot; window.__an = 0; r.addEventListener('animationstart', e => { if (/entUp|tabIn/.test(e.animationName)) window.__an++; }); r.querySelector('#scrBack').click(); }); await p10.waitForTimeout(900);

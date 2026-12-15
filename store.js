@@ -84,7 +84,7 @@ const tgUser=()=>String((CFG.SUPPORT_URL||'').replace(/^.*t\.me\//,'').replace(/
    is drawn). A new theme grows as a circle from the button that was tapped. ---------- */
 function themeMeta(){
   const t=document.documentElement.dataset.theme;
-  $$('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=t==='light'?'#f4f4f6':'#0a0a0c'});
+  $$('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=t==='light'?'#f4f4f6':'#17181b'});
 }
 const themeSaved=()=>{try{const t=localStorage.getItem('store_theme');return t==='light'||t==='dark'?t:''}catch(_){return ''}};
 const themeOs=()=>matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
@@ -1232,7 +1232,7 @@ function menuSheet(){
   const row=(at,ic,k,l,sub,on,tag)=>`<button type="button" class="dr-i${on?' on':''}" ${at}${on?' aria-current="page"':''}><span class="dr-ic ${k}">${I(ic)}</span><span class="grow"><b>${l}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${tag||''}${I('cr','dr-cr')}</button>`;
   const L=[['faq.html','FAQ'],['about.html','About'],['contact.html','Contact'],['privacy.html','Privacy'],['terms.html','Terms'],['refund.html','Refunds']];
   ovSet(`<div class="modal drw" role="dialog" aria-modal="true" aria-label="Menu">
-   <div class="drw-h"><img class="drw-mk" src="icon-192.png" alt=""><span class="grow"><b>${esc(nm)}</b><small>Store</small></span><button class="ibtn" data-close aria-label="Close the menu">${I('x')}</button></div>
+   <div class="drw-h"><span class="grow drw-wm" aria-label="${esc(nm)} store"><span class="bmk" aria-hidden="true"><i class="bmk-w"><i class="bmk-s"></i></i><span class="bmk-e">EDUCATION</span></span></span><button class="ibtn" data-close aria-label="Close the menu">${I('x')}</button></div>
    <div class="drw-b">
     ${m?`<button type="button" class="drw-me" data-mgo="me"><span class="av">${esc(m.name[0].toUpperCase())}</span><span class="grow"><b>${esc(m.name)}</b><small>${esc([CN[c],m.cls].filter(Boolean).join(' · '))} · ${esc(m.mobile)}</small></span>${I('cr','dr-cr')}</button>`:''}
     <p class="drw-g">Store</p>
@@ -1372,19 +1372,25 @@ function ordDraw(){
 function meDraw(){
   const box=$('#mebox'),m=ME();if(!box||!m)return;
   const c=course(),o=lastOrd(),N=LSg('store_notify',{}),soon=ST.items.filter(x=>N[x.id]===m.mobile&&x.buy_on===false);
-  const T=[['','auto','Auto'],['light','sun','Light'],['dark','moon','Dark']],s=themeSaved();
-  box.innerHTML=`<div class="card pf"><span class="av lg">${esc(m.name[0].toUpperCase())}</span><div class="grow"><h2>${esc(m.name)}</h2><p class="mono">${esc(m.mobile)}</p><span class="pill pri">${I(crsIc(c))}${CN[c]}</span>${m.cls?`<span class="pill">${I('books')}${esc(m.cls)}</span>`:''}${m.city?`<span class="pill">${I('pin')}${esc(m.city)}</span>`:''}</div><button class="btn line sm" data-me>${I('edit')}Edit</button></div>
+  const T=[['','auto','Auto'],['light','sun','Light'],['dark','moon','Dark']],s=themeSaved(),nb=bkList().length,help=!!(waUrl('')||tgUser());
+  const row=(at,ic,l,sub,k)=>`<button type="button" class="pr-row${k?' '+k:''}" ${at}><span class="pr-ic">${I(ic)}</span><span class="grow"><b>${l}</b>${sub?`<small>${sub}</small>`:''}</span>${k==='dng'?'':I('cr','pr-cr')}</button>`;
+  const tile=(at,ic,v,l)=>`<button type="button" class="pr-tile" ${at}><span class="pr-ic">${I(ic)}</span><b>${v}</b><small>${l}</small></button>`;
+  box.innerHTML=`<div class="pr-hero"><span class="pr-av" aria-hidden="true">${esc(m.name[0].toUpperCase())}</span>
+    <div class="grow"><h2>${esc(m.name)}</h2><p>${esc(m.mobile)}</p><div class="pr-tags"><span>${I(crsIc(c))}${CN[c]}</span>${m.cls?`<span>${I('books')}${esc(m.cls)}</span>`:''}${m.city?`<span>${I('pin')}${esc(m.city)}</span>`:''}</div></div>
+    <button class="ibtn line pr-ed" data-me aria-label="Edit your details">${I('edit')}</button></div>
+   <div class="pr-tiles">${tile('data-go="orders"','receipt',o?1:nb,o?'Open order':nb===1?'Book order':'Book orders')}${tile('data-go="refer"','gift',WAL&&WAL.balance?inr(WAL.balance):inr(0),'Wallet')}${tile('data-go="reviews"','star',LOADED===1&&rvStat().count?rvStat().avg.toFixed(1):'—','Store rating')}</div>
    ${o?ordHtml(o):''}
-   <button class="card rfpro" data-go="orders"><span class="hic vio">${I('receipt')}</span><span class="grow"><b>My orders</b><small>${bkList().length?plural(bkList().length,'book order'):'Your order, books and test series'}</small></span>${I('cr')}</button>
-   <button class="card rfpro" data-go="refer"><span class="hic gold">${I('gift')}</span><span class="grow"><b>Refer &amp; earn</b><small>Share your link · get money in your wallet for every friend who buys${WAL&&WAL.balance?` · wallet ${inr(WAL.balance)}`:''}</small></span>${I('cr')}</button>
-   <div class="pgrid">
-    <div class="card"><div class="card-h"><span class="hic">${I('target')}</span><div class="grow"><h3 id="pcl">Your exam</h3><p class="sub">You see the test series of this exam.</p></div></div>${crsHtml(c,'course','pcl')}</div>
-    <div class="card"><div class="card-h"><span class="hic vio">${I('auto')}</span><div class="grow"><h3 id="ptl">Theme</h3><p class="sub">Auto follows your phone's setting.</p></div></div>
-     <div class="seg tseg" role="radiogroup" aria-labelledby="ptl">${T.map(([k,ic,l])=>`<button type="button" role="radio" class="${k===s?'on':''}" aria-checked="${k===s}" data-theme-set="${k}">${I(ic)}${l}</button>`).join('')}</div></div>
-   </div>
-   ${soon.length?`<div class="card"><div class="card-h"><span class="hic gold">${I('bell')}</span><div class="grow"><h3>We will message you</h3><p class="sub">When these test series are live</p></div></div><div class="list">${soon.map(x=>`<button class="li" data-view="${esc(x.id)}">${thumb(x)}<span class="grow"><b>${esc(x.title)}</b><small>Coming soon</small></span>${I('cr')}</button>`).join('')}</div></div>`:''}
-   <div class="card"><div class="card-h"><span class="hic">${I('user')}</span><div class="grow"><h3>Account</h3><p class="sub">Sign out of this phone, or delete your saved details.</p></div></div>
-    <div class="acts"><button class="btn line" data-signout>${I('logout')}Sign out</button><button class="btn dng" data-delacct>${I('trash')}Delete account</button></div></div>
+   <p class="pr-g">Your store</p>
+   <div class="pr-list">${row('data-go="orders"','receipt','My orders',nb?plural(nb,'book order'):'Orders, books, test series')}${row('data-go="refer"','gift','Refer &amp; earn','Wallet money for every friend who buys')}${row('data-go="reviews"','star','Reviews','What students say')}</div>
+   <p class="pr-g" id="pcl">Your exam</p>
+   <div class="pr-seg" role="radiogroup" aria-labelledby="pcl">${Object.keys(CN).map(k=>`<button type="button" role="radio" aria-checked="${k===c}" data-course="${k}">${I(crsIc(k))}${CN[k]}</button>`).join('')}</div>
+   <p class="pr-g" id="ptl">Theme</p>
+   <div class="pr-seg three" role="radiogroup" aria-labelledby="ptl">${T.map(([k,ic,l])=>`<button type="button" role="radio" class="${k===s?'on':''}" aria-checked="${k===s}" data-theme-set="${k}">${I(ic)}${l}</button>`).join('')}</div>
+   ${soon.length?`<p class="pr-g">We will message you</p><div class="pr-list">${soon.map(x=>`<button type="button" class="pr-row" data-view="${esc(x.id)}"><span class="pr-ic">${I('bell')}</span><span class="grow"><b>${esc(x.title)}</b><small>Coming soon</small></span>${I('cr','pr-cr')}</button>`).join('')}</div>`:''}
+   <p class="pr-g">Help</p>
+   <div class="pr-list">${row('data-go="help"','help','Help &amp; FAQ','How to buy, payments')}${help?row('data-help','chat','Chat with us','Telegram or WhatsApp'):''}</div>
+   <p class="pr-g">Account</p>
+   <div class="pr-list">${row('data-signout','logout','Sign out','Of this phone')}${row('data-delacct','trash','Delete account','Remove your saved details','dng')}</div>
    <p class="sm faint center mt16 tipbox"><span class="tiph">${I('lock')} Your privacy</span><span class="tip">Your details are saved only on this phone and used for your orders.</span></p>`;
 }
 // sign out (everything of this person on this phone) or delete (also the "Notify me" list and referral link). The student
@@ -1638,4 +1644,46 @@ if('IntersectionObserver' in window&&!RM){
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -6% 0px'});
   $$('.rvl').forEach(e=>io.observe(e));
 }
+// v134 touches: a ripple where a finger lands, a dock you can slide along, the wordmark's shine, cards that lean to the mouse
+if(!RM){
+  const RP='.btn,.bj,.pr-tile,.pr-row,.pr-seg button,.dock a';
+  document.addEventListener('pointerdown',e=>{
+    const b=e.target.closest&&e.target.closest(RP);if(!b||b.disabled)return;
+    const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height)*2.2,d=document.createElement('span');
+    d.className='rpl';d.style.cssText=`--x:${e.clientX-r.left}px;--y:${e.clientY-r.top}px;--s:${s}px`;
+    if(getComputedStyle(b).position==='static')b.style.position='relative';
+    b.appendChild(d);setTimeout(()=>d.remove(),650);
+  },{passive:true});
+  const shine=w=>{if(!w)return;w.classList.remove('go');void w.offsetWidth;w.classList.add('go')};
+  setTimeout(()=>$$('.bmk-w').forEach(shine),700);
+  document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('.tbwm,.brand.wm');if(m)shine(m.querySelector('.bmk-w'))});
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+    document.addEventListener('pointermove',e=>{
+      const c=e.target.closest&&e.target.closest('.sc');
+      $$('.sc.tilt').forEach(x=>{if(x!==c){x.classList.remove('tilt');x.style.removeProperty('--tx2');x.style.removeProperty('--ty2')}});
+      if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+      c.classList.add('tilt');c.style.setProperty('--ty2',(x*6).toFixed(2)+'deg');c.style.setProperty('--tx2',(-y*6).toFixed(2)+'deg');
+    },{passive:true});
+  }
+}
+// the dock: press and slide along it, the pill follows the finger, let go to open that tab (like the student app)
+{const dk=$('.dock');let st=null;
+ const tabs=()=>[...$$('.dock>a')].filter(a=>!a.hidden),at=x=>{const t=tabs(),r=dk.getBoundingClientRect();return Math.max(0,Math.min(t.length-1,Math.floor((x-r.left-6)/((r.width-12)/t.length))))};
+ if(dk){
+  dk.addEventListener('pointerdown',e=>{if(e.button)return;st={x:e.clientX,id:e.pointerId,moved:false,k:at(e.clientX)}});
+  dk.addEventListener('pointermove',e=>{
+    if(!st||e.pointerId!==st.id)return;
+    if(!st.moved&&Math.abs(e.clientX-st.x)<10)return;
+    if(!st.moved){st.moved=true;dk.classList.add('drag');dk.classList.remove('noind');try{dk.setPointerCapture(e.pointerId)}catch(_){}}
+    const k=at(e.clientX);st.k=k;dk.style.setProperty('--k',k);tabs().forEach((a,i)=>a.classList.toggle('hov',i===k));
+  });
+  const end=e=>{
+    if(!st)return;const s=st;st=null;dk.classList.remove('drag');tabs().forEach(a=>a.classList.remove('hov'));
+    if(!s.moved)return;
+    const a=tabs()[s.k],eat=x=>{x.preventDefault();x.stopPropagation()};
+    dk.addEventListener('click',eat,{capture:true,once:true});setTimeout(()=>dk.removeEventListener('click',eat,{capture:true}),400);
+    if(e.type==='pointerup'&&a&&a.dataset.go)go(a.dataset.go);else navUi();
+  };
+  dk.addEventListener('pointerup',end);dk.addEventListener('pointercancel',end);
+ }}
 load();
