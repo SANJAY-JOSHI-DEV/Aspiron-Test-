@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=173;
+const V3VER=174;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -2190,13 +2190,13 @@ const cdk3=()=>'cbt_cd_'+(AUTH&&AUTH.mobile);
 const pad2=n=>String(n).padStart(2,'0');
 const dtLocal=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
 function cdSheet(){const c=CDE3;openSheet(`<h2 id="sheetT">Exam countdown</h2><p class="sub">Only you see this. It is kept on your account.</p>
-  <div class="fg"><h3>Quick pick</h3><div class="chips wrap">${CDQ.map(q=>`<button class="${c.name===q[0]?'on':''}" data-cq="${q[0]}" data-cd="${q[1]}">${q[0]}</button>`).join('')}</div></div>
+  <div class="fg"><h3>Quick pick</h3><div class="chips wrap">${CDQ.map(q=>`<button class="${c.name===q[0]?'on':''}" data-cq="${q[0]}" data-cqd="${q[1]}">${q[0]}</button>`).join('')}</div></div>
   <label class="fl"><span>Exam or event name</span><input class="inp" id="cdN" maxlength="30" placeholder="e.g. NEET 2027" value="${esc3(c.name)}"></label>
   <label class="fl"><span>Date and time</span><input class="inp" id="cdD" type="datetime-local" value="${c.date}"></label>
   <div class="fg"><h3>Show these</h3><div class="chips wrap">${CDU3.map(u=>`<button class="${c.units.includes(u[0])?'on':''}" aria-pressed="${c.units.includes(u[0])}" data-cu="${u[0]}">${u[1]}</button>`).join('')}</div></div>
   <div class="sheet-ft">${c.had?'<button class="btn ghost" data-cdx>Remove</button>':'<button class="btn ghost" data-a="close">Cancel</button>'}<button class="btn" data-cds>Save countdown</button></div>`);
   sheet.onclick=e=>{const read=()=>{const n=sheet.querySelector('#cdN'),d=sheet.querySelector('#cdD');if(n)c.name=n.value;if(d)c.date=d.value};
-   const q=e.target.closest('[data-cq]');if(q){c.name=q.dataset.cq;c.date=q.dataset.cd;cdSheet();return}
+   const q=e.target.closest('[data-cq]');if(q){c.name=q.dataset.cq;c.date=q.dataset.cqd;cdSheet();return}
    const u=e.target.closest('[data-cu]');if(u){read();const i=c.units.indexOf(u.dataset.cu);i>-1?c.units.splice(i,1):c.units.push(u.dataset.cu);const y=sheet.scrollTop;cdSheet();sheet.scrollTop=y;return}
    if(e.target.closest('[data-cdx]')){try{LS.del(cdk3())}catch(e2){}closeLayer();toast3('Countdown removed');softRender();return}
    if(e.target.closest('[data-cds]')){read();const n=c.name.trim(),t=new Date(c.date).getTime();if(!n){toast3('Enter the exam name');return}if(!c.date||isNaN(t)){toast3('Pick a date');return}if(!c.units.length){toast3('Pick at least one unit');return}
