@@ -3672,23 +3672,51 @@ sup,sub{font-size:.72em;line-height:0}
 .ul-t{background:linear-gradient(105deg,currentColor 38%,var(--acc1) 50%,currentColor 62%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:600;animation:ulShine 3.6s cubic-bezier(.5,0,.2,1) infinite}
 @keyframes ulShine{0%,35%{background-position:130% 0}100%{background-position:-30% 0}}
 @media (prefers-reduced-motion: reduce){.ul-t{animation:none;-webkit-text-fill-color:currentColor}}
-.ulseg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.ulseg button svg{color:var(--acc2)}
-.ulh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border-radius:16px;color:var(--heroTx);background:linear-gradient(135deg,var(--hero1),var(--hero2));box-shadow:0 10px 22px -12px rgba(16,18,24,.5)}
-.ulh>div{display:flex;flex-direction:column;gap:1px;min-width:0}
-.ulh b{font-size:16.5px;font-weight:650;color:var(--acc1)}
-.ulh small{font-size:12.5px;color:var(--heroMut)}
-.ulh em{flex:none;font-style:normal;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.14);color:var(--acc1)}
-.ulh .btn{flex:none;height:38px;padding:0 14px;font-size:13.5px}
-.ulg{display:flex;flex-direction:column;gap:10px}
-.ulc{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;text-align:left;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh);transition:transform .25s var(--spring)}
-.ulc:active{transform:scale(.985)}
-.ulc>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.ulc b{font-size:15px;font-weight:550}
-.ulc small{font-size:12.5px;color:var(--mut)}
-.ulc>svg{flex:none;color:var(--faint)}
-.ulc.lk .ti{opacity:.75}
-.ulc-t{flex:none;font-style:normal;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--accSoft);color:var(--acc)}
+/* v173 Premium tab: plan cards (tap to choose), the features as tiles, a price bar that stays at the bottom */
+.ulhd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 2px;margin-top:2px}
+.ulhd h3{font-size:17px;font-weight:650;letter-spacing:-.02em}
+.ulhd h3 em{font-style:normal;color:var(--acc)}
+.ulhd small{font-size:12px;color:var(--mut)}
+.ulpk{display:flex;gap:10px}
+.ulpc{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px;border-radius:20px;text-align:left;color:var(--tx);background:var(--surface);border:1.5px solid var(--line);box-shadow:var(--sh);transition:transform .3s var(--spring),border-color .25s,box-shadow .25s}
+.ulpc:active{transform:scale(.97)}
+.ulpc.u{color:var(--heroTx);background:linear-gradient(160deg,var(--hero1),var(--hero2));border-color:color-mix(in srgb,var(--acc1) 30%,transparent)}
+.ulpc.on{border-color:var(--acc2);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc2) 20%,transparent),var(--sh)}
+.ulpc.u.on{border-color:var(--acc1)}
+.ulpc-rd{position:absolute;top:13px;right:13px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line)}
+.ulpc.u .ulpc-rd{border-color:rgba(255,255,255,.25)}
+.ulpc.on .ulpc-rd{border:0;background:linear-gradient(135deg,var(--acc1),var(--acc2));color:var(--onAcc)}
+.ulpc-rd svg{stroke-width:2.8}
+.ulpc-n{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:700;letter-spacing:-.02em;padding-right:24px}
+.ulpc-n svg{flex:none;color:var(--acc)}.ulpc.u .ulpc-n svg{color:var(--acc1)}
+.ulpc>small{font-size:11.5px;line-height:1.3;color:var(--mut)}.ulpc.u>small{color:var(--heroMut)}
+.ulpc-p{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;margin-top:8px}
+.ulpc-p b{font-size:24px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ulpc-p s{font-size:12.5px;color:var(--mut)}.ulpc.u .ulpc-p s{color:var(--heroMut)}
+.ulpc>em{font-style:normal;font-size:11.5px;font-weight:650;color:color-mix(in srgb,var(--ok) 72%,var(--tx));margin-top:2px}
+.ulpc.u>em{color:#7fd3a6}
+.ulpc-b{font-style:normal;margin-top:8px;padding:5px 9px;border-radius:99px;font-size:10px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;background:linear-gradient(135deg,var(--acc1),var(--acc2));color:var(--onAcc)}
+.ulg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ulc{position:relative;min-height:146px;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;border-radius:20px;overflow:hidden;text-align:left;color:var(--tx);background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh);transition:transform .25s var(--spring)}
+.ulc:active{transform:scale(.97)}
+.ulc-a{position:absolute;left:0;right:0;top:0;height:80px;background:color-mix(in srgb,var(--c) 14%,transparent);pointer-events:none}
+.ulc-i{position:absolute;top:16px;left:14px;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--surface);color:var(--c);box-shadow:0 8px 16px -10px rgba(0,0,0,.35)}
+.ulc-x{position:absolute;top:14px;right:14px;min-width:26px;height:26px;border-radius:99px;display:grid;place-items:center;color:var(--mut);background:color-mix(in srgb,var(--tx) 8%,transparent)}
+.ulc-tx{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ulc b{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.ulc small{font-size:12px;color:var(--mut)}
+.ulc.w{grid-column:span 2;min-height:92px;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px}
+.ulc.w .ulc-a{left:auto;width:96px;height:auto;bottom:0}
+.ulc.w .ulc-i{position:relative;top:auto;left:auto;flex:none}
+.ulc.w .ulc-tx{flex:1;padding-right:30px}
+.ulc-t{font-style:normal;font-size:11px;font-weight:600;padding:0 8px;color:var(--acc)}
+.ulcmp{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:6px;font-size:14px;font-weight:600;color:var(--acc)}
+.ulbar{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:20px;background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 16px 40px -18px rgba(0,0,0,.45)}
+.ulbar>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ulbar b{font-size:18px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ulbar b s{font-size:13px;font-weight:500;color:var(--mut);margin-left:5px}
+.ulbar small{font-size:11.5px;font-weight:600;color:color-mix(in srgb,var(--ok) 72%,var(--tx))}
+.ulbar .btn{flex:none;height:46px;padding:0 18px;border-radius:14px;font-size:14.5px}
 /* v142: one place to save the slip. While it is out: a big Download drop zone (no Share / help yet).
    Holding the torn slip: everything else fades and the zone glows with rings, so all eyes go to it.
    Saved: one card with Download again / Share / Print it again, then the help card. */

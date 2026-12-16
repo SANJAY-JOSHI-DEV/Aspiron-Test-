@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=172;
+const V3VER=173;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1488,13 +1488,20 @@ function spPro(sid){const d=PL3.d;
     planLoad().then(()=>{if(top()&&top().key==='sp'&&TQ.xt==='p')redraw()});return '<div class="card sk" style="height:56px"></div><div class="card sk" style="height:96px"></div><div class="card sk" style="height:64px"></div>'}
   const cur=myPlan(),ks=['pro','ultra'].filter(k=>plOf(k));if(!ks.length)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Ultra Learning is coming soon</b><p>The extra features will appear here.</p></div>`;
   if(!ks.includes(TQ.ul))TQ.ul=ks.includes('pro')&&PLR[cur]<PLR.pro?'pro':ks[ks.length-1];
-  const k=TQ.ul,p=plOf(k),pv={pro:'basic',ultra:'pro'}[k],have=PLR[cur]>=PLR[k],off=plOff(p);   // only what this plan ADDS to the one below it
+  const k=TQ.ul,p=plOf(k),pv={pro:'basic',ultra:'pro'}[k],have=PLR[cur]>=PLR[k];   // only what this plan ADDS to the one below it
   const L=(d.rows||[]).filter(x=>{const v=plV(x,k);return v&&v!=='no'&&v!==plV(x,pv)});
-  return `<div class="seg ulseg" role="tablist">${ks.map(q=>`<button role="tab" aria-selected="${q===k}" class="${q===k?'on':''}" data-a="ulPick" data-v="${q}">${ic('crown',14)}${esc3(plTitle(q))}</button>`).join('')}</div>
-   <div class="ulh"><div><b>${esc3(p.title)}</b><small>Everything in ${esc3(plName(pv))}, plus</small></div>${have?'<em>Your plan</em>':`<button class="btn gold sm" data-a="lbrUp" data-k="${k}">Upgrade${p.price!=null?' · '+rupee(p.price):''}</button>`}</div>
-   <div class="ulg">${L.length?L.map(x=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),fk=featOf(x.label),lock=!(fk&&FEAT[fk][4])&&(!mine||mine==='no'),trial=mine==='demo',ico=featIc(x.label)||'spark';
-     return `<button class="ulc${lock?' lk':''}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><span class="ti g">${ic(ico,19)}</span><span><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span>${trial?'<em class="ulc-t">Trial</em>':''}${lock?ic('lock',17):ic('right',18)}</button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
-   <button class="btn lg ghost blk" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>`}
+  /* v173: plan cards on top (tap one to choose it), the features it adds as tiles, and a bar at the bottom with its price */
+  const pc=q=>{const P=plOf(q),qv={pro:'basic',ultra:'pro'}[q],own=PLR[cur]>=PLR[q],sv=P&&P.mrp&&P.price!=null&&P.mrp>P.price?P.mrp-P.price:0;
+    return `<button role="radio" aria-checked="${q===k}" class="ulpc${q===k?' on':''}${q==='ultra'?' u':''}" data-a="ulPick" data-v="${q}"><span class="ulpc-rd" aria-hidden="true">${q===k?ic('check',13):''}</span><span class="ulpc-n">${ic('crown',15)}${esc3(plTitle(q))}</span><small>Everything in ${esc3(plName(qv))}, plus</small>${P&&P.price!=null?`<span class="ulpc-p"><b>${rupee(P.price)}</b>${sv?`<s>${rupee(P.mrp)}</s>`:''}</span>`:''}${own?'<i class="ulpc-b">Your plan</i>':sv?`<em>Save ${rupee(sv)}</em>`:''}${!own&&q==='ultra'&&ks.length>1?'<i class="ulpc-b">Best value</i>':''}</button>`};
+  const sv=p.mrp&&p.price!=null&&p.mrp>p.price?p.mrp-p.price:0,odd=L.length%2===1;
+  return `<div class="ulhd"><h3>Choose your plan</h3>${ks.length>1?'<small>Tap to choose</small>':''}</div>
+   <div class="ulseg ulpk" role="radiogroup" aria-label="Plans">${ks.map(pc).join('')}</div>
+   <div class="ulhd"><h3>What <em>${esc3(p.title)}</em> unlocks</h3>${L.length?`<small>${L.length} ${L.length===1?'tool':'tools'}</small>`:''}</div>
+   <div class="ulg">${L.length?L.map((x,i)=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),fk=featOf(x.label),lock=!(fk&&FEAT[fk][4])&&(!mine||mine==='no'),trial=mine==='demo',ico=featIc(x.label)||'spark';
+     return `<button class="ulc${lock?' lk':''}${odd&&i===L.length-1?' w':''}" style="--c:${ULC[i%ULC.length]}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><i class="ulc-a" aria-hidden="true"></i><span class="ulc-i">${ic(ico,21)}</span><span class="ulc-x">${trial?'<em class="ulc-t">Trial</em>':lock?ic('lock',13):ic('right',14)}</span><span class="ulc-tx"><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span></button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
+   <button class="ulcmp" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>
+   ${have?'':`<div class="ulbar"><div>${p.price!=null?`<b>${rupee(p.price)}${sv?`<s>${rupee(p.mrp)}</s>`:''}</b>`:`<b>${esc3(p.title)}</b>`}<small>${esc3(p.title)}${sv?` · you save ${rupee(sv)}`:''}</small></div><button class="btn gold" data-a="lbrUp" data-k="${k}">${ic('crown',16)}Get ${esc3(p.title)}</button></div>`}`}
+const ULC=['#4f6bed','#0f9d8a','#e0782a','#8a55d6','#2f8fd8','#e0485a','#b8902f'];
 /* ================= FLASH CARDS (an Ultra Learning feature; decks are written in Admin → Flash cards, supabase_v106) =================
    The list of decks, then one deck: tap the card to flip it, "Again" or "Got it" moves on, and at the end the student can
    study only the cards that need another look. The plan is checked on the server (cbt_flash_decks / cbt_flash_deck). */
