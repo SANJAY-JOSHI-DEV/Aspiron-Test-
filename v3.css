@@ -3876,6 +3876,11 @@ sup,sub{font-size:.72em;line-height:0}
 .scr.spc::before{content:"";position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--spn);z-index:6}
 .scr.spc .scr-h{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;max-width:none;color:var(--heroTx);background:none}
 .scr.spc .scr-h::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--spn);background:color-mix(in srgb,var(--spn) 96%,transparent);opacity:var(--hb,0);pointer-events:none}
+/* v172: frosted glass. What scrolls under the docked bar and the tabs is blurred, not seen sharp through it. */
+.scr.spc .scr-h::before{bottom:auto;height:calc(100% + 64px);background:color-mix(in srgb,var(--spn) 84%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 64px),transparent calc(100% - 64px));mask-image:linear-gradient(#000 calc(100% - 64px),transparent calc(100% - 64px))}   /* the blur layer reaches 64px lower and that part is masked off: Chrome blurs weakly near a blur layer's bottom edge, so text there stayed sharp */
+.utabs.spc-tb{background:color-mix(in srgb,var(--spn) 84%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.scr.spc .scr-h::before{background:color-mix(in srgb,var(--spn) 96%,transparent)}.utabs.spc-tb{background:var(--spn)}}
 .scr.spc .scr-h>div{opacity:0;pointer-events:none}
 .scr.spc .scr-h .ib{background:none;border-color:transparent;color:var(--heroTx);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .scr.spc .scr-h .ibp{color:var(--heroTx)}
