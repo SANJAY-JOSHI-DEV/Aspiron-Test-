@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=170;
+const V3VER=171;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1199,7 +1199,10 @@ const PFS=new Set(['of','and','in','the','a','an','to','for','on','with','by','a
 function pfCase(s){s=String(s||'').replace(/\s+/g,' ').trim();if(/[a-z]/.test(s)||!/[A-Z]/.test(s))return s;
   return s.toLowerCase().split(' ').map((w,i)=>{const u=w.toUpperCase().replace(/[^A-Z0-9]/g,'');if(PFA.has(u))return w.toUpperCase();if(i>0&&PFS.has(w))return w;return w.replace(/^([^a-z]*)([a-z])/,(m,a,b)=>a+b.toUpperCase())}).join(' ')}
 /* "PRO TEST 01 :- CELL UNIT OF LIFE" -> number 01, kicker PRO TEST 01, name Cell Unit of Life */
-function pfParse(l){l=String(l||'').replace(/\s+/g,' ').trim();const m=/^(.{0,40}?)(\d{1,3})\s*(?:[:\-–—.|)]\s*)+(.{2,})$/.exec(l);
+/* v171: fb = the test's own title. A link the admin named only "ROTATION MOTION" takes its number and kicker (PRO TEST 06)
+   from the test title "PRO TEST 06 - Rotation Motion", so every paper of a folder reads the same way. */
+function pfParse(l,fb){const r=pfParse1(l);if(r.k||!fb)return r;const f=pfParse1(fb);return f.k?{n:f.n,k:f.k,name:r.name||f.name}:r}
+function pfParse1(l){l=String(l||'').replace(/\s+/g,' ').trim();const m=/^(.{0,40}?)(\d{1,3})\s*(?:[:\-–—.|)]\s*)+(.{2,})$/.exec(l);
   if(m)return {n:m[2].padStart(2,'0'),k:(m[1]+m[2]).trim().toUpperCase(),name:pfCase(m[3].replace(/^[\s:\-–—.|)]+/,''))};
   const e=/(\d{1,3})(?!.*\d)/.exec(l);return {n:e?e[1].padStart(2,'0'):'',k:'',name:pfCase(l)}}
 const pfCol=n=>{const v=parseInt(n,10);return PFC[isFinite(v)?(((v-1)%8)+8)%8:7]};
@@ -1211,8 +1214,8 @@ function pfMark(id){if(!id||PFSEEN[id])return;PFSEEN[id]=1;PFNEW=id;const K=Obje
 const pfWatch=id=>{sheet.onclick=e=>{if(e.target.closest&&e.target.closest('a[href]'))pfMark(id)}};
 function pfItems(g){const L=[];
   g.f.forEach(f=>L.push({id:f.id,lab:f.title||f.name,lk:!!f.locked,file:f}));
-  g.p.forEach(t=>{const p=PDF3[t.id];L.push({p:1,id:t.id,lab:p.label||t.title,x:(p.extra||[]).length,url:p.url})});
-  L.forEach((x,i)=>{Object.assign(x,pfParse(x.lab));x.pn=!!x.n;if(!x.n)x.n=String(i+1).padStart(2,'0');x.c=pfCol(x.n)});return L}
+  g.p.forEach(t=>{const p=PDF3[t.id];L.push({p:1,id:t.id,lab:p.label||t.title,tt:t.title,x:(p.extra||[]).length,url:p.url})});
+  L.forEach((x,i)=>{Object.assign(x,pfParse(x.lab,x.tt));x.pn=!!x.n;if(!x.n)x.n=String(i+1).padStart(2,'0');x.c=pfCol(x.n)});return L}
 const pfBk=(x,L)=>`<span class="pf-bk${L?' L':''}${x.lk?' lk':''}" style="--bc:${x.lk?'#7d7f84':x.c}" aria-hidden="true">${L?`<i class="k">${esc3(x.k?x.k.replace(/\s*\d+$/,'')||'PDF':'PDF')}</i><i class="rl"></i><i class="nm">${esc3(x.name)}</i>`:'<i class="rl"></i>'}<i class="no">${x.lk?ic('lock',L?22:14):x.n?esc3(x.n):ic('file',L?22:14)}</i></span>`;
 const pfAt=x=>x.lk?'data-a="resLocked"':x.p?`data-a="pdfOpen" data-id="${esc3(x.id)}" data-pn="${esc3(x.n)}"`
   :`data-a="fileOpen" data-id="${esc3(x.id)}" data-t="${esc3(x.lab)}" data-kind="${esc3(x.file.kind||'')}" data-link="${x.file.link?1:0}" data-pn="${esc3(x.n)}"`;
@@ -1989,9 +1992,9 @@ const pdfLinkOk=u=>typeof u==='string'&&u.length<=500&&/^https:\/\/(drive|docs)\
 function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim(),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfLinkOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
 // v88: a Google Drive PDF opens a small sheet: View, or Download straight from Google (nothing is stored on our side)
 A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLinkOk(p.url)){toast3('PDF not available');return}
-  const sr=t&&sOf(t.series_id);pfSheet(id,p.label||(t&&t.title)||'PDF',el.dataset.pn,p.url,p.extra||[],sr&&sr.title)};
+  const sr=t&&sOf(t.series_id);pfSheet(id,p.label||(t&&t.title)||'PDF',el.dataset.pn,p.url,p.extra||[],sr&&sr.title,t&&t.title)};
 /* v157: the sheet of a Google Drive paper: its booklet, View and Download, the paper's other PDFs (answer key, solutions) */
-function pfSheet(id,label,n,url,ex,ser){const x=pfParse(label);if(!x.n&&n)x.n=n;x.c=pfCol(x.n);
+function pfSheet(id,label,n,url,ex,ser,tt){const x=pfParse(label,tt);if(!x.n&&n)x.n=n;x.c=pfCol(x.n);
   const a=(u,c,h,l)=>`<a class="${c}" href="${esc3(u)}" target="_blank" rel="noopener noreferrer"${l?` aria-label="${esc3(l)}"`:''}>${h}</a>`;
   openSheet(`<div class="pfz"><div class="pfz-top">${pfBk(x,1)}<div class="pfz-h">${x.k?`<span class="pfz-k">${esc3(x.k)}</span>`:''}<h2 id="sheetT">${esc3(x.name)}</h2><p class="pfz-s">${ser?esc3(ser)+' · ':''}PDF</p></div></div>
    <div class="pfz-b">${a(url,'btn',ic('eye',17)+'View')}${a(pdfDl3(url),'btn ghost',ic('dl',17)+'Download')}</div>

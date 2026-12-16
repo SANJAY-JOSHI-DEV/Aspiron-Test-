@@ -117,8 +117,8 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   const TID = 'aaaaaaaa-0000-0000-0000-0000000000e5';
   await q(`delete from cbt_private.test_pdfs where test_id=$1`, [TID]); await q(`delete from cbt_private.tests where id=$1`, [TID]);
-  await q(`insert into cbt_private.tests (id, series_id, title, duration, data, question_count, sort_order, practice) select $1, series_id, 'Drive PDF test', 30, data, question_count, 50, true from cbt_private.tests where id='aaaaaaaa-0000-0000-0000-000000000001'`, [TID]);
-  await q(`insert into cbt_private.test_pdfs (test_id, url, label) values ($1, 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing', 'Drive PDF test answer key')`, [TID]);
+  await q(`insert into cbt_private.tests (id, series_id, title, duration, data, question_count, sort_order, practice) select $1, series_id, 'PRO TEST 06 - ROTATION MOTION', 30, data, question_count, 50, true from cbt_private.tests where id='aaaaaaaa-0000-0000-0000-000000000001'`, [TID]);
+  await q(`insert into cbt_private.test_pdfs (test_id, url, label) values ($1, 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing', 'ROTATION MOTION')`, [TID]);
   await p.reload(); await p.waitForTimeout(3500);
   for (let i = 0; i < 6; i++) { await p.evaluate(() => { const h = [...document.querySelectorAll('*')].find(e => e.shadowRoot && e.shadowRoot.querySelector('.app')); const b = h && [...h.shadowRoot.querySelectorAll('button')].find(x => /^Skip/.test(x.textContent.trim())); if (b) b.click(); }); await p.waitForTimeout(300); }
   await p.evaluate(sid => { location.hash = '#/s/' + sid; }, SER); await p.waitForTimeout(2500);
@@ -126,7 +126,11 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.locator('[data-a="resOpen"]', { hasText: /answer keys?|Tests/i }).first().click(); await p.waitForTimeout(900);
   const pRow = p.locator('[data-a="pdfOpen"]').first();
   ok(await pRow.count() === 1, 'Drive PDF row is in the folder');
+  // v171: the link is named only "ROTATION MOTION"; the number and kicker come from the test title (PRO TEST 06)
+  const pTx = (await pRow.innerText()).replace(/\s+/g, ' ');
+  ok(/Rotation Motion/.test(pTx) && /PRO TEST 06/.test(pTx) && !/PDF · PDF/.test(pTx), 'paper named without a number takes PRO TEST 06 from the test title (' + pTx + ')');
   await pRow.click(); await p.waitForTimeout(700);
+  ok(/PRO TEST 06/.test(await p.locator('.sheet .pfz-k').first().innerText().catch(() => '')), 'its sheet also shows PRO TEST 06');
   const hv = await p.locator('.sheet a', { hasText: 'View' }).first().getAttribute('href'), hd = await p.locator('.sheet a', { hasText: 'Download' }).first().getAttribute('href');
   ok(/^https:\/\/drive\.google\.com\/file\/d\/1AbCdEfGhIjKlMnOpQrStUv/.test(hv || ''), 'Drive PDF: View goes to Google Drive');
   ok(hd === 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQrStUv', 'Drive PDF: Download is the direct Google download link (' + hd + ')');
