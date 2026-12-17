@@ -3442,6 +3442,36 @@ select pg_temp.chk('131q the whole Books section off: no book on the store, test
 select pg_temp.chk('131r anon cannot read or change the switches table', not exists (
   select 1 from information_schema.table_privileges where table_schema = 'cbt_private' and grantee in ('anon', 'authenticated', 'PUBLIC') and table_name = 'store_book_opts'));
 delete from cbt_private.store_book_opts where true;
+
+-- ===== 137. Order status (supabase_v137): waiting / approved only for the code and mobile that belong together =====
+delete from cbt_private.store_book_tries where true;
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.137"}', false); end $$;
+set role anon;
+select public.cbt_store_order_status(:'bk131', '9130000001')::text as s137 \gset
+select pg_temp.chk('137a a new order reads "pending" with its title and item, and nothing private',
+  :'s137' like '%"pending"%' and :'s137' like '%Class 10 Sample Papers%' and :'s137' like '%cccccccc-0000-0000-0000-000000000130%'
+  and :'s137' not like '%Book Buyer%' and :'s137' not like '%SECRET130%', :'s137');
+reset role;
+update public.cbt_store_orders set status = 'paid' where code = :'bk131';
+set role anon;
+select public.cbt_store_order_status(lower(:'bk131'), '+91 91300 00001')::text as s137 \gset
+select pg_temp.chk('137b after the admin approves, it reads "paid" (code in any case, number with +91 and spaces)', :'s137' like '%"paid"%', :'s137');
+reset role;
+update public.cbt_store_orders set status = 'rejected' where code = :'bk131';
+set role anon;
+select pg_temp.chk('137c a rejected order reads "rejected"', public.cbt_store_order_status(:'bk131', '9130000001')->>'status' = 'rejected');
+select pg_temp.chk('137d the right code with another number, or a bad code, gets nothing',
+  public.cbt_store_order_status(:'bk131', '9130000002')->>'error' = 'order'
+  and public.cbt_store_order_status('ASP-<b>', '9130000001')->>'error' = 'order'
+  and public.cbt_store_order_status(null, null)->>'error' = 'order');
+reset role;
+select pg_temp.chk('137e right answers are not counted as wrong tries', (select count(*) from cbt_private.store_book_tries) = 3);
+set role anon;
+do $$ begin for i in 1..10 loop perform public.cbt_store_order_status('ASP-YYYY' || i, '9130000001'); end loop; end $$;
+select pg_temp.chk('137f after 12 wrong tries in an hour this device gets "busy", even with the right code',
+  public.cbt_store_order_status(:'bk131', '9130000001')->>'error' = 'busy');
+reset role;
+delete from cbt_private.store_book_tries where true;
 delete from public.cbt_store_orders where code = :'bk131';
 delete from public.cbt_store_items where id = 'cccccccc-0000-0000-0000-000000000130';
 do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false); end $$;

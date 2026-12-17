@@ -318,7 +318,7 @@ async function load(){
   if(!ST.items.length){$('#stage').hidden=true;$('#list').innerHTML=emptyHtml('rocket','New test series coming soon','Please check back in a little while.','gold');sDraw();rvAllDraw();bkDraw();return}
   draw(true);if(VW==='search')sDraw();if(VW==='me')meDraw();if(VW==='books'){bkDraw();bkAuto()}if(VW==='orders'){ordDraw();bkAuto()}
   loadSch();loadRv();loadXp();
-  if(ME()){liveCheck();jump();rfJoin()}
+  if(ME()){liveCheck();jump();rfJoin();sentCheck()}
 }
 const emptyHtml=(ic,t,p,k,more)=>`<div class="card empty ${k||''}"><div class="e-ic">${I(ic)}</div><h4>${t}</h4><p>${p}</p>${more||''}</div>`;
 // a shared link (#p=…) shows that series on Home (or opens it, if it is not there); an Explore link (#x=…) opens its page
@@ -418,7 +418,7 @@ function bjump(){
 function draw(anim){
   const A=ST.items||[];if(!A.length)return;
   const c=course(),L=SER().filter(x=>forC(x,c)),box=$('#list');
-  hero();stage(anim);
+  OWNS=ownSet();banDraw();hero();stage(anim);
   box.classList.toggle('noanim',!anim);
   box.innerHTML=SER().length||!BOOKS().length?secsHtml(L,c):'';
   bkHome(anim);bjump();
@@ -474,11 +474,12 @@ function cardHtml(x,i){
   const off=offPct(x),ph=!okImg(x.image),bdg=x.badge||(x.buy_on===false?'Coming soon':'');
   return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${mediaHtml(x)}${scLang(x)}</div>
    <div class="sc-b tipbox">${scTitle(x,ph)}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>
-   <div class="sc-pr">${priceHtml(x,1)}</div>
+   <div class="sc-pr">${OWNS.has(x.id)?`<span class="sc-own">${I('check')}Already yours</span>`:priceHtml(x,1)}</div>
    <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore now</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Buy now, or — for a series not launched yet (Buy now off in the admin panel) — "Coming soon · Notify me". short = on a card
 function buyBtn(x,short){
+  if(OWNS.has(x.id))return `<a class="btn okb block" href="${isBook(x)?'#/books':'./'}"${isBook(x)?' data-okbooks':''}>${I('check')}${short?'Bought':'Bought · open'}</a>`;
   if(x.buy_on!==false)return `<button class="btn pri block" data-buy="${esc(x.id)}">${I('bag')}${short?'Buy now':`Buy now · ${inr(x.price)}`}</button>`;
   // coming soon with Pre-booking on in the admin panel (v54): pay now, the same checkout as Buy now
   if(x.prebook===true)return `<button class="btn pri block" data-buy="${esc(x.id)}">${I('bag')}${short?'Pre-book':`Pre-book · ${inr(x.price)}`}</button>`;
@@ -851,28 +852,40 @@ function sheet(step,body,foot,o){
   const done=i=>i===0?[paid,ORD&&ORD.code?`Order code <span class="code">${esc(ORD.code)}</span>`:'',step===2?'<button type="button" class="ck-chg" data-step="back1">Change</button>':'']
    :['Payment details',ORD&&ORD.payer?`From ${esc(ORD.payer)}${ORD.utr?` · UTR <span class="code">${esc(ORD.utr)}</span>`:''}`:'Saved',''];
   const cards=CKH.map(([ct,cs],i)=>{const n=i+1;
+    if(o.only&&n!==step)return '';
     if(n<step){const [a,b,c]=done(i);return `<div class="ck-st done${n===step-1&&dir==='fwd'?' nw':''}" style="--d:${i}"><div class="ck-sh"><span class="ck-n">${I('check')}</span><div class="grow"><b>${a}</b>${b?`<small>${b}</small>`:''}</div>${c}</div></div>`}
-    if(n===step){const h=o.head||[ct,cs,''];return `<section class="ck-st on" style="--d:${i}" aria-label="Step ${n} of 3: ${esc(ct)}"><div class="ck-sh"><span class="ck-n">${n}</span><div class="grow"><b>${h[0]}</b>${h[1]?`<small>${h[1]}</small>`:''}</div>${h[2]||''}</div><div class="ck-sb">${body}</div></section>`}
+    if(n===step){const h=o.head||[ct,cs,''];return `<section class="ck-st on${o.okn?' okn':''}" style="--d:${i}" aria-label="Step ${n} of 3: ${esc(ct)}"><div class="ck-sh"><span class="ck-n">${o.nic?I(o.nic):n}</span><div class="grow"><b>${h[0]}</b>${h[1]?`<small>${h[1]}</small>`:''}</div>${h[2]||''}</div><div class="ck-sb">${body}</div></section>`}
     return `<div class="ck-st lock" style="--d:${i}"><div class="ck-sh"><span class="ck-n">${n}</span><div class="grow"><b>${ct}</b><small>${cs}</small></div>${I('lock','ck-lk')}</div></div>`}).join('');
   const back=step===2?`<button type="button" class="ck-ib" data-step="back1" aria-label="Back to payment">${I('back')}</button>`:`<button type="button" class="ck-ib" data-close aria-label="Close">${I(step===3?'x':'back')}</button>`;
   const hm=`Hi, I need help with my payment.${ORD&&ORD.code?`\nOrder code: ${ORD.code}`:''}\n${IT||ORD?'Series: '+t:''}${ORD&&+ORD.amount>=0?`\nAmount: ${inr(ORD.amount)}`:''}${ORD&&ORD.mobile?`\nMobile: ${ORD.mobile}`:''}`,
    wa=waUrl(hm),sup=wa||(tgUser()?tgLink(hm):'');
   const help=sup?`<a class="ck-help${wa?'':' tg'}" href="${esc(sup)}" target="_blank" rel="noopener" aria-label="Help: chat with us on ${wa?'WhatsApp':'Telegram'}">${I(wa?'wa':'tg')}<span>Help</span></a>`:'<span class="ck-ib ph" aria-hidden="true"></span>';
   const oldN=was?+((was.querySelector('.ck-amt b')||{}).dataset||{}).n:NaN;
-  ovSet(`<div class="modal cko ck-${dir}" data-k="${k}" role="dialog" aria-modal="true" aria-label="${esc(t)}, step ${step} of 3">
-   <div class="m-b ck-sc"><header class="ck-hero"><div class="ck-w"><div class="ck-nav">${back}<span class="ck-dots" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<step?'ok':n===step?'on':''}"></i>`).join('')}</span>${help}</div><div class="ck-hx">${hero}</div></div></header>
+  // the same step drawn again (a coupon applied, a status changed): keep the place on the page and grow / shrink the card
+  // smoothly from its old height, instead of jumping
+  const osc=was&&was.querySelector('.ck-sc'),top=osc?osc.scrollTop:0,ocd=dir==='same'&&was.querySelector('.ck-st.on'),oh=ocd?ocd.offsetHeight:0;
+  ovSet(`<div class="modal cko ck-${dir}${o.cls?' '+o.cls:''}" data-k="${k}"${o.tab?` data-tab="${o.tab}"`:''} role="dialog" aria-modal="true" aria-label="${esc(t)}, step ${step} of 3">
+   <div class="m-b ck-sc"><header class="ck-hero"><div class="ck-w"><img class="ck-wm" src="store-img/wm.png" alt="" aria-hidden="true"><div class="ck-nav">${back}<span class="ck-dots" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<step||o.alldone?'ok':n===step?'on':''}"></i>`).join('')}</span>${help}</div><div class="ck-hx">${hero}</div></div></header>
     <div class="ck-steps">${cards}</div></div>
    ${foot?`<div class="m-f ck-f"><div class="ck-fi">${foot}</div></div>`:''}</div>`);
+  if(dir==='same'){const sc=$('.cko .ck-sc'),cd=$('.cko .ck-st.on');if(sc)sc.scrollTop=top;if(cd&&oh)morph(cd,null,oh)}
   const b=$('.cko .ck-amt b');
-  if(b&&!RM){if(!was||!was.querySelector('.ck-amt b'))ckCount(b);else if(dir==='same'&&oldN!==+b.dataset.n)b.classList.add('bump')}
+  if(b&&!RM){if(!was||!was.querySelector('.ck-amt b'))ckCount(b);else if(dir==='same'&&oldN!==+b.dataset.n){ckCount(b,oldN);b.classList.add('bump')}}
   if(step===3&&dir!=='same'&&ORD&&ORD.code&&!LSg('store_ck3',{})[ORD.code]){const m=LSg('store_ck3',{});m[ORD.code]=1;LSs('store_ck3',m);setTimeout(confetti,650)}
 }
 // the amount counts up the first time it shows
-function ckCount(b){
-  const to=+b.dataset.n;if(!(to>0))return;
-  const t0=performance.now(),D=800;b.textContent=inr(0);
-  const f=t=>{if(!b.isConnected)return;const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);b.textContent=inr(Math.round(to*e));if(k<1)requestAnimationFrame(f);else b.textContent=inr(to)};
+// (from = the old amount: a coupon or the wallet changed it, so it counts down to the new one)
+function ckCount(b,from){
+  const to=+b.dataset.n,f0=+from||0;if(!(to>0)&&!f0)return;
+  const t0=performance.now(),D=f0?560:800;b.textContent=inr(f0);
+  const f=t=>{if(!b.isConnected)return;const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);b.textContent=inr(Math.round(f0+(to-f0)*e));if(k<1)requestAnimationFrame(f);else b.textContent=inr(to)};
   requestAnimationFrame(f);
+}
+// a card changes height smoothly (0.45 s, soft ease-out, no bounce): fn changes it, or h0 = the height it had before
+function morph(el,fn,h0){
+  if(!el)return;if(RM||!el.animate){if(fn)fn();return}
+  h0=h0||el.offsetHeight;if(fn)fn();const h1=el.offsetHeight;if(Math.abs(h1-h0)<2)return;
+  el.animate([{height:h0+'px',overflow:'hidden'},{height:h1+'px',overflow:'hidden'}],{duration:450,easing:'cubic-bezier(.22,1,.36,1)'});
 }
 let BUYN=0;
 /* ---------- promotion link: store?ref=CODE. The last link opened is remembered for 30 days. Each new visit to a link
@@ -1012,37 +1025,69 @@ const upiOk=()=>/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(ST.settings.upi||'
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isMob=()=>/android/i.test(navigator.userAgent)||isIOS();
 const cpBtn=(v,what)=>`<button class="btn xs soft" data-copy="${esc(v)}" data-what="${what}">${I('copy')}Copy</button>`;
-/* step 1: Scan QR or Pay to UPI ID, then Pay to and the order code; at the bottom "Save QR" (phones) and "I have paid" */
+const cpIc=(v,what,lab)=>`<button type="button" class="ck-cp" data-copy="${esc(v)}" data-what="${what}" aria-label="${lab}">${I('copy')}</button>`;
+// v137: Net banking — a bank account in config.js (STORE_BANK: name, account, ifsc, bank). It lives in config.js, like
+// STORE_UPI, so nobody who gets into the admin panel can change where the money goes. Empty = no Net banking tab.
+// A plain bank transfer (IMPS / NEFT) costs nothing; a payment gateway would take about 2% of every payment.
+const bankOk=()=>{const b=CFG.STORE_BANK||{},n=String(b.name||'').trim(),ac=String(b.account||'').replace(/\s/g,''),f=String(b.ifsc||'').trim().toUpperCase(),bn=String(b.bank||'').trim();
+  return n.length>=2&&/^\d{6,20}$/.test(ac)&&/^[A-Z]{4}0[A-Z0-9]{6}$/.test(f)&&!/[<>"`]/.test(n+bn)?{name:n,account:ac,ifsc:f,bank:bn}:null};
+// UPI apps: the tap copies the UPI ID and (Android) opens the app; the student pays there with "Pay to UPI ID".
+// No upi://pay link with the amount: apps often refuse those for a personal UPI ID ("exceeded the bank limit").
+const UPIAPPS=[['phonepe','PhonePe','com.phonepe.app','phonepe'],['gpay','Google Pay','com.google.android.apps.nbu.paisa.user','tez'],['paytm','Paytm','net.one97.paytm','paytmmp']];
+const isAnd=()=>/android/i.test(navigator.userAgent);
+async function upiApp(k){
+  const a=UPIAPPS.find(x=>x[0]===k),go=!!a&&isAnd();
+  await copy(ST.settings.upi,go?`UPI ID copied · opening ${a[1]}`:'UPI ID copied · open your UPI app → Pay to UPI ID → paste');
+  if(go)setTimeout(()=>{location.href=`intent://#Intent;scheme=${a[3]};package=${a[2]};end`},350);
+}
+let PAYTAB='qr';
+/* step 1: the coupon box, then the ways to pay (Scan QR · UPI app · Net banking), the payee check; at the bottom
+   "Save QR" (phones, Scan QR) and "Payment done" */
 function payStep(){
   if(!upiOk())return sheet(1,`${bigI('alert','bad')}<p class="sm mut center">Please message support. Do not pay anywhere else.</p>`,`<a class="btn tg lg block" target="_blank" rel="noopener" href="${esc(tgLink(''))}">${I('tg')}Message support</a>`,
    {k:'paused',hero:`<small>Payment</small><div class="ck-t">Payment is paused</div>`,head:['Payment is paused','For your safety','']});
-  const s=ST.settings,mob=isMob();
+  const s=ST.settings,mob=isMob(),bk=bankOk();
   if(OFFER!==false&&!ORD.payer&&!WAL)walLoad().then(()=>{if($('#offer')&&(OFFER===false||(WAL&&WAL.balance>0)))offerUi()});
   if(+ORD.amount===0)return walletPaidStep();
-  const a=inr(ORD.amount);
-  sheet(1,`<div class="ck-pay" data-tab="qr">
-    <div class="ck-seg" role="tablist" aria-label="How to pay"><i class="ck-pill" aria-hidden="true"></i><button type="button" role="tab" aria-selected="true" data-ckt="qr">${I('qr')}Scan QR</button><button type="button" role="tab" aria-selected="false" data-ckt="id">${I('card')}Pay to UPI ID</button></div>
-    <div class="ck-pn qrp" role="tabpanel"><div class="qrw"><div class="qr"><img src="${qrMake(upiLink()).createDataURL(8,2)}" alt="UPI QR code to pay ${a}"><i class="ck-scan" aria-hidden="true"></i></div><p class="sm mut">Scan, check the name, pay ${a}</p>${mob?`<p class="ck-tip">${I('dl')}<span>On this phone? Tap <b>Save QR</b>, then in your UPI app: Scan → Gallery → this QR.</span></p>`:''}</div></div>
-    <div class="ck-pn idp" role="tabpanel"><div class="kvl"><div><span>UPI ID</span><b>${esc(s.upi)}</b>${cpBtn(s.upi,'UPI ID copied')}</div>
-     <div><span>Amount</span><b>${a}</b>${cpBtn(ORD.amount,'Amount copied')}</div>
-     <div><span>Order code</span><b class="code">${esc(ORD.code)}</b>${cpBtn(ORD.code,'Code copied')}</div></div>
-     <p class="sm mut">Write the order code <b class="code">${esc(ORD.code)}</b> in the payment note.</p></div>
+  if(PAYTAB==='bank'&&!bk)PAYTAB='qr';
+  const a=inr(ORD.amount),T=[['qr','qr','Scan QR'],['id','phone','UPI app']].concat(bk?[['bank','card','Net banking']]:[]);
+  sheet(1,`<div id="offer">${offerHtml()}</div>
+   <div class="ck-pay" data-tab="${PAYTAB}" style="--n:${T.length}">
+    <div class="ck-seg" role="tablist" aria-label="How to pay"><i class="ck-pill" aria-hidden="true"></i>${T.map(([k,ic,l])=>`<button type="button" role="tab" aria-selected="${PAYTAB===k}" data-ckt="${k}">${I(ic)}${l}</button>`).join('')}</div>
+    <div class="ck-pn qrp" role="tabpanel"><div class="qrw"><div class="qr"><img src="${qrMake(upiLink()).createDataURL(8,2)}" alt="UPI QR code to pay ${a}"><i class="ck-scan" aria-hidden="true"></i></div></div>
+     <p class="ck-qrt">${I('qr')}<span>Scan the QR code and pay <b>${a}</b></span></p></div>
+    <div class="ck-pn idp" role="tabpanel"><div class="ck-ids">
+     <div><span>UPI ID</span><b>${esc(s.upi)}</b>${cpIc(s.upi,'UPI ID copied','Copy the UPI ID')}</div>
+     <div><span>Amount</span><b>${a}</b>${cpIc(ORD.amount,'Amount copied','Copy the amount')}</div>
+     <div><span>Order code</span><b class="code">${esc(ORD.code)}</b>${cpIc(ORD.code,'Code copied','Copy the order code')}</div></div>
+     ${mob?`<div class="ck-apps">${UPIAPPS.map(([k,n])=>`<button type="button" data-upiapp="${k}"><span class="ck-al"><img src="store-img/${k}.svg" alt=""></span>${n}</button>`).join('')}<button type="button" data-upiapp="any"><span class="ck-al">${I('layers')}</span>Other app</button></div>
+     <ol class="ck-how"><li>Tap your app: the UPI ID is copied${isAnd()?' and the app opens':''}</li><li>In the app: <b>Pay to UPI ID</b> → paste → ${a}</li><li>Come back here → <b>Payment done</b></li></ol>`
+      :`<p class="ck-note">In your UPI app: <b>Pay to UPI ID</b> → paste the ID → pay ${a}. Write the order code in the note.</p>`}</div>
+    ${bk?`<div class="ck-pn bkp" role="tabpanel"><div class="ck-ids ck-bank"><div class="ck-bh"><span class="ck-bi">${I('card')}</span><span class="grow"><b>Send to this bank account</b><small>IMPS or NEFT from your bank app${bk.bank?` · ${esc(bk.bank)}`:''}</small></span></div>
+     <div><span>Account name</span><b>${esc(bk.name)}</b></div>
+     <div><span>Account number</span><b class="code">${bk.account.replace(/(\d{4})(?=\d)/g,'$1 ')}</b>${cpIc(bk.account,'Account number copied','Copy the account number')}</div>
+     <div><span>IFSC</span><b class="code">${bk.ifsc}</b>${cpIc(bk.ifsc,'IFSC copied','Copy the IFSC')}</div>
+     <div><span>Amount</span><b>${a}</b>${cpIc(ORD.amount,'Amount copied','Copy the amount')}</div></div>
+     <p class="ck-imps">${I('clock')}<span><b>IMPS</b> reaches in a few minutes. NEFT can take up to 2 hours. Then tap <b>Payment done</b> and write the reference number.</span></p></div>`:''}
    </div>
-   <div class="ck-perf" aria-hidden="true"></div>
-   <div class="ck-kv"><div><span>Pay to</span><b>${esc(s.payee)}</b></div><div><span>Order code</span><b><span class="code">${esc(ORD.code)}</span><button type="button" class="ck-cp" data-copy="${esc(ORD.code)}" data-what="Code copied" aria-label="Copy the order code">${I('copy')}</button></b></div></div>
-   <div id="offer">${offerHtml()}</div>
    <p class="ck-safe">${I('shield')}<span>Pay only if your UPI app shows <b>${esc(s.payee)}</b>. Pay nowhere else.</span></p>
    ${s.note?`<p class="sm mut mt8">${esc(s.note)}</p>`:''}`,
-   mob?`<div class="ck-row"><button class="btn line lg" data-saveqr>${I('dl')}Save QR</button><button class="btn pri lg grow" data-step="paid">I have paid ${I('next')}</button></div>`
-     :`<button class="btn pri lg block" data-step="paid">${I('check')}I have paid ${I('next')}</button>`,
-   {k:'pay',head:[`Pay ${a}`,'GPay, PhonePe, Paytm or any UPI app',''],hero:ckHero('Amount to pay')});
+   mob?`<div class="ck-row eq"><button class="btn line2 lg" data-saveqr>${I('dl')}Save QR</button><button class="btn pri lg" data-step="paid">Payment done ${I('next')}</button></div>`
+     :`<button class="btn pri lg block" data-step="paid">Payment done ${I('next')}</button>`,
+   {k:'pay',tab:PAYTAB,head:[`Pay ${a}`,'GPay, PhonePe, Paytm or any UPI app',''],hero:ckHero('Amount to pay')});
 }
-// the top of Pay: the amount (with the price before the coupon / wallet), the series, the medium and who it is for
+// a way to pay picked: the pill slides, the card grows / shrinks to the new panel, Save QR shows only with Scan QR
+function ckTab(k,t){
+  const w=t.closest('.ck-pay'),m=t.closest('.cko');if(!w||w.dataset.tab===k)return;PAYTAB=k;
+  morph(t.closest('.ck-st'),()=>{w.dataset.tab=k;if(m)m.dataset.tab=k;w.querySelectorAll('[data-ckt]').forEach(b=>b.setAttribute('aria-selected',b===t))});
+}
+// the top of Pay (v137): the series first, then the medium and who it is for, a thin line, then the amount
 function ckHero(lab){
   const pre=!!IT&&IT.buy_on===false,cut=(+ORD.coupon_off||0)+(+ORD.wallet_used||0),mrp=IT&&+IT.mrp>+ORD.amount?+IT.mrp:0,was=cut?Math.max(listP(),mrp):mrp;
-  const pl=`${ORD.coupon_off?`<span class="ck-pl ok">${I('gift')}${esc(ORD.coupon_code||'Coupon')} −${inr(ORD.coupon_off)}</span>`:''}${ORD.promo_uc&&ORD.promo_uc!==ORD.coupon_code?`<span class="ck-pl">${I('check')}Code ${esc(ORD.promo_uc)}</span>`:''}${ORD.wallet_used?`<span class="ck-pl">${I('card')}Wallet −${inr(ORD.wallet_used)}</span>`:''}`;
-  return `<small>${pre?'Pre-booking · ':''}${lab}</small><div class="amt ck-amt"><b data-n="${+ORD.amount}">${inr(ORD.amount)}</b>${was>+ORD.amount?`<s>${inr(was)}</s>`:''}</div>${pl?`<div class="ck-pls">${pl}</div>`:''}
-   <p class="ck-it">${esc(ORD.title||(IT&&IT.title)||'')}</p><div class="ck-tags">${ORD.lang?`<span>${ORD.lang==='hi'?'हिंदी माध्यम':'English medium'}</span>`:''}<span>For ${esc(String(ORD.name||'').split(' ')[0])} · ${esc(ORD.mobile)}</span><a href="#" data-redo>Change</a></div>`;
+  const chip=ORD.coupon_off?`<span class="ck-pl ok">${I('gift')}${esc(ORD.coupon_code||'Coupon')} −${inr(ORD.coupon_off)}</span>`:was>+ORD.amount?`<span class="ck-pl ok">${I('spark')}Save ${inr(was-ORD.amount)}</span>`:'';
+  const pl=`${ORD.promo_uc&&ORD.promo_uc!==ORD.coupon_code?`<span class="ck-pl">${I('check')}Code ${esc(ORD.promo_uc)}</span>`:''}${ORD.wallet_used?`<span class="ck-pl">${I('card')}Wallet −${inr(ORD.wallet_used)}</span>`:''}`;
+  return `<p class="ck-it">${esc(ORD.title||(IT&&IT.title)||'')}</p><div class="ck-tags">${pre?'<span>Pre-booking</span>':''}${ORD.lang?`<span>${ORD.lang==='hi'?'हिंदी माध्यम':'English medium'}</span>`:''}<span>${esc(String(ORD.name||'').split(' ')[0])} · ${esc(ORD.mobile)}</span><a href="#" data-redo>Change</a></div>
+   <i class="ck-hl" aria-hidden="true"></i><small>${lab}</small><div class="amt ck-amt"><b data-n="${+ORD.amount}">${inr(ORD.amount)}</b>${was>+ORD.amount?`<s>${inr(was)}</s>`:''}${chip}</div>${pl?`<div class="ck-pls">${pl}</div>`:''}`;
 }
 /* ---------- coupon code + wallet (supabase_v52): applied on the server to this order; the page never sets a price ---------- */
 let OFFER=null,WAL=null,CPN=true,CPUB={},PCN=false;   // PCN = an influencer code is on (Admin → Promotions): the box takes it too
@@ -1069,9 +1114,9 @@ function offerHtml(){
   const box=CPN||PCN;
   if(!box&&!ORD.coupon_code&&!ORD.promo_uc&&can<=0)return '';
   return `<div class="offer">
-   ${ORD.promo_uc&&ORD.promo_uc!==ORD.coupon_code?`<div class="cpok">${I('check')}<span class="grow">Code <b class="code">${esc(ORD.promo_uc)}</b> added</span></div>`:''}
-   ${!box&&!ORD.coupon_code?'':ORD.coupon_code?`<div class="cpok">${I('gift')}<span class="grow"><b class="code">${esc(ORD.coupon_code)}</b> applied · you save ${inr(ORD.coupon_off)}</span><button class="btn xs line" data-cpx>Remove</button></div>`
-    :`<div class="cpn"><div class="inp-wrap grow">${I('gift')}<input class="inp" id="cpi" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${CPN?'Have a coupon code?':'Have a code?'}" aria-label="Coupon code"></div><button class="btn line" data-cpgo>Apply</button></div>`}
+   ${ORD.promo_uc&&ORD.promo_uc!==ORD.coupon_code?`<div class="cpok"><span class="cpk">${I('check')}</span><span class="grow"><b class="code">${esc(ORD.promo_uc)}</b><small>Code added</small></span></div>`:''}
+   ${!box&&!ORD.coupon_code?'':ORD.coupon_code?`<div class="cpok"><span class="cpk">${I('check')}</span><span class="grow"><b class="code">${esc(ORD.coupon_code)}</b><small>Applied · you save ${inr(ORD.coupon_off)}</small></span><button type="button" class="cpx" data-cpx>Remove</button></div>`
+    :`<div class="cpn"><div class="cpf">${I('gift')}<input id="cpi" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${CPN?'Have a coupon code?':'Have a code?'}" aria-label="Coupon code"><button type="button" class="cpb" data-cpgo>Apply</button></div></div>`}
    ${can>0?`<button type="button" class="walb${used?' on':''}" role="switch" aria-checked="${!!used}" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${used?`${inr(used)} used · ${inr(Math.max(0,can-used))} left`:`${inr(can)} available from Refer &amp; earn`}</small></span><span class="tgl" aria-hidden="true"></span></button>`:''}
    <div class="err" id="cper" role="alert"></div></div>`;
 }
@@ -1102,7 +1147,7 @@ async function offerGo(coupon,wallet,btn){
   LSs('store_ord',ORD);
   if(coupon&&r.coupon_off)confetti();
   if(coupon&&PCN&&r.coupon_code)promoGo(r.coupon_code,true);   // a coupon with the same name as an influencer code counts for them too
-  toast(coupon&&r.coupon_off?`Coupon applied · you save ${inr(r.coupon_off)}`:wallet?`Wallet used · ${inr(r.wallet_used)}`:'Updated',coupon?'gift':'card');
+  if(!(coupon&&r.coupon_off))toast(wallet?`Wallet used · ${inr(r.wallet_used)}`:'Updated',coupon?'gift':'card');   // a coupon shows as the green ticket
   payStep();
 }
 function cpGo(btn){const i=$('#cpi'),v=i?i.value.trim().toUpperCase():'';if(!v){const e=$('#cper');if(e)e.textContent='Type the coupon code first.';shake(i);return}
@@ -1351,20 +1396,125 @@ function supportUi(){
   $$('[data-help]').forEach(e=>e.hidden=!any);
   const s=$('#sup');if(s)s.innerHTML=any?`<div class="card supc"><div class="card-h"><span class="hic ok">${I('chat')}</span><div class="grow"><h3>Chat with support</h3><p class="sub">Questions about a series, payment or login — chat only, calls are not available.</p></div></div>${supHtml()}</div>`:'';
 }
-/* step 3 (last): summary of what goes in the chat message (editable), then verify on Telegram / WhatsApp */
+/* step 3 (last): summary of what goes in the chat message (editable), then verify on Telegram / WhatsApp.
+   v137: once the message is sent, the same step shows where the order is (Waiting → Approved / Not approved). */
+// the receipt lines (also under "View" on the Waiting card)
+function sumHtml(){
+  const v=x=>x?esc(x):'<i class="nil">—</i>',bk=isBook(ordItem());
+  return `<div class="sum">
+   <dl><div><dt>${bk?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.ship&&bk?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
+   <dl><div><dt>Student name</dt><dd>${v(ORD.name)}</dd></div><div><dt>Mobile no.</dt><dd>${esc(ORD.mobile)}</dd></div></dl>
+   <dl><div><dt>Order code</dt><dd class="code">${esc(ORD.code)}</dd></div><div><dt>Paid from account of</dt><dd>${v(ORD.payer)}</dd></div><div><dt>UTR / Transaction ID</dt><dd class="code">${v(ORD.utr)}</dd></div></dl></div>`;
+}
 function vStep(){
-  const tg=tgUser(),wa=waUrl(''),msg=tgText(),v=x=>x?esc(x):'<i class="nil">—</i>',two=!!(tg&&wa),bk=isBook(ordItem());
+  const sent=ORD&&ORD.code?SENT()[ORD.code]:null;
+  if(sent)return waitStep(sent);
+  const tg=tgUser(),wa=waUrl(''),msg=tgText(),two=!!(tg&&wa),bk=isBook(ordItem());
   sheet(3,`<div class="ck-rc"><small>Amount</small><b>${inr(ORD.amount)}</b><span class="ck-stamp" aria-label="Sent for verification">Sent</span></div>
    <div class="ck-perf" aria-hidden="true"></div>
-   <div class="sum">
-   <dl><div><dt>${bk?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.ship&&bk?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
-   <dl><div><dt>Student name</dt><dd>${esc(ORD.name)}</dd></div><div><dt>Mobile no.</dt><dd>${esc(ORD.mobile)}</dd></div></dl>
-   <dl><div><dt>Order code</dt><dd class="code">${esc(ORD.code)}</dd></div><div><dt>Paid from account of</dt><dd>${v(ORD.payer)}</dd></div><div><dt>UTR / Transaction ID</dt><dd class="code">${v(ORD.utr)}</dd></div></dl></div>
+   ${sumHtml()}
    <div class="callout gold mt12">${I('info')}<span>Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>
    ${bk?`<div class="callout info mt12">${I('bookopen')}<span>${bkPrint(ordItem())?'After approval we post the book to your address. You can check the status in <b>Books → My books</b>.':'After approval your PDF opens in <b>Books → My books</b> on this phone (order code + this number).'}</span></div>`:''}`,
-   `<div class="${two?'ck-two':'ck-fi1'}">${tg?`<a class="btn tg lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(tgLink(msg))}">${I('tg')}${two?'Telegram':'Verify on Telegram'}</a>`:''}${wa?`<a class="btn wa lg block vbtn" data-verify target="_blank" rel="noopener" href="${esc(waUrl(msg))}">${I('wa')}${two?'WhatsApp':'Verify on WhatsApp'}</a>`:''}</div>`,
+   `<div class="${two?'ck-two':'ck-fi1'}">${tg?`<a class="btn tg lg block vbtn" data-verify="tg" target="_blank" rel="noopener" href="${esc(tgLink(msg))}">${I('tg')}${two?'Telegram':'Verify on Telegram'}</a>`:''}${wa?`<a class="btn wa lg block vbtn" data-verify="wa" target="_blank" rel="noopener" href="${esc(waUrl(msg))}">${I('wa')}${two?'WhatsApp':'Verify on WhatsApp'}</a>`:''}</div>`,
    {head:['Your receipt','Check it once',`<button type="button" class="btn sm line" data-edit>${I('edit')}Edit</button>`],
     hero:`<small>Order placed</small><div class="ck-t">Thank you, ${esc(String(ORD.name||'').split(' ')[0])}!</div><p>Last step: send it to us on chat to verify</p>`});
+}
+/* v137: orders whose message was sent on chat, kept on this phone (store_sent: code → item, title, amount, mobile,
+   via, at, st = pending | paid | rejected | gone, ok_at, seen). The Waiting card and the store page read it; the server
+   answers with cbt_store_order_status(code, mobile) (supabase_v137_order_status.sql). */
+const SENT=()=>{const m=LSg('store_sent',{});return m&&typeof m==='object'?m:{}};
+function sentSet(code,o){
+  if(!CODE_OK(code))return;const m=SENT();m[code]=Object.assign(m[code]||{},o);
+  Object.keys(m).sort((a,b)=>(m[b].at||0)-(m[a].at||0)).slice(12).forEach(k=>delete m[k]);
+  LSs('store_sent',m);
+}
+// the chat button was tapped: remember it, then (once the chat has opened) the step shows "Waiting for verification"
+function sentMark(via){
+  if(!ORD||!ORD.code)return;const was=SENT()[ORD.code];
+  sentSet(ORD.code,{item:ORD.item,title:ORD.title,amount:+ORD.amount,mobile:ORD.mobile,lang:ORD.lang||'',via:via==='tg'?'tg':'wa',at:was&&was.at||Date.now(),st:was&&was.st||'pending'});
+  if(!was)setTimeout(()=>{if($('.cko'))vStep()},700);
+}
+const hhmm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+const dayT=t=>(new Date(t).toDateString()===new Date().toDateString()?'Today':new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))+', '+hhmm(t);
+const tkLi=(c,ic,b,sm)=>`<li class="tk ${c}"><span class="tk-d">${I(ic)}</span><div><b>${b}</b>${sm?`<small>${sm}</small>`:''}</div></li>`;
+const thumbOf=t=>esc((String(t||'').trim().split(/\s+/)[0]||'A').slice(0,4).toUpperCase());
+function waitStep(S){
+  const st=S.st==='paid'||S.st==='rejected'?S.st:'pending',via=S.via==='tg'?'Telegram':'WhatsApp',x=ordItem(),bk=isBook(x),pr=bk&&bkPrint(x);
+  const msg=tgText(),link=S.via==='tg'?(tgUser()?tgLink(msg):waUrl(msg)):(waUrl(msg)||(tgUser()?tgLink(msg):'')),lg=ORD.lang?(ORD.lang==='hi'?'हिंदी':'English'):'';
+  const paidL=tkLi('ok','check',`Paid ${inr(ORD.amount)}`,[ORD.payer&&ORD.payer!=='Wallet balance'?'From '+esc(ORD.payer):ORD.payer?'Wallet balance':'',ORD.utr?'UTR '+esc(ORD.utr):''].filter(Boolean).join(' · ')),
+   sentL=tkLi('ok','check',`Sent on ${via}`,S.at?dayT(S.at):''),
+   last=bk?(pr?'Book sent to your address':'PDF ready in My books'):'Subscription active',
+   lastS=bk?(pr?'We post it after approval':'Books → My books on this phone'):`Opens in the student app on ${esc(ORD.mobile)}`,
+   hero=(t,ic,k)=>`${ic?`<span class="ck-big ${k||''}" aria-hidden="true">${I(ic)}</span>`:`<small>Sent on ${via}</small>`}<div class="ck-t">${t}</div><p>Order <span class="code">${esc(ORD.code)}</span> · ${inr(ORD.amount)}</p>`;
+  clearTimeout(POLL.t);
+  if(st==='paid'){
+    sheet(3,`<div class="ck-ready"><span class="ck-th">${thumbOf(ORD.title)}</span><div class="grow"><b>${esc(ORD.title)}</b><small>${lg?lg+' · ':''}${bk?(pr?'Printed book':'PDF'):`active on ${esc(ORD.mobile)}`}</small></div></div>
+     <ol class="ck-trk">${paidL}${sentL}${tkLi('ok','check','Payment checked','')}${tkLi('ok','check',last,'')}</ol>`,
+     bk?`<button class="btn okg lg block" data-okbooks>${I('bookopen')}Open My books ${I('next')}</button>`:`<a class="btn okg lg block" href="./">Open in student app ${I('next')}</a>`,
+     {k:'ok',only:1,okn:1,nic:'check',alldone:1,cls:'ck-ok',head:['Ready to start',`Approved${S.ok_at?' · '+dayT(S.ok_at):''}`,''],
+      hero:hero(bk?'Your order is approved!':'Your subscription is approved!','check')});
+    const m=LSg('store_ckok',{});if(!m[ORD.code]){m[ORD.code]=1;LSs('store_ckok',m);setTimeout(confetti,500)}
+    return;
+  }
+  if(st==='rejected'){
+    const hm=`Hi, my payment was not approved.\nOrder code: ${ORD.code}\nAmount: ${inr(ORD.amount)}\nMobile: ${ORD.mobile}`,wa=waUrl(hm),sup=wa||(tgUser()?tgLink(hm):'');
+    sheet(3,`<ol class="ck-trk">${paidL}${sentL}${tkLi('bad','x','Not approved','We could not match this payment with your order')}</ol>
+     <p class="ck-calm">${I('info')}<span>Do not pay again. Message support with your order code and the payment screenshot — we will sort it out.</span></p>`,
+     sup?`<a class="btn ${wa?'wa':'tg'} lg block" target="_blank" rel="noopener" href="${esc(sup)}">${I(wa?'wa':'tg')}Message support</a>`:'',
+     {k:'bad',only:1,nic:'alert',cls:'ck-bad',head:['Not approved','Message support',''],hero:hero('Not approved','x','bad')});
+    return;
+  }
+  sheet(3,`<ol class="ck-trk">${paidL}${sentL}${tkLi('now','clock','Checking your payment','Usually takes a few minutes')}${tkLi('off','lock',last,lastS)}</ol>
+   <div class="ck-rcm"><span class="ck-rci">${I('receipt')}</span><div class="grow"><b>Your receipt</b><small>${esc(ORD.title)}${lg?' · '+lg:''}</small></div><button type="button" class="ck-lnk" data-rcv aria-expanded="false">View</button></div>
+   <div class="ck-rcx" hidden>${sumHtml()}</div>
+   <p class="ck-calm">${I('info')}<span>You can close this page. When it is approved you will see it in the store — <b>no need to pay again</b>.</span></p>`,
+   `<div class="ck-wait" role="status"><span class="spin" aria-hidden="true"></span>Waiting for verification</div>${link?`<p class="ck-again">Did not send it? <a href="${esc(link)}" target="_blank" rel="noopener">Open ${via} again</a></p>`:''}`,
+   {k:'wait',only:1,nic:'clock',head:['Status','Updates here by itself',''],hero:hero('We are checking it')});
+  POLL.n=0;pollGo(1200);
+}
+// while the Waiting card is open (and the page is on screen) it asks the server every few seconds, then less often
+const POLL={t:0,n:0};
+function pollGo(ms){clearTimeout(POLL.t);POLL.t=setTimeout(pollTick,ms)}
+async function pollTick(){
+  if(!$('.cko[data-k=wait]')||!ORD)return;
+  if(document.hidden)return pollGo(4000);
+  const code=ORD.code,r=await rpc('cbt_store_order_status',{p_code:code,p_mobile:ORD.mobile});
+  if(!$('.cko[data-k=wait]')||!ORD||ORD.code!==code)return;
+  if(r.ok&&(r.status==='paid'||r.status==='rejected')){sentSet(code,{st:r.status,ok_at:Date.now()});OWNS=ownSet();banDraw();if(LOADED===1)draw(false);return vStep()}
+  if(!r.ok&&(r.error==='missing'||r.error==='order'))return;   // the server is not updated yet, or the order was deleted
+  POLL.n++;pollGo(POLL.n<20?8000:POLL.n<50?20000:60000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('.cko[data-k=wait]'))pollGo(300)});
+/* the store page: "Payment is being checked" (yellow), "Subscription approved" (green) or "Not approved" (red) for
+   orders sent from this phone with this number; an approved series says "Bought" instead of Buy now */
+let OWNS=new Set();
+function ownSet(){const m=ME(),S=SENT();return new Set(Object.values(S).filter(o=>m&&o&&o.mobile===m.mobile&&o.st==='paid').map(o=>o.item))}
+function banList(){
+  const m=ME(),S=SENT(),now=Date.now();if(!m)return [];
+  return Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&!o.seen&&CODE_OK(c)&&(o.st==='paid'||o.st==='rejected'?now-(o.ok_at||o.at||0)<14*864e5:o.st==='pending'&&now-(o.at||0)<7*864e5))
+   .sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,3);
+}
+function banHtml(){
+  return banList().map(([c,o])=>{const bk=isBook(ST.items.find(i=>i.id===o.item)),t=esc(o.title||'');
+    if(o.st==='paid')return `<div class="oban ok"><span class="ob-i">${I('check')}</span><div class="grow"><b>${bk?'Order approved':'Subscription approved'}</b><small>${t}</small></div>${bk?`<button class="ob-go" data-okbooks data-banx="${c}">Open</button>`:`<a class="ob-go" href="./" data-banx="${c}">Open</a>`}<button class="ob-x" data-banx="${c}" aria-label="Hide">${I('x')}</button></div>`;
+    if(o.st==='rejected')return `<button type="button" class="oban bad" data-sentv="${c}"><span class="ob-i">${I('alert')}</span><span class="grow"><b>Payment not approved</b><small>${t} · tap to message support</small></span>${I('cr')}</button>`;
+    return `<button type="button" class="oban pend" data-sentv="${c}"><span class="ob-i">${I('clock')}</span><span class="grow"><b>Payment is being checked</b><small>${t} · <span class="code">${esc(c)}</span> · ${inr(o.amount)}</small></span>${I('cr')}</button>`}).join('');
+}
+function banDraw(){const h=banHtml();$$('.obans').forEach(b=>{b.innerHTML=h;b.hidden=!h})}
+// open the Waiting / Approved card of an order from the banner
+function sentOpen(code){
+  const S=SENT()[code];if(!S)return;const o=LSg('store_ord',null);
+  ORD=o&&o.code===code?o:Object.assign({code,name:(ME()||{}).name||''},S);IT=ST.items.find(i=>i.id===ORD.item)||null;vStep();
+}
+// once when the store opens: ask the server about up to 3 orders that are still being checked
+async function sentCheck(){
+  const m=ME();if(!m)return;const S=SENT(),now=Date.now();let ch=false;
+  for(const [c,o] of Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&o.st==='pending'&&now-(o.at||0)<7*864e5).slice(0,3)){
+    const r=await rpc('cbt_store_order_status',{p_code:c,p_mobile:o.mobile});
+    if(!r.ok&&r.error==='missing')break;
+    if(r.ok&&r.status!=='pending'){sentSet(c,{st:r.status,ok_at:now});ch=true}else if(!r.ok&&r.error==='order'){sentSet(c,{st:'gone'});ch=true}
+  }
+  OWNS=ownSet();banDraw();if(ch&&LOADED===1)draw(false);
 }
 /* Edit (small box over the summary): name, mobile, account holder, UTR. Series and order code stay as they are.
    A new name / mobile updates the order on the server (a new mobile gets its own order code, like Buy now). */
@@ -1421,7 +1571,7 @@ const ordHtml=o=>`<div class="card ord"><div class="card-h"><span class="hic gol
 function ordDraw(){
   const box=$('#ordbox'),m=ME();if(!box||!m)return;
   const o=LOADED===1?lastOrd():null,bk=bkReach()?bkMineHtml():'';
-  box.innerHTML=`${o?ordHtml(o):''}${bk}
+  box.innerHTML=`<div class="obans">${banHtml()}</div>${o&&!SENT()[o.code]?ordHtml(o):''}${bk}
    <a class="card opapp" href="./"><span class="hic">${I('layers')}</span><span class="grow"><b>My test series</b><small>Bought test series open in the student app</small></span><span class="btn line sm">Open app</span></a>
    ${!o&&!bkList().length?`<div class="ordnone"><p>No orders on this phone yet.</p><a class="btn pri" href="#" data-go="home">${I('compass')}Browse test series</a></div>`:''}`;
 }
@@ -1465,7 +1615,7 @@ function acctSheet(del){
    foot:`<button class="btn ${del?'dng':'pri'} lg block" ${del?'data-delgo':'data-signoutgo'}>${I(del?'trash':'logout')}${del?'Delete account':'Sign out'}</button><button class="btn line lg block" data-close>Cancel</button>`}));
 }
 function accountWipe(del){
-  ['store_me','store_ord'].forEach(k=>LSd(k));
+  ['store_me','store_ord','store_sent','store_ckok'].forEach(k=>LSd(k));
   if(del){['store_notify','store_ref','store_rc','store_bk','store_ship'].forEach(k=>LSd(k));try{Object.keys(sessionStorage).filter(k=>k.indexOf('ref_')===0).forEach(k=>sessionStorage.removeItem(k))}catch(_){}}
   MEM=null;CRS='';ORD=null;IT=null;AFTER=null;WAL=null;OFFER=null;BUYN++;
   document.documentElement.classList.remove('has-me');document.body.classList.remove('boot');
@@ -1640,9 +1790,14 @@ document.addEventListener('click',e=>{
   else if('close' in d)closeSheet();
   else if('redo' in d){e.preventDefault();const id=IT.id,lg=ORD&&ORD.lang||undefined;meSheet(()=>{LSd('store_ord');closeSheet();buy(id,lg)})}
   else if(d.copy){copy(d.copy,d.what);t.classList.remove('cpd');void t.offsetWidth;t.classList.add('cpd');setTimeout(()=>t.classList.remove('cpd'),1400)}
-  else if(d.ckt){const w=t.closest('.ck-pay');if(w){w.dataset.tab=d.ckt;w.querySelectorAll('[data-ckt]').forEach(b=>b.setAttribute('aria-selected',b===t))}}
+  else if(d.ckt)ckTab(d.ckt,t);
+  else if(d.upiapp)upiApp(d.upiapp);
+  else if('rcv' in d){const x=$('.ck-rcx');if(x){const on=x.hidden;morph(t.closest('.ck-st'),()=>{x.hidden=!on});t.textContent=on?'Hide':'View';t.setAttribute('aria-expanded',on)}}
+  else if(d.sentv)sentOpen(d.sentv);
+  else if(d.banx&&!('okbooks' in d)){sentSet(d.banx,{seen:1});if(t.tagName!=='A')banDraw()}
+  else if('okbooks' in d){e.preventDefault();if(d.banx)sentSet(d.banx,{seen:1});closeSheet();go('books');banDraw()}
   else if('saveqr' in d)saveQr();
-  else if('verify' in d){try{navigator.clipboard.writeText(tgText())}catch(_){}}
+  else if('verify' in d){try{navigator.clipboard.writeText(tgText())}catch(_){}sentMark(d.verify)}
   else if('edit' in d)editBox();
   else if('editx' in d)closeEdit();
   else if('esave' in d)editSave();
@@ -1672,6 +1827,7 @@ document.addEventListener('keydown',e=>{
   else if($('#go'))meSaveGo();
   else if($('#pgo'))paidGo();
 });
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='cpi'){const f=e.target.closest('.cpf');if(f)f.classList.toggle('has',!!e.target.value.trim())}});
 $('#q').addEventListener('input',e=>{const v=e.target.value;$('#qx').hidden=!v;clearTimeout(QT);QT=setTimeout(()=>qSet(v),140)});
 // typing on a phone: the menu bar steps aside while the keyboard is open (the screen got shorter), and comes back when
 // the keyboard closes, even if the box still has the cursor

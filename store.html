@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="store.css?v=19">
+<link rel="stylesheet" href="store.css?v=20">
 </head>
 <body>
 <!-- icons: the admin console's line icons (24 grid, 1.8 stroke), plus the WhatsApp / Telegram logos -->
@@ -150,6 +150,7 @@
     <main class="page">
       <!-- Home: the student's course, one row per section -->
       <section class="view" id="v-home" data-v="home">
+        <div class="obans" aria-live="polite" hidden></div>
         <!-- v133 hero: a short greeting and the title; on the right (below on phones) a 3D stack of the top series -->
         <div class="hero3">
           <div class="ph"><div class="pt"><p class="hgreet" id="hey"><span data-cname>NEET</span> test series</p><h1 id="hh">Pick your <span data-cname>NEET</span> test series</h1></div></div>
@@ -258,9 +259,9 @@
   <a href="#/me" data-go="me"><span class="av xs" data-meini>S</span><span>Profile</span></a>
 </nav>
 <div id="tst" aria-live="polite"></div>
-<script src="config.js?v=15"></script>
+<script src="config.js?v=16"></script>
 <script src="media.js?v=1"></script>
 <script src="qrcode.js"></script>
-<script src="store.js?v=52"></script>
+<script src="store.js?v=53"></script>
 </body>
 </html>

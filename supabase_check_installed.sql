@@ -236,5 +236,9 @@ select 58, 'supabase_v131_store_books.sql', case when exists (select 1 from info
   and to_regprocedure('public.cbt_store_book_get(text,text)') is not null and to_regprocedure('public.cbt_store_ship(text,text,jsonb)') is not null
   and pg_get_functiondef(to_regprocedure('public.cbt_store()')) like '%''kind''%' then 'ok'
   else 'MISSING — run this file, then v35 again (run it again after re-running v13 or v54)' end
+union all
+-- v137: 'ok' when the store can tell a student whether their order is approved (waiting / approved card, Bought)
+select 59, 'supabase_v137_order_status.sql', case when to_regprocedure('public.cbt_store_order_status(text,text)') is not null
+  then 'ok' else 'MISSING — run this file (after v131)' end
 ) x
 order by n;

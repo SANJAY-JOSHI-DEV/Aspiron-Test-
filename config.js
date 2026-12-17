@@ -13,6 +13,10 @@ window.CBT_CONFIG = {
   SUPPORT_URL: "https://t.me/Students_support_teams",      // Telegram
   SUPPORT_WA: "https://wa.me/message/47QZ42AJBL4AE1",      // WhatsApp: a wa.me link, or a number with country code ("" hides WhatsApp)
   SUPPORT_WA_NUMBER: "917665619133",   // WhatsApp number of the support team: used only inside the WhatsApp buttons (never shown as text), so the message is already written in the chat, like Telegram
+  // Store → Pay → "Net banking" tab (IMPS / NEFT to your bank account; free, no payment gateway). Fill all of name,
+  // account and ifsc to show the tab; leave them "" to hide it. Kept here (not in the admin panel) so nobody who gets
+  // into the admin panel can change where the money goes. These details are shown to every buyer.
+  STORE_BANK: { name: "", account: "", ifsc: "", bank: "" },
   TG_CHANNEL: "https://t.me/+1gxzLpz91LtmNDM9",   // Telegram channel link put in messages sent to students (leave "" to hide)
   SHORT_URL: "https://aspironeducation.com/",   // website link put in messages sent to students (opens instantly, no shortener)
   // Social media links are managed in Admin → Social media (supabase_v57_social.sql). These are only the fallback, used

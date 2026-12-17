@@ -624,8 +624,37 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   line), **2 Payment details** (name on the account, UTR; the address for a printed book) and **3 Verify on chat** (a receipt
   with a *Sent* stamp, *Edit*, then Telegram / WhatsApp). A done step folds into one green line (*Change* goes back to
   Pay); the later steps wait with a lock. ← goes back or closes, and so does the phone's Back button (one step at a time: Verify → Payment details → Pay → closed). The green **Help** button (top right, v136) opens WhatsApp (else Telegram) with the order code, series, amount and mobile already written. The
-  bottom bar keeps *Save QR* (phones) and *I have paid*. Moving forward slides the next card up, going back slides down;
+  bottom bar keeps *Save QR* (phones) and *Payment done* (v137). Moving forward slides the next card up, going back slides down;
   reaching step 3 the first time bursts confetti. Everything stops with *reduce motion*.
+- **Pay step, Waiting, Approved (v137, `supabase_v137_order_status.sql`):**
+  - **Setup:** run `supabase_v137_order_status.sql` once in Supabase → SQL Editor (after v131). Without it the store still
+    works; the Waiting card just does not turn green by itself.
+  - **Top of Pay:** the series name first, then the medium, the student and *Change*, a thin line, then *Amount to pay*
+    with the old price struck and a green chip (*Save ₹…*, or the coupon). The logo is a small, light watermark on the
+    right (`store-img/wm.png`); no circles.
+  - **Coupon box** sits right under *Pay ₹…*, above the ways to pay: one box with *Apply* inside (dashed when empty, dark
+    while typing). Applied, it turns into a green ticket with the code and *Remove*; the amount counts down and the QR
+    changes to the new amount.
+  - **Three ways to pay:** *Scan QR* (a plain QR, no logo; the grey box says "Scan the QR code and pay ₹…"), *UPI app*
+    (UPI ID, amount and order code with copy buttons; on phones the PhonePe, Google Pay, Paytm and Other app buttons copy the
+    UPI ID and, on Android, open the app — the student pays with *Pay to UPI ID*; no `upi://pay` link with the amount,
+    because apps often refuse those for a personal UPI ID) and *Net banking* (only when `STORE_BANK` is filled in
+    `config.js`: account name, number, IFSC, amount with copy buttons, and the IMPS / NEFT note). A plain bank transfer is
+    free; a payment gateway is not used (it takes about 2% of every payment).
+  - **Bottom:** *Save QR* and *Payment done →* are the same size (Save QR shows only with Scan QR; computers: one button).
+  - **After WhatsApp / Telegram** the step becomes **Waiting for verification**: the order code and amount on top, a
+    status list (Paid → Sent on WhatsApp → Checking your payment → Subscription active), the receipt under *View*, and
+    "You can close this page … no need to pay again". It asks `cbt_store_order_status(code, mobile)` every 8 seconds
+    while open and on screen (then every 20 s, then every minute). When the admin approves the order (Admin → Orders),
+    the top turns green with confetti: **Your subscription is approved!** and *Open in student app* (books: *Open My
+    books*). A rejected order says *Not approved* with *Message support*.
+  - **Store page:** for orders sent from this phone with this number, a yellow *Payment is being checked* banner (tap: the
+    status), a green *Subscription approved · Open* banner (× hides it) or a red *Payment not approved*. An approved series
+    shows *Already yours* and *Bought* instead of Buy now, so no one pays twice. The phone keeps this in `store_sent`
+    (cleared on sign-out).
+  - **Motion:** only the changed card moves: it grows or shrinks to its new height (0.45 s, soft ease-out, no bounce), the
+    tab pill slides, a coupon or status change keeps the place on the page. Everything stops with *reduce motion*.
+  - **Fix:** after a tap on WhatsApp / Telegram the button no longer turns white on phones (the hover colour stuck).
 - **Motion (v134):** pages glide in, Profile's parts follow one after another, a soft ripple where a finger lands, cards lean
   to the mouse on a computer. All of it stops with *reduce motion*.
 - **Home (v133):** a short greeting and *Pick your NEET test series* (the words rise in), then a **3D stack** of the
@@ -685,7 +714,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 
 ## Coupons and Refer & earn (`supabase_v52_coupons_refer.sql`, `store.js`, `app22.js`, `cx/m-offers.js`)
 - **Coupons — Admin → Coupons & Refer → Coupons → New coupon:** a code (e.g. `DIWALI`), *Works till* (and an optional start), then a discount on each series: % off or ₹ off (Biology ₹100 off, Chemistry 20% off …). A series left empty does not take that code. **Each series has one coupon only**: only that code works for it, any other code is refused; a new code on a series replaces its old one. *Remove* stops it at once on every series; at the end time it stops by itself. *Message* copies a ready WhatsApp text with the code and the discounts. **Coupon box on the store** (switch at the top of the Coupons tab): off = students do not see “Have a coupon code?” at all and no code works (checked in the database too); on = the box is back. Your coupons are kept either way. (Needs `supabase_v52_coupons_refer.sql` run again, then `supabase_v35_admin_team.sql`.)
-- **Store checkout:** step 1 (Pay) has *Have a coupon code?* → **Apply**. The discount is worked out in the database from the database price; the UPI amount, QR and the Telegram / WhatsApp message show the new amount (price, coupon, wallet, amount). The amount cannot change any more after “I have paid”. Wrong codes count towards the store's 20-wrong-tries-an-hour limit.
+- **Store checkout:** step 1 (Pay) has *Have a coupon code?* → **Apply**. The discount is worked out in the database from the database price; the UPI amount, QR and the Telegram / WhatsApp message show the new amount (price, coupon, wallet, amount). The amount cannot change any more after “Payment done” (earlier: “I have paid”). Wrong codes count towards the store's 20-wrong-tries-an-hour limit.
 - **Refer & earn — store page:** menu → *Refer & earn* (also a card on Home and on Profile). Every student gets the link `store.html?r=asp48213` (a short code, `supabase_v71_refer_code.sql`; students who joined earlier keep their old `<first name + last 5 digits>` link) (e.g. `rahul43210`) with Share, WhatsApp and Copy message, and sees friends joined, friends bought, total earned and wallet balance. **Student app:** Profile → *Refer & earn* (and a card on Home, which can be hidden for 7 days) — the same link: it always opens the **store**, never the app; the app page also lists the friends (first name, last 3 digits, bought or not).
 - **Who counts:** a **new** number (no paid order, no student account yet, not the sharer's own number) that opens the link and enters its details on the store is *joined* (the first link wins). Joining gives nothing. When you approve that student's **first** paid order (amount above ₹0), the sharer gets the reward — **₹25** by default (Coupons & Refer → Refer & earn → Settings; can be paused). Undo / reject / delete of that order takes the reward back.
 - **Wallet:** cannot be withdrawn. At checkout the student turns on **Use wallet balance**: it pays part of the price, or all of it (then there is no UPI step — *Confirm order*, and the order shows *Wallet balance* in Orders to approve as usual). The money is held by the order; a rejected or deleted order, or a pending order left unpaid for 48 h, gives it back by itself. Orders show the price, coupon and wallet used. Admin → Refer & earn lists every sharer (joined, bought, earned, used, balance, details) and **Wallet** adds or removes money by hand (never below ₹0).
