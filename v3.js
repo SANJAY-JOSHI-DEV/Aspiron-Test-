@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=170;
+const V3VER=177;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -717,7 +717,7 @@ function lockedSheet(t){const s=sOf(t.series_id)||{},x=itemOfSeries(t.series_id)
   openSheet(`<div class="lk3"><span class="lk3i">${ic('lock',26)}</span><h2 id="sheetT">This test is locked</h2>
    <p class="sub">“${esc3(t.title)}” is part of <b>${esc3(s.title||'a premium series')}</b>${n?`, ${n} test${n>1?'s':''} with All-India rank`:''}.</p>
    ${x?`<div class="lk3p">${priceH(x)}</div>`:''}<p class="hint">Every test, result and rank opens right after your payment is approved.</p></div>
-   <div class="sheet-ft">${x?`<button class="btn ghost" data-a="xp" data-id="${esc3(x.id)}">See the series</button><a class="btn gold" href="${buyHref(x)}">${x.price?'Unlock now':'Get it free'}</a>`:'<button class="btn" data-a="close">Close</button>'}</div>`)}
+   <div class="sheet-ft">${x?`<button class="btn ghost" data-a="xp" data-id="${esc3(x.id)}">See the series</button>${enrolFree(x)?`<button class="btn gold" data-a="enrol" data-id="${esc3(x.id)}">Enrol free</button>`:`<a class="btn gold" href="${buyHref(x)}">${x.price?'Unlock now':'Get it free'}</a>`}`:'<button class="btn" data-a="close">Close</button>'}</div>`)}
 
 /* ---------- weekly schedule of the series chosen on Home: tests by the day they open; any week of any month ---------- */
 const monOf=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
@@ -788,11 +788,22 @@ async function noteImg(id){try{if(typeof ANNIMG!=='undefined'&&ANNIMG[id])return
 /* ================= TESTS: store + my test series, the store's own data (photos, descriptions, reviews) ================= */
 const TQ={q:'',f:{e:[],c:[],s:[]},mf:'paid',cat:'all',sf:'all',xt:'d',rf:'all',tile:'',tf:'all',ts:'all',plan:null,all:false};
 let XD=null,SRV={},SCHD={},LANGS=new Set(),SMAP={},extrasBusy=null;
+/* v133: the five Home lists are kept on this phone for 10 minutes (light text only: the review photos are not in them, they come from
+   the picture cache); the student's own map is kept per mobile; an admin store change clears it (cx/core.js) */
+const EXK='v3_extras',EXTTL=6e5;
 function loadExtras(){if(extrasBusy||XD)return extrasBusy;const q=(fn,auth)=>rpc(fn,{},!auth).catch(()=>null);
-  extrasBusy=Promise.all([q('cbt_store_explore'),q('cbt_store_reviews'),q('cbt_store_schedules'),q('cbt_store_langs'),q('cbt_store_map',true)]).then(([x,r,s,l,m])=>{
+  const mob=String(AUTH&&AUTH.mobile||'');let c=null;try{c=JSON.parse(localStorage.getItem(EXK)||'null')}catch(e){}
+  const fresh=c&&c.m===mob&&Date.now()-c.t<EXTTL&&c.d&&c.d.length===5;
+  const got=fresh?Promise.resolve(c.d):Promise.all([q('cbt_store_explore'),window.cbtLite?cbtLite.reviews(rpc).catch(()=>null):q('cbt_store_reviews'),q('cbt_store_schedules'),q('cbt_store_langs'),q('cbt_store_map',true)]);
+  extrasBusy=got.then(async d=>{
+   const [x,r,s,l,m]=d;
+   if(fresh&&window.cbtLite&&r&&r.lite)await Promise.all((r.items||[]).map(it=>cbtLite.fill(rpc,'review',it&&it.list,'photo','photo_v')));
+   if(!fresh&&d.every(v=>v&&v.ok)){try{localStorage.setItem(EXK,JSON.stringify({t:Date.now(),m:mob,d:d.map((v,k)=>k===1?stripPh(v):v)}))}catch(e){}}
    XD={};(x&&x.ok?x.items||[]:[]).forEach(i=>XD[i.id]=i);SRV={};(r&&r.ok?r.items||[]:[]).forEach(i=>SRV[i.id]=i);SCHD={};(s&&s.ok?s.items||[]:[]).forEach(i=>SCHD[i.id]=i);
    LANGS=new Set((l&&l.ok?l.items||[]:[]).map(String));SMAP=(m&&m.ok&&m.map)||{};
    if(S.tab==='test')drawT();if(scrOpen()&&top().store)redraw()}).finally(()=>{extrasBusy=null});return extrasBusy}
+// the copy kept on the phone has no picture text: a photo that came as data: text is left out (its photo_v brings it back from the picture cache)
+const stripPh=r=>{if(!r||!r.lite)return r;return Object.assign({},r,{items:(r.items||[]).map(it=>Object.assign({},it,{list:(it.list||[]).map(e=>/^data:/.test(e.photo||'')?Object.assign({},e,{photo:''}):e)}))})};
 const okImg=u=>/^(data:image\/|https:\/\/)/.test(u||'');
 const offPct=x=>x.mrp&&x.mrp>x.price?Math.round((1-x.price/x.mrp)*100):0;
 const seriesOfItem=id=>Object.keys(SMAP).find(k=>SMAP[k]===id);
@@ -817,12 +828,28 @@ function bimg(u){if(typeof u!=='string'||u.length<30000||u.slice(0,11)!=='data:i
   try{const i=u.indexOf(','),h=u.slice(5,i);if(i<0||!/;base64$/i.test(h))return u;const bin=atob(u.slice(i+1)),a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);
     b=URL.createObjectURL(new Blob([a],{type:h.split(';')[0]}));BLOBS.set(u,b);return b}catch(e){return u}}
 function coverOf(x,label){return okImg(x&&x.image)?`<img src="${esc3(bimg(x.image))}" alt="${esc3(x.title)}" loading="lazy">`:`<span class="cvph"><small>${esc3(label||courseOf(x||{})||'Aspiron')}</small><b>${esc3((x&&x.title)||'')}</b></span>`}
-const priceH=x=>x.price?`<span class="price"><b>₹${fmtN(x.price)}</b>${offPct(x)?`<s>₹${fmtN(x.mrp)}</s><span class="badge off">${offPct(x)}% off</span>`:''}</span>`:'<span class="price"><span class="free">Free</span></span>';
+const priceH=x=>x.price?`<span class="price"><b>₹${fmtN(x.price)}</b>${offPct(x)?`<s>₹${fmtN(x.mrp)}</s><span class="badge off">${offPct(x)}% off</span>`:''}</span>`:`<span class="price"><span class="free">Free</span>${x.mrp?`<s>₹${fmtN(x.mrp)}</s>`:''}</span>`;
 const buyHref=x=>'store.html#b='+encodeURIComponent(x.id);
 function actH(x){const sid=owned(x),soon=x.buy_on===false;
   if(sid)return `<button class="btn sm" data-a="openSD" data-id="${esc3(sid)}">${ic('play',14)}Open</button>`;
   if(soon&&!x.prebook)return `<a class="btn sm" href="${storeUrl(x)}">${ic('bell',15)}Notify me</a>`;
+  if(!soon&&enrolFree(x))return `<button class="btn sm gold" data-a="enrol" data-id="${esc3(x.id)}">Enrol free</button>`;
   return `<a class="btn sm gold" href="${buyHref(x)}">${soon?'Pre-book':x.price?'Buy now':'Get it free'}</a>`}
+/* v132: a store item with price 0 is a free enrolment: one tap gives this student that series (no checkout, no UTR).
+   The server checks the sign-in, that the item is for the student's exam and that the series is not already free for everybody. */
+const enrolFree=x=>!!x&&+x.price===0&&x.buy_on!==false&&x.kind!=='book';
+let ENRB=false;
+const ENRMSG={signin:'Please sign in again to enrol.',busy:'Too many tries. Please wait a few minutes and try again.',item:'This series is not available right now.'};
+A.enrol=async el=>{const id=el.dataset.id,x=(STORE||[]).find(i=>i.id===id);if(!x||ENRB||!AUTH)return;ENRB=true;const t=el.innerHTML;el.disabled=true;el.textContent='Enrolling...';
+  const r=await rpc('cbt_store_enrol_free',{p_item:id,p_mobile:AUTH.mobile,p_auth:AUTH.code,p_device:DEV},true);
+  ENRB=false;
+  if(!r||!r.ok){el.disabled=false;el.innerHTML=t;
+    toast3(r&&r.error==='not_for_you'?`This series is for ${String(r.course||courseOf(x)||'other').trim()} students.`:r&&ENRMSG[r.error]?ENRMSG[r.error]:r&&r.status===404?'Free enrolment is not switched on yet. Please try again later.':'Could not enrol. Please try again.');return}
+  await loadCat(true);const sid=r.series||seriesOfItem(id);closeLayer();
+  toast3(r.already?'You are already enrolled in '+x.title:'You are enrolled in '+x.title);
+  if(sid&&sOf(sid)){TQ.xt='r';TQ.tf='all';TQ.ts='all';TQ.plan=null;
+    try{if(STK.length&&top()&&top().store){STK[STK.length-1]=ownedPage(sid);redraw()}else A.openSD({dataset:{id:sid,t:'r'}})}catch(e){A.openSD({dataset:{id:sid,t:'r'}})}}
+  else softRender()};
 
 /* ---------- the Tests page look (Admin → Tests page): poster, and the filter Exam / Class / Subject ---------- */
 const LOOK0={poster:'',link:'',exams:['NEET','JEE','CBSE','CUET'],classes:['Class 9','Class 10','Class 11','Class 12','Dropper'],subjects:['Physics','Chemistry','Biology','Maths'],tags:{}};
@@ -1199,7 +1226,10 @@ const PFS=new Set(['of','and','in','the','a','an','to','for','on','with','by','a
 function pfCase(s){s=String(s||'').replace(/\s+/g,' ').trim();if(/[a-z]/.test(s)||!/[A-Z]/.test(s))return s;
   return s.toLowerCase().split(' ').map((w,i)=>{const u=w.toUpperCase().replace(/[^A-Z0-9]/g,'');if(PFA.has(u))return w.toUpperCase();if(i>0&&PFS.has(w))return w;return w.replace(/^([^a-z]*)([a-z])/,(m,a,b)=>a+b.toUpperCase())}).join(' ')}
 /* "PRO TEST 01 :- CELL UNIT OF LIFE" -> number 01, kicker PRO TEST 01, name Cell Unit of Life */
-function pfParse(l){l=String(l||'').replace(/\s+/g,' ').trim();const m=/^(.{0,40}?)(\d{1,3})\s*(?:[:\-–—.|)]\s*)+(.{2,})$/.exec(l);
+/* v171: fb = the test's own title. A link the admin named only "ROTATION MOTION" takes its number and kicker (PRO TEST 06)
+   from the test title "PRO TEST 06 - Rotation Motion", so every paper of a folder reads the same way. */
+function pfParse(l,fb){const r=pfParse1(l);if(r.k||!fb)return r;const f=pfParse1(fb);return f.k?{n:f.n,k:f.k,name:r.name||f.name}:r}
+function pfParse1(l){l=String(l||'').replace(/\s+/g,' ').trim();const m=/^(.{0,40}?)(\d{1,3})\s*(?:[:\-–—.|)]\s*)+(.{2,})$/.exec(l);
   if(m)return {n:m[2].padStart(2,'0'),k:(m[1]+m[2]).trim().toUpperCase(),name:pfCase(m[3].replace(/^[\s:\-–—.|)]+/,''))};
   const e=/(\d{1,3})(?!.*\d)/.exec(l);return {n:e?e[1].padStart(2,'0'):'',k:'',name:pfCase(l)}}
 const pfCol=n=>{const v=parseInt(n,10);return PFC[isFinite(v)?(((v-1)%8)+8)%8:7]};
@@ -1211,8 +1241,8 @@ function pfMark(id){if(!id||PFSEEN[id])return;PFSEEN[id]=1;PFNEW=id;const K=Obje
 const pfWatch=id=>{sheet.onclick=e=>{if(e.target.closest&&e.target.closest('a[href]'))pfMark(id)}};
 function pfItems(g){const L=[];
   g.f.forEach(f=>L.push({id:f.id,lab:f.title||f.name,lk:!!f.locked,file:f}));
-  g.p.forEach(t=>{const p=PDF3[t.id];L.push({p:1,id:t.id,lab:p.label||t.title,x:(p.extra||[]).length,url:p.url})});
-  L.forEach((x,i)=>{Object.assign(x,pfParse(x.lab));x.pn=!!x.n;if(!x.n)x.n=String(i+1).padStart(2,'0');x.c=pfCol(x.n)});return L}
+  g.p.forEach(t=>{const p=PDF3[t.id];L.push({p:1,id:t.id,lab:p.label||t.title,tt:t.title,x:(p.extra||[]).length,url:p.url})});
+  L.forEach((x,i)=>{Object.assign(x,pfParse(x.lab,x.tt));x.pn=!!x.n;if(!x.n)x.n=String(i+1).padStart(2,'0');x.c=pfCol(x.n)});return L}
 const pfBk=(x,L)=>`<span class="pf-bk${L?' L':''}${x.lk?' lk':''}" style="--bc:${x.lk?'#7d7f84':x.c}" aria-hidden="true">${L?`<i class="k">${esc3(x.k?x.k.replace(/\s*\d+$/,'')||'PDF':'PDF')}</i><i class="rl"></i><i class="nm">${esc3(x.name)}</i>`:'<i class="rl"></i>'}<i class="no">${x.lk?ic('lock',L?22:14):x.n?esc3(x.n):ic('file',L?22:14)}</i></span>`;
 const pfAt=x=>x.lk?'data-a="resLocked"':x.p?`data-a="pdfOpen" data-id="${esc3(x.id)}" data-pn="${esc3(x.n)}"`
   :`data-a="fileOpen" data-id="${esc3(x.id)}" data-t="${esc3(x.lab)}" data-kind="${esc3(x.file.kind||'')}" data-link="${x.file.link?1:0}" data-pn="${esc3(x.n)}"`;
@@ -1485,13 +1515,20 @@ function spPro(sid){const d=PL3.d;
     planLoad().then(()=>{if(top()&&top().key==='sp'&&TQ.xt==='p')redraw()});return '<div class="card sk" style="height:56px"></div><div class="card sk" style="height:96px"></div><div class="card sk" style="height:64px"></div>'}
   const cur=myPlan(),ks=['pro','ultra'].filter(k=>plOf(k));if(!ks.length)return `<div class="card empty"><span class="ti">${ic('crown',22)}</span><b>Ultra Learning is coming soon</b><p>The extra features will appear here.</p></div>`;
   if(!ks.includes(TQ.ul))TQ.ul=ks.includes('pro')&&PLR[cur]<PLR.pro?'pro':ks[ks.length-1];
-  const k=TQ.ul,p=plOf(k),pv={pro:'basic',ultra:'pro'}[k],have=PLR[cur]>=PLR[k],off=plOff(p);   // only what this plan ADDS to the one below it
+  const k=TQ.ul,p=plOf(k),pv={pro:'basic',ultra:'pro'}[k],have=PLR[cur]>=PLR[k];   // only what this plan ADDS to the one below it
   const L=(d.rows||[]).filter(x=>{const v=plV(x,k);return v&&v!=='no'&&v!==plV(x,pv)});
-  return `<div class="seg ulseg" role="tablist">${ks.map(q=>`<button role="tab" aria-selected="${q===k}" class="${q===k?'on':''}" data-a="ulPick" data-v="${q}">${ic('crown',14)}${esc3(plTitle(q))}</button>`).join('')}</div>
-   <div class="ulh"><div><b>${esc3(p.title)}</b><small>Everything in ${esc3(plName(pv))}, plus</small></div>${have?'<em>Your plan</em>':`<button class="btn gold sm" data-a="lbrUp" data-k="${k}">Upgrade${p.price!=null?' · '+rupee(p.price):''}</button>`}</div>
-   <div class="ulg">${L.length?L.map(x=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),fk=featOf(x.label),lock=!(fk&&FEAT[fk][4])&&(!mine||mine==='no'),trial=mine==='demo',ico=featIc(x.label)||'spark';
-     return `<button class="ulc${lock?' lk':''}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><span class="ti g">${ic(ico,19)}</span><span><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span>${trial?'<em class="ulc-t">Trial</em>':''}${lock?ic('lock',17):ic('right',18)}</button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
-   <button class="btn lg ghost blk" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>`}
+  /* v173: plan cards on top (tap one to choose it), the features it adds as tiles, and a bar at the bottom with its price */
+  const pc=q=>{const P=plOf(q),qv={pro:'basic',ultra:'pro'}[q],own=PLR[cur]>=PLR[q],sv=P&&P.mrp&&P.price!=null&&P.mrp>P.price?P.mrp-P.price:0;
+    return `<button role="radio" aria-checked="${q===k}" class="ulpc${q===k?' on':''}${q==='ultra'?' u':''}" data-a="ulPick" data-v="${q}"><span class="ulpc-rd" aria-hidden="true">${q===k?ic('check',13):''}</span><span class="ulpc-n">${ic('crown',15)}${esc3(plTitle(q))}</span><small>Everything in ${esc3(plName(qv))}, plus</small>${P&&P.price!=null?`<span class="ulpc-p"><b>${rupee(P.price)}</b>${sv?`<s>${rupee(P.mrp)}</s>`:''}</span>`:''}${own?'<i class="ulpc-b">Your plan</i>':sv?`<em>Save ${rupee(sv)}</em>`:''}${!own&&q==='ultra'&&ks.length>1?'<i class="ulpc-b">Best value</i>':''}</button>`};
+  const sv=p.mrp&&p.price!=null&&p.mrp>p.price?p.mrp-p.price:0,odd=L.length%2===1;
+  return `<div class="ulhd"><h3>Choose your plan</h3>${ks.length>1?'<small>Tap to choose</small>':''}</div>
+   <div class="ulseg ulpk" role="radiogroup" aria-label="Plans">${ks.map(pc).join('')}</div>
+   <div class="ulhd"><h3>What <em>${esc3(p.title)}</em> unlocks</h3>${L.length?`<small>${L.length} ${L.length===1?'tool':'tools'}</small>`:''}</div>
+   <div class="ulg">${L.length?L.map((x,i)=>{const mine=plV(x,cur),val=String(x[k]||'').trim(),vl=val.toLowerCase(),fk=featOf(x.label),lock=!(fk&&FEAT[fk][4])&&(!mine||mine==='no'),trial=mine==='demo',ico=featIc(x.label)||'spark';
+     return `<button class="ulc${lock?' lk':''}${odd&&i===L.length-1?' w':''}" style="--c:${ULC[i%ULC.length]}" data-a="ulOpen" data-l="${esc3(x.label)}" data-k="${k}"><i class="ulc-a" aria-hidden="true"></i><span class="ulc-i">${ic(ico,21)}</span><span class="ulc-x">${trial?'<em class="ulc-t">Trial</em>':lock?ic('lock',13):ic('right',14)}</span><span class="ulc-tx"><b>${esc3(x.label)}</b>${vl!=='yes'&&vl!=='demo'?`<small>${esc3(val)}</small>`:''}</span></button>`}).join(''):'<p class="hint" style="padding:6px 2px">Features are coming soon.</p>'}</div>
+   <button class="ulcmp" data-a="lbrUp" data-k="${k}">${ic('list',16)}Compare all plans</button>
+   ${have?'':`<div class="ulbar"><div>${p.price!=null?`<b>${rupee(p.price)}${sv?`<s>${rupee(p.mrp)}</s>`:''}</b>`:`<b>${esc3(p.title)}</b>`}<small>${esc3(p.title)}${sv?` · you save ${rupee(sv)}`:''}</small></div><button class="btn gold" data-a="lbrUp" data-k="${k}">${ic('crown',16)}Get ${esc3(p.title)}</button></div>`}`}
+const ULC=['#4f6bed','#0f9d8a','#e0782a','#8a55d6','#2f8fd8','#e0485a','#b8902f'];
 /* ================= FLASH CARDS (an Ultra Learning feature; decks are written in Admin → Flash cards, supabase_v106) =================
    The list of decks, then one deck: tap the card to flip it, "Again" or "Got it" moves on, and at the end the student can
    study only the cards that need another look. The plan is checked on the server (cbt_flash_decks / cbt_flash_deck). */
@@ -1989,9 +2026,9 @@ const pdfLinkOk=u=>typeof u==='string'&&u.length<=500&&/^https:\/\/(drive|docs)\
 function loadPdf3(){return rpc('cbt_test_pdfs',{}).then(r=>{const o={};if(r&&r.ok&&r.items)for(const k in r.items){const x=r.items[k];if(/^[A-Za-z0-9_-]{1,64}$/.test(k)&&x&&pdfLinkOk(x.url))o[k]={url:x.url,label:String(x.label||''),folder:String(x.folder||'').trim(),extra:(Array.isArray(x.extra)?x.extra:[]).filter(e=>e&&pdfLinkOk(e.url)).slice(0,5).map(e=>({url:e.url,label:String(e.label||'')}))}}PDF3=o}).catch(()=>{PDF3=PDF3||{}})}
 // v88: a Google Drive PDF opens a small sheet: View, or Download straight from Google (nothing is stored on our side)
 A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLinkOk(p.url)){toast3('PDF not available');return}
-  const sr=t&&sOf(t.series_id);pfSheet(id,p.label||(t&&t.title)||'PDF',el.dataset.pn,p.url,p.extra||[],sr&&sr.title)};
+  const sr=t&&sOf(t.series_id);pfSheet(id,p.label||(t&&t.title)||'PDF',el.dataset.pn,p.url,p.extra||[],sr&&sr.title,t&&t.title)};
 /* v157: the sheet of a Google Drive paper: its booklet, View and Download, the paper's other PDFs (answer key, solutions) */
-function pfSheet(id,label,n,url,ex,ser){const x=pfParse(label);if(!x.n&&n)x.n=n;x.c=pfCol(x.n);
+function pfSheet(id,label,n,url,ex,ser,tt){const x=pfParse(label,tt);if(!x.n&&n)x.n=n;x.c=pfCol(x.n);
   const a=(u,c,h,l)=>`<a class="${c}" href="${esc3(u)}" target="_blank" rel="noopener noreferrer"${l?` aria-label="${esc3(l)}"`:''}>${h}</a>`;
   openSheet(`<div class="pfz"><div class="pfz-top">${pfBk(x,1)}<div class="pfz-h">${x.k?`<span class="pfz-k">${esc3(x.k)}</span>`:''}<h2 id="sheetT">${esc3(x.name)}</h2><p class="pfz-s">${ser?esc3(ser)+' · ':''}PDF</p></div></div>
    <div class="pfz-b">${a(url,'btn',ic('eye',17)+'View')}${a(pdfDl3(url),'btn ghost',ic('dl',17)+'Download')}</div>
@@ -2180,13 +2217,13 @@ const cdk3=()=>'cbt_cd_'+(AUTH&&AUTH.mobile);
 const pad2=n=>String(n).padStart(2,'0');
 const dtLocal=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
 function cdSheet(){const c=CDE3;openSheet(`<h2 id="sheetT">Exam countdown</h2><p class="sub">Only you see this. It is kept on your account.</p>
-  <div class="fg"><h3>Quick pick</h3><div class="chips wrap">${CDQ.map(q=>`<button class="${c.name===q[0]?'on':''}" data-cq="${q[0]}" data-cd="${q[1]}">${q[0]}</button>`).join('')}</div></div>
+  <div class="fg"><h3>Quick pick</h3><div class="chips wrap">${CDQ.map(q=>`<button class="${c.name===q[0]?'on':''}" data-cq="${q[0]}" data-cqd="${q[1]}">${q[0]}</button>`).join('')}</div></div>
   <label class="fl"><span>Exam or event name</span><input class="inp" id="cdN" maxlength="30" placeholder="e.g. NEET 2027" value="${esc3(c.name)}"></label>
   <label class="fl"><span>Date and time</span><input class="inp" id="cdD" type="datetime-local" value="${c.date}"></label>
   <div class="fg"><h3>Show these</h3><div class="chips wrap">${CDU3.map(u=>`<button class="${c.units.includes(u[0])?'on':''}" aria-pressed="${c.units.includes(u[0])}" data-cu="${u[0]}">${u[1]}</button>`).join('')}</div></div>
   <div class="sheet-ft">${c.had?'<button class="btn ghost" data-cdx>Remove</button>':'<button class="btn ghost" data-a="close">Cancel</button>'}<button class="btn" data-cds>Save countdown</button></div>`);
   sheet.onclick=e=>{const read=()=>{const n=sheet.querySelector('#cdN'),d=sheet.querySelector('#cdD');if(n)c.name=n.value;if(d)c.date=d.value};
-   const q=e.target.closest('[data-cq]');if(q){c.name=q.dataset.cq;c.date=q.dataset.cd;cdSheet();return}
+   const q=e.target.closest('[data-cq]');if(q){c.name=q.dataset.cq;c.date=q.dataset.cqd;cdSheet();return}
    const u=e.target.closest('[data-cu]');if(u){read();const i=c.units.indexOf(u.dataset.cu);i>-1?c.units.splice(i,1):c.units.push(u.dataset.cu);const y=sheet.scrollTop;cdSheet();sheet.scrollTop=y;return}
    if(e.target.closest('[data-cdx]')){try{LS.del(cdk3())}catch(e2){}closeLayer();toast3('Countdown removed');softRender();return}
    if(e.target.closest('[data-cds]')){read();const n=c.name.trim(),t=new Date(c.date).getTime();if(!n){toast3('Enter the exam name');return}if(!c.date||isNaN(t)){toast3('Pick a date');return}if(!c.units.length){toast3('Pick at least one unit');return}
@@ -3513,12 +3550,9 @@ function crest(i,sz,o){i=Math.max(0,Math.min(DR3,i|0));o=o||{};const L=LVL3[i],i
    ${i>=4?`<g transform="translate(50 100)">${Array.from({length:Math.min(3,i-3)},(_,k,a)=>`<path transform="translate(${(k-(Math.min(3,i-3)-1)/2)*11} 0) scale(.42)" d="M0-10 2.9-3.1 10.5-2.4 4.7 2.6 6.5 10 0 6.1-6.5 10-4.7 2.6-10.5-2.4-2.9-3.1z" fill="#ffe08a" stroke="#8a5a10" stroke-width="1.4"/>`).join('')}</g>`:''}
    ${dr?`<g transform="translate(50 2)"><path d="M-18 4-21-12-9-3 0-16 9-3 21-12 18 4z" fill="url(#${id}l)" stroke="#8a5a10" stroke-width="1.2" stroke-linejoin="round"/><circle cx="0" cy="-16" r="2.6" fill="#fff4cf" stroke="#8a5a10"/><circle cx="-21" cy="-12" r="2" fill="#fff4cf" stroke="#8a5a10"/><circle cx="21" cy="-12" r="2" fill="#fff4cf" stroke="#8a5a10"/></g>`:''}
   </svg>`}
-/* an award medal */
-function medal(a,sz){const C=[['#d9d9d9','#9a9a9a'],['#e3a76f','#8c5326'],['#e6ebf2','#8994a6'],['#ffd86b','#b07a12'],['#d7f4ff','#6f8fb6']][a.on?a.tier:0];
-  return `<span class="md3${a.on?' on':''} t${a.tier}" style="--m1:${C[0]};--m2:${C[1]};width:${sz}px;height:${sz}px"><i class="md3r"></i><i class="md3c">${ic(a.on?a.ic:'lock',Math.round(sz*.42))}</i></span>`}
 
 /* ---- data ---- */
-const XP3={me:lsGet('cbt_v3_xp',null),at:0,busy:false,off:false,per:'lg',B:{all:null},bAt:{all:0},L:null,lAt:0,lOff:false};
+const XP3={me:lsGet('cbt_v3_xp',null),at:0,busy:false,off:false,per:'lg',bp:'all',B:{all:null,week:null},bAt:{all:0,week:0},L:null,lAt:0,lOff:false,awAll:false};
 const xpKey=()=>'cbt_v3_xpl_'+((AUTH&&AUTH.mobile)||'');
 const weekStart=()=>{const d=new Date(nowMs());d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
 function skWalk(days){const D=[...days].sort((a,b)=>a-b),today=day0(nowMs()),ws=weekStart(),wk=[];let st=0,best=0,sh=1,miss=0,i=0;
@@ -3711,117 +3745,213 @@ function carSync(first){$$('.car').forEach(c=>{const t=c.querySelector('.car-t')
   if(CARS[id]!=null)t.scrollLeft=CARS[id];else if(first&&first[id]){const e=t.querySelector(first[id]);if(e){t.scrollLeft=e.offsetLeft-(t.clientWidth-e.offsetWidth)/2;CARS[id]=t.scrollLeft}}
   const f=()=>{CARS[id]=t.scrollLeft;$$(`.car-b[data-c="${id}"]`).forEach(b=>{b.disabled=b.dataset.d<0?t.scrollLeft<4:t.scrollLeft+t.clientWidth>=t.scrollWidth-4})};t.addEventListener('scroll',f,{passive:true});f()})}
 
+/* ---- v174: Level Up and Leaderboard redesign ----
+   Both pages open on a full-screen dark hero (light rays, floating specks); the page content slides over it as a sheet.
+   Awards are metal medals (bronze round, silver hexagon, gold rosette, platinum with wings) on a trophy shelf.
+   On the boards every student has a profile picture with the level crest on its side: the student's own photo for
+   "you", else a cartoon face made from the name (other students' photos are not on the server). The all-students
+   board no longer shows how many students there are. */
+const l5An=()=>!!ENT&&Date.now()-ENT<2000&&!RM;   // play the entrance only on the first draw after a tap
+const l5Lite=()=>document.documentElement.hasAttribute('data-lite');
+/* light rays + specks behind a hero; userSpaceOnUse so every ray starts at the centre and fades out to its end */
+function l5Bg(top){const lite=l5Lite(),g='l5g'+(++crN);let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+  return `<svg class="l5-ray" style="--ry:${top}px" viewBox="-100 -100 200 200" aria-hidden="true"><defs><radialGradient id="${g}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".1" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+   ${Array.from({length:16},(_,k)=>{const a=k*Math.PI/8,w=k%2?.045:.085,p=x=>`${(100*Math.cos(x)).toFixed(1)} ${(100*Math.sin(x)).toFixed(1)}`;return `<path d="M0 0L${p(a-w)}L${p(a+w)}z" fill="url(#${g})"/>`}).join('')}</svg>
+   ${lite?'':Array.from({length:14},()=>{const z=(1.5+R()*2.4).toFixed(1);return `<i class="l5-pt" style="left:${(R()*100).toFixed(1)}%;top:${(25+R()*70).toFixed(1)}%;width:${z}px;height:${z}px;--o:${(.3+R()*.5).toFixed(2)};--d:${(6+R()*7).toFixed(1)}s;--l:-${(R()*10).toFixed(1)}s"></i>`}).join('')}`}
+
+/* ---- profile pictures ---- */
+const L5SK=['#f6d2ae','#ecbc92','#d9a072','#bf8455','#946043'],L5HR=['#1d1714','#3a271c','#5b3a22','#2a2a33','#6e4325'];
+const l5Hash=s=>{let h=7;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))>>>0;return h};
+/* a cartoon face drawn from the name only (numbers from a hash, never the text itself) */
+function l5Face(name){const h=l5Hash(name),id='l5f'+(++crN),sk=L5SK[h%5],hr=L5HR[(h>>4)%5],bg=`hsl(${h%360} 62% 82%)`,sh=`hsl(${(h>>7)%360} 52% 50%)`,sc=`hsl(${(h>>5)%360} 45% 45%)`,gl=(h>>9)%6===0;
+  const st=['short','side','curly','long','bun','scarf'][(h>>3)%6];
+  const back=st==='long'?`<path d="M17.5 31C16 14 24 9.5 32 9.5S48 14 46.5 31l1.5 17c-4 2-8-1-8-5H24c0 4-4 7-8 5z" fill="${hr}"/>`:st==='bun'?`<circle cx="32" cy="9.5" r="6.5" fill="${hr}"/>`:st==='scarf'?`<path d="M15.5 32C15 15 23 8.5 32 8.5S49 15 48.5 32c0 9-6 15-16.5 16C22 47 15.5 41 15.5 32z" fill="${sc}"/>`:'';
+  const front=st==='short'?`<path d="M19.6 27C19 15 25.5 11 32 11s13 4 12.4 16c-1.6-6-5.6-8.6-12.4-8.6S21.2 21 19.6 27z" fill="${hr}"/>`
+   :st==='side'?`<path d="M19.5 28C18 14 27 10 34 11s12 6 10.5 17c-.6-6-3.4-9-8.5-10-5 3-11 3-16.5 10z" fill="${hr}"/>`
+   :st==='curly'?[[22,20,6],[28,15,6.4],[35,14.5,6.4],[41,18.5,6],[44,25,4.6],[20,26,4.6]].map(c=>`<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${hr}"/>`).join('')
+   :st==='scarf'?`<path d="M21 26c1-8 5.5-11.5 11-11.5S42 18 43 26c-3-4-6.5-5.5-11-5.5S24 22 21 26z" fill="${hr}"/>`
+   :`<path d="M20 25.5C21 15 27 13 33 13c7 0 11 5 11 12.5-5-3-12-5.5-18-8-2.5 2-4.6 4.5-6 8z" fill="${hr}"/>`;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${id})"><rect width="64" height="64" fill="${bg}"/>
+   ${back}<path d="M7 66c2-13 11-19 25-19s23 6 25 19z" fill="${sh}"/><path d="M26 44h12v5c-2 2.5-10 2.5-12 0z" fill="${sk}" opacity=".85"/>${st==='scarf'?`<path d="M18 40c4 7 9 9 14 9s10-2 14-9l3 10H15z" fill="${sc}"/>`:`<circle cx="20" cy="29.5" r="2.6" fill="${sk}"/><circle cx="44" cy="29.5" r="2.6" fill="${sk}"/>`}
+   <ellipse cx="32" cy="29" rx="${st==='scarf'?10.5:12}" ry="13.4" fill="${sk}"/>${front}
+   <circle cx="27.3" cy="30" r="1.5" fill="#2a1d17"/><circle cx="36.7" cy="30" r="1.5" fill="#2a1d17"/><path d="M28.6 35.3q3.4 2.8 6.8 0" stroke="#8a4b3a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+   <circle cx="24.5" cy="34" r="1.8" fill="#ff8a7a" opacity=".3"/><circle cx="39.5" cy="34" r="1.8" fill="#ff8a7a" opacity=".3"/>
+   ${gl?'<g fill="none" stroke="#2a2a30" stroke-width="1.2"><circle cx="27.3" cy="30" r="3.6"/><circle cx="36.7" cy="30" r="3.6"/><path d="M30.9 30h2.2"/></g>':''}</g></svg>`}
+/* profile picture + the level crest on its side; o.g = 1/2/3 ring for the top places, o.me = my own photo */
+function l5Pf(x,lvI,sz,o){o=o||{};let im='';if(x&&x.me){const p=stuProf().photo;if(p&&/^data:image\//.test(p))im=`<img src="${esc3(p)}" alt="">`}
+  return `<span class="l5-pf${o.g?' g'+o.g:''}${x&&x.me?' me':''}" style="--s:${sz}px"><span class="l5-fi">${im||l5Face(x&&x.name)}</span><span class="l5-cb">${crest(lvI,Math.round(sz*.56))}</span></span>`}
+
+/* ---- award medals ---- */
+const L5T=[null,{m:['#f6cfa6','#c27a42','#7a3f18'],r:['#e2574c','#9b2a22'],c:'#c9773d'},{m:['#ffffff','#b7c1d0','#6b7689'],r:['#4f8ff0','#2051a8'],c:'#7f90a8'},{m:['#fff3b8','#e8b53e','#97650c'],r:['#9b63ee','#5a2aa8'],c:'#c98f12'},{m:['#f2fdff','#a6dcef','#4c88ad'],r:['#1fb8a6','#0b6b61'],c:'#2f9fc0'}];
+function l5Medal(a,sz,d){const id='l5m'+(++crN),t=L5T[a.tier]||L5T[1],m=t.m,lock=!a.on;
+  const poly=(n,r1,r2,rot)=>{let s='';for(let k=0;k<n*2;k++){const R=k%2?r2:r1,an=Math.PI*k/n+(rot||0);s+=(k?'L':'M')+(50+R*Math.sin(an)).toFixed(1)+' '+(48-R*Math.cos(an)).toFixed(1)}return s+'Z'};
+  const body=a.tier===1?'M50 14a34 34 0 1 1 0 68a34 34 0 1 1 0-68z':a.tier===2?poly(3,37,37,0):a.tier===3?poly(14,38,32,0):poly(4,37,37,Math.PI/8);
+  const wings=a.tier===4?`<g fill="url(#${id}w)" stroke="rgba(255,255,255,.5)" stroke-width=".8">${[1,-1].map(s=>[0,1,2].map(k=>{const cx=50+s*(36+k*4),cy=34+k*10;return `<ellipse cx="${cx}" cy="${cy}" rx="${16-k*3}" ry="5.2" transform="rotate(${s*(-24+k*16)} ${cx} ${cy})"/>`}).join('')).join('')}</g>`:'';
+  const gr=(k,x2,y2,c)=>`<linearGradient id="${id}${k}" x1="0" y1="${y2?1:0}" x2="${x2}" y2="${y2?0:1}">${c.map((v,i)=>`<stop offset="${(i/(c.length-1)).toFixed(2)}" stop-color="${v}"/>`).join('')}</linearGradient>`;
+  return `<svg class="l5-md${lock?' lk':''}" viewBox="-8 0 116 126" width="${sz}" height="${Math.round(sz*1.086)}" style="--d:${d||0}s" aria-hidden="true"><defs>
+   ${gr('m',1,0,m)}${gr('i',1,1,m)}${gr('r',0,0,t.r)}${gr('w',1,0,[m[0],m[1]])}<clipPath id="${id}c"><path d="${body}"/></clipPath></defs>
+   <path d="M33 68 24 118l12-7 8 12 7-45z" fill="url(#${id}r)"/><path d="M67 68l9 50-12-7-8 12-7-45z" fill="url(#${id}r)"/>
+   <path d="M33 68 24 118l12-7" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/><path d="M67 68l9 50-12-7" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="1.2"/>
+   ${wings}<path d="${body}" fill="url(#${id}m)" stroke="rgba(0,0,0,.14)"/>
+   <circle cx="50" cy="48" r="29" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.2" stroke-dasharray="1.4 3.2"/>
+   <circle cx="50" cy="48" r="23.5" fill="url(#${id}i)" stroke="rgba(255,255,255,.6)" stroke-width="2"/>
+   <g transform="translate(36 34) scale(1.17)" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${P[a.ic]||''}</g>
+   <g clip-path="url(#${id}c)"><ellipse cx="44" cy="22" rx="30" ry="12" fill="#fff" opacity=".22"/>${lock?'':'<rect class="l5-shn" x="0" y="-10" width="16" height="140" fill="#fff" opacity=".5"/>'}</g>
+   ${lock?'':`<path class="l5-tw" d="M86 14l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z" fill="#fff"/><path class="l5-tw" style="animation-delay:${((d||0)+1.2).toFixed(1)}s" d="M12 60l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#fff"/>`}</svg>`}
+const L5CROWN='<svg class="l5-kr" viewBox="0 0 38 26" aria-hidden="true"><path d="M3 22 1 6l9 7 9-12 9 12 9-7-2 16z" fill="#f3c74e" stroke="#8a5a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 22 1 6l9 7 9-12 9 12" fill="none" stroke="#fff3c4" stroke-width="1" opacity=".7"/><circle cx="19" cy="2.5" r="2.2" fill="#fff4cf"/><path d="M4 22h30v3H4z" fill="#c8901a"/></svg>';
+
 /* ---- the Level Up page ---- */
 const XPWAYS=[['live','Live test','3 XP','for every right answer'],['play','First attempt','2 XP','for every right answer, any day after'],['redo','Re-attempt','1 XP','for every right answer (one re-attempt per test)'],['trophy','Full test bonus','+20 / +10','answer 90%+ of a test: +20 live, +10 otherwise'],['pyq','Practice','1 XP','each PYQ, Question bank or Question of the Day you get right']];
 const cdTo=ms=>{const s=Math.max(0,ms-nowMs())/1000,d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`};
 const lgEnds=()=>XP3.L&&XP3.L.ok?XP3.L.ends_at:weekStart()+7*DAY;
 const lgMine=()=>{const L=XP3.L;return L&&L.ok&&L.in?(L.members||[]).find(x=>x.me)||null:null};
-/* the two keys to the next level: its XP Mark (total XP) and a Climb-zone finish in this week's league */
-/* v112: the hero is a full-bleed poster (like the Tests page): quiet type, thin bars, no boxes */
-function lvKeys(m,L,r){if(L.nextMark==null)return `<div class="lvk top">${ic('steth',14)}<span>Top level reached. Keep your league place and your streak.</span></div>`;
-  const xp=m.xp||0,mk=L.nextMark,okM=xp>=mk,okC=!!(r&&(r.zone==='up'||r.zone==='ready')),pc=okC?1:r&&XP3.L.n>1?Math.max(.04,1-(r.rank-1)/(XP3.L.n-1)):0;
-  const row=(ok,lab,val,p)=>`<div class="lvk-r${ok?' ok':''}"><span class="lvk-l">${ok?ic('check',13):'<i></i>'}${lab}</span><span class="lvk-v">${val}</span><span class="lvk-b"><i style="--p:${Math.min(1,p).toFixed(3)}"></i></span></div>`;
-  return `<div class="lvk"><small>Next · Level ${L.n+1} ${esc3(L.nextName)}</small>
-   ${row(okM,'XP Mark',`${fmtN(Math.min(xp,mk))} / ${fmtN(mk)}`,xp/mk)}${row(okC,'Climb zone',r?`#${r.rank} · top ${XP3.L.third||0}`:'Top third',pc)}</div>`}
-function lvHero(m){const L=myLv(),r=lgMine();
-  const lg=r?`<b class="z-${r.zone}">${ZN3[r.zone][0]}</b> · #${r.rank} of ${XP3.L.n}`:XP3.lOff?'Weekly leagues start soon':(m.week_xp||0)>0?'Open your league':'Earn XP to join this week’s league';
-  return `<section class="lvh2" style="--c1:${L.c1};--c2:${L.c2}"><i class="lvh2-gl"></i>
-   <div class="lvh2-t"><button class="lvh2-cr" data-a="lvRoad" aria-label="See all levels">${crest(L.i,92,{cls:'float'})}</button>
-    <div class="lvh2-x"><small>Level ${L.n} of ${LVL3.length}</small><h1>${L.i===DR3?'<span class="drp">Dr.</span> ':''}${esc3(L.name)}</h1>
-     <span><b data-cu="${m.xp||0}">${fmtN(m.xp||0)}</b> XP total · ${fmtN(m.week_xp||0)} this week</span></div></div>
-   <button class="lvh2-lg" data-a="xpBoard" data-p="lg"><span>${lg}</span><em>${ic('clock',12)}${cdTo(lgEnds())}${ic('right',14)}</em></button>
-   ${lvKeys(m,L,r)}
-   <nav class="lvh2-n">${[['How it works','lvHow',''],['How to climb','lvHow','6'],['Earn XP','lvHow','2'],[`Awards ${awCount(m)}/${AW3.length}`,'lvAw','']].map(x=>`<button data-a="${x[1]}"${x[2]?` data-s="${x[2]}"`:''}>${x[0]}</button>`).join('')}</nav></section>`}
-function lvAwards(m){const L=awList(m),on=L.filter(a=>a.on).length,first=L.findIndex(a=>!a.on);
-  return `<section class="sec" id="lvAwS"><div class="sh car-h"><h2>Awards <small>${on}/${L.length}</small></h2>${carNav('awCar','award')}</div>
-   ${carH('awCar',L.map((a,i)=>`<button class="awc t${a.tier}${a.on?' on':''}${i===first?' nx':''}" data-a="awOpen" data-k="${a.k}" style="--i:${i}" aria-label="${esc3(a.name)}${a.on?', earned':', locked'}">
-     <span class="awc-r">${TIER3[a.tier]}</span>${medal(a,62)}<b>${esc3(a.name)}</b><small>${esc3(a.how)}</small>
-     ${a.on?`<em class="awc-ok">${ic('check',13)}Earned</em>`:`<span class="awc-p"><span class="bar"><i style="--p:${(a.have/a.need).toFixed(3)}"></i></span><small>${fmtN(a.have)} / ${fmtN(a.need)}</small></span>`}</button>`).join(''))}</section>`}
-function lvRoad(m){const cur=myLv().i;
-  return `<section class="sec" id="lvRoadS"><div class="sh car-h"><h2>Level road <small>${cur+1}/${LVL3.length}</small></h2>${carNav('lvCar','level')}</div>
-   ${carH('lvCar',LVL3.map((L,i)=>{const st=i<cur?'done':i===cur?'cur':'lock';
-     return `<div class="lrc ${st}${i===DR3?' dr':''}" style="--c1:${L[3]};--c2:${L[4]}">${st==='cur'?'<i class="lrc-beam"></i>':''}<span class="lrc-c">${crest(i,i===DR3?86:74)}</span>
-       <small>LEVEL ${i+1}</small><b>${i===DR3?'<span class="drp">Dr.</span> ':''}${esc3(L[1])}</b><p>${esc3(L[2])}</p>
-       <span class="lrc-m${(m.xp||0)>=L[0]?' ok':''}">${ic((m.xp||0)>=L[0]?'check':'xp',12)}${i?fmtN(L[0])+' XP':'Start'}</span>
-       <em>${st==='cur'?'You are here':st==='done'?`${ic('check',13)}Passed`:i===cur+1?((m.xp||0)>=L[0]?'Climb this week':`${fmtN(L[0]-(m.xp||0))} XP to the mark`):`${i-cur} climbs away`}</em><span class="lrc-pd"></span></div>`}).join(''))}
-   <p class="hint">Each level needs two keys: its XP Mark (total XP) and a Climb-zone finish in your weekly league. One level per week at most, so Dr. needs 20,000 XP and at least 9 good weeks.</p></section>`}
+const DRSTAR=5000;   // after Dr. (20,000 XP) one golden star for every 5,000 XP more
+const drStars=xp=>Math.max(0,Math.floor(((xp||0)-LVL3[DR3][0])/DRSTAR));
+function lvHero(m){const L=myLv(),r=lgMine(),xp=m.xp||0,dr=L.i===DR3,st=drStars(xp),z=r&&r.zone;
+  const from=dr?LVL3[DR3][0]+st*DRSTAR:L.mark,to=dr?from+DRSTAR:L.nextMark,p=Math.max(.02,Math.min(1,(xp-from)/Math.max(1,to-from)));
+  const okM=!dr&&xp>=to,okC=z==='up'||z==='ready',N=dr?null:lvAt(L.n+1);
+  const lg=r?`${ic('trophy',17)}<span>Level ${L.n} league · <b class="z-${z}">${ZN3[z][0]}</b> · #${r.rank}</span>`:`${ic('trophy',17)}<span>${XP3.lOff?'Weekly leagues start soon':(m.week_xp||0)>0?'Open your league':'Earn XP to join this week’s league'}</span>`;
+  return `<section class="l5-h${l5An()?' l5-an':''}" style="--c1:${L.c1};--c2:${L.c2}">${l5Bg(190)}
+   <button class="l5-cr" data-a="lvRoad" aria-label="See all levels">${crest(L.i,dr?150:136,{cls:'float'})}</button>
+   <div class="l5-t"><small>LEVEL ${L.n} OF ${LVL3.length}</small><h1>${dr?'<span class="drp">Dr.</span> Doctor':esc3(L.name)}</h1><p>${esc3(L.line)}</p></div>
+   <div class="l5-xp"><b data-cu="${xp}">${fmtN(xp)}</b><span>XP total</span>${m.week_xp?`<em>+${fmtN(m.week_xp)} this week</em>`:''}</div>
+   <div class="l5-pg l5-gl"><div class="l5-pg-t"><span>${crest(L.i,22)}${dr?'Dr.':esc3(L.name)}</span><span>${dr?`Dr. star ${st+1} ${ic('star',18)}`:`${esc3(N.name)} ${crest(L.i+1,22)}`}</span></div>
+    <div class="l5-trk"><i style="--p:${p.toFixed(3)}"></i></div>
+    <div class="l5-pg-n"><span><b>${fmtN(xp)}</b> / ${fmtN(to)} XP</span><span>${okM?'XP Mark reached':fmtN(Math.max(0,to-xp))+' to go'}</span></div></div>
+   ${dr?'':`<div class="l5-keys"><div class="l5-key l5-gl${okM?' ok':''}"><i>${ic(okM?'check':'xp',15)}</i><div><small>Key 1 · XP Mark</small><b>${fmtN(to)} XP</b></div></div>
+     <div class="l5-key l5-gl${okC?' ok':''}"><i>${ic(okC?'check':'zup',15)}</i><div><small>Key 2 · Climb zone</small><b>${r?`#${r.rank} · top ${XP3.L.third||0}`:'Top third'}</b></div></div></div>`}
+   <button class="l5-lg l5-gl" data-a="xpBoard" data-p="lg">${lg}<em>${ic('clock',12)}${cdTo(lgEnds())}${ic('right',14)}</em></button>
+   <nav class="l5-nav">${[['info','How it works','lvHow',''],['zup','How to climb','lvHow','6'],['xp','Earn XP','lvHow','2'],['medal',`Medals ${awCount(m)}/${AW3.length}`,'lvAw','']].map(x=>`<button class="l5-gl" data-a="${x[2]}"${x[3]?` data-s="${x[3]}"`:''}>${ic(x[0],15)}${x[1]}</button>`).join('')}</nav></section>`}
+function lvStats(m){return `<div class="l5-st">${[['xp',fmtN(m.week_xp||0),'This week'],['flame',fmtN(m.streak||0),'Day streak'],['trend',fmtN(m.best_streak||0),'Best streak'],['medal',`${awCount(m)}/${AW3.length}`,'Medals']].map(x=>`<div class="card"><span>${ic(x[0],16)}</span><b>${x[1]}</b><small>${x[2]}</small></div>`).join('')}</div>`}
+/* this week's goals: 100 XP (needed to climb), today's 25 questions (streak), a Climb-zone finish */
+function lvGoals(m){const L=myLv(),r=lgMine(),dr=L.i===DR3,wk=m.week_xp||0,t=m.today||{},q=t.qs||0,z=r&&r.zone,okC=z==='up'||z==='ready',xp=m.xp||0;
+  const G=[[wk>=LG_MIN,`Earn ${LG_MIN} XP this week`,'Needed to climb on Sunday night',`${fmtN(Math.min(wk,LG_MIN))}/${LG_MIN}`,Math.min(1,wk/LG_MIN),'xp'],
+   [!!t.done||q>=SKGOAL,`Answer ${SKGOAL} questions today`,'Keeps your streak alive',`${Math.min(q,SKGOAL)}/${SKGOAL}`,t.done?1:Math.min(1,q/SKGOAL),'flame'],
+   dr?[!!r&&z!=='down','Stay out of the Drop zone','Keep the Dr. league this week',r?`#${r.rank}`:'–',r?(z==='down'?.3:1):0,'shield']
+     :[okC,'Finish in the Climb zone',`Top ${(XP3.L&&XP3.L.third)||15} of your league`,r?`#${r.rank}`:'–',r&&XP3.L.n>1?(okC?1:Math.max(.05,1-(r.rank-1)/(XP3.L.n-1))):0,'zup']];
+  const st=drStars(xp),wks=v=>Math.max(1,Math.ceil(v/Math.max(1,wk)));
+  const pace=dr?(wk?`At this pace your next Dr. star comes in about ${wks(LVL3[DR3][0]+(st+1)*DRSTAR-xp)} weeks.`:'Every 5,000 XP more gives you a golden Dr. star.')
+   :wk?(xp>=L.nextMark?`XP Mark reached. Finish in the Climb zone to become ${esc3(L.nextName)}.`:`At ${fmtN(wk)} XP a week you reach the ${esc3(L.nextName)} XP Mark in about ${wks(L.nextMark-xp)} week${wks(L.nextMark-xp)===1?'':'s'}.`)
+   :'Take one test this week. Every right answer is worth 2 XP, in a live test 3 XP.';
+  return `<section class="sec"><div class="sh"><h2>This week’s goals <small>${G.filter(g=>g[0]).length}/3</small></h2><span class="aside">Resets Monday</span></div>
+   <div class="card l5-gs">${G.map(g=>`<div class="l5-g${g[0]?' ok':''}"><span class="c">${ic(g[0]?'check':g[5],16)}</span><div><b>${g[1]}</b><small>${g[2]}</small><span class="bar"><i style="--p:${g[4].toFixed(3)}"></i></span></div><span class="v">${g[3]}</span></div>`).join('')}
+    <div class="l5-pace">${ic('trend',18)}<span>${pace}</span></div></div></section>`}
+/* where the XP comes from (server parts: live, first attempt, re-attempt, full-test bonus, practice) */
+function lvSrc(m){const p=m.parts||{},K=[['Live tests','live','#e0602a'],['First attempts','first','#4f6bed'],['Re-attempts','re','#8a55d6'],['Full test bonus','bonus','#d9a21b'],['Practice','practice','#1d9c8f']],tot=K.reduce((a,k)=>a+(+p[k[1]]||0),0);
+  if(!tot)return '';
+  return `<section class="sec"><div class="sh"><h2>Where your XP comes from</h2></div><div class="card l5-src">
+   <div class="l5-stk">${K.map(k=>`<i style="--w:${((+p[k[1]]||0)/tot).toFixed(3)};--k:${k[2]}"></i>`).join('')}</div>
+   <div class="l5-lg2">${K.map(k=>`<div style="--k:${k[2]}"><i></i>${k[0]}<b>${fmtN(p[k[1]]||0)}</b></div>`).join('')}</div>
+   <div class="l5-tip">${ic('spark',16)}<span>${(+p.live||0)<tot*.3?'Live tests give <b>3 XP</b> for every right answer, more than any other way. Join the next live test.':'Great! Live tests are your biggest XP source.'}</span></div></div></section>`}
+/* medals: the trophy shelf (earned) and the ones closest to unlocking */
+function lvAwards(m){const L=awList(m),on=L.filter(a=>a.on),lk=L.filter(a=>!a.on).sort((a,b)=>b.have/b.need-a.have/a.need),show=XP3.awAll?lk:lk.slice(0,4);
+  return `<section class="l5-shelf${l5An()?' l5-an':''}" id="lvAwS"><div class="sh"><h2>Trophy shelf <small>${on.length}/${L.length}</small></h2><span class="aside">Tap a medal</span></div>
+    <div class="l5-shr" data-noswipe>${on.map((a,k)=>`<button class="l5-tro" data-a="awOpen" data-k="${a.k}" style="--i:${k};--tc:${L5T[a.tier].c}" aria-label="${esc3(a.name)}, earned">${l5Medal(a,84,k*.7)}<b>${esc3(a.name)}</b><span class="l5-tch">${TIER3[a.tier].toUpperCase()}</span></button>`).join('')}
+     ${Array.from({length:Math.max(1,4-on.length)},()=>'<div class="l5-tro em"><span class="ph">?</span><b>Next medal</b></div>').join('')}</div></section>
+   ${lk.length?`<section class="sec"><div class="sh"><h2>Next to unlock</h2><span class="l5-awf">${[[0,'Closest'],[1,`All ${lk.length}`]].map(x=>`<button class="${!!XP3.awAll===!!x[0]?'on':''}" data-a="awAll" data-v="${x[0]}">${x[1]}</button>`).join('')}</span></div>
+    <div class="l5-unl">${show.map((a,k)=>`<button class="card l5-uc${k===0&&!XP3.awAll?' cl':''}" data-a="awOpen" data-k="${a.k}" style="--tc:${L5T[a.tier].c};--tc2:${L5T[a.tier].m[2]}" aria-label="${esc3(a.name)}, locked">${k===0&&!XP3.awAll?'<span class="cl-t">Closest</span>':''}<span class="lkc">${ic('lock',13)}</span>
+      ${l5Medal(a,70)}<span class="l5-tch">${TIER3[a.tier].toUpperCase()}</span><b>${esc3(a.name)}</b><p>${esc3(a.how)}</p><span class="bar"><i style="--p:${(a.have/a.need).toFixed(3)}"></i></span><small>${fmtN(a.have)} / ${fmtN(a.need)}</small></button>`).join('')}</div></section>`:''}`}
+/* the level road, top to bottom, with the Dr. stars after level 10 */
+function lvRoad(m){const cur=myLv().i,xp=m.xp||0,st=drStars(xp);
+  return `<section class="sec" id="lvRoadS"><div class="sh"><h2>Level road <small>${cur+1}/${LVL3.length}</small></h2><span class="aside">${fmtN(LVL3[DR3][0])} XP to Dr.</span></div><div class="card l5-road">
+   ${LVL3.map((L,i)=>{const s=i<cur?'done':i===cur?'cur':'lock',pp=s==='cur'&&i<DR3?Math.min(1,(xp-L[0])/(LVL3[i+1][0]-L[0])):0;
+     return `<div class="l5-rd ${s}" style="--c1:${L[3]};--c2:${L[4]}"><span class="cw">${crest(i,i===DR3?50:44)}</span><div><b>${i===DR3?'<span class="drp">Dr.</span> ':''}${esc3(L[1])}${s==='cur'?'<em class="tg">You</em>':''}</b><small>${esc3(L[2])}</small>${s==='cur'&&i<DR3?`<span class="bar"><i style="--p:${pp.toFixed(3)}"></i></span>`:''}</div>
+      <span class="m">${s==='done'?ic('check',14)+'Passed':i?fmtN(L[0])+' XP':'Start'}</span></div>`}).join('')}
+   <div class="l5-rd star ${cur===DR3?'cur':'lock'}"><span class="cw"><span>${ic('star',20)}</span></span><div><b>Dr. stars${st?` · ${st}`:''}</b><small>After Dr., one golden star for every ${fmtN(DRSTAR)} XP more</small></div><span class="m">${fmtN(LVL3[DR3][0]+DRSTAR)}+</span></div></div>
+   <p class="hint">Each level needs two keys: its XP Mark (total XP) and a Climb-zone finish in your weekly league. One level per week at most.</p></section>`}
+/* the page draws the hero alone first, then the body slides over it; bars and the track fill once on open */
+function l5After(b){if(!b.dataset.bl){b.dataset.bl=1;b.addEventListener('scroll',()=>scr.classList.toggle('solid',!!(top()&&top().bleed)&&b.scrollTop>150),{passive:true})}
+  scr.classList.toggle('solid',b.scrollTop>150);
+  const pre=b.querySelector('.l5-pre');if(pre)requestAnimationFrame(()=>requestAnimationFrame(()=>pre.classList.remove('l5-pre')))}
 function levelView(){return {t:'Level Up',s:'',key:'lvl',bleed:1,right:()=>`<button class="ib" data-a="xpBoard" data-p="lg" aria-label="My league">${ic('trophy',20)}</button>`,
-  html:()=>{const m=xpMe();return `<div class="stack lvp">${lvHero(m)}${skCard(m)}${lvRoad(m)}${lvAwards(m)}</div>`},
-  after:()=>{const b=$('#scrB');if(!b.dataset.bl){b.dataset.bl=1;b.addEventListener('scroll',()=>scr.classList.toggle('solid',!!(top()&&top().bleed)&&b.scrollTop>150),{passive:true})}carSync({lvCar:'.lrc.cur',awCar:'.awc.nx'});if(!XP3.cu){XP3.cu=1;cuRun(b);if(!lsGet('cbt_v3_lvintro',0))setTimeout(()=>{if(top()&&top().key==='lvl'&&!STY)lvStory()},650)}}}}
-function openLevel(){closeLayer();XP3.cu=0;CARS={};if(!(top()&&top().key==='lvl'))push(levelView());else redraw();xpLoad(true);lgLoad()}
+  html:()=>{const m=xpMe();return `<div class="stack l5p${l5An()?' l5-pre':''}">${lvHero(m)}<div class="stack l5b">${lvStats(m)}${lvGoals(m)}${lvAwards(m)}${skCard(m)}${lvSrc(m)}${lvRoad(m)}</div></div>`},
+  after:()=>{const b=$('#scrB');l5After(b);if(!XP3.cu){XP3.cu=1;cuRun(b);if(!lsGet('cbt_v3_lvintro',0))setTimeout(()=>{if(top()&&top().key==='lvl'&&!STY)lvStory()},650)}}}}
+function openLevel(){closeLayer();XP3.cu=0;if(!(top()&&top().key==='lvl'))push(levelView());else redraw();xpLoad(true);lgLoad()}
 A.lvl=()=>openLevel();
 A.lvRoad=()=>{const s=$('#lvRoadS');s&&s.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})};
 A.lvAw=()=>{const s=$('#lvAwS');s&&s.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})};
+A.awAll=el=>{XP3.awAll=el.dataset.v==='1';qbKeep()};
 A.awOpen=el=>{const a=awList(xpMe()).find(x=>x.k===el.dataset.k);if(!a)return;
-  openSheet(`<div class="aws">${medal(a,96)}<b>${esc3(a.name)}</b><small class="aws-t t${a.tier}">${TIER3[a.tier]} award</small><p>${esc3(a.how)}</p>
-   ${a.on?`<span class="aws-ok">${ic('check',16)}Earned</span>`:`<div class="aws-p"><span class="bar"><i style="--p:${(a.have/a.need).toFixed(3)}"></i></span><small>${fmtN(a.have)} of ${fmtN(a.need)}</small></div>`}
+  openSheet(`<div class="l5-aws" style="--tc:${L5T[a.tier].c}"><div class="l5-aws-m">${l5Medal(a,150,0)}</div><b>${esc3(a.name)}</b><span class="l5-tch">${TIER3[a.tier].toUpperCase()}</span><p>${esc3(a.how)}</p>
+   ${a.on?`<span class="aws-ok">${ic('check',16)}Earned · it shows on your profile</span>`:`<div class="aws-p"><span class="bar"><i style="--p:${(a.have/a.need).toFixed(3)}"></i></span><small>${fmtN(a.have)} of ${fmtN(a.need)}</small></div>`}
    <div class="sheet-ft"><button class="btn ghost" data-a="close">Close</button><button class="btn" data-a="skGo">${ic('play',16)}Take a test</button></div></div>`)};
 
-/* ---- my league (this week) and all students (all-time XP) ---- */
+/* ---- my league (this week) and all students (this week or all time) ---- */
 async function lgLoad(force){if(XP3.lOff||typeof AUTH==='undefined'||!AUTH)return;if(!force&&XP3.L&&Date.now()-XP3.lAt<45000)return;XP3.lAt=Date.now();
   let r=null;try{r=await rpc('cbt_league',{})}catch(e){}
   if(r&&r.error==='server'&&(r.status===404||r.status===400))XP3.lOff=true;
   else{XP3.L=r&&r.ok?r:(XP3.L&&XP3.L.ok?XP3.L:{ok:false});if(r&&r.ok&&r.me){XP3.me=Object.assign({},XP3.me||{},r.me);lsSet('cbt_v3_xp',XP3.me);xpSeen(XP3.me)}}
   xpRedraw()}
-function lgRow(x){return `<button class="lgr ${x.zone}${x.me?' me':''}" data-a="lgOpen" data-r="${x.rank}" style="--i:${Math.min(x.rank,14)}"><span class="lgr-n">${x.rank<=3?`<i class="lgr-m m${x.rank}">${x.rank}</i>`:x.rank}</span>
-   <span class="lgr-a">${esc3(((x.name||'S')[0]||'S').toUpperCase())}</span><span class="lgr-t"><b>${nmH(x.name,x.dr)}${x.me?' <em class="lgr-y">You</em>':''}</b><small>${x.zone==='ready'?`<span class="lgr-k">${ic('lock',11)}XP Mark</span>`:''}${x.series?`<span>${esc3(x.series)}</span>`:''}${x.streak?`<span class="lgr-s">${ic('flame',12)}${x.streak}</span>`:''}</small></span>
-   <span class="lgr-v"><b>${fmtN(x.xp)}</b><small>XP</small></span></button>`}
-const lgSep=(z,lv,mk)=>`<div class="lgs ${z}"><span>${ic(ZN3[z][1],14)}${ZN3[z][0]}</span><small>${z==='up'?`Level ${Math.min(10,lv+1)} next week${mk?` · needs ${fmtN(mk)} XP`:''}`:z==='down'?`Level ${Math.max(1,lv-1)} next week`:`Stay at Level ${lv}`}</small></div>`;
-function lgBody(){const b=XP3.L;
-  if(XP3.lOff)return `<div class="card empty"><span class="ti">${ic('trophy',22)}</span><b>Weekly leagues start soon</b><p>They open as soon as the update is switched on. Your XP and streak are already counting.</p><button class="btn sm" data-a="xbPer" data-p="all">See all students</button></div>`;
-  if(!b)return '<div class="card sk" style="height:200px"></div><div class="card sk" style="height:320px"></div>';
-  if(!b.ok)return `<div class="card empty"><span class="ti">${ic('wifiOff',22)}</span><b>Could not load your league</b><p>Check the internet and try again.</p><button class="btn sm" data-a="xbRe">Try again</button></div>`;
+/* the top three on steps: the 1st in the middle with a crown and a spotlight */
+function l5Pod(T,lg,lvI){const g=[T[1],T[0],T[2]];return `<div class="l5-pod"><i class="l5-beam"></i>${g.map((x,j)=>{if(!x)return '<div></div>';const r=x.rank,sz=r===1?84:66;
+  return `<button class="l5-pd p${r}${x.me?' me':''}" data-a="${lg?'lgOpen':'xbOpen'}" data-r="${r}" style="--d:${[1,0,2][j]}">${r===1?L5CROWN:''}
+   <span class="l5-av">${l5Pf(x,lg?lvI:lvAt(x.level).i,sz)}<span class="rk">${r}</span></span><b>${nmH(x.name,x.dr)}</b>${x.series?`<small>${esc3(x.series)}</small>`:'<small>&nbsp;</small>'}<span class="xp">${fmtN(lg?x.xp:x.pts)} XP</span><span class="ped"><span>${r}</span></span></button>`}).join('')}</div>`}
+function l5Row(x,lg,lvI){const z=lg?x.zone:'';return `<button class="l5-r${x.me?' me':''}" data-a="${lg?'lgOpen':'xbOpen'}" data-r="${x.rank}"><span class="n">${x.rank<=3?`<i class="m m${x.rank}">${x.rank}</i>`:x.rank}</span>
+   ${l5Pf(x,lg?lvI:lvAt(x.level).i,44,{g:x.rank<=3?x.rank:0})}<span class="t"><b><span>${nmH(x.name,x.dr)}</span>${x.me?'<em class="you">You</em>':''}${z==='ready'?`<em class="lkt">${ic('lock',10)}XP Mark</em>`:''}</b>
+   <small><span>${esc3(x.series||'Aspiron')}${lg?'':` · ${fmtN((x.attempted||0)+(x.practice||0))} Qs`}</span>${x.streak?`<span class="l5-fl">· ${ic('flame',12)}${x.streak}</span>`:''}</small></span><span class="v"><b>${fmtN(lg?x.xp:x.pts)}</b><small>XP</small></span></button>`}
+const lgSep=(z,lv,mk)=>`<div class="l5-zs ${z}">${ic(ZN3[z][1],15)}${ZN3[z][0]}<small>${z==='up'?`Level ${Math.min(10,lv+1)} next week${mk?` · needs ${fmtN(mk)} XP`:''}`:z==='down'?`Level ${Math.max(1,lv-1)} next week`:`Stay at Level ${lv}`}</small></div>`;
+const l5Seg=()=>`<div class="l5-seg l5-gl" role="tablist" style="--x:${XP3.per==='lg'?0:1}"><i></i>${[['lg','My league'],['all','All students']].map(p=>`<button role="tab" aria-selected="${XP3.per===p[0]}" class="${XP3.per===p[0]?'on':''}" data-a="xbPer" data-p="${p[0]}">${p[1]}</button>`).join('')}</div>`;
+const l5Msg=(t,b)=>`<div class="l5-em"><b>${t}</b><p>${b}</p></div>`;
+function lgHero(){const b=XP3.L,me0=myLv();
+  if(XP3.lOff)return {h:l5Msg('Weekly leagues start soon','They open as soon as the update is switched on. Your XP and streak are already counting.'),c:me0};
+  if(!b)return {h:'<div class="l5-skp"></div>',c:me0};
+  if(!b.ok)return {h:l5Msg('Could not load your league',`Check the internet and try again.</p><p><button class="btn sm on-dark" data-a="xbRe">Try again</button>`),c:me0};
   const lv=lvAt(b.level),M=b.members||[],me=M.find(x=>x.me),n=b.n||M.length,t=b.third||0,up=lv.n<10?t:0,dn=lv.n>1?t:0;
-  const head=`<section class="lgh" style="--c1:${lv.c1};--c2:${lv.c2}"><div class="lgh-t"><span class="lgh-c">${crest(lv.i,70,{cls:'float'})}</span><div><small>LEVEL ${lv.n} LEAGUE</small><b>${esc3(lv.name)}</b><span>${ic('clock',13)}Ends in ${cdTo(b.ends_at)}</span></div>
-     <button class="ib lgh-h" data-a="lvHow" data-s="4" aria-label="How leagues work">${ic('info',18)}</button><button class="ib lgh-h" data-a="lgHist" aria-label="Past weeks">${ic('hist',18)}</button></div>
-    ${b.in?`<div class="lgh-m"><div><b>#${me?me.rank:'–'}</b><small>of ${n}</small></div><div><b>${fmtN(me?me.xp:0)}</b><small>XP this week</small></div><div class="${me?me.zone:''}"><b>${me?ic(ZN3[me.zone][1],18):''}</b><small>${me?ZN3[me.zone][0]:''}</small></div></div>
-     <div class="lgz"><i class="up" style="--w:${n?up/n:0}"></i><i class="stay" style="--w:${n?(n-up-dn)/n:1}"></i><i class="down" style="--w:${n?dn/n:0}"></i>${me&&n>1?`<b class="lgz-k" style="--x:${((me.rank-1)/(n-1)).toFixed(3)}"></b>`:''}</div>
-     <p class="lgh-f">${me&&me.zone==='ready'?`Climb zone, but you need ${fmtN(Math.max(0,(b.next_mark||0)-(xpMe().xp||0)))} more total XP (the XP Mark) to climb.`:me&&me.zone==='up'?'Both keys ready! Keep it up to climb on Sunday night.':me&&me.zone==='down'?`Earn more XP to get out of the Drop zone.`:up&&me&&me.xp<LG_MIN?`Climbing needs a top-${up} finish and ${LG_MIN}+ XP this week.`:up?`Top ${up} climb to Level ${lv.n+1} on Sunday night.`:'Hold your place: the top level has no Climb zone.'}</p>`
-    :`<p class="lgh-f">You join this week’s league with your first XP. Take a test or practise a few questions.</p><button class="btn blk" data-a="skGo">${ic('play',16)}Start now</button>`}</section>`;
-  if(!b.in)return head;
-  let z0='',rows='';M.forEach(x=>{const z=zSec(x.zone);if(z!==z0){rows+=lgSep(z,lv.n,b.next_mark);z0=z}rows+=lgRow(x)});
-  return `${head}<div class="card lgl">${rows}</div><p class="hint" style="text-align:center">${fmtN(n)} student${n===1?'':'s'} in your league · every Aspiron test series · new leagues every Monday</p>`}
-function xbRow(x){return `<button class="xbr${x.me?' me':''}" data-a="xbOpen" data-r="${x.rank}" style="--i:${Math.min(x.rank,12)}"><span class="xbn">${x.rank}</span><span class="xbc">${crest(lvAt(x.level).i,34)}</span>
-   <span class="xbt"><b><span>${nmH(x.name,x.dr)}${x.me?' (you)':''}</span>${x.series?`<em>${esc3(x.series)}</em>`:''}</b><small>${fmtN((x.attempted||0)+(x.practice||0))} Qs · ${awCount(x)} awards${x.streak?` · ${ic('flame',12)}${x.streak}`:''}</small></span>
-   <span class="xbv"><b>${fmtN(x.pts)}</b><small>XP</small></span></button>`}
-function xbPod(T){const p=[T[1],T[0],T[2]];return `<div class="xbp">${p.map((x,j)=>{if(!x)return '<div class="xbp-i z"></div>';const r=x.rank;
-  return `<button class="xbp-i r${r}${x.me?' me':''}" data-a="xbOpen" data-r="${r}" style="--d:${[1,0,2][j]}"><span class="xbp-c">${crest(lvAt(x.level).i,r===1?74:60)}${r===1&&!x.dr?`<i class="xbp-k">${ic('crown',18)}</i>`:''}</span>
-   <b>${nmH(x.name,x.dr)}</b><small>${fmtN(x.pts)} XP</small>${x.series?`<em>${esc3(x.series)}</em>`:''}<span class="xbp-s"><span>${r}</span></span></button>`}).join('')}</div>`}
-function xbAll(){const b=XP3.B.all;
-  if(XP3.off)return `<div class="card empty"><span class="ti">${ic('trophy',22)}</span><b>Leaderboard coming soon</b><p>It opens as soon as the update is switched on.</p></div>`;
-  if(!b)return '<div class="card sk" style="height:220px"></div><div class="card sk" style="height:300px"></div>';
-  if(!b.ok)return `<div class="card empty"><span class="ti">${ic('wifiOff',22)}</span><b>Could not load the leaderboard</b><p>Check the internet and try again.</p><button class="btn sm" data-a="xbRe">Try again</button></div>`;
-  const T=b.top||[],my=b.mine;
-  return `${T.length?xbPod(T):`<div class="card empty"><span class="ti">${ic('trophy',22)}</span><b>Nobody on the board yet</b><p>Take a test now and be the first.</p></div>`}
-   ${T.length>3?`<div class="card xbl">${T.slice(3).map(xbRow).join('')}</div>`:''}
-   ${my&&my.rank>T.length?`<div class="card xbl xbme">${xbRow(my)}</div>`:''}
-   <p class="hint" style="text-align:center">All students of every Aspiron test series · XP of all time${my?` · you are #${fmtN(my.rank)} of ${fmtN(b.total||0)}`:''}</p>`}
-function xbView(){return {t:'Leaderboard',s:'Weekly league and all students',key:'xpb',right:()=>`<button class="ib" data-a="lvl" aria-label="Level Up">${ic('medal',20)}</button>`,
-  html:()=>`<div class="seg xbseg" role="tablist">${[['lg','My league'],['all','All students']].map(p=>`<button role="tab" aria-selected="${XP3.per===p[0]}" class="${XP3.per===p[0]?'on':''}" data-a="xbPer" data-p="${p[0]}">${p[1]}</button>`).join('')}</div>
-   <div class="stack xbb">${XP3.per==='lg'?lgBody():xbAll()}</div>`}}
-async function xbLoad(force){if(XP3.per==='lg'){await lgLoad(force);return}if(XP3.off)return;if(!force&&XP3.B.all&&Date.now()-XP3.bAt.all<60000)return;
-  let r=null;try{r=await rpc('cbt_xp_board',{p_period:'all'})}catch(e){}
-  if(r&&r.error==='server'&&(r.status===404||r.status===400)){XP3.off=true}else{XP3.B.all=r&&r.ok?r:(XP3.B.all&&XP3.B.all.ok?XP3.B.all:{ok:false});XP3.bAt.all=Date.now();
+  const head=`<div class="l5-lt">${crest(lv.i,58,{cls:'float'})}<div><small>LEVEL ${lv.n} LEAGUE</small><b>${lv.i===DR3?'<span class="drp">Dr.</span> Doctor':esc3(lv.name)}</b><span>${ic('clock',13)}Ends in ${cdTo(b.ends_at)}</span></div>
+     <span class="bt"><button class="l5-gl" data-a="lvHow" data-s="4" aria-label="How leagues work">${ic('info',18)}</button><button class="l5-gl" data-a="lgHist" aria-label="Past weeks">${ic('hist',18)}</button></span></div>`;
+  if(!b.in)return {c:lv,h:`${head}<p class="l5-msg">You join this week’s league with your first XP. Up to 45 students at your level play for one week, and the top ${t||15} climb a level on Sunday night.</p><button class="btn on-dark l5-go" data-a="skGo">${ic('play',16)}Start now</button>`};
+  const msg=me&&me.zone==='ready'?`Climb zone, but you need ${fmtN(Math.max(0,(b.next_mark||0)-(xpMe().xp||0)))} more total XP (the XP Mark) to climb.`:me&&me.zone==='up'?'Both keys ready! Keep it up to climb on Sunday night.':me&&me.zone==='down'?'Earn more XP to get out of the Drop zone.':up&&me&&me.xp<LG_MIN?`Climbing needs a top-${up} finish and ${LG_MIN}+ XP this week.`:up?`Top ${up} climb to Level ${lv.n+1} on Sunday night.`:'Hold your place: the top level has no Climb zone.';
+  return {c:lv,h:`${head}${M.length?l5Pod(M,1,lv.i):''}
+    ${me?`<div class="l5-lm"><div class="l5-gl"><b>#${me.rank}</b><small>Your place</small></div><div class="l5-gl"><b data-cu="${me.xp}">${fmtN(me.xp)}</b><small>XP this week</small></div><div class="l5-gl ${me.zone}"><b>${ic(ZN3[me.zone][1],20)}</b><small>${ZN3[me.zone][0]}</small></div></div>
+     <div class="l5-zb"><i class="up" style="--w:${up}"></i><i class="stay" style="--w:${Math.max(0,n-up-dn)}"></i><i class="down" style="--w:${dn}"></i>${n>1?`<em style="--x:${((me.rank-1)/(n-1)).toFixed(3)}"></em>`:''}</div>
+     <div class="l5-zl">${up?'<span>Climb</span>':''}<span>Hold</span>${dn?'<span>Drop</span>':''}</div>`:''}<p class="l5-msg">${msg}</p>`}}
+function lgList(){const b=XP3.L;if(!b||!b.ok||!b.in)return '';const lv=lvAt(b.level),M=b.members||[],me=M.find(x=>x.me),ab=me&&me.rank>1?M[me.rank-2]:null;
+  let z0='',rows='';M.forEach(x=>{const z=zSec(x.zone);if(z!==z0){rows+=lgSep(z,lv.n,b.next_mark);z0=z}rows+=l5Row(x,1,lv.i)});
+  const need=ab?Math.ceil((ab.xp-me.xp+1)/2):0;
+  return `${ab?`<button class="card l5-rv" data-a="lgOpen" data-r="${ab.rank}">${l5Pf(ab,lv.i,46)}<div><b>Next to pass: ${nmH(ab.name,ab.dr)}</b><small>#${ab.rank} · about ${need} right answer${need===1?'':'s'} in a test</small></div><span class="gap"><b>+${fmtN(ab.xp-me.xp+1)}</b><small>XP to pass</small></span></button>`
+    :me&&M[1]?`<div class="card l5-rv">${l5Pf(me,lv.i,46)}<div><b>You lead the league!</b><small>${fmtN(me.xp-M[1].xp)} XP ahead of #2</small></div></div>`:''}
+   <div class="card l5-ls">${rows}</div><p class="hint" style="text-align:center">Students at your level from every Aspiron test series · new leagues every Monday</p>`}
+function xbHero(){const b=XP3.B[XP3.bp];
+  const chips=`<div class="l5-ch">${[['week','This week'],['all','All time']].map(x=>`<button class="l5-gl${XP3.bp===x[0]?' on':''}" data-a="xbBp" data-p="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+  if(XP3.off)return chips+l5Msg('Leaderboard coming soon','It opens as soon as the update is switched on.');
+  if(!b)return chips+'<div class="l5-skp"></div>';
+  if(!b.ok)return chips+l5Msg('Could not load the leaderboard','Check the internet and try again.</p><p><button class="btn sm on-dark" data-a="xbRe">Try again</button>');
+  const T=b.top||[];return chips+(T.length?l5Pod(T,0):l5Msg('Nobody on the board yet',XP3.bp==='week'?'This week’s board is empty. Take a test now and be the first.':'Take a test now and be the first.'))}
+function xbList(){const b=XP3.B[XP3.bp];if(XP3.off||!b||!b.ok)return '';const T=b.top||[],my=b.mine,last=T[T.length-1],me=xpMe(),mv=XP3.bp==='week'?(me.week_xp||0):(me.xp||0);
+  const mine=my?`<button class="l5-you" data-a="xbMe" data-r="${my.rank}"><span class="n">#${fmtN(my.rank)}</span>${l5Pf(my,lvAt(my.level).i,44)}<span><b>You${my.series?' · '+esc3(my.series):''}</b><small>${my.rank<=3?'On the podium!':my.rank<=T.length?`${fmtN(Math.max(1,T[my.rank-2].pts-my.pts+1))} XP to pass #${my.rank-1}`:last?`${fmtN(Math.max(1,last.pts-my.pts+1))} XP to reach the Top ${T.length}`:''}</small></span><span class="x"><b>${fmtN(my.pts)}</b><small>XP</small></span></button>`
+    :`<div class="l5-you"><span class="n">–</span>${l5Pf({me:1,name:stuName()},myLv().i,44)}<span><b>You</b><small>${XP3.bp==='week'&&!mv?'Earn XP this week to show up here':'Take a test to get on the board'}</small></span><span class="x"><b>${fmtN(mv)}</b><small>XP</small></span></div>`;
+  return `${T.length>3?`<div class="card l5-ls">${T.slice(3).map(x=>l5Row(x,0)).join('')}</div>`:''}
+   <p class="hint" style="text-align:center">Top ${T.length||50} of every Aspiron test series · ${XP3.bp==='week'?'XP since Monday':'XP of all time'}</p>${mine}`}
+function xbView(){return {t:'Leaderboard',s:'Weekly league and all students',key:'xpb',bleed:1,right:()=>`<button class="ib" data-a="lvl" aria-label="Level Up">${ic('medal',20)}</button>`,
+  html:()=>{const lg=XP3.per==='lg',H=lg?lgHero():{h:xbHero(),c:null},c=H.c||{c1:'#e0b24a',c2:'#6b4a12'};
+    return `<div class="stack l5p${l5An()?' l5-pre':''}"><section class="l5-h l5-lb${l5An()?' l5-an':''}" style="--c1:${c.c1};--c2:${c.c2}">${l5Bg(lg?320:300)}${l5Seg()}${H.h}</section>
+     <div class="stack l5b">${lg?lgList():xbList()}</div></div>`},
+  after:()=>{l5After($('#scrB'))}}}
+async function xbLoad(force){if(XP3.per==='lg'){await lgLoad(force);return}if(XP3.off)return;const p=XP3.bp;if(!force&&XP3.B[p]&&Date.now()-(XP3.bAt[p]||0)<60000)return;
+  let r=null;try{r=await rpc('cbt_xp_board',{p_period:p})}catch(e){}
+  if(r&&r.error==='server'&&(r.status===404||r.status===400)){XP3.off=true}else{XP3.B[p]=r&&r.ok?r:(XP3.B[p]&&XP3.B[p].ok?XP3.B[p]:{ok:false});XP3.bAt[p]=Date.now();
     if(r&&r.ok&&r.me){XP3.me=Object.assign({},XP3.me||{},r.me);lsSet('cbt_v3_xp',XP3.me);xpSeen(XP3.me)}}
-  if(top()&&top().key==='xpb'&&XP3.per==='all')qbKeep()}
+  if(top()&&top().key==='xpb'&&XP3.per==='all'&&XP3.bp===p)qbKeep()}
 function openXpBoard(per){closeLayer();XP3.per=per==='all'?'all':'lg';if(!(top()&&top().key==='xpb'))push(xbView());else redraw();xbLoad()}
 A.xpBoard=el=>openXpBoard(el&&el.dataset&&el.dataset.p);
 A.xbPer=el=>{if(XP3.per===el.dataset.p)return;XP3.per=el.dataset.p==='all'?'all':'lg';arm(XP3.per==='all'?'r':'l');qbKeep();xbLoad()};
-A.xbRe=()=>{if(XP3.per==='lg')XP3.L=null;else XP3.B.all=null;qbKeep();xbLoad(true)};
+A.xbBp=el=>{const p=el.dataset.p==='week'?'week':'all';if(XP3.bp===p)return;XP3.bp=p;arm();qbKeep();xbLoad()};
+A.xbRe=()=>{if(XP3.per==='lg')XP3.L=null;else XP3.B[XP3.bp]=null;qbKeep();xbLoad(true)};
+A.xbMe=el=>{const r=$(`#scrB .l5-r[data-r="${el.dataset.r}"]`)||$(`#scrB .l5-pd[data-r="${el.dataset.r}"]`);if(r)r.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});else A.xbOpen(el)};
 A.lgHist=()=>{const H=(XP3.L&&XP3.L.history)||[];
   openSheet(`<h2>Past weeks</h2><p class="sub">Your league finishes, newest first.</p><div class="lgx">${H.length?H.map(h=>{const L=lvAt(h.level);return `<div class="lgx-r ${h.zone}"><span>${crest(L.i,30)}</span><div><b>Week of ${esc3(fmtWk(h.week))}</b><small>Level ${L.n} · #${h.rank} · ${fmtN(h.xp||0)} XP</small></div><em>${ic(ZN3[h.zone][1],14)}${ZN3[h.zone][0].replace(' zone','')}</em></div>`}).join(''):'<p class="hint">No finished weeks yet. Your first result comes on Sunday night.</p>'}</div>
    <div class="sheet-ft"><button class="btn ghost" data-a="close">Close</button><button class="btn" data-a="close">OK</button></div>`)};
 A.lgOpen=el=>{const b=XP3.L;if(!b||!b.ok)return;const x=(b.members||[]).find(y=>y.rank===+el.dataset.r);if(!x)return;const L=lvAt(b.level);
-  openSheet(`<div class="xbs" style="--c1:${L.c1};--c2:${L.c2}"><div class="xbs-c">${crest(L.i,86,{cls:'float'})}</div><b>${nmH(x.name,x.dr)}${x.me?' (you)':''}</b><small>Level ${L.n} · ${esc3(L.name)}${x.series?` · ${esc3(x.series)}`:''}</small>
+  openSheet(`<div class="xbs" style="--c1:${L.c1};--c2:${L.c2}"><div class="xbs-c">${l5Pf(x,L.i,104)}</div><b>${nmH(x.name,x.dr)}${x.me?' (you)':''}</b><small>Level ${L.n} · ${esc3(L.name)}${x.series?` · ${esc3(x.series)}`:''}</small>
    <div class="xbs-n n3"><div><b>#${x.rank}</b><small>In league</small></div><div><b>${fmtN(x.xp)}</b><small>XP this week</small></div><div><b>${fmtN(x.streak||0)}</b><small>Day streak</small></div></div>
    <span class="lgs-pill ${x.zone}">${ic(ZN3[x.zone][1],14)}${ZN3[x.zone][0]} · ${ZN3[x.zone][2]}</span>
    <div class="sheet-ft"><button class="btn ghost" data-a="close">Close</button><button class="btn" data-a="lvlFromSheet">${ic('medal',16)}My level</button></div></div>`)};
-A.xbOpen=el=>{const b=XP3.B.all;if(!b||!b.ok)return;const r=+el.dataset.r,x=(b.top||[]).find(y=>y.rank===r)||(b.mine&&b.mine.rank===r?b.mine:null);if(!x)return;
+A.xbOpen=el=>{const b=XP3.B[XP3.bp];if(!b||!b.ok)return;const r=+el.dataset.r,x=(b.top||[]).find(y=>y.rank===r)||(b.mine&&b.mine.rank===r?b.mine:null);if(!x)return;
   const L=lvAt(x.level),on=awList(x).filter(a=>a.on);
-  openSheet(`<div class="xbs" style="--c1:${L.c1};--c2:${L.c2}"><div class="xbs-c">${crest(L.i,92,{cls:'float'})}</div><b>${nmH(x.name,x.dr)}${x.me?' (you)':''}</b>
+  openSheet(`<div class="xbs" style="--c1:${L.c1};--c2:${L.c2}"><div class="xbs-c">${l5Pf(x,L.i,104)}</div><b>${nmH(x.name,x.dr)}${x.me?' (you)':''}</b>
    <small>Level ${L.n} · ${esc3(L.name)}${x.series?` · ${esc3(x.series)}`:''}</small>
    <div class="xbs-n"><div><b>${fmtN(x.xp)}</b><small>Total XP</small></div><div><b>${fmtN(x.tests)}</b><small>Tests</small></div><div><b>${fmtN((x.attempted||0)+(x.practice||0))}</b><small>Questions</small></div><div><b>${fmtN(x.best_streak)}</b><small>Best streak</small></div></div>
-   <div class="xbs-a"><b>${on.length} award${on.length===1?'':'s'}</b><div>${on.length?on.map(a=>`<span title="${esc3(a.name)}">${medal(a,40)}<small>${esc3(a.name)}</small></span>`).join(''):'<p class="hint">No awards yet.</p>'}</div></div>
+   <div class="xbs-a"><b>${on.length} medal${on.length===1?'':'s'}</b><div>${on.length?on.map((a,k)=>`<span title="${esc3(a.name)}">${l5Medal(a,44,k*.5)}<small>${esc3(a.name)}</small></span>`).join(''):'<p class="hint">No medals yet.</p>'}</div></div>
    <div class="sheet-ft"><button class="btn ghost" data-a="close">Close</button><button class="btn" data-a="lvlFromSheet">${ic('medal',16)}My level</button></div></div>`)};
 A.lvlFromSheet=()=>{closeLayer();setTimeout(openLevel,200)};
 const fmtWk=s=>{try{const d=new Date(s+'T00:00:00'),e=new Date(d.getTime()+6*DAY),o={day:'numeric',month:'short'};return d.toLocaleDateString('en-IN',o)+' – '+e.toLocaleDateString('en-IN',o)}catch(e){return ''}};

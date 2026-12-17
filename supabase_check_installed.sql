@@ -237,8 +237,19 @@ select 58, 'supabase_v131_store_books.sql', case when exists (select 1 from info
   and pg_get_functiondef(to_regprocedure('public.cbt_store()')) like '%''kind''%' then 'ok'
   else 'MISSING — run this file, then v35 again (run it again after re-running v13 or v54)' end
 union all
+-- v132: 'ok' when a store item may cost 0 (free enrolment) and an admin can give a series to many students; run v35 again after it
+select 59, 'supabase_v132_free_enrol.sql', case when to_regprocedure('public.cbt_store_enrol_free(uuid,text,text,text)') is not null
+  and to_regprocedure('public.cbt_admin_access_bulk(text,text,jsonb)') is not null
+  and pg_get_constraintdef((select oid from pg_constraint where conname = 'cbt_store_items_safe')) like '%price >= 0%' then 'ok'
+  else 'MISSING — run this file (after v131), then v35 again' end
+union all
+-- v133: 'ok' when the light review list exists and cbt_media can give one review photo (needs v116)
+select 60, 'supabase_v133_review_photos.sql', case when to_regprocedure('public.cbt_store_reviews_lite()') is not null
+  and pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%review%' then 'ok'
+  else 'MISSING — run this file (after v116; run it again if you ever re-run v116)' end
+union all
 -- v137: 'ok' when the store can tell a student whether their order is approved (waiting / approved card, Bought)
-select 59, 'supabase_v137_order_status.sql', case when to_regprocedure('public.cbt_store_order_status(text,text)') is not null
+select 61, 'supabase_v137_order_status.sql', case when to_regprocedure('public.cbt_store_order_status(text,text)') is not null
   then 'ok' else 'MISSING — run this file (after v131)' end
 ) x
 order by n;
