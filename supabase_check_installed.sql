@@ -236,5 +236,11 @@ select 58, 'supabase_v131_store_books.sql', case when exists (select 1 from info
   and to_regprocedure('public.cbt_store_book_get(text,text)') is not null and to_regprocedure('public.cbt_store_ship(text,text,jsonb)') is not null
   and pg_get_functiondef(to_regprocedure('public.cbt_store()')) like '%''kind''%' then 'ok'
   else 'MISSING — run this file, then v35 again (run it again after re-running v13 or v54)' end
+union all
+-- v132: 'ok' when a store item may cost 0 (free enrolment) and an admin can give a series to many students; run v35 again after it
+select 59, 'supabase_v132_free_enrol.sql', case when to_regprocedure('public.cbt_store_enrol_free(uuid,text,text,text)') is not null
+  and to_regprocedure('public.cbt_admin_access_bulk(text,text,jsonb)') is not null
+  and pg_get_constraintdef((select oid from pg_constraint where conname = 'cbt_store_items_safe')) like '%price >= 0%' then 'ok'
+  else 'MISSING — run this file (after v131), then v35 again' end
 ) x
 order by n;
