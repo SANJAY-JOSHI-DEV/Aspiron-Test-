@@ -895,3 +895,10 @@ Never put the admin password or a secret / service_role key in `config.js` or an
   (owner only). Paste a Google Drive / Docs link shared as "Anyone with the link → Viewer". Students see a **PDF** button next to the
   test and the file in Library → Notes & PDFs. Only `https://drive.google.com/…` and `https://docs.google.com/…` links are accepted
   (checked on the server and in the app), and a student only gets links of tests they can open.
+
+## Free enrolment and giving a series to many students (`supabase_v132_free_enrol.sql`, `cx/m-tests.js`, `cx/m-store.js`, `store.js`, `v3.js`)
+- **Setup:** run `supabase_v132_free_enrol.sql` once in Supabase → SQL Editor, then `supabase_v35_admin_team.sql` again. `supabase_check_installed.sql` shows row 59.
+- **Two types of series (Admin → Test studio → Edit):** *Free for every student* (`is_free`: opens for ALL students, any exam) and *Students need access* (paid, or free enrolment from the store). Switching a series from the first to the second asks: remove it from everyone, or keep it for the students who already attempted a test of it.
+- **Price 0:** a store item may cost ₹0 (the item table check now allows 0 to 200000). The student app and `store.html` show **Free / Enrol free**. `cbt_store_enrol_free` (signed-in student only) checks the item is active, on sale, free, a test series whose series is not free for everybody, and that the student's exam (from their profile) matches the item's course / exam tags; then it adds the access and one paid ₹0 "Free enrolment" order (Admin → Orders shows a *Free* pill; totals stay in rupees).
+- **Series → Students tab:** every student with exam, class, access and "attempted"; filters, search, Select all shown, **Give access / Remove access** (up to 2000 per call, `cbt_admin_access_bulk`, Students permission).
+- Browser test: `tests/e2e/free_enrol.js` (by hand). DB checks 132a-132v in `tests/db/break_it.sql`.

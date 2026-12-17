@@ -149,7 +149,12 @@ AX.mod({
     if (!ctx.el.__w) {
       ctx.el.__w = 1;
       AX.act(ctx.el, ACTS);
-      ctx.el.addEventListener('input', e => { if (e.target.id === 'ts-q') { CUR.q = e.target.value.trim().toLowerCase(); qSoon(); } });
+      ctx.el.addEventListener('input', e => { if (e.target.id === 'ts-q') { CUR.q = e.target.value.trim().toLowerCase(); qSoon(); } if (e.target.id === 'ts-sq') { STU.f.q = e.target.value; STU.lim = 150; stuRefresh(); } });
+      ctx.el.addEventListener('change', e => {   // series → Students: filters and the row checkboxes
+        const t = e.target, f = { 'ts-sx': 'exam', 'ts-sc': 'cls', 'ts-sa': 'acc', 'ts-st': 'tried' }[t.id];
+        if (f) { STU.f[f] = t.value; STU.lim = 150; stuRefresh(); }
+        else if (t.classList && t.classList.contains('ts-sk')) { if (t.checked) STU.sel.add(t.dataset.id); else STU.sel.delete(t.dataset.id); stuRefresh(); }
+      });
     }
     await draw(true);
   },
@@ -279,7 +284,7 @@ function sActs(s) {
   const bi = AX.lang.mode(s.id) === 'bi', ready = T.filter(t => AX.lang.state(t.id) === 'ready').length, nf = (s.files || []).length;
   const todo = T.filter(t => t.active !== false && AX.lang.state(t.id) !== 'ready').length;
   return [
-    m && { g: 'settings', act: 'editS', icon: 'edit', label: 'Name, price & visibility', val: [s.is_free ? 'Free' : 'Paid · ' + (s.price_label || 'unlock per student'), s.active === false ? 'hidden from students' : 'visible to students', 'order ' + (s.sort_order || 0)].join(' · ') },
+    m && { g: 'settings', act: 'editS', icon: 'edit', label: 'Name, price & visibility', val: [s.is_free ? 'Free for every student' : 'Students need access · ' + (s.price_label || 'unlock per student'), s.active === false ? 'hidden from students' : 'visible to students', 'order ' + (s.sort_order || 0)].join(' · ') },
     m && { g: 'settings', act: 'media', icon: 'image', label: 'Cover photo & files', val: (s.has_cover ? 'Cover photo set' : 'No cover photo') + ' · ' + (nf ? fmt.plural(nf, 'file') + ' (' + s.files.map(f => f.title).slice(0, 3).join(', ') + (nf > 3 ? '…' : '') + ')' : 'no schedule / syllabus files') },
     m && { g: 'settings', act: 'sMedium', icon: 'globe', label: 'Medium (English / हिंदी)', val: !L.ok ? (L.error === 'missing' ? 'Run supabase_v41_medium.sql in Supabase to turn it on' : 'Could not load') : (bi ? 'English + हिंदी' : 'English only') + ' · ' + ready + ' of ' + fmt.plural(T.length, 'test') + ' ready in Hindi' + (bi && todo ? ' · ' + todo + ' still English only (Hindi students get them in English)' : ''), off: !L.ok },
     m && { g: 'settings', act: 'arrangeRes', icon: 'sort', label: 'Order of Resources folders', val: 'Schedule, syllabus, notes and answer keys in the student app' },
@@ -306,15 +311,17 @@ function vSeries(ctx) {
   const A = sActs(s), base = '#/tests/s/' + s.id;
   const TABS = [{ id: 'tests', title: 'Tests', icon: 'fileText', href: base },
     A.some(x => x.g === 'settings') && { id: 'settings', title: 'Settings', icon: 'settings', href: base + '/settings' },
+    AX.can('students') && { id: 'students', title: 'Students', icon: 'users', href: base + '/students' },
     { id: 'messages', title: 'Messages', icon: 'msg', href: base + '/messages' }].filter(Boolean);
   const tab = TABS.some(t => t.id === CUR.tab) ? CUR.tab : 'tests';
-  ctx.head({ title: s.title, crumb: s.title, sub: s.description || (s.is_free ? 'Free series' : 'Paid series · ' + (s.price_label || '')), tabs: TABS, tab, crumbTab: false,   // the trail stays “Test studio › series”; the tab strip shows the tab
+  ctx.head({ title: s.title, crumb: s.title, sub: s.description || (s.is_free ? 'Free series' : 'Needs access · ' + (s.price_label || '')), tabs: TABS, tab, crumbTab: false,   // the trail stays “Test studio › series”; the tab strip shows the tab
     actions: h`<button class="btn" data-act="shareS" data-id="${s.id}">${icon('link', 16)} Share</button>${m ? h`<button class="btn" data-act="editS" data-id="${s.id}">${icon('edit', 16)} Edit</button><button class="btn pri" data-act="newTestIn" data-sid="${s.id}">${icon('plus', 16)} New test</button>` : ''}` });
   const st = T.map(t => status(t, C.practice)), nLive = st.filter(x => x.k === 'live').length, nSch = st.filter(x => x.k === 'sched').length;
   const top = h`<div class="card ts-top">${cover(s, 'ts-thumb')}<div class="ts-tb">
-      <div class="row wrap gap6">${s.is_free ? UI.pill('Free for everyone', 'ok') : UI.pill('Paid · ' + (s.price_label || 'unlock per student'), 'gold')}${s.active === false ? UI.pill('Hidden from students', 'warn') : UI.pill('Visible to students', 'pri')}${nLive ? h`<span class="pill ok"><span class="live-dot"></span> ${nLive} live now</span>` : ''}${nSch ? UI.pill(nSch + ' scheduled', 'info') : ''}</div>
+      <div class="row wrap gap6">${s.is_free ? UI.pill('Free for every student', 'ok') : UI.pill('Needs access · ' + (s.price_label || 'unlock per student'), 'gold')}${s.active === false ? UI.pill('Hidden from students', 'warn') : UI.pill('Visible to students', 'pri')}${nLive ? h`<span class="pill ok"><span class="live-dot"></span> ${nLive} live now</span>` : ''}${nSch ? UI.pill(nSch + ' scheduled', 'info') : ''}</div>
       <div class="ts-nums"><span><b>${T.length}</b> tests</span><span><b>${F.length}</b> folders</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0))}</b> questions</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.results || 0), 0))}</b> attempts</span></div></div></div>`;
   if (tab === 'settings') return AX.set(ctx.el, actCards(A, s.id, ['settings', 'danger']));
+  if (tab === 'students') return vStudents(ctx, s);
   if (tab === 'messages') return AX.set(ctx.el, h`${actCards(A, s.id, ['messages'])}${AX.can('messaging', 'manage') ? '' : h`<div class="xs mut mt12">Notices and phone notifications need the Messages · manage permission.</div>`}`);
   const q = CUR.q, fT = list => q ? list.filter(t => t.title.toLowerCase().includes(q)) : list;
   AX.set(ctx.el, h`${top}
@@ -329,6 +336,72 @@ function vSeries(ctx) {
       ${shut ? '' : h`${linkRows(s.id, f, m)}${ft.length ? h`<div class="list">${join(ft, t => testRow(t))}</div>` : all.length || nr ? '' : h`<div class="ts-none">Empty folder. Add a test or a resource.</div>`}`}</section>`; })}
     ${root.length && fT(root).length ? h`<section class="card pad0 ts-fold"><div class="ts-fh"><span class="fi" style="background:var(--pri-soft);color:var(--pri)">${icon('fileText', 17)}</span><div class="grow"><b>${F.length ? 'Not in a folder' : 'Tests'}</b><div class="xs mut">${fmt.plural(root.length, 'test')}</div></div>${m && root.length > 1 ? h`<button class="btn xs ghost" data-act="reorderT" data-sid="${s.id}" data-fid="">${icon('sort', 13)} Reorder</button>` : ''}</div>
       <div class="list">${join(fT(root), t => testRow(t))}</div></section>` : ''}`);
+}
+
+/* ---------- series → Students (v132): who has this series; give or remove it for many students at once ---------- */
+const STU = { sid: null, rows: null, err: null, sel: new Set(), f: { q: '', exam: '', cls: '', acc: '', tried: '' }, busy: false, lim: 150 };
+const stuMatch = x => { const f = STU.f, q = f.q.trim().toLowerCase();
+  return (!q || String(x.name || '').toLowerCase().includes(q) || String(x.mobile || '').includes(q.replace(/\D/g, '') || '\u0000'))
+    && (!f.exam || (f.exam === '-' ? !x.exam : String(x.exam).toLowerCase() === f.exam.toLowerCase()))
+    && (!f.cls || (f.cls === '-' ? !x.cls : x.cls === f.cls)) && (!f.acc || (f.acc === 'has') === !!x.has) && (!f.tried || (f.tried === 'yes') === !!x.tried); };
+async function vStudents(ctx, s) {
+  if (STU.sid !== s.id) Object.assign(STU, { sid: s.id, rows: null, err: null, sel: new Set(), f: { q: '', exam: '', cls: '', acc: '', tried: '' }, lim: 150 });
+  if (!STU.rows) {
+    AX.set(ctx.el, h`${UI.skeleton(2, 'kpi')}<div class="mt16">${UI.skeleton(6)}</div>`);
+    const r = await AX.api.call('cbt_admin_access_bulk', 'list', { series_id: s.id });
+    if (!ctx.alive() || CUR.tab !== 'students' || CUR.sid !== s.id) return;
+    if (!r.ok) { STU.err = r; STU.rows = null; }
+    else { STU.err = null; STU.rows = r.students || []; STU.total = r.total || STU.rows.length; STU.free = !!(r.series && r.series.is_free); }
+  }
+  if (STU.err) return AX.set(ctx.el, STU.err.error === 'missing'
+    ? h`<div class="card">${UI.empty({ icon: 'db', title: 'One-time setup needed', text: 'Open Supabase → SQL Editor and run supabase_v132_free_enrol.sql, then supabase_v35_admin_team.sql again. Then refresh this page.', action: h`<button class="btn sm" data-act="retry">${icon('refresh', 15)} Try again</button>` })}</div>`
+    : UI.errorBox(STU.err));
+  stuDraw(ctx, s);
+}
+function stuDraw(ctx, s) {
+  const R = STU.rows, can = AX.can('students', 'manage') && canM(), uniq = k => [...new Set(R.map(x => x[k]).filter(Boolean))].sort(),
+    exams = [...new Set(['NEET', 'JEE', 'CBSE', 'CUET', ...uniq('exam')])], clss = uniq('cls'), L = R.filter(stuMatch), nHas = R.filter(x => x.has).length;
+  const keepF = document.activeElement && document.activeElement.id === 'ts-sq';
+  AX.set(ctx.el, h`<div class="card ts-stu-h">
+      <div class="row wrap gap10"><div class="grow"><b>${s.title}</b><div class="xs mut">${s.is_free ? 'Free for every student: everyone can open it, access does not matter. Change the type in Edit to control who has it.' : fmt.plural(nHas, 'student') + ' of ' + fmt.num(STU.total || R.length) + ' have access' + (R.length < (STU.total || 0) ? ' · showing the newest ' + fmt.num(R.length) : '')}</div></div></div>
+      <div class="ts-sf mt12"><div class="inp-wrap search">${icon('search', 16)}<input class="inp sm" id="ts-sq" type="search" placeholder="Name or mobile…" value="${STU.f.q}" autocomplete="off" aria-label="Search students"></div>
+        <select class="inp sm" id="ts-sx" aria-label="Exam"><option value="">All exams</option>${join(exams, e => h`<option value="${e}" ${STU.f.exam === e ? raw('selected') : ''}>${e}</option>`)}<option value="-" ${STU.f.exam === '-' ? raw('selected') : ''}>Exam not set</option></select>
+        <select class="inp sm" id="ts-sc" aria-label="Class"><option value="">All classes</option>${join(clss, e => h`<option value="${e}" ${STU.f.cls === e ? raw('selected') : ''}>${e}</option>`)}<option value="-" ${STU.f.cls === '-' ? raw('selected') : ''}>Class not set</option></select>
+        <select class="inp sm" id="ts-sa" aria-label="Access"><option value="">Access: all</option><option value="has" ${STU.f.acc === 'has' ? raw('selected') : ''}>Has access</option><option value="no" ${STU.f.acc === 'no' ? raw('selected') : ''}>No access</option></select>
+        <select class="inp sm" id="ts-st" aria-label="Attempted"><option value="">Attempted: all</option><option value="yes" ${STU.f.tried === 'yes' ? raw('selected') : ''}>Attempted a test</option><option value="no" ${STU.f.tried === 'no' ? raw('selected') : ''}>Not attempted</option></select></div></div>
+    <div class="ts-sl" id="ts-sl">${stuList(L, can)}</div>`);
+  if (keepF) { const n = document.getElementById('ts-sq'); if (n) { n.focus(); const e = n.value.length; try { n.setSelectionRange(e, e); } catch (x) {} } }
+}
+function stuList(L, can) {
+  const shown = L.slice(0, STU.lim), nSel = STU.sel.size, onShown = L.length && L.every(x => STU.sel.has(x.id));
+  return h`<div class="ts-sbar"><span class="xs mut">${L.length === STU.rows.length ? fmt.plural(L.length, 'student') : L.length + ' of ' + STU.rows.length + ' match'}</span><span class="grow"></span>
+      ${can && L.length ? h`<button class="btn xs ghost" data-act="stuAll">${onShown ? 'Clear the ' + fmt.num(L.length) + ' shown' : 'Select all ' + fmt.num(L.length) + ' shown'}</button>` : ''}
+      ${nSel ? h`<span class="pill pri">${fmt.num(nSel)} selected</span>` : ''}
+      ${can ? h`<button class="btn sm pri" data-act="stuGive" ${nSel ? '' : raw('disabled')}>${icon('unlock', 15)} Give access</button><button class="btn sm" data-act="stuRemove" ${nSel ? '' : raw('disabled')}>${icon('lock', 15)} Remove access</button>` : ''}</div>
+    ${L.length ? h`<div class="card pad0 list">${join(shown, x => h`<label class="li ts-srow"><input type="checkbox" class="ts-sk" data-id="${x.id}" ${STU.sel.has(x.id) ? raw('checked') : ''} ${can ? '' : raw('disabled')} aria-label="Select ${x.name}">
+        <span class="grow"><b class="ell" style="display:block">${x.name || 'Student'}</b><span class="xs mut">${x.mobile || ''}${x.exam ? ' · ' + x.exam : ''}${x.cls ? ' · ' + x.cls : ''}${x.joined ? ' · joined ' + fmt.day(x.joined) : ''}</span></span>
+        ${x.tried ? UI.pill('Attempted', 'info') : ''}${x.has ? UI.pill('Has access', 'ok') : UI.pill('No access', '')}</label>`)}</div>
+      ${L.length > shown.length ? h`<div class="mt12" style="text-align:center"><button class="btn sm" data-act="stuMore">Show ${Math.min(150, L.length - shown.length)} more of ${fmt.num(L.length - shown.length)} left</button><div class="xs mut mt8">“Select all” already includes the students not shown yet.</div></div>` : ''}`
+      : UI.empty({ icon: 'users', title: 'No student matches', text: 'Change the filters above.' })}`;
+}
+function stuRefresh() { const el = document.getElementById('ts-sl'); if (!el || !STU.rows) return; const can = AX.can('students', 'manage') && canM(); AX.set(el, stuList(STU.rows.filter(stuMatch), can)); }
+async function stuGo(on, btn) {
+  const s = S_(STU.sid), ids = [...STU.sel]; if (!s || !ids.length || STU.busy) return;
+  const ok = await UI.confirm({ title: (on ? 'Give access to ' : 'Remove access from ') + fmt.plural(ids.length, 'student') + '?', yes: on ? 'Give access' : 'Remove access', tone: on ? '' : 'danger',
+    text: on ? 'They can open every test in “' + s.title + '” at once.' : 'They will no longer open the tests in “' + s.title + '”. Their results stay.' });
+  if (!ok) return;
+  STU.busy = true; let n = 0, bad = '';
+  await UI.busy(btn, async () => {
+    for (let i = 0; i < ids.length; i += 2000) {
+      const r = await AX.api.call('cbt_admin_access_bulk', on ? 'give' : 'remove', { series_id: s.id, student_ids: ids.slice(i, i + 2000) });
+      if (!r.ok) { bad = AX.errText(r); break; } n += r.changed || 0;
+    }
+  });
+  STU.busy = false;
+  if (bad) return UI.toast(bad, { tone: 'bad', ms: 6000 });
+  const set = new Set(ids); STU.rows.forEach(x => { if (set.has(x.id)) x.has = on; }); STU.sel.clear();
+  UI.toast((on ? 'Access given to ' : 'Access removed from ') + fmt.plural(n, 'student') + (n < ids.length ? ' (' + (ids.length - n) + ' already had it / did not have it)' : ''));
+  AX.cache.drop('catalog'); AX.emit('data:changed'); stuDraw(CUR.ctx, s);
 }
 async function mediumModal(s) {
   let mode = AX.lang.mode(s.id);
@@ -345,6 +418,12 @@ async function mediumModal(s) {
     }
   });
 }
+AX.css('ts-stu', `
+.ts-sf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ts-sf .search{flex:1;min-width:180px;max-width:320px}.ts-sf select{min-width:120px}
+.ts-sl{margin-top:14px}.ts-sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;min-height:32px}
+.ts-srow{cursor:pointer;gap:12px;align-items:center}.ts-srow input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--pri-2);flex:none}
+@media (max-width:620px){.ts-sf select,.ts-sf .search{flex:1 1 100%;max-width:none}}
+`);
 AX.css('ts-res2', `.ts-ra{display:flex;gap:2px;flex:none;margin-left:auto}.lk-v{font-size:12px;line-height:1.4;margin-top:6px;color:var(--mut)}.lk-v:empty{display:none}.lk-v.ok{color:var(--ok)}.lk-v.bad{color:var(--bad)}
 .lk-p{font-size:12.5px;font-weight:600;color:var(--pri)}.lk-p.hide{display:none}
 @media(max-width:560px){.ts-res .ts-ra{order:4;margin-left:auto}.ts-res .ts-acc{order:3;flex-basis:auto;padding-left:48px}}`);
@@ -403,7 +482,11 @@ function vAll(ctx) {
 const T_ = id => C.tests.find(t => t.id === id), S_ = id => C.series.find(s => s.id === id), F_ = id => C.folders.find(f => f.id === id);
 function changed(msg) { AX.cache.drop('catalog'); AX.emit('data:changed'); if (msg) UI.toast(msg); AX.emit('tests:changed'); }
 const ACTS = {
-  retry: () => CUR && CUR.ctx.reload(),
+  retry: () => { STU.rows = null; STU.err = null; if (CUR) CUR.ctx.reload(); },
+  stuAll() { if (!STU.rows) return; const L = STU.rows.filter(stuMatch), on = L.length && L.every(x => STU.sel.has(x.id)); L.forEach(x => on ? STU.sel.delete(x.id) : STU.sel.add(x.id)); stuRefresh(); },
+  stuMore() { STU.lim += 150; stuRefresh(); },
+  stuGive: (el) => stuGo(true, el),
+  stuRemove: (el) => stuGo(false, el),
   newSeries: () => seriesModal(null),
   calM: el => { const d = +el.dataset.d, m = new Date(CAL.m); CAL.m = d ? new Date(m.getFullYear(), m.getMonth() + d, 1).getTime() : new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(); vCal(CUR.ctx); },
   calV: el => { CAL.view = el.dataset.v; vCal(CUR.ctx); },
@@ -785,9 +868,10 @@ async function seriesModal(s) {
     body: h`<form id="sf" class="col gap16" autocomplete="off">
       ${AX.f.input({ name: 'title', label: 'Series name', value: s.title, max: 120, placeholder: 'NEET Test Series 2027' })}
       ${AX.f.textarea({ name: 'description', label: 'Description', value: s.description, rows: 3, max: 600, placeholder: 'What is inside, who it is for', hint: sells ? 'Shown on the series page, the store card and the Explore page.' : '' })}
-      <div class="fld"><label>Type</label>${AX.f.seg({ name: 'is_free', value: s.is_free ? '1' : '0', options: [{ value: '1', label: 'Free for everyone' }, { value: '0', label: 'Paid — you unlock per student' }] })}</div>
+      <div class="fld"><label>Type</label>${AX.f.seg({ name: 'is_free', value: s.is_free ? '1' : '0', options: [{ value: '1', label: 'Free for every student (NEET, JEE, all — no enrolment)' }, { value: '0', label: 'Students need access (paid, or free enrolment from the store)' }] })}
+        <div class="hint">“Free for every student” opens this series for ALL students, any exam and class. To give a free series to JEE students only, choose “Students need access”, set the price to 0 and “Show for” JEE only.</div></div>
       <div id="sf-pw" class="col gap16 ${s.is_free ? 'hide' : ''}">${sells
-        ? h`<div class="form-grid">${AX.f.input({ name: 'price', label: 'Price ₹', type: 'number', value: price0, min: 1, inputmode: 'numeric' })}${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: it && it.mrp != null ? it.mrp : '', min: 0, inputmode: 'numeric' })}${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: it ? it.badge : '', max: 24, placeholder: 'e.g. Bestseller' })}</div>`
+        ? h`<div class="form-grid">${AX.f.input({ name: 'price', label: 'Price ₹ (0 = free enrolment)', type: 'number', value: price0, min: 0, inputmode: 'numeric', hint: '₹0 = free enrolment: students tap Enrol free, only they get it. The MRP can stay and shows struck through.' })}${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: it && it.mrp != null ? it.mrp : '', min: 0, inputmode: 'numeric' })}${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: it ? it.badge : '', max: 24, placeholder: 'e.g. Bestseller' })}</div>`
         : AX.f.input({ name: 'price_label', label: 'Price label', value: s.price_label, max: 40, placeholder: '₹499' })}
         ${sells && v32 ? h`<div class="form-grid"><div class="fld"><label>Show for</label>${AX.f.seg({ name: 'course', value: it ? it.course || '' : '', options: [{ value: '', label: 'Everyone' }, ...Object.entries(SCOURSES).map(([value, l]) => ({ value, label: l + ' only' }))] })}</div>
           <div class="fld"><label for="sf-sec">Store section (one row)</label><input class="inp" id="sf-sec" name="section" maxlength="40" list="sf-secl" value="${it ? it.section || '' : ''}" placeholder="e.g. Full syllabus"><datalist id="sf-secl">${join(secs, t => h`<option value="${t}">`)}</datalist></div></div>` : ''}
@@ -806,11 +890,13 @@ async function seriesModal(s) {
         async save(b) {
           AX.f.clearErrors(f); const d = AX.f.read(f), free = d.is_free === '1';
           if (!String(d.title || '').trim()) return AX.f.error(f, 'title', 'Please enter a name');
-          const price = parseInt(d.price, 10) || 0, mrp = d.mrp === '' || d.mrp == null ? '' : parseInt(d.mrp, 10) || 0;
-          if (sells && !free) { if (!(price > 0)) return AX.f.error(f, 'price', 'Enter the price'); if (price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000'); if (mrp !== '' && (mrp < 0 || mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP'); }
+          const price = parseInt(d.price, 10), mrp = d.mrp === '' || d.mrp == null ? '' : parseInt(d.mrp, 10) || 0;
+          if (sells && !free) { if (!(price >= 0)) return AX.f.error(f, 'price', 'Enter the price (0 for a free enrolment)'); if (price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000'); if (mrp !== '' && (mrp < 0 || mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP'); }
           if (st && d.starts_at && d.ends_at && +d.ends_at <= +d.starts_at) return UI.toast('The end must be after the start.', { tone: 'bad' });
+          // v132: free for every student → students need access: say what happens to the students who have it today
+          if (!isNew && s.is_free && !free) { const c = await freeToAccessSheet(s); if (!c) return; if (c === 'keep') { const k = await keepAttempted(s); if (!k.ok) return UI.toast(k.msg, { tone: 'bad', ms: 7000 }); } }
           await UI.busy(b, async () => {
-            const label = sells ? (free ? '' : '₹' + price.toLocaleString('en-IN')) : (d.price_label || '');
+            const label = sells ? (free ? '' : price === 0 ? 'Free enrolment' : '₹' + price.toLocaleString('en-IN')) : (d.price_label || '');
             const r = await AX.api.admin('series_save', { id: isNew ? null : s.id, title: d.title.trim(), description: d.description || '', is_free: free, price_label: label, sort_order: +d.sort_order || 0, active: !!d.active });
             if (!r.ok) return r.error === 'title' ? AX.f.error(f, 'title', 'Please enter a name') : UI.err(r);
             const sid = isNew ? r.id : s.id; let warn = '';
@@ -839,6 +925,36 @@ async function seriesModal(s) {
       });
     }
   });
+}
+/* ---------- Free for every student → Students need access (v132) ----------
+   Every student has this series today (is_free). After the switch only students with access keep it. Two choices:
+   remove it from everyone, or keep it for the students who already attempted a test of it (they get access first, then the series is saved). */
+async function freeToAccessSheet(s) {
+  const L = AX.can('students', 'view') ? await AX.api.call('cbt_admin_access_bulk', 'list', { series_id: s.id }) : null;
+  const rows = L && L.ok ? L.students : null, tried = rows ? rows.filter(x => x.tried && !x.has).length : null;
+  const canKeep = !!rows && AX.can('students', 'manage');
+  return new Promise(res => {
+    let done = false;
+    UI.modal({ title: 'Stop this series being free for everyone?', sub: s.title, size: 'narrow', sheet: true,
+      body: h`<p class="tx2" style="line-height:1.6">Today <b>every student</b> can open this series (NEET, JEE, all). After you save, only students who have <b>access</b> can open it. Choose what happens to the students who have it now.</p>
+        <div class="col gap10 mt12">
+          <button type="button" class="btn lg" data-pick="remove" style="justify-content:flex-start;text-align:left;height:auto;padding:12px 14px"><span>${icon('lock', 18)}</span><span><b>Remove it from everyone</b><span class="xs mut" style="display:block;white-space:normal">Nobody has it until you give it (Students tab) or they enrol / buy in the store.</span></span></button>
+          <button type="button" class="btn lg" data-pick="keep" ${canKeep ? '' : raw('disabled')} style="justify-content:flex-start;text-align:left;height:auto;padding:12px 14px"><span>${icon('unlock', 18)}</span><span><b>Keep it for students who already attempted a test of it</b><span class="xs mut" style="display:block;white-space:normal">${canKeep ? (tried ? fmt.plural(tried, 'student') + ' get access first; everybody else loses it.' : 'No student has attempted a test yet, so this is the same as removing it from everyone.') : 'Not available: run supabase_v132_free_enrol.sql (then supabase_v35_admin_team.sql) and sign in with the Students · manage permission.'}</span></span></button>
+        </div>`,
+      foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button>`,
+      onClose() { if (!done) res(null); },
+      onOpen(el, close) { el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b || b.disabled) return; done = true; res(b.dataset.pick); close(true); }); } });
+  });
+}
+async function keepAttempted(s) {
+  const L = await AX.api.call('cbt_admin_access_bulk', 'list', { series_id: s.id });
+  if (!L.ok) return { ok: false, msg: 'Could not list the students. ' + AX.errText(L, 'supabase_v132_free_enrol.sql') + ' Nothing was changed.' };
+  const ids = L.students.filter(x => x.tried && !x.has).map(x => x.id);
+  for (let i = 0; i < ids.length; i += 2000) {
+    const g = await AX.api.call('cbt_admin_access_bulk', 'give', { series_id: s.id, student_ids: ids.slice(i, i + 2000) });
+    if (!g.ok) return { ok: false, msg: 'Could not give access to the students who attempted it. ' + AX.errText(g) + ' The series was not changed.' };
+  }
+  return { ok: true, n: ids.length };
 }
 const clean = v => String(v || '').replace(/[<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 function folderModal(sid, fo) {

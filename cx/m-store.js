@@ -126,6 +126,9 @@ async function readDoc(f, fallbackName) {
 const layErr = r => { UI.toast(r.error === 'missing' ? 'Run supabase_v32_store_layout.sql once in Supabase first' : r.error === 'network' ? 'No internet — try again' : 'Could not save — try again', { tone: 'bad' }); refresh(); };
 let LQ = Promise.resolve();
 const lay = (a, d) => (LQ = LQ.then(() => AX.api.call('cbt_admin_store_layout', a, d)));
+// v132: a price of 0 is a free enrolment (the student taps “Enrol free”); everywhere a price is shown, 0 reads “Free”
+const priceTxt = p => (p === 0 || p === '0' ? 'Free' : fmt.inr(p));
+const numP = n => { const k = parseInt(n, 10); return k >= 0 ? k : ''; };
 const itemPayload = (x, over) => Object.assign({ id: x.id || '', title: x.title, subtitle: x.subtitle || '', price: x.price, mrp: x.mrp == null ? '' : x.mrp, badge: x.badge || '', color: x.color || 'blue', series_id: x.series_id || '', sort_order: x.sort_order || 0, active: x.active !== false, features: x.features || [], image: x.image || '' }, over || {});
 
 /* ---------- shared pieces ---------- */
@@ -164,7 +167,7 @@ AX.mod({
   },
   search(q) {
     const r = S.cur; if (!r || !r.items) return [];
-    return r.items.filter(x => String(x.title || '').toLowerCase().includes(q)).slice(0, 5).map(x => ({ g: 'Store', title: x.title, sub: fmt.inr(x.price) + (x.active === false ? ' · hidden' : ''), icon: 'store', run: () => { AX.go('store/items'); setTimeout(() => editItem(x), 350); }, go: '#/store/items' }));
+    return r.items.filter(x => String(x.title || '').toLowerCase().includes(q)).slice(0, 5).map(x => ({ g: 'Store', title: x.title, sub: priceTxt(x.price) + (x.active === false ? ' · hidden' : ''), icon: 'store', run: () => { AX.go('store/items'); setTimeout(() => editItem(x), 350); }, go: '#/store/items' }));
   }
 });
 AX.creates.push({ label: 'Store item', icon: 'store', perm: ['store', 'manage'], async run() { AX.go('store/items'); await loadAll(false); setTimeout(() => editItem(null), 300); } });
@@ -237,7 +240,7 @@ function itemCard(x) {
     <div class="st-top">${cover(x)}<div class="st-tags">${x.active === false ? UI.pill('Hidden', '') : ''}${x.buy_on === false ? UI.pill('Coming soon', 'warn') : ''}${x.buy_on === false && x.prebook ? UI.pill('Pre-booking', 'ok') : ''}${x.badge ? UI.pill(x.badge, 'gold') : ''}</div></div>
     <div class="st-b">
       <div><b class="st-tt">${x.title}</b>${x.subtitle ? h`<div class="xs mut st-sub">${x.subtitle}</div>` : ''}</div>
-      <div class="row gap6 wrap"><span class="st-price">${fmt.inr(x.price)}</span>${x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}${off ? UI.pill(off + '% off', 'ok') : ''}</div>
+      <div class="row gap6 wrap"><span class="st-price">${priceTxt(x.price)}</span>${x.price === 0 ? UI.pill('Enrol free', 'ok') : ''}${x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}${off ? UI.pill(off + '% off', 'ok') : ''}</div>
       <div class="st-meta">${v32() ? h`<span>${icon('target', 13)} ${courseTxt(x.course)}</span>` : ''}${x.section ? h`<span>${icon(secIcon(x.section), 13)} ${x.section}</span>` : ''}<span>${icon('list', 13)} ${fmt.plural((x.features || []).length, 'feature')}</span>${sc ? h`<span>${icon('calendar', 13)} Schedule</span>` : ''}<span>${icon('checkCircle', 13)} ${n} sold</span>${w ? h`<span class="st-w">${icon('bell', 13)} ${w} waiting</span>` : ''}</div>
       <div class="xs ${ser || isBk(x) ? 'mut' : ''}">${isBk(x) ? bkLine(x) : x.series_id ? h`${icon('unlock', 13)} Unlocks: <b class="tx2">${ser ? ser.title : 'series'}</b>` : h`<span style="color:var(--warn)">${icon('alert', 13)} Not linked to a series — Approve can’t unlock it</span>`}</div>
       <div class="row gap6 st-ft">${m ? h`<button class="btn sm grow" data-act="edit" data-id="${x.id}">${icon('edit', 14)} Edit</button>` : h`<a class="btn sm grow" href="store.html#p=${x.id}" target="_blank" rel="noopener">${icon('eye', 14)} View</a>`}<button class="ibtn sm line" data-act="imenu" data-id="${x.id}" aria-label="More for ${x.title}">${icon('moreV', 16)}</button></div>
@@ -248,7 +251,7 @@ function books(el) {
   const m = can(), o = bkOpt(), L = D().items.filter(isBk), pdfs = L.filter(x => (bkOf(x).book || {}).format !== 'print'), prints = L.filter(x => (bkOf(x).book || {}).format === 'print');
   const noFile = pdfs.filter(x => !bkOf(x).file), sw = (k, on, t, sub) => h`<label class="sw st-bksw"><input type="checkbox" data-act="bksw" data-k="${k}" ${on ? raw('checked') : ''} ${!m || T.bk === null ? raw('disabled') : ''} aria-label="${t}"><i></i><span><b>${t}</b><span class="xs mut" style="display:block">${sub}</span></span></label>`;
   const row = x => { const b = bkOf(x), k = b.book || {}, pr = k.format === 'print', off = !o.on || (pr && !o.print);
-    return h`<div class="li"><span class="st-bkic ${pr ? 'pr' : ''}">${icon(pr ? 'home' : 'fileText', 16)}</span><div class="grow"><b class="ell">${x.title}</b><div class="xs mut">${bkLine(x)} · ${fmt.inr(x.price)} · ${fmt.num(sold(x))} sold</div></div>
+    return h`<div class="li"><span class="st-bkic ${pr ? 'pr' : ''}">${icon(pr ? 'home' : 'fileText', 16)}</span><div class="grow"><b class="ell">${x.title}</b><div class="xs mut">${bkLine(x)} · ${priceTxt(x.price)} · ${fmt.num(sold(x))} sold</div></div>
       ${off ? UI.pill(pr && o.on ? 'Printed off' : 'Hidden', 'gold') : x.active === false ? UI.pill('Hidden', '') : !pr && !b.file ? UI.pill('No PDF link', 'bad') : UI.pill('On sale', 'ok')}
       ${m ? h`<button class="ibtn sm line" data-act="edit" data-id="${x.id}" title="Edit" aria-label="Edit ${x.title}">${icon('edit', 15)}</button>` : ''}</div>`; };
   AX.set(el, h`${T.bk === null ? h`<div class="callout warn">${icon('db', 16)}<div><b>Books need a one-time setup.</b> Open Supabase → SQL Editor and run <span class="mono">supabase_v131_store_books.sql</span>, then <span class="mono">supabase_v35_admin_team.sql</span> again. Then refresh.</div></div>` : ''}
@@ -320,8 +323,8 @@ function preview(x, img) {
   return h`<div class="st-prev">${cover(Object.assign({}, x, { image: img }), 'big')}${x.badge ? h`<span class="st-pb">${x.badge}</span>` : ''}
     <div class="st-pbody"><b class="st-tt">${x.title || 'Name of the series'}</b>${x.subtitle ? h`<div class="xs mut st-sub">${x.subtitle}</div>` : ''}
       ${f.length ? h`<ul class="st-pf">${join(f, l => h`<li>${icon('check', 13)}<span>${l}</span></li>`)}</ul>` : ''}
-      <div class="row gap6 mt8"><span class="st-price">${x.price ? fmt.inr(x.price) : '₹ —'}</span>${x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}</div>
-      <div class="st-pbtn" style="--cc:${hex(x.color)}">${x.buy_on === false ? (x.prebook ? 'Pre-book · ' + fmt.inr(x.price || 0) : 'Coming soon · Notify me') : 'Buy now'}</div></div></div>`;
+      <div class="row gap6 mt8"><span class="st-price">${x.price === '' || x.price == null ? '₹ —' : priceTxt(x.price)}</span>${x.mrp ? h`<s class="mut sm">${fmt.inr(x.mrp)}</s>` : ''}</div>
+      <div class="st-pbtn" style="--cc:${hex(x.color)}">${x.buy_on === false ? (x.prebook ? 'Pre-book · ' + fmt.inr(x.price || 0) : 'Coming soon · Notify me') : x.price === 0 ? 'Enrol free' : 'Buy now'}</div></div></div>`;
 }
 function placeFields(course, section, pre) {
   const S2 = sectionNames();
@@ -369,7 +372,7 @@ function editItem(x0, kind0) {
           <div class="form-grid">
             ${AX.f.input({ name: 'title', label: 'Name', value: x.title, max: 80, placeholder: 'e.g. NEET 2027 All India Test Series', full: true })}
             ${AX.f.input({ name: 'subtitle', label: 'Short description on the card (optional)', value: x.subtitle, max: 200, placeholder: 'e.g. NEET 2026 · 20 chapter tests + 5 full tests', full: true })}
-            ${AX.f.input({ name: 'price', label: 'Price ₹', type: 'number', value: x.price, min: 1, inputmode: 'numeric' })}
+            ${AX.f.input({ name: 'price', label: 'Price ₹ (0 = free enrolment)', type: 'number', value: x.price, min: 0, inputmode: 'numeric', hint: 'Enter 0 for a free series: students see “Enrol free” and get this series with one tap, no payment. Set “Show for” so only the right exam can enrol.' })}
             ${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: x.mrp == null ? '' : x.mrp, min: 0, inputmode: 'numeric' })}
             ${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: x.badge, max: 24, placeholder: 'e.g. Bestseller' })}
             <div class="fld"><label>Card colour</label><div class="st-sw" role="radiogroup">${join(COLORS, ([k, l, c]) => h`<button type="button" class="${x.color === k ? 'on' : ''}" data-col="${k}" style="--cc:${c}" title="${l}" aria-label="${l}"></button>`)}</div><input type="hidden" name="color" value="${x.color}"></div>
@@ -399,7 +402,7 @@ function editItem(x0, kind0) {
       const only = () => { const v = AX.f.read(f); kind = v.kind === 'book' ? 'book' : 'series';
         f.querySelectorAll('[data-only]').forEach(e => { const k = e.dataset.only; e.style.display = (k === 'series' ? kind !== 'series' : k === 'book' ? kind !== 'book' : kind !== 'book' || (k === 'pdf' ? v.bk_format === 'print' : v.bk_format !== 'print')) ? 'none' : ''; }); };
       AX.f.wireSeg(f, only); only();
-      const read = () => { const v = AX.f.read(f); return Object.assign({}, x, { title: v.title.trim(), subtitle: v.subtitle.trim(), price: parseInt(v.price, 10) || '', mrp: v.mrp === '' ? '' : parseInt(v.mrp, 10) || 0, badge: v.badge.trim(), color: v.color, series_id: v.series_id, features: String(v.features || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20), active: v.active, buy_on: v.buy_on, prebook: !!v.prebook, course: v.course != null ? v.course : x.course, section: v.section != null ? clean40(v.section) : x.section }); };
+      const read = () => { const v = AX.f.read(f); return Object.assign({}, x, { title: v.title.trim(), subtitle: v.subtitle.trim(), price: numP(v.price), mrp: v.mrp === '' ? '' : parseInt(v.mrp, 10) || 0, badge: v.badge.trim(), color: v.color, series_id: v.series_id, features: String(v.features || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20), active: v.active, buy_on: v.buy_on, prebook: !!v.prebook, course: v.course != null ? v.course : x.course, section: v.section != null ? clean40(v.section) : x.section }); };
       const pv = () => AX.set(el.querySelector('#st-pv'), preview(read(), img));
       const ph = () => { AX.set(el.querySelector('#st-ph'), photo()); pv(); };
       f.addEventListener('input', pv); f.addEventListener('change', pv);
@@ -411,7 +414,7 @@ function editItem(x0, kind0) {
         async fill(b) {
           const sid = f.querySelector('[name=series_id]').value, s = series(sid); if (!s) return UI.toast('Choose the series first', { tone: 'warn' });
           await UI.busy(b, async () => {
-            const a = auto(s); f.querySelector('[name=title]').value = a.title; f.querySelector('[name=subtitle]').value = a.subtitle; if (a.price) f.querySelector('[name=price]').value = a.price; f.querySelector('[name=features]').value = a.features.join('\n');
+            const a = auto(s); f.querySelector('[name=title]').value = a.title; f.querySelector('[name=subtitle]').value = a.subtitle; if (a.price !== '') f.querySelector('[name=price]').value = a.price; f.querySelector('[name=features]').value = a.features.join('\n');
             fillDesc = a.description;
             const c = await seriesCover(sid); if (c) img = c; ph();
             UI.toast(c ? 'Filled from the series' : 'Filled (no cover photo on this series)');
@@ -427,7 +430,8 @@ function editItem(x0, kind0) {
         async save(btn) {
           AX.f.clearErrors(f); const v = read();
           if (!v.title) return AX.f.error(f, 'title', 'Enter the name');
-          if (!(v.price > 0)) return AX.f.error(f, 'price', 'Enter the price');
+          if (v.price === '') return AX.f.error(f, 'price', 'Enter the price (0 for a free enrolment)');
+          if (v.price === 0 && kind === 'book') return AX.f.error(f, 'price', 'A book needs a price above 0');
           if (v.price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000');
           if (v.mrp !== '' && (v.mrp < 0 || v.mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP');
           const fv = AX.f.read(f), file = kind === 'book' && fv.bk_format !== 'print' ? String(fv.bk_file || '').trim() : '';
@@ -439,7 +443,7 @@ function editItem(x0, kind0) {
           await UI.busy(btn, async () => {
             let image = img; if (image && image.length > 700000) image = (await compress(image, 800, .7)) || image;
             const r = await AX.api.call('cbt_admin_store', 'save_item', itemPayload(v, { id: isNew ? '' : x.id, image, sort_order: x.sort_order || nextOrd() }));
-            if (!r.ok) return UI.toast(r.error === 'fields' ? 'Enter the name and a price above 0' : 'Could not save. ' + AX.errText(r), { tone: 'bad' });
+            if (!r.ok) return UI.toast(r.error === 'fields' ? 'Enter the name and a price (0 or more)' : 'Could not save. ' + AX.errText(r), { tone: 'bad' });
             btn.dataset.saved = '1';
             const id = r.id || x.id; let warn = '';
             if (isNew && pendSched) { const s = await AX.api.rpc('cbt_admin_store_schedule', { p_item: id, p_data: pendSched.data, p_name: pendSched.name }); if (!s.ok) warn = 'Saved — but the schedule could not be uploaded. Open Edit and try again.'; }
@@ -465,7 +469,7 @@ function pickSeries() {
   const used = new Set(D().items.map(x => x.series_id).filter(Boolean)), L = T.cat.series.filter(s => !used.has(s.id));
   if (!L.length) return UI.toast('All your series are already on the store');
   UI.modal({ title: 'Add from your series', sub: 'Name, description, number of tests and cover photo are taken from the series. Check the price, then add.', size: 'wide',
-    body: h`<form id="pk" class="col gap16"><div class="card flat pad0 list">${join(L, s => { const a = auto(s), n = (T.cat.tests || []).filter(t => t.series_id === s.id).length; return h`<div class="li st-pk"><label class="check grow"><input type="checkbox" name="pk_${s.id}" ${s.is_free ? '' : raw('checked')}><span><b>${s.title}</b><span class="xs mut" style="display:block">${fmt.plural(n, 'test')}${s.is_free ? ' · free series' : ''}${s.has_cover ? ' · has photo' : ''}</span>${a.subtitle ? h`<span class="xs tx2" style="display:block">“${a.subtitle}”</span>` : ''}<span class="xs faint" style="display:block">${a.features.slice(0, 3).join(' · ')}</span></span></label><div class="st-pp"><input class="inp sm" type="number" min="1" inputmode="numeric" name="pp_${s.id}" value="${a.price}" placeholder="₹ price" aria-label="Price for ${s.title}"></div></div>`; })}</div>
+    body: h`<form id="pk" class="col gap16"><div class="card flat pad0 list">${join(L, s => { const a = auto(s), n = (T.cat.tests || []).filter(t => t.series_id === s.id).length; return h`<div class="li st-pk"><label class="check grow"><input type="checkbox" name="pk_${s.id}" ${s.is_free ? '' : raw('checked')}><span><b>${s.title}</b><span class="xs mut" style="display:block">${fmt.plural(n, 'test')}${s.is_free ? ' · free series' : ''}${s.has_cover ? ' · has photo' : ''}</span>${a.subtitle ? h`<span class="xs tx2" style="display:block">“${a.subtitle}”</span>` : ''}<span class="xs faint" style="display:block">${a.features.slice(0, 3).join(' · ')}</span></span></label><div class="st-pp"><input class="inp sm" type="number" min="0" inputmode="numeric" name="pp_${s.id}" value="${a.price}" placeholder="₹ price" aria-label="Price for ${s.title}"></div></div>`; })}</div>
       ${v32() ? h`<div class="form-grid">${placeFields('', '', 'pk')}</div>` : ''}<div class="err sm" id="pk-e" style="color:var(--bad);font-weight:650"></div></form>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="go" data-busy="Adding…">${icon('plus', 16)} Add selected</button>`,
     onOpen(el, close) {
@@ -473,7 +477,7 @@ function pickSeries() {
       AX.act(el, { async go(btn) {
         const v = AX.f.read(f), sel = L.filter(s => v['pk_' + s.id]), e = el.querySelector('#pk-e');
         if (!sel.length) return (e.textContent = 'Select at least one series');
-        if (sel.some(s => !(parseInt(v['pp_' + s.id], 10) > 0))) return (e.textContent = 'Enter the price for every selected series');
+        if (sel.some(s => !(parseInt(v['pp_' + s.id], 10) >= 0))) return (e.textContent = 'Enter the price for every selected series');
         e.textContent = '';
         const course = v.course || '', section = clean40(v.section || '');
         let ord = nextOrd(), n = 0, warn = '';
@@ -521,7 +525,7 @@ function layout(el) {
     ${G.length ? h`<div class="col gap16">${join(G, g => { const vis = g.items.filter(visible), ni = named.indexOf(g);
       return h`<section class="card pad0 st-row"><header class="st-rh"><span class="st-li">${icon(g.k ? secIcon(g.name) : 'sparkle', 18)}</span><div class="grow"><b>${g.k ? g.name : 'No section'}</b><div class="xs mut">${g.k ? fmt.plural(vis.length, 'series', 'series') + ' · one row on the store' : 'Shown last as “More test series” — choose a section for these'}</div></div>
         ${m && g.k ? h`<div class="row gap4"><button class="ibtn sm line" data-act="secren" data-k="${g.k}" aria-label="Rename section" title="Rename">${icon('edit', 15)}</button><button class="ibtn sm line" data-act="secmv" data-k="${g.k}" data-d="-1" aria-label="Move row up" title="Move row up" ${ni <= 0 ? raw('disabled') : ''}>${icon('chevU', 16)}</button><button class="ibtn sm line" data-act="secmv" data-k="${g.k}" data-d="1" aria-label="Move row down" title="Move row down" ${ni < 0 || ni >= named.length - 1 ? raw('disabled') : ''}>${icon('chevD', 16)}</button></div>` : ''}</header>
-        <ol class="st-ol">${join(vis, (x, i) => h`<li class="${x.active === false ? 'off' : ''}"><span class="st-n">${i + 1}</span>${cover(x, 'sm')}<div class="grow"><div class="b ell sm">${x.title}</div><div class="xs mut">${fmt.inr(x.price)} · ${courseTxt(x.course)}${x.active === false ? ' · hidden' : ''}</div></div>
+        <ol class="st-ol">${join(vis, (x, i) => h`<li class="${x.active === false ? 'off' : ''}"><span class="st-n">${i + 1}</span>${cover(x, 'sm')}<div class="grow"><div class="b ell sm">${x.title}</div><div class="xs mut">${priceTxt(x.price)} · ${courseTxt(x.course)}${x.active === false ? ' · hidden' : ''}</div></div>
           ${m ? h`<div class="row gap4"><button class="ibtn sm line" data-act="mv" data-id="${x.id}" data-d="-1" aria-label="Move left" title="Move left (earlier)" ${i === 0 ? raw('disabled') : ''}>${icon('chevU', 16)}</button><button class="ibtn sm line" data-act="mv" data-id="${x.id}" data-d="1" aria-label="Move right" title="Move right (later)" ${i === vis.length - 1 ? raw('disabled') : ''}>${icon('chevD', 16)}</button><button class="ibtn sm line" data-act="mvto" data-id="${x.id}" aria-label="Move to another section" title="Move to another section">${icon('arrowR', 16)}</button></div>` : ''}</li>`)}</ol></section>`; })}</div>`
       : h`<div class="card">${UI.empty({ icon: 'grid', title: 'Nothing to arrange yet', text: 'Add series in Items first.' })}</div>`}`);
 }
