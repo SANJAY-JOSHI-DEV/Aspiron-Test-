@@ -59,6 +59,12 @@
     storeData: rpc => light(rpc, 'cbt_store_lite', 'cbt_store'),
     async store(rpc) { const r = await light(rpc, 'cbt_store_lite', 'cbt_store'); if (r && r.ok) await fill(rpc, 'store', r.items, 'image'); return r },
     async banners(rpc) { const r = await light(rpc, 'cbt_banners_lite', 'cbt_banners'); if (r && r.ok) await fill(rpc, 'banner', r.items, 'img'); return r },
+    // the reviews of every series without the students' profile photos (supabase_v133); each shown photo comes once per version
+    async reviews(rpc) {
+      const r = await light(rpc, 'cbt_store_reviews_lite', 'cbt_store_reviews');
+      if (r && r.ok && r.lite) await Promise.all((r.items || []).map(it => fill(rpc, 'review', it && it.list, 'photo', 'photo_v')));
+      return r;
+    },
     async look(rpc) {
       const r = await light(rpc, 'cbt_store_look_lite', 'cbt_store_look');
       if (r && r.ok && r.poster_v && !r.poster) r.poster = await get(rpc, 'poster', '1', r.poster_v);

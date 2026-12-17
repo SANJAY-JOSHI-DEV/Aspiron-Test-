@@ -398,6 +398,7 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
     when 'cbt_admin_series_meta'    then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v64
     when 'cbt_admin_series_extra'   then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v104
     when 'cbt_admin_store_book'     then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v131: Books & PDFs
+    when 'cbt_admin_access_bulk'    then case when p_act = 'list' then 'students:view' else 'students:manage' end   -- v132: give / remove a series for many students
     when 'cbt_admin_flash'          then case when p_act = 'list' then 'content:view' else 'content:manage' end   -- v106: Flash cards
     when 'cbt_admin_test_reviews'   then case when p_act = 'get' then 'reviews:view' else 'reviews:manage' end   -- v67
     when 'cbt_admin_series_posts'   then case when p_act = 'get' then 'content:view' else 'content:manage' end   -- v77
@@ -423,6 +424,7 @@ language sql immutable set search_path = cbt_private, pg_temp as $$
       or (p_fn = 'cbt_admin_store' and p_act in ('order_status', 'delete_item'))
       or (p_fn = 'cbt_admin_edit' and p_act in ('order_delete', 'order_edit', 'student_save'))
       or (p_fn = 'cbt_admin_plan_access' and p_act = 'grant')
+      or (p_fn = 'cbt_admin_access_bulk' and p_act in ('give', 'remove'))   -- v132
       or (p_fn = 'cbt_admin_team' and p_act = 'self_password')
 $$;
 revoke all on function cbt_private.admin_high_risk(text, text, text) from public, anon, authenticated;

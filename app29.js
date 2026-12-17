@@ -278,7 +278,7 @@ async function lpStore(){
   box.innerHTML=L.map(x=>{
     const img=x.image&&/^https:\/\/|^data:image\//.test(x.image)?`<img src="${esc(x.image)}" alt="" loading="lazy">`:`<div class="lp-ph">${lpMark()}<span>${esc(String(x.course||'').toUpperCase()||'TEST SERIES')}</span></div>`;
     const off=x.mrp&&x.price&&+x.mrp>+x.price?Math.round((1-x.price/x.mrp)*100):0;
-    const cta=x.buy_on?'Buy now':x.prebook?'Pre-book':'Coming soon';
+    const cta=x.buy_on?(+x.price===0?'Enrol free':'Buy now'):x.prebook?'Pre-book':'Coming soon';
     const feats=(Array.isArray(x.features)?x.features:[]).slice(0,3);
     return `<a class="lp-item" href="store#x=${encodeURIComponent(x.id)}">
       <div class="lp-im">${img}${x.badge?`<em>${esc(x.badge)}</em>`:''}</div>
@@ -334,7 +334,7 @@ async function lpInstall(btn){
 
 /* ---------- reviews (public cbt_store_reviews): shown on the page and given to Google as structured data ---------- */
 async function lpReviews(){
-  let r;try{r=await rpc('cbt_store_reviews',{},true)}catch(e){return}
+  let r;try{r=await (window.cbtLite?cbtLite.reviews(rpc):rpc('cbt_store_reviews',{},true))}catch(e){return}
   if(!r||!r.ok||!Array.isArray(r.items))return;
   const byId={};(LPST||[]).forEach(x=>byId[x.id]=x);
   const items=r.items.filter(x=>x&&x.count>0&&byId[x.id]);

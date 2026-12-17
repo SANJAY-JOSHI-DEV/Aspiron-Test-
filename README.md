@@ -895,3 +895,16 @@ Never put the admin password or a secret / service_role key in `config.js` or an
   (owner only). Paste a Google Drive / Docs link shared as "Anyone with the link → Viewer". Students see a **PDF** button next to the
   test and the file in Library → Notes & PDFs. Only `https://drive.google.com/…` and `https://docs.google.com/…` links are accepted
   (checked on the server and in the app), and a student only gets links of tests they can open.
+
+## Free enrolment and giving a series to many students (`supabase_v132_free_enrol.sql`, `cx/m-tests.js`, `cx/m-store.js`, `store.js`, `v3.js`)
+- **Setup:** run `supabase_v132_free_enrol.sql` once in Supabase → SQL Editor, then `supabase_v35_admin_team.sql` again. `supabase_check_installed.sql` shows row 59.
+- **Two types of series (Admin → Test studio → Edit):** *Free for every student* (`is_free`: opens for ALL students, any exam) and *Students need access* (paid, or free enrolment from the store). Switching a series from the first to the second asks: remove it from everyone, or keep it for the students who already attempted a test of it.
+- **Price 0:** a store item may cost ₹0 (the item table check now allows 0 to 200000). The student app and `store.html` show **Free / Enrol free**. `cbt_store_enrol_free` (signed-in student only) checks the item is active, on sale, free, a test series whose series is not free for everybody, and that the student's exam (from their profile) matches the item's course / exam tags; then it adds the access and one paid ₹0 "Free enrolment" order (Admin → Orders shows a *Free* pill; totals stay in rupees).
+- **Series → Students tab:** every student with exam, class, access and "attempted"; filters, search, Select all shown, **Give access / Remove access** (up to 2000 per call, `cbt_admin_access_bulk`, Students permission).
+- Browser test: `tests/e2e/free_enrol.js` (by hand). DB checks 132a-132v in `tests/db/break_it.sql`.
+
+## Less egress, part 2: review photos and Home lists (`supabase_v133_review_photos.sql`, `media.js`, `v3.js`)
+- `cbt_store_reviews()` sent every review's profile photo (up to 30 KB of base64 each, 30 reviews per series) on each visit of the store, the landing page and the student app Home. `cbt_store_reviews_lite()` sends the same list with a version code `photo_v` and the review `id` instead of the picture; `cbt_media('review', id)` gives one photo (only of a review that is shown). `cbtLite.reviews(rpc)` in `media.js` loads the light list and fills the photos from the picture cache (Cache Storage, once per version); if v133 is not installed it uses the old function. The old `cbt_store_reviews()` is unchanged.
+- The student app Home keeps its five lists (explore, reviews, schedules, languages, store map) in `localStorage` key `v3_extras` for 10 minutes (the map per mobile, no picture text). `cx/core.js` clears it with the other store copies after an admin store, banner, coupon, promo or refer change.
+- Setup: run `supabase_v133_review_photos.sql` once after v132 and v116; `supabase_check_installed.sql` shows row 60. Tests: `tests/db/break_it.sql` checks 133a-133c, `tests/e2e/media_cache.js`.
+- Not changed in this round (owner decision): question pictures inside tests (`cbt_start`) and moving pictures to files / Storage.

@@ -3446,6 +3446,189 @@ delete from public.cbt_store_orders where code = :'bk131';
 delete from public.cbt_store_items where id = 'cccccccc-0000-0000-0000-000000000130';
 do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false); end $$;
 
+-- ===== 132. free enrolment + bulk access (supabase_v132) =====
+reset role;
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.132"}', false); end $$;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow132 \gset
+insert into cbt_private.series (id, title, is_free, active) values
+  ('aaaaaaaa-0000-0000-0132-000000000001', 'JEE series (needs access)', false, true),
+  ('aaaaaaaa-0000-0000-0132-000000000002', 'Free for everybody series', true, true);
+insert into cbt_private.students (id, name, mobile, status, salt, code_hash, keep) values
+  ('bbbbbbbb-0000-0000-0132-000000000001', 'Jee Student', '9132000001', 'approved', 's1321', cbt_private.hash_code('s1321', 'JEES1321'), '{"pf":{"exam":"JEE","cls":"Class 12"}}'),
+  ('bbbbbbbb-0000-0000-0132-000000000002', 'Neet Student', '9132000002', 'approved', 's1322', cbt_private.hash_code('s1322', 'NEET1322'), '{"pf":{"exam":"NEET","cls":"Class 12"}}'),
+  ('bbbbbbbb-0000-0000-0132-000000000003', 'No Exam Student', '9132000003', 'approved', 's1323', cbt_private.hash_code('s1323', 'NOEX1323'), '{}'),
+  ('bbbbbbbb-0000-0000-0132-000000000004', 'Second Jee', '9132000004', 'approved', 's1324', cbt_private.hash_code('s1324', 'JEES1324'), '{"pf":{"exam":"jee"}}');
+select public.cbt_admin_store(:'ow132', 'save_item', '{"title":"Free JEE series","price":0,"series_id":"aaaaaaaa-0000-0000-0132-000000000001","active":true}')::text as sv132 \gset
+select (:'sv132'::jsonb->>'id') as it132 \gset
+update public.cbt_store_items set course = 'jee', buy_on = true where id = :'it132'::uuid;
+select pg_temp.chk('132a the admin saves a store item with price 0', :'sv132'::jsonb->>'ok' = 'true'
+  and (select price from public.cbt_store_items where id = :'it132'::uuid) = 0, :'sv132');
+select pg_temp.chk('132b a negative price, a price above 200000, a missing price and a text price are still refused',
+  public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x","price":-1}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x","price":200001}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x"}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x","price":"free"}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"","price":0}')->>'error' = 'fields');
+select pg_temp.chk('132c a wrong admin password cannot save a free item', coalesce(public.cbt_admin_store('wrong', 'save_item', '{"title":"x","price":0}')->>'ok', 'false') = 'false');
+set role anon;
+select public.cbt_store_enrol_free(:'it132'::uuid, '9132000001', 'JEES1321', 'dev-jee13201')::text as en132 \gset
+reset role;
+select pg_temp.chk('132d a signed-in JEE student enrols: access for that one series + one paid Rs 0 "Free enrolment" order',
+  :'en132'::jsonb->>'ok' = 'true' and :'en132'::jsonb->>'already' = 'false'
+  and exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001')
+  and (select count(*) from public.cbt_store_orders where mobile = '9132000001' and item_id = :'it132'::uuid and status = 'paid' and amount = 0 and payer = 'Free enrolment') = 1, :'en132');
+set role anon;
+select pg_temp.chk('132e a second tap changes nothing: already, still one order, still one access',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000001', 'JEES1321', 'dev-jee13201')::text like '%"already": true%', '');
+reset role;
+select pg_temp.chk('132e2 still exactly one order and one access row',
+  (select count(*) from public.cbt_store_orders where mobile = '9132000001' and item_id = :'it132'::uuid) = 1
+  and (select count(*) from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001') = 1);
+set role anon;
+select pg_temp.chk('132f signed out / wrong code / wrong number: signin, nothing granted',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'WRONG999', 'dev-neet1322')->>'error' = 'signin'
+  and public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', '', 'dev-neet1322')->>'error' = 'signin'
+  and public.cbt_store_enrol_free(:'it132'::uuid, '9999999999', 'NEET1322', 'dev-neet1322')->>'error' = 'signin'
+  and public.cbt_store_enrol_free(:'it132'::uuid, null, null, null)->>'error' = 'signin');
+-- owner, 17 Dec: a free item is for ANY student who taps Enrol free (any exam, any class); nobody gets it without tapping
+reset role;
+select pg_temp.chk('132g0 before tapping, the NEET and the no-exam students do not have the series (nothing is given by itself)',
+  not exists (select 1 from cbt_private.series_access where student_id in ('bbbbbbbb-0000-0000-0132-000000000002', 'bbbbbbbb-0000-0000-0132-000000000003', 'bbbbbbbb-0000-0000-0132-000000000004')));
+set role anon;
+select pg_temp.chk('132g a NEET student and a student with no exam set CAN enrol in the item shown for JEE (no exam check)',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'ok' = 'true'
+  and public.cbt_store_enrol_free(:'it132'::uuid, '9132000003', 'NOEX1323', 'dev-noex1323')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('132h each of them has the one series and one Rs 0 order; the student who did not tap has nothing',
+  (select count(*) from cbt_private.series_access where student_id in ('bbbbbbbb-0000-0000-0132-000000000002', 'bbbbbbbb-0000-0000-0132-000000000003') and series_id = 'aaaaaaaa-0000-0000-0132-000000000001') = 2
+  and (select count(*) from public.cbt_store_orders where mobile in ('9132000002', '9132000003') and item_id = :'it132'::uuid and amount = 0 and status = 'paid') = 2
+  and not exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000004'));
+-- "Show for" exam tags only place the item in the store; they do not block enrolment
+insert into cbt_private.store_item_tags (item_id, exams) values (:'it132'::uuid, '["NEET"]') on conflict (item_id) do update set exams = excluded.exams;
+set role anon;
+select pg_temp.chk('132i exam tags do not block: a JEE student enrols in an item tagged NEET',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'ok' = 'true');
+reset role;
+delete from cbt_private.store_item_tags where item_id = :'it132'::uuid;
+update public.cbt_store_items set course = '' where id = :'it132'::uuid;
+set role anon;
+select pg_temp.chk('132j a second tap by the NEET student changes nothing (already)',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'already' = 'true');
+reset role;
+-- items that must be refused
+insert into public.cbt_store_items (id, title, price, active, buy_on, series_id) values
+  ('cccccccc-0000-0000-0132-000000000010', 'Paid item', 100, true, true, 'aaaaaaaa-0000-0000-0132-000000000001'),
+  ('cccccccc-0000-0000-0132-000000000011', 'Inactive free item', 0, false, true, 'aaaaaaaa-0000-0000-0132-000000000001'),
+  ('cccccccc-0000-0000-0132-000000000012', 'Free item of a free-for-everybody series', 0, true, true, 'aaaaaaaa-0000-0000-0132-000000000002'),
+  ('cccccccc-0000-0000-0132-000000000013', 'Free item, buy off', 0, true, false, 'aaaaaaaa-0000-0000-0132-000000000001'),
+  ('cccccccc-0000-0000-0132-000000000014', 'Free item without a series', 0, true, true, ''),
+  ('cccccccc-0000-0000-0132-000000000015', 'Free item, series is not a series', 0, true, true, 'not-a-uuid');
+delete from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000004';
+delete from public.cbt_store_orders where mobile = '9132000004';
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile like '91320000%';
+delete from public.cbt_store_tries;
+do $$ declare c text; bad text := ''; begin
+  set local role anon;
+  foreach c in array array['10', '11', '12', '13', '14', '15'] loop
+    if public.cbt_store_enrol_free(('cccccccc-0000-0000-0132-0000000000' || c)::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'error' is distinct from 'item' then bad := bad || c || ' '; end if;
+  end loop;
+  if public.cbt_store_enrol_free('cccccccc-0000-0000-0132-0000000000ff'::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'error' is distinct from 'item' then bad := bad || 'unknown '; end if;
+  reset role;
+  perform pg_temp.chk('132k refused: a priced item, an inactive item, a series that is free for everybody, Buy now off, no series, a bad series id, an unknown item', bad = '', bad);
+end $$;
+reset role;
+select pg_temp.chk('132l ...and none of them gave access or made an order',
+  not exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000004')
+  and not exists (select 1 from public.cbt_store_orders where mobile = '9132000004'));
+-- too many wrong tries from one address: busy
+do $$ declare i int; v_it uuid := (select id from public.cbt_store_items where title = 'Free JEE series'); begin
+  set local role anon;
+  for i in 1..25 loop perform public.cbt_store_enrol_free('cccccccc-0000-0000-0132-000000000010'::uuid, '9132000004', 'JEES1324', 'dev-jee13204'); end loop;
+  perform pg_temp.chk('132m too many refused tries from one address: busy (rate limit)',
+    public.cbt_store_enrol_free(v_it, '9132000004', 'JEES1324', 'dev-jee13204')->>'error' = 'busy');
+  reset role;
+end $$;
+delete from public.cbt_store_tries;
+select pg_temp.chk('132n My purchases lists the free enrolment as a paid Free order',
+  exists (select 1 from jsonb_array_elements(public.cbt_my_orders('9132000001', 'JEES1321', 'dev-jee13201')->'orders') x where x->>'title' = 'Free JEE series' and x->>'via' = 'Free' and (x->>'amount')::int = 0));
+select pg_temp.chk('132o the free order adds no money: the paid total of the orders is unchanged by it',
+  (select coalesce(sum(amount), 0) from public.cbt_store_orders where payer = 'Free enrolment') = 0);
+-- bulk give / remove / list
+delete from cbt_private.series_access where series_id = 'aaaaaaaa-0000-0000-0132-000000000001' and student_id in ('bbbbbbbb-0000-0000-0132-000000000003', 'bbbbbbbb-0000-0000-0132-000000000004');   -- start the bulk checks with 2 of the 4 enrolled
+select public.cbt_admin_access_bulk(:'ow132', 'list', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')::text as bl132 \gset
+select pg_temp.chk('132p list: every student with exam, class, has access; the enrolled one has access, the new ones not',
+  :'bl132'::jsonb->>'ok' = 'true' and jsonb_array_length(:'bl132'::jsonb->'students') >= 4
+  and (select (x->>'has')::boolean and x->>'exam' = 'JEE' and x->>'cls' = 'Class 12' from jsonb_array_elements(:'bl132'::jsonb->'students') x where x->>'mobile' = '9132000001')
+  and (select not (x->>'has')::boolean from jsonb_array_elements(:'bl132'::jsonb->'students') x where x->>'mobile' = '9132000003'), left(:'bl132', 200));
+select public.cbt_admin_access_bulk(:'ow132', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003","bbbbbbbb-0000-0000-0132-000000000004","bbbbbbbb-0000-0000-0132-000000000003","not-an-id","bbbbbbbb-0000-0000-0132-0000000000ff"]}')::text as gv132 \gset
+select pg_temp.chk('132q give: only real students get the series (a repeated id, a bad id and an unknown id are ignored)',
+  :'gv132'::jsonb->>'ok' = 'true' and (:'gv132'::jsonb->>'changed')::int = 2
+  and (select count(*) from cbt_private.series_access where series_id = 'aaaaaaaa-0000-0000-0132-000000000001' and student_id::text like 'bbbbbbbb-0000-0000-0132-%') = 4, :'gv132');
+select public.cbt_admin_access_bulk(:'ow132', 'remove', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003","bbbbbbbb-0000-0000-0132-000000000004"]}')::text as rm132 \gset
+select pg_temp.chk('132r remove: takes the access back for the chosen students only',
+  (:'rm132'::jsonb->>'changed')::int = 2
+  and (select count(*) from cbt_private.series_access where series_id = 'aaaaaaaa-0000-0000-0132-000000000001' and student_id::text like 'bbbbbbbb-0000-0000-0132-%') = 2);
+select pg_temp.chk('132s bulk needs a signed-in admin: wrong password, no password and a student token do nothing',
+  coalesce(public.cbt_admin_access_bulk('wrong', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003"]}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_access_bulk('', 'remove', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000001"]}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_access_bulk('JEES1321', 'list', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')->>'ok', 'false') = 'false'
+  and exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001'));
+select pg_temp.chk('132t bulk refuses a bad series, a bad list, more than 2000 ids and an unknown action',
+  public.cbt_admin_access_bulk(:'ow132', 'give', '{"series_id":"nope","student_ids":[]}')->>'error' = 'series'
+  and public.cbt_admin_access_bulk(:'ow132', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":"all"}')->>'error' = 'ids'
+  and public.cbt_admin_access_bulk(:'ow132', 'give', ('{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":' || (select jsonb_agg(gen_random_uuid())::text from generate_series(1, 2001)) || '}')::jsonb)->>'error' = 'ids'
+  and public.cbt_admin_access_bulk(:'ow132', 'wipe', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')->>'error' = 'action');
+select pg_temp.chk('132u a view-only team member may list but not give or remove',
+  public.cbt_admin_access_bulk(:'vt', 'list', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')->>'ok' = 'true'
+  and coalesce(public.cbt_admin_access_bulk(:'vt', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003"]}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_access_bulk(:'vt', 'remove', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000001"]}')->>'ok', 'false') = 'false'
+  and exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001'));
+select pg_temp.chk('132v the new functions are not open to the signed-in "authenticated" role and the password-free ones are not open to PUBLIC',
+  not has_function_privilege('authenticated', 'public.cbt_store_enrol_free(uuid,text,text,text)', 'execute')
+  and not has_function_privilege('public', 'public.cbt_store_enrol_free(uuid,text,text,text)', 'execute')
+  and not has_function_privilege('public', 'public.cbt_admin_access_bulk(text,text,jsonb)', 'execute'));
+-- clean up
+delete from cbt_private.series_access where student_id::text like 'bbbbbbbb-0000-0000-0132-%';
+delete from public.cbt_store_orders where mobile like '91320000%';
+delete from public.cbt_store_items where id::text like 'cccccccc-0000-0000-0132-%' or id = :'it132'::uuid;
+delete from cbt_private.students where id::text like 'bbbbbbbb-0000-0000-0132-%';
+delete from cbt_private.series where id::text like 'aaaaaaaa-0000-0000-0132-%';
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false); end $$;
+
+-- ===== 133. review photos fetched once per version (supabase_v133) =====
+select 'data:image/jpeg;base64,' || repeat('QUJD', 8000) as pic133 \gset
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000133','Photo Shown','9000000133','approved','sd',cbt_private.hash_code('sd','EEEE1331')),
+  ('bbbbbbbb-0000-0000-0000-000000000134','Photo Hidden','9000000134','approved','sd',cbt_private.hash_code('sd','EEEE1341')) on conflict do nothing;
+insert into public.cbt_reviews (id, series_id, student_id, mobile, name, photo, rating, body, status)
+  values ('13313313-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000133','9000000133','Shown P.',:'pic133',5,'Has a photo.','shown'),
+         ('13313313-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000134','9000000134','Hidden P.',:'pic133',5,'Hidden one.','hidden');
+select octet_length(public.cbt_store_reviews()::text) as full133, octet_length(public.cbt_store_reviews_lite()::text) as lite133 \gset
+select pg_temp.chk('133a the light review list carries no picture text, but a version code and the review id, and keeps every other field',
+  public.cbt_store_reviews_lite()::text not like '%data:image%' and (public.cbt_store_reviews_lite()->>'lite')::boolean
+  and (select count(*) from jsonb_array_elements(public.cbt_store_reviews_lite()->'items') i, jsonb_array_elements(i->'list') r
+        where r->>'id' = '13313313-0000-0000-0000-000000000001' and length(r->>'photo_v') = 12) >= 1
+  and jsonb_array_length(public.cbt_store_reviews_lite()->'items') = jsonb_array_length(public.cbt_store_reviews()->'items')
+  and (select bool_and(l->'count' is not distinct from f->'count' and l->'avg' is not distinct from f->'avg' and l->'stars' is not distinct from f->'stars' and jsonb_array_length(l->'list') = jsonb_array_length(f->'list'))
+       from jsonb_array_elements(public.cbt_store_reviews()->'items') with ordinality a(f, n)
+       join jsonb_array_elements(public.cbt_store_reviews_lite()->'items') with ordinality b(l, m) on n = m)
+  and public.cbt_store_reviews_lite()::text not like '%9000000133%',
+  'cbt_store_reviews ' || :full133 || ' bytes -> lite ' || :lite133 || ' bytes');
+select pg_temp.chk('133b cbt_media review: the photo of a shown review with the same version code; a hidden review, an unknown or bad id gives nothing',
+  public.cbt_media('review', '13313313-0000-0000-0000-000000000001')->>'data' = :'pic133'
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000001')->>'v'
+      = (select r->>'photo_v' from jsonb_array_elements(public.cbt_store_reviews_lite()->'items') i, jsonb_array_elements(i->'list') r where r->>'id' = '13313313-0000-0000-0000-000000000001' limit 1)
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000002')->>'error' = 'not_found'
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000009')->>'error' = 'not_found'
+  and public.cbt_media('review', 'x'' or 1=1--')->>'error' = 'id'
+  and public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'ok' is not null
+  and public.cbt_media('orders', '13313313-0000-0000-0000-000000000001')->>'error' = 'kind');
+select pg_temp.chk('133c the light review list is open to the website only (anon), not to logins',
+  has_function_privilege('anon', 'public.cbt_store_reviews_lite()', 'execute') and not has_function_privilege('authenticated', 'public.cbt_store_reviews_lite()', 'execute')
+  and has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute'));
+delete from public.cbt_reviews where id in ('13313313-0000-0000-0000-000000000001','13313313-0000-0000-0000-000000000002');
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000133','bbbbbbbb-0000-0000-0000-000000000134');
+
 -- ===== report =====
 \t off
 \a
