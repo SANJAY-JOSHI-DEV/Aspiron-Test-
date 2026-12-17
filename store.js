@@ -1026,31 +1026,16 @@ const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platfo
 const isMob=()=>/android/i.test(navigator.userAgent)||isIOS();
 const cpBtn=(v,what)=>`<button class="btn xs soft" data-copy="${esc(v)}" data-what="${what}">${I('copy')}Copy</button>`;
 const cpIc=(v,what,lab)=>`<button type="button" class="ck-cp" data-copy="${esc(v)}" data-what="${what}" aria-label="${lab}">${I('copy')}</button>`;
-// v137: Net banking — a bank account in config.js (STORE_BANK: name, account, ifsc, bank). It lives in config.js, like
-// STORE_UPI, so nobody who gets into the admin panel can change where the money goes. Empty = no Net banking tab.
-// A plain bank transfer (IMPS / NEFT) costs nothing; a payment gateway would take about 2% of every payment.
-const bankOk=()=>{const b=CFG.STORE_BANK||{},n=String(b.name||'').trim(),ac=String(b.account||'').replace(/\s/g,''),f=String(b.ifsc||'').trim().toUpperCase(),bn=String(b.bank||'').trim();
-  return n.length>=2&&/^\d{6,20}$/.test(ac)&&/^[A-Z]{4}0[A-Z0-9]{6}$/.test(f)&&!/[<>"`]/.test(n+bn)?{name:n,account:ac,ifsc:f,bank:bn}:null};
-// UPI apps: the tap copies the UPI ID and (Android) opens the app; the student pays there with "Pay to UPI ID".
-// No upi://pay link with the amount: apps often refuse those for a personal UPI ID ("exceeded the bank limit").
-const UPIAPPS=[['phonepe','PhonePe','com.phonepe.app','phonepe'],['gpay','Google Pay','com.google.android.apps.nbu.paisa.user','tez'],['paytm','Paytm','net.one97.paytm','paytmmp']];
-const isAnd=()=>/android/i.test(navigator.userAgent);
-async function upiApp(k){
-  const a=UPIAPPS.find(x=>x[0]===k),go=!!a&&isAnd();
-  await copy(ST.settings.upi,go?`UPI ID copied · opening ${a[1]}`:'UPI ID copied · open your UPI app → Pay to UPI ID → paste');
-  if(go)setTimeout(()=>{location.href=`intent://#Intent;scheme=${a[3]};package=${a[2]};end`},350);
-}
 let PAYTAB='qr';
-/* step 1: the coupon box, then the ways to pay (Scan QR · UPI app · Net banking), the payee check; at the bottom
+/* step 1: the coupon box, then the two ways to pay (Scan QR · UPI ID), the payee check; at the bottom
    "Save QR" (phones, Scan QR) and "Payment done" */
 function payStep(){
   if(!upiOk())return sheet(1,`${bigI('alert','bad')}<p class="sm mut center">Please message support. Do not pay anywhere else.</p>`,`<a class="btn tg lg block" target="_blank" rel="noopener" href="${esc(tgLink(''))}">${I('tg')}Message support</a>`,
    {k:'paused',hero:`<small>Payment</small><div class="ck-t">Payment is paused</div>`,head:['Payment is paused','For your safety','']});
-  const s=ST.settings,mob=isMob(),bk=bankOk();
+  const s=ST.settings,mob=isMob();
   if(OFFER!==false&&!ORD.payer&&!WAL)walLoad().then(()=>{if($('#offer')&&(OFFER===false||(WAL&&WAL.balance>0)))offerUi()});
   if(+ORD.amount===0)return walletPaidStep();
-  if(PAYTAB==='bank'&&!bk)PAYTAB='qr';
-  const a=inr(ORD.amount),T=[['qr','qr','Scan QR'],['id','phone','UPI app']].concat(bk?[['bank','card','Net banking']]:[]);
+  const a=inr(ORD.amount),T=[['qr','qr','Scan QR'],['id','phone','UPI ID']];
   sheet(1,`<div id="offer">${offerHtml()}</div>
    <div class="ck-pay" data-tab="${PAYTAB}" style="--n:${T.length}">
     <div class="ck-seg" role="tablist" aria-label="How to pay"><i class="ck-pill" aria-hidden="true"></i>${T.map(([k,ic,l])=>`<button type="button" role="tab" aria-selected="${PAYTAB===k}" data-ckt="${k}">${I(ic)}${l}</button>`).join('')}</div>
@@ -1060,15 +1045,7 @@ function payStep(){
      <div><span>UPI ID</span><b>${esc(s.upi)}</b>${cpIc(s.upi,'UPI ID copied','Copy the UPI ID')}</div>
      <div><span>Amount</span><b>${a}</b>${cpIc(ORD.amount,'Amount copied','Copy the amount')}</div>
      <div><span>Order code</span><b class="code">${esc(ORD.code)}</b>${cpIc(ORD.code,'Code copied','Copy the order code')}</div></div>
-     ${mob?`<div class="ck-apps">${UPIAPPS.map(([k,n])=>`<button type="button" data-upiapp="${k}"><span class="ck-al"><img src="store-img/${k}.svg" alt=""></span>${n}</button>`).join('')}<button type="button" data-upiapp="any"><span class="ck-al">${I('layers')}</span>Other app</button></div>
-     <ol class="ck-how"><li>Tap your app: the UPI ID is copied${isAnd()?' and the app opens':''}</li><li>In the app: <b>Pay to UPI ID</b> → paste → ${a}</li><li>Come back here → <b>Payment done</b></li></ol>`
-      :`<p class="ck-note">In your UPI app: <b>Pay to UPI ID</b> → paste the ID → pay ${a}. Write the order code in the note.</p>`}</div>
-    ${bk?`<div class="ck-pn bkp" role="tabpanel"><div class="ck-ids ck-bank"><div class="ck-bh"><span class="ck-bi">${I('card')}</span><span class="grow"><b>Send to this bank account</b><small>IMPS or NEFT from your bank app${bk.bank?` · ${esc(bk.bank)}`:''}</small></span></div>
-     <div><span>Account name</span><b>${esc(bk.name)}</b></div>
-     <div><span>Account number</span><b class="code">${bk.account.replace(/(\d{4})(?=\d)/g,'$1 ')}</b>${cpIc(bk.account,'Account number copied','Copy the account number')}</div>
-     <div><span>IFSC</span><b class="code">${bk.ifsc}</b>${cpIc(bk.ifsc,'IFSC copied','Copy the IFSC')}</div>
-     <div><span>Amount</span><b>${a}</b>${cpIc(ORD.amount,'Amount copied','Copy the amount')}</div></div>
-     <p class="ck-imps">${I('clock')}<span><b>IMPS</b> reaches in a few minutes. NEFT can take up to 2 hours. Then tap <b>Payment done</b> and write the reference number.</span></p></div>`:''}
+     <p class="ck-note">In your UPI app: <b>Pay to UPI ID</b> → paste the ID → pay ${a}. Write the order code in the note.</p></div>
    </div>
    <p class="ck-safe">${I('shield')}<span>Pay only if your UPI app shows <b>${esc(s.payee)}</b>. Pay nowhere else.</span></p>
    ${s.note?`<p class="sm mut mt8">${esc(s.note)}</p>`:''}`,
@@ -1791,7 +1768,6 @@ document.addEventListener('click',e=>{
   else if('redo' in d){e.preventDefault();const id=IT.id,lg=ORD&&ORD.lang||undefined;meSheet(()=>{LSd('store_ord');closeSheet();buy(id,lg)})}
   else if(d.copy){copy(d.copy,d.what);t.classList.remove('cpd');void t.offsetWidth;t.classList.add('cpd');setTimeout(()=>t.classList.remove('cpd'),1400)}
   else if(d.ckt)ckTab(d.ckt,t);
-  else if(d.upiapp)upiApp(d.upiapp);
   else if('rcv' in d){const x=$('.ck-rcx');if(x){const on=x.hidden;morph(t.closest('.ck-st'),()=>{x.hidden=!on});t.textContent=on?'Hide':'View';t.setAttribute('aria-expanded',on)}}
   else if(d.sentv)sentOpen(d.sentv);
   else if(d.banx&&!('okbooks' in d)){sentSet(d.banx,{seen:1});if(t.tagName!=='A')banDraw()}

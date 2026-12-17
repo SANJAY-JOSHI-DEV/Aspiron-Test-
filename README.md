@@ -635,12 +635,9 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   - **Coupon box** sits right under *Pay ₹…*, above the ways to pay: one box with *Apply* inside (dashed when empty, dark
     while typing). Applied, it turns into a green ticket with the code and *Remove*; the amount counts down and the QR
     changes to the new amount.
-  - **Three ways to pay:** *Scan QR* (a plain QR, no logo; the grey box says "Scan the QR code and pay ₹…"), *UPI app*
-    (UPI ID, amount and order code with copy buttons; on phones the PhonePe, Google Pay, Paytm and Other app buttons copy the
-    UPI ID and, on Android, open the app — the student pays with *Pay to UPI ID*; no `upi://pay` link with the amount,
-    because apps often refuse those for a personal UPI ID) and *Net banking* (only when `STORE_BANK` is filled in
-    `config.js`: account name, number, IFSC, amount with copy buttons, and the IMPS / NEFT note). A plain bank transfer is
-    free; a payment gateway is not used (it takes about 2% of every payment).
+  - **Two ways to pay:** *Scan QR* (a plain QR, no logo; the grey box says "Scan the QR code and pay ₹…") and *UPI ID*
+    (UPI ID, amount and order code with copy buttons; the student pays with *Pay to UPI ID* in any UPI app). The pill slides
+    under the picked tab and the card grows or shrinks to it.
   - **Bottom:** *Save QR* and *Payment done →* are the same size (Save QR shows only with Scan QR; computers: one button).
   - **After WhatsApp / Telegram** the step becomes **Waiting for verification**: the order code and amount on top, a
     status list (Paid → Sent on WhatsApp → Checking your payment → Subscription active), the receipt under *View*, and
