@@ -247,5 +247,9 @@ union all
 select 60, 'supabase_v133_review_photos.sql', case when to_regprocedure('public.cbt_store_reviews_lite()') is not null
   and pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%review%' then 'ok'
   else 'MISSING — run this file (after v116; run it again if you ever re-run v116)' end
+union all
+-- v137: 'ok' when the store can tell a student whether their order is approved (waiting / approved card, Bought)
+select 61, 'supabase_v137_order_status.sql', case when to_regprocedure('public.cbt_store_order_status(text,text)') is not null
+  then 'ok' else 'MISSING — run this file (after v131)' end
 ) x
 order by n;
