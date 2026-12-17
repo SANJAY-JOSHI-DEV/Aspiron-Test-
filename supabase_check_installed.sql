@@ -242,5 +242,10 @@ select 59, 'supabase_v132_free_enrol.sql', case when to_regprocedure('public.cbt
   and to_regprocedure('public.cbt_admin_access_bulk(text,text,jsonb)') is not null
   and pg_get_constraintdef((select oid from pg_constraint where conname = 'cbt_store_items_safe')) like '%price >= 0%' then 'ok'
   else 'MISSING — run this file (after v131), then v35 again' end
+union all
+-- v133: 'ok' when the light review list exists and cbt_media can give one review photo (needs v116)
+select 60, 'supabase_v133_review_photos.sql', case when to_regprocedure('public.cbt_store_reviews_lite()') is not null
+  and pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%review%' then 'ok'
+  else 'MISSING — run this file (after v116; run it again if you ever re-run v116)' end
 ) x
 order by n;

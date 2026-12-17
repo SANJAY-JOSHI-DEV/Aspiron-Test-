@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=176;
+const V3VER=177;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -788,11 +788,22 @@ async function noteImg(id){try{if(typeof ANNIMG!=='undefined'&&ANNIMG[id])return
 /* ================= TESTS: store + my test series, the store's own data (photos, descriptions, reviews) ================= */
 const TQ={q:'',f:{e:[],c:[],s:[]},mf:'paid',cat:'all',sf:'all',xt:'d',rf:'all',tile:'',tf:'all',ts:'all',plan:null,all:false};
 let XD=null,SRV={},SCHD={},LANGS=new Set(),SMAP={},extrasBusy=null;
+/* v133: the five Home lists are kept on this phone for 10 minutes (light text only: the review photos are not in them, they come from
+   the picture cache); the student's own map is kept per mobile; an admin store change clears it (cx/core.js) */
+const EXK='v3_extras',EXTTL=6e5;
 function loadExtras(){if(extrasBusy||XD)return extrasBusy;const q=(fn,auth)=>rpc(fn,{},!auth).catch(()=>null);
-  extrasBusy=Promise.all([q('cbt_store_explore'),q('cbt_store_reviews'),q('cbt_store_schedules'),q('cbt_store_langs'),q('cbt_store_map',true)]).then(([x,r,s,l,m])=>{
+  const mob=String(AUTH&&AUTH.mobile||'');let c=null;try{c=JSON.parse(localStorage.getItem(EXK)||'null')}catch(e){}
+  const fresh=c&&c.m===mob&&Date.now()-c.t<EXTTL&&c.d&&c.d.length===5;
+  const got=fresh?Promise.resolve(c.d):Promise.all([q('cbt_store_explore'),window.cbtLite?cbtLite.reviews(rpc).catch(()=>null):q('cbt_store_reviews'),q('cbt_store_schedules'),q('cbt_store_langs'),q('cbt_store_map',true)]);
+  extrasBusy=got.then(async d=>{
+   const [x,r,s,l,m]=d;
+   if(fresh&&window.cbtLite&&r&&r.lite)await Promise.all((r.items||[]).map(it=>cbtLite.fill(rpc,'review',it&&it.list,'photo','photo_v')));
+   if(!fresh&&d.every(v=>v&&v.ok)){try{localStorage.setItem(EXK,JSON.stringify({t:Date.now(),m:mob,d:d.map((v,k)=>k===1?stripPh(v):v)}))}catch(e){}}
    XD={};(x&&x.ok?x.items||[]:[]).forEach(i=>XD[i.id]=i);SRV={};(r&&r.ok?r.items||[]:[]).forEach(i=>SRV[i.id]=i);SCHD={};(s&&s.ok?s.items||[]:[]).forEach(i=>SCHD[i.id]=i);
    LANGS=new Set((l&&l.ok?l.items||[]:[]).map(String));SMAP=(m&&m.ok&&m.map)||{};
    if(S.tab==='test')drawT();if(scrOpen()&&top().store)redraw()}).finally(()=>{extrasBusy=null});return extrasBusy}
+// the copy kept on the phone has no picture text: a photo that came as data: text is left out (its photo_v brings it back from the picture cache)
+const stripPh=r=>{if(!r||!r.lite)return r;return Object.assign({},r,{items:(r.items||[]).map(it=>Object.assign({},it,{list:(it.list||[]).map(e=>/^data:/.test(e.photo||'')?Object.assign({},e,{photo:''}):e)}))})};
 const okImg=u=>/^(data:image\/|https:\/\/)/.test(u||'');
 const offPct=x=>x.mrp&&x.mrp>x.price?Math.round((1-x.price/x.mrp)*100):0;
 const seriesOfItem=id=>Object.keys(SMAP).find(k=>SMAP[k]===id);

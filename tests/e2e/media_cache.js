@@ -14,6 +14,7 @@ const q = async (sql, args) => (await db.query(sql, args)).rows;
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
 const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const RV = '13313313-0000-0000-0000-0000000e2e01', MOB = '9000000001', CODE = 'AAAA1111';
 const ITEM = 'cccccccc-0000-0000-0000-000000000001', BAN = '11611611-0000-0000-0000-0000000e2e01';
 
 const server = http.createServer((req, res) => {
@@ -28,6 +29,7 @@ async function rpcRoute(route) {
   const req = route.request(), fn = req.url().split('/rpc/')[1].split('?')[0];
   if (!/^[a-z0-9_]+$/.test(fn)) return route.fulfill({ status: 400, body: '{}' });
   calls.push(fn);
+  try { const b0 = JSON.parse(req.postData() || '{}'); if (fn === 'cbt_media') calls.push('media:' + b0.p_kind); } catch (e) {}
   if (missing.has(fn)) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'missing' }) });
   let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) {}
   const keys = Object.keys(body).filter(k => /^p_[a-z0-9_]+$/.test(k));
@@ -46,6 +48,12 @@ const n = fn => calls.filter(c => c === fn).length;
   await q(`select set_config('request.headers', '{"x-real-ip":"4.4.4.9"}', false)`);
   await q(`update public.cbt_store_items set image = $1 where id = $2`, [PIC, ITEM]);
   await q(`insert into public.cbt_banners (id, title, body, image, active) values ($1, 'E2E banner', 'x', $2, true) on conflict (id) do update set image = excluded.image, active = true`, [BAN, PIC]);
+  // v133: a shown review with a profile photo (the series of the store item)
+  await q(`delete from public.cbt_reviews where id = $1`, [RV]);
+  await q(`insert into public.cbt_reviews (id, series_id, student_id, mobile, name, photo, rating, body, status)
+           select $1, series_id, gen_random_uuid(), '', 'Photo R.', $2, 5, 'Nice series with a photo.', 'shown' from public.cbt_store_items where id = $3`, [RV, PIC, ITEM]);
+  await q(`update cbt_private.students set fail_count=0, locked_until=0, devices='{}', keep=$2::jsonb where mobile = $1`, [MOB, JSON.stringify({ pf: { cls: 'Class 12', exam: 'NEET' } })]);
+  await q(`delete from cbt_private.rate_hits`);
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
   const br = await chromium.launch();
   const ctx = await br.newContext({ viewport: { width: 390, height: 844 } });
@@ -65,6 +73,8 @@ const n = fn => calls.filter(c => c === fn).length;
   ok(n('cbt_media') >= 1, `store: the picture came once from cbt_media (${n('cbt_media')})`);
   const kept = await p.evaluate(async () => { const c = await caches.open('cbt-media-v1'); return (await c.keys()).length; });
   ok(kept >= 1, `store: the picture is kept in the phone (${kept} kept)`);
+  ok(n('cbt_store_reviews_lite') === 1 && n('cbt_store_reviews') === 0 && n('media:review') === 1,
+     `store: the light review list is used and the review photo comes once from cbt_media (lite ${n('cbt_store_reviews_lite')}, full ${n('cbt_store_reviews')}, photo downloads ${n('media:review')})`);
   const ls = await p.evaluate(() => localStorage.getItem('store_cache2') || '');
   ok(ls.length > 0 && !ls.includes('data:image'), `store: the list is kept for 10 minutes without picture text (${ls.length} characters)`);
   await p.close();
@@ -99,11 +109,39 @@ const n = fn => calls.filter(c => c === fn).length;
   ok(n('cbt_banners_lite') === 1 && n('cbt_banners') === 0 && n('cbt_store_lite') === 1 && n('cbt_store') === 0,
      `landing: light banners and store list (banners lite ${n('cbt_banners_lite')} full ${n('cbt_banners')}, store lite ${n('cbt_store_lite')} full ${n('cbt_store')})`);
   const lpMedia1 = n('cbt_media');
+  ok(n('cbt_store_reviews_lite') >= 1 && n('cbt_store_reviews') === 0 && n('media:review') === 0,
+     `landing: the light review list is used and the review photo is already on the phone (lite ${n('cbt_store_reviews_lite')}, full ${n('cbt_store_reviews')}, photo downloads ${n('media:review')})`);
   await p.close();
   p = await page(); calls = [];
   await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp'); await p.waitForTimeout(2500);
   ok(lpMedia1 >= 1 && n('cbt_media') === 0, `landing again: pictures come from the phone (first visit ${lpMedia1} downloads, now ${n('cbt_media')})`);
   await p.close();
+
+  // ---- v133: the student app's Home keeps its five lists for 10 minutes; review photos from the phone
+  const sp = await ctx.newPage(); sp.on('pageerror', e => errs.push(e.message));
+  await sp.addInitScript(() => { try { localStorage.setItem('cbt_v3', 'true'); localStorage.setItem('cbt_v3_onb', 'true'); } catch (e) {} });
+  await sp.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
+  await sp.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
+  await sp.goto(BASE + 'index.html'); await sp.waitForSelector('#lp');
+  await sp.evaluate(() => { lpLogin(); login('code'); }); await sp.waitForSelector('#ph');
+  calls = [];
+  await sp.fill('#ph', MOB); await sp.fill('#cd', CODE); await sp.click('#lbtn'); await sp.waitForTimeout(6000);
+  const ex1 = n('cbt_store_explore'), rl1 = n('cbt_store_reviews_lite');
+  ok(ex1 === 1 && rl1 === 1 && n('cbt_store_reviews') === 0 && n('cbt_store_schedules') === 1 && n('cbt_store_langs') === 1,
+     `app Home: the five lists load once (explore ${ex1}, reviews lite ${rl1}, full ${n('cbt_store_reviews')}, schedules ${n('cbt_store_schedules')}, langs ${n('cbt_store_langs')})`);
+  const exls = await sp.evaluate(() => localStorage.getItem('v3_extras') || '');
+  ok(exls.length > 0 && !exls.includes('data:image'), `app Home: the lists are kept for 10 minutes without picture text (${exls.length} characters)`);
+  await sp.close();
+  const sp2 = await ctx.newPage(); sp2.on('pageerror', e => errs.push(e.message));
+  await sp2.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
+  await sp2.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
+  calls = [];
+  await sp2.goto(BASE + 'index.html'); await sp2.waitForTimeout(6000);
+  ok(await sp2.evaluate(() => !!document.querySelector('#v3host')) , 'app Home again: the student is still signed in and Home is drawn');
+  ok(n('cbt_store_explore') === 0 && n('cbt_store_reviews_lite') === 0 && n('cbt_store_schedules') === 0 && n('cbt_store_langs') === 0 && n('cbt_media') === 0,
+     `app Home again: the lists are not downloaded again within 10 minutes (explore ${n('cbt_store_explore')}, reviews ${n('cbt_store_reviews_lite')}, schedules ${n('cbt_store_schedules')}, langs ${n('cbt_store_langs')}, pictures ${n('cbt_media')})`);
+  await q(`update cbt_private.students set devices='{}' where mobile = $1`, [MOB]);
+  await sp2.close();
 
   // ---- without v116 the old full list still works
   const ctx2 = await br.newContext({ viewport: { width: 390, height: 844 } });
@@ -119,6 +157,7 @@ const n = fn => calls.filter(c => c === fn).length;
 
   ok(!errs.length, 'no page errors ' + errs.slice(0, 3).join(' | '));
   await q(`delete from public.cbt_banners where id = $1`, [BAN]);
+  await q(`delete from public.cbt_reviews where id = $1`, [RV]);
   await q(`update public.cbt_store_items set image = '' where id = $1`, [ITEM]);
   await br.close(); server.close(); await db.end();
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');

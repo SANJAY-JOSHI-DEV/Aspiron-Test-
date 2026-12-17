@@ -3589,6 +3589,40 @@ delete from cbt_private.students where id::text like 'bbbbbbbb-0000-0000-0132-%'
 delete from cbt_private.series where id::text like 'aaaaaaaa-0000-0000-0132-%';
 do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false); end $$;
 
+-- ===== 133. review photos fetched once per version (supabase_v133) =====
+select 'data:image/jpeg;base64,' || repeat('QUJD', 8000) as pic133 \gset
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000133','Photo Shown','9000000133','approved','sd',cbt_private.hash_code('sd','EEEE1331')),
+  ('bbbbbbbb-0000-0000-0000-000000000134','Photo Hidden','9000000134','approved','sd',cbt_private.hash_code('sd','EEEE1341')) on conflict do nothing;
+insert into public.cbt_reviews (id, series_id, student_id, mobile, name, photo, rating, body, status)
+  values ('13313313-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000133','9000000133','Shown P.',:'pic133',5,'Has a photo.','shown'),
+         ('13313313-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000134','9000000134','Hidden P.',:'pic133',5,'Hidden one.','hidden');
+select octet_length(public.cbt_store_reviews()::text) as full133, octet_length(public.cbt_store_reviews_lite()::text) as lite133 \gset
+select pg_temp.chk('133a the light review list carries no picture text, but a version code and the review id, and keeps every other field',
+  public.cbt_store_reviews_lite()::text not like '%data:image%' and (public.cbt_store_reviews_lite()->>'lite')::boolean
+  and (select count(*) from jsonb_array_elements(public.cbt_store_reviews_lite()->'items') i, jsonb_array_elements(i->'list') r
+        where r->>'id' = '13313313-0000-0000-0000-000000000001' and length(r->>'photo_v') = 12) >= 1
+  and jsonb_array_length(public.cbt_store_reviews_lite()->'items') = jsonb_array_length(public.cbt_store_reviews()->'items')
+  and (select bool_and(l->'count' is not distinct from f->'count' and l->'avg' is not distinct from f->'avg' and l->'stars' is not distinct from f->'stars' and jsonb_array_length(l->'list') = jsonb_array_length(f->'list'))
+       from jsonb_array_elements(public.cbt_store_reviews()->'items') with ordinality a(f, n)
+       join jsonb_array_elements(public.cbt_store_reviews_lite()->'items') with ordinality b(l, m) on n = m)
+  and public.cbt_store_reviews_lite()::text not like '%9000000133%',
+  'cbt_store_reviews ' || :full133 || ' bytes -> lite ' || :lite133 || ' bytes');
+select pg_temp.chk('133b cbt_media review: the photo of a shown review with the same version code; a hidden review, an unknown or bad id gives nothing',
+  public.cbt_media('review', '13313313-0000-0000-0000-000000000001')->>'data' = :'pic133'
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000001')->>'v'
+      = (select r->>'photo_v' from jsonb_array_elements(public.cbt_store_reviews_lite()->'items') i, jsonb_array_elements(i->'list') r where r->>'id' = '13313313-0000-0000-0000-000000000001' limit 1)
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000002')->>'error' = 'not_found'
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000009')->>'error' = 'not_found'
+  and public.cbt_media('review', 'x'' or 1=1--')->>'error' = 'id'
+  and public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'ok' is not null
+  and public.cbt_media('orders', '13313313-0000-0000-0000-000000000001')->>'error' = 'kind');
+select pg_temp.chk('133c the light review list is open to the website only (anon), not to logins',
+  has_function_privilege('anon', 'public.cbt_store_reviews_lite()', 'execute') and not has_function_privilege('authenticated', 'public.cbt_store_reviews_lite()', 'execute')
+  and has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute'));
+delete from public.cbt_reviews where id in ('13313313-0000-0000-0000-000000000001','13313313-0000-0000-0000-000000000002');
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000133','bbbbbbbb-0000-0000-0000-000000000134');
+
 -- ===== report =====
 \t off
 \a

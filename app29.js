@@ -334,7 +334,7 @@ async function lpInstall(btn){
 
 /* ---------- reviews (public cbt_store_reviews): shown on the page and given to Google as structured data ---------- */
 async function lpReviews(){
-  let r;try{r=await rpc('cbt_store_reviews',{},true)}catch(e){return}
+  let r;try{r=await (window.cbtLite?cbtLite.reviews(rpc):rpc('cbt_store_reviews',{},true))}catch(e){return}
   if(!r||!r.ok||!Array.isArray(r.items))return;
   const byId={};(LPST||[]).forEach(x=>byId[x.id]=x);
   const items=r.items.filter(x=>x&&x.count>0&&byId[x.id]);

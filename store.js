@@ -1565,7 +1565,7 @@ function rvSum(avg,count,S){
 }
 let RVDONE=false;
 async function loadRv(){
-  const r=await rpc('cbt_store_reviews');RVDONE=true;if(!r.ok){rvAllDraw();if(XP)xpDraw();return}
+  const r=await (window.cbtLite?cbtLite.reviews(rpc):rpc('cbt_store_reviews'));RVDONE=true;if(!r.ok){rvAllDraw();if(XP)xpDraw();return}
   RV={};(r.items||[]).forEach(x=>RV[x.id]=x);
   $$('[data-rvmini]').forEach(e=>e.innerHTML=rvMini(e.dataset.rvmini));
   $$('[data-rline]').forEach(e=>e.innerHTML=rLine(e.dataset.rline));
