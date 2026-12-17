@@ -3490,25 +3490,30 @@ select pg_temp.chk('132f signed out / wrong code / wrong number: signin, nothing
   and public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', '', 'dev-neet1322')->>'error' = 'signin'
   and public.cbt_store_enrol_free(:'it132'::uuid, '9999999999', 'NEET1322', 'dev-neet1322')->>'error' = 'signin'
   and public.cbt_store_enrol_free(:'it132'::uuid, null, null, null)->>'error' = 'signin');
-select pg_temp.chk('132g a NEET student (and a student with no exam set) cannot enrol in the JEE item',
-  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'error' = 'not_for_you'
-  and public.cbt_store_enrol_free(:'it132'::uuid, '9132000003', 'NOEX1323', 'dev-noex1323')->>'error' = 'not_for_you');
+-- owner, 17 Dec: a free item is for ANY student who taps Enrol free (any exam, any class); nobody gets it without tapping
 reset role;
-select pg_temp.chk('132h nothing was granted or ordered for the refused students',
-  not exists (select 1 from cbt_private.series_access where student_id in ('bbbbbbbb-0000-0000-0132-000000000002', 'bbbbbbbb-0000-0000-0132-000000000003'))
-  and not exists (select 1 from public.cbt_store_orders where mobile in ('9132000002', '9132000003') and item_id = :'it132'::uuid));
--- audience from the "Show for" exam tags (v61) and an item with no audience (everyone)
-insert into cbt_private.store_item_tags (item_id, exams) values (:'it132'::uuid, '["JEE"]') on conflict (item_id) do update set exams = excluded.exams;
-update public.cbt_store_items set course = '' where id = :'it132'::uuid;
+select pg_temp.chk('132g0 before tapping, the NEET and the no-exam students do not have the series (nothing is given by itself)',
+  not exists (select 1 from cbt_private.series_access where student_id in ('bbbbbbbb-0000-0000-0132-000000000002', 'bbbbbbbb-0000-0000-0132-000000000003', 'bbbbbbbb-0000-0000-0132-000000000004')));
 set role anon;
-select pg_temp.chk('132i exam tags alone also decide (JEE tag: a lower-case "jee" profile passes, NEET does not)',
-  public.cbt_store_enrol_free(:'it132'::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'ok' = 'true'
-  and public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'error' = 'not_for_you');
+select pg_temp.chk('132g a NEET student and a student with no exam set CAN enrol in the item shown for JEE (no exam check)',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'ok' = 'true'
+  and public.cbt_store_enrol_free(:'it132'::uuid, '9132000003', 'NOEX1323', 'dev-noex1323')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('132h each of them has the one series and one Rs 0 order; the student who did not tap has nothing',
+  (select count(*) from cbt_private.series_access where student_id in ('bbbbbbbb-0000-0000-0132-000000000002', 'bbbbbbbb-0000-0000-0132-000000000003') and series_id = 'aaaaaaaa-0000-0000-0132-000000000001') = 2
+  and (select count(*) from public.cbt_store_orders where mobile in ('9132000002', '9132000003') and item_id = :'it132'::uuid and amount = 0 and status = 'paid') = 2
+  and not exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000004'));
+-- "Show for" exam tags only place the item in the store; they do not block enrolment
+insert into cbt_private.store_item_tags (item_id, exams) values (:'it132'::uuid, '["NEET"]') on conflict (item_id) do update set exams = excluded.exams;
+set role anon;
+select pg_temp.chk('132i exam tags do not block: a JEE student enrols in an item tagged NEET',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'ok' = 'true');
 reset role;
 delete from cbt_private.store_item_tags where item_id = :'it132'::uuid;
+update public.cbt_store_items set course = '' where id = :'it132'::uuid;
 set role anon;
-select pg_temp.chk('132j an item with no course and no tags is for everyone: the NEET student enrols',
-  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'ok' = 'true');
+select pg_temp.chk('132j a second tap by the NEET student changes nothing (already)',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'already' = 'true');
 reset role;
 -- items that must be refused
 insert into public.cbt_store_items (id, title, price, active, buy_on, series_id) values
@@ -3549,6 +3554,7 @@ select pg_temp.chk('132n My purchases lists the free enrolment as a paid Free or
 select pg_temp.chk('132o the free order adds no money: the paid total of the orders is unchanged by it',
   (select coalesce(sum(amount), 0) from public.cbt_store_orders where payer = 'Free enrolment') = 0);
 -- bulk give / remove / list
+delete from cbt_private.series_access where series_id = 'aaaaaaaa-0000-0000-0132-000000000001' and student_id in ('bbbbbbbb-0000-0000-0132-000000000003', 'bbbbbbbb-0000-0000-0132-000000000004');   -- start the bulk checks with 2 of the 4 enrolled
 select public.cbt_admin_access_bulk(:'ow132', 'list', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')::text as bl132 \gset
 select pg_temp.chk('132p list: every student with exam, class, has access; the enrolled one has access, the new ones not',
   :'bl132'::jsonb->>'ok' = 'true' and jsonb_array_length(:'bl132'::jsonb->'students') >= 4

@@ -215,12 +215,13 @@ const has = async (sid, n) => (await q(`select count(*)::int c from cbt_private.
     await sp2.click('#xp [data-enrol]'); await sp2.waitForTimeout(1200);
     ok(/Sign in to the app to enrol/.test(await sp2.textContent('body')), 'store 5 without the app sign-in on this phone: "Sign in to the app to enrol"');
     await shot(sp2, 'store_signin_to_enrol');
-    // a NEET student is refused with the item's course in the words (server check, shown in the app)
+    // owner, 17 Dec: any student may enrol in a free item (no exam check) — a NEET student enrols in the JEE item
     await q(`update cbt_private.students set keep = $2::jsonb where mobile = $1`, [MOB, JSON.stringify({ pf: { cls: 'Class 12', exam: 'NEET' } })]);
     await q(`delete from cbt_private.series_access where series_id = $1 and student_id = (select id from cbt_private.students where mobile = $2)`, [JEE, MOB]);
     await q(`delete from public.cbt_store_orders where item_id = $1 and mobile = $2`, [ITEM, MOB]);
     const r = (await q(`select public.cbt_store_enrol_free($1::uuid, $2, $3, 'dev-e2e-neet') r`, [ITEM, MOB, CODE]))[0].r;
-    ok(r.ok === false && r.error === 'not_for_you' && r.course === 'JEE', 'refuse 1 a NEET student gets not_for_you with the course JEE (' + JSON.stringify(r) + ')');
+    ok(r.ok === true && r.already === false, 'enrol 9 a NEET student can enrol in the JEE free item by tapping (' + JSON.stringify(r) + ')');
+    ok((await q(`select count(*)::int c from public.cbt_store_orders where item_id = $1 and mobile = $2`, [ITEM, MOB]))[0].c === 1, 'enrol 10 exactly one Rs 0 order for the NEET student');
     ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   } finally { await br.close(); server.close(); await db.end(); }
   console.log(fails ? '\n' + fails + ' FAILED' : '\nALL PASSED'); process.exit(fails ? 1 : 0);

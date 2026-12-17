@@ -3,8 +3,8 @@
 --
 --  The problem this fixes: the store refused a price of 0, so a free series had to be set to "Free for everyone"
 --  (series.is_free). That opens it for EVERY student, any exam and class (NEET students got a JEE series).
---  Now a store item may cost 0. The student taps "Enrol free" and gets access to that one series only, if the item is
---  meant for the student's exam. The series itself stays "Students need access".
+--  Now a store item may cost 0. The student taps "Enrol free" and gets access to that one series only. Any student may
+--  enrol (any exam, any class), but only by tapping it themselves. The series itself stays "Students need access".
 --
 --  What it adds / changes:
 --  • The store item table's own price check (cbt_store_items_safe, v19) now allows 0 to 200000 (it was 1 to 200000).
@@ -12,7 +12,7 @@
 --    Everything else is the same as v17.
 --  • cbt_store_enrol_free(item, mobile, code or token, device): the signed-in student enrols in a free store item.
 --    Refused for: not signed in (signin), an item that is not active / not free / not on sale / has no series / whose series
---    is "Free for everybody" (item), an item for another exam (not_for_you), too many wrong tries (busy).
+--    is "Free for everybody" (item), too many wrong tries (busy). No exam / class check.
 --    It adds the access (series_access) and ONE paid order of Rs 0 ("Free enrolment") so it shows in Admin -> Orders and in
 --    the student's My purchases. A second tap changes nothing ({ok:true, already:true}).
 --  • cbt_admin_access_bulk(password, action, data): Test studio -> series -> Students.
@@ -107,14 +107,14 @@ grant execute on function public.cbt_admin_store(text, text, jsonb) to anon, aut
 -- Needs the student's own sign-in (code or session token, like My purchases). Nothing is sold, no payment is made.
 create or replace function public.cbt_store_enrol_free(p_item uuid, p_mobile text, p_auth text, p_device text)
 returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
-declare a jsonb; sid uuid; it public.cbt_store_items; v_ser uuid; v_m text; v_nm text; v_exam text; v_tags jsonb;
+declare a jsonb; sid uuid; it public.cbt_store_items; v_ser uuid; v_m text; v_nm text;
         v_code text; i int := 0;
 begin
   a := auth(p_mobile, p_auth, p_device);
   if coalesce((a->>'ok')::boolean, false) is not true then return jsonb_build_object('ok', false, 'error', 'signin'); end if;
   if public.cbt_store_too_many() then return jsonb_build_object('ok', false, 'error', 'busy'); end if;
   sid := (a->>'id')::uuid;
-  select s.mobile, s.name, upper(btrim(coalesce(s.keep->'pf'->>'exam', ''))) into v_m, v_nm, v_exam from students s where s.id = sid;
+  select s.mobile, s.name into v_m, v_nm from students s where s.id = sid;
 
   -- the item: on sale, free, a test series (not a book), its series active and NOT already free for everybody
   select * into it from public.cbt_store_items where id = p_item and active;
@@ -124,14 +124,8 @@ begin
   select sr.id into v_ser from series sr where sr.id = it.series_id::uuid and sr.active and not coalesce(sr.is_free, false);
   if v_ser is null then perform public.cbt_store_wrong(); return jsonb_build_object('ok', false, 'error', 'item'); end if;
 
-  -- the audience: the item's course (neet / jee / cbse / cuet) and its exam tags (Admin -> Store -> Show for); empty = everyone
-  select t.exams into v_tags from store_item_tags t where t.item_id = it.id;
-  if (coalesce(it.course, '') <> '' and upper(it.course) is distinct from v_exam)
-     or (jsonb_typeof(v_tags) = 'array' and jsonb_array_length(v_tags) > 0
-         and not exists (select 1 from jsonb_array_elements_text(v_tags) e where upper(btrim(e)) = v_exam)) then
-    perform public.cbt_store_wrong();
-    return jsonb_build_object('ok', false, 'error', 'not_for_you', 'course', upper(coalesce(nullif(it.course, ''), v_tags->>0, '')));
-  end if;
+  -- no audience check on purpose (owner, 17 Dec): ANY signed-in student (any exam, any class) may enrol in a free item
+  -- by tapping Enrol free. The store's "Show for" only decides where the item is shown. Nobody gets it without enrolling.
 
   -- already enrolled (or given the series by the admin): nothing changes, no second order
   insert into series_access (student_id, series_id) values (sid, v_ser) on conflict do nothing;
