@@ -255,9 +255,9 @@ function start() {
   route();
   refreshAttention(); loadProf();
   clearInterval(AX._hb); AX._hb = setInterval(() => { if (!document.hidden) heartbeat(); }, 60000);
-  clearInterval(AX._att); AX._att = setInterval(() => { if (!document.hidden) refreshAttention(); }, 120000);
+  clearInterval(AX._att); AX._att = setInterval(() => { if (!document.hidden) refreshAttention(); }, 600000);   // v138 egress: 10 min (was 2)
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token && document.getElementById('ax-page')) { heartbeat(); if (Date.now() - ATT_AT > 60000) refreshAttention(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token && document.getElementById('ax-page')) { heartbeat(); if (Date.now() - ATT_AT > 300000) refreshAttention(); } });
 document.addEventListener('keydown', e => {
   if (!document.getElementById('ax-page')) return;
   const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
