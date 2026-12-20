@@ -622,7 +622,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   the medium and who it is for (*Change*). Below it the three steps are cards: **1 Pay** (a ticket: *Scan QR* or *Pay to
   UPI ID*, then *Pay to* and the order code; the coupon box, wallet switch and the "pay only if your UPI app shows <name>"
   line), **2 Payment details** (name on the account, UTR; the address for a printed book) and **3 Verify on chat** (a receipt
-  with a *Sent* stamp, *Edit*, then Telegram / WhatsApp). A done step folds into one green line (*Change* goes back to
+  with *Edit*, then Telegram / WhatsApp; no stamp since v138). A done step folds into one green line (*Change* goes back to
   Pay); the later steps wait with a lock. ← goes back or closes, and so does the phone's Back button (one step at a time: Verify → Payment details → Pay → closed). The green **Help** button (top right, v136) opens WhatsApp (else Telegram) with the order code, series, amount and mobile already written. The
   bottom bar keeps *Save QR* (phones) and *Payment done* (v137). Moving forward slides the next card up, going back slides down;
   reaching step 3 the first time bursts confetti. Everything stops with *reduce motion*.
@@ -645,6 +645,9 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
     while open and on screen (then every 20 s, then every minute). When the admin approves the order (Admin → Orders),
     the top turns green with confetti: **Your subscription is approved!** and *Open in student app* (books: *Open My
     books*). A rejected order says *Not approved* with *Message support*.
+  - **A changed decision (v138):** the Approved / Not approved card keeps asking (every 30 s, then every minute), and the
+    store asks again about the 3 newest orders of the last 30 days each time it opens. So if the admin approves an order
+    and rejects it later (or the other way round), the card, the banner and *Bought* follow the latest decision.
   - **Store page:** for orders sent from this phone with this number, a yellow *Payment is being checked* banner (tap: the
     status), a green *Subscription approved · Open* banner (× hides it) or a red *Payment not approved*. An approved series
     shows *Already yours* and *Bought* instead of Buy now, so no one pays twice. The phone keeps this in `store_sent`

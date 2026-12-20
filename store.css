@@ -1993,7 +1993,6 @@ html[data-theme=dark] .ck-pill{background:#3A3B42;box-shadow:none}
 .ck-rc{position:relative;padding-top:2px}
 .ck-rc small{display:block;font:600 12px/1 var(--font);color:var(--mut)}
 .ck-rc b{display:block;font:800 30px/1.1 var(--font-display);letter-spacing:-.04em;margin-top:6px;font-variant-numeric:tabular-nums}
-.ck-stamp{position:absolute;right:2px;top:4px;padding:6px 11px;border:2.5px solid var(--ck-ok);border-radius:10px;color:var(--ck-ok);font:800 14px/1 var(--font);letter-spacing:.16em;text-transform:uppercase;transform:rotate(-12deg)}
 .cko .sum{border:0;border-radius:0;background:none;overflow:visible}
 .cko .sum dl{padding:8px 0;border-bottom:1px solid var(--line)}
 .cko .sum dl:last-child{border-bottom:0;padding-bottom:0}
@@ -2028,7 +2027,6 @@ html[data-theme=dark] .ck-pill{background:#3A3B42;box-shadow:none}
 .ck-back .ck-st.on{animation:ckdown .55s .04s var(--glide) both}
 .ck-fwd .ck-f,.ck-back .ck-f{animation:ckup .45s .08s var(--glide) both}
 .ck-in .qr,.ck-fwd .qr{animation:ckqr .7s .4s var(--glide) both}
-.ck-in .ck-stamp,.ck-fwd .ck-stamp{animation:ckstamp .7s .55s var(--glide) both}
 .ck-same .ck-sb>*{animation:none}
 @keyframes ckup{from{opacity:0;transform:translate3d(0,14px,0)}}
 @keyframes ckdown{from{opacity:0;transform:translate3d(0,-14px,0)}}
@@ -2036,7 +2034,6 @@ html[data-theme=dark] .ck-pill{background:#3A3B42;box-shadow:none}
 @keyframes ckfold{from{transform:scale(1.03);box-shadow:0 30px 50px -30px rgba(15,17,23,.5)}}
 @keyframes ckpop{0%{transform:scale(.3)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
 @keyframes ckqr{from{opacity:0;transform:scale(.86)}}
-@keyframes ckstamp{0%{opacity:0;transform:rotate(-12deg) scale(2.4)}60%{opacity:1;transform:rotate(-12deg) scale(.92)}100%{opacity:1;transform:rotate(-12deg) scale(1)}}
 @media (prefers-reduced-motion:reduce){
   .ov .modal.cko,.ovx .modal.cko,.cko *,.ck-hero::before,.ck-hero::after{animation:none!important;transition:none!important}
 }
@@ -2067,11 +2064,10 @@ html[data-theme=dark] .ck-pill{background:#3A3B42;box-shadow:none}
 .ck-hl{display:block;height:1px;background:rgba(255,255,255,.09);margin:16px 0 14px}
 .ck-amt{align-items:center;margin-top:8px}
 .ck-amt b,.amt.ck-amt b{font-size:44px}
-.ck-amt .ck-pl{margin:0;font:650 11.5px/1 var(--font);letter-spacing:0;text-transform:none}
+.ck-amt .ck-pl{display:inline-flex;align-items:center;align-self:center;margin:0;font:650 11.5px/1 var(--font);letter-spacing:0;text-transform:none}
 .ck-amt b.bump{animation:ckbump .7s var(--glide)}
 @keyframes ckbump{40%{color:#8EE0B8}}
 @keyframes ckpop{from{opacity:0;transform:scale(.6)}}
-@keyframes ckstamp{from{opacity:0;transform:rotate(-12deg) scale(1.3)}to{opacity:1;transform:rotate(-12deg) scale(1)}}
 @keyframes ckhelp{from{opacity:0;transform:scale(.9)}}
 @keyframes ckqr{from{opacity:0;transform:scale(.96)}}
 @keyframes ckpn{from{opacity:0}}

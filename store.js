@@ -1412,7 +1412,7 @@ function vStep(){
   const sent=ORD&&ORD.code?SENT()[ORD.code]:null;
   if(sent)return waitStep(sent);
   const tg=tgUser(),wa=waUrl(''),msg=tgText(),two=!!(tg&&wa),bk=isBook(ordItem());
-  sheet(3,`<div class="ck-rc"><small>Amount</small><b>${inr(ORD.amount)}</b><span class="ck-stamp" aria-label="Sent for verification">Sent</span></div>
+  sheet(3,`<div class="ck-rc"><small>Amount</small><b>${inr(ORD.amount)}</b></div>
    <div class="ck-perf" aria-hidden="true"></div>
    ${sumHtml()}
    <div class="callout gold mt12">${I('info')}<span>Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>
@@ -1456,7 +1456,7 @@ function waitStep(S){
      {k:'ok',only:1,okn:1,nic:'check',alldone:1,cls:'ck-ok',head:['Ready to start',`Approved${S.ok_at?' · '+dayT(S.ok_at):''}`,''],
       hero:hero(bk?'Your order is approved!':'Your subscription is approved!','check')});
     const m=LSg('store_ckok',{});if(!m[ORD.code]){m[ORD.code]=1;LSs('store_ckok',m);setTimeout(confetti,500)}
-    return;
+    POLL.n=0;return pollGo(1500);
   }
   if(st==='rejected'){
     const hm=`Hi, my payment was not approved.\nOrder code: ${ORD.code}\nAmount: ${inr(ORD.amount)}\nMobile: ${ORD.mobile}`,wa=waUrl(hm),sup=wa||(tgUser()?tgLink(hm):'');
@@ -1464,7 +1464,7 @@ function waitStep(S){
      <p class="ck-calm">${I('info')}<span>Do not pay again. Message support with your order code and the payment screenshot — we will sort it out.</span></p>`,
      sup?`<a class="btn ${wa?'wa':'tg'} lg block" target="_blank" rel="noopener" href="${esc(sup)}">${I(wa?'wa':'tg')}Message support</a>`:'',
      {k:'bad',only:1,nic:'alert',cls:'ck-bad',head:['Not approved','Message support',''],hero:hero('Not approved','x','bad')});
-    return;
+    POLL.n=0;return pollGo(1500);
   }
   sheet(3,`<ol class="ck-trk">${paidL}${sentL}${tkLi('now','clock','Checking your payment','Usually takes a few minutes')}${tkLi('off','lock',last,lastS)}</ol>
    <div class="ck-rcm"><span class="ck-rci">${I('receipt')}</span><div class="grow"><b>Your receipt</b><small>${esc(ORD.title)}${lg?' · '+lg:''}</small></div><button type="button" class="ck-lnk" data-rcv aria-expanded="false">View</button></div>
@@ -1474,19 +1474,26 @@ function waitStep(S){
    {k:'wait',only:1,nic:'clock',head:['Status','Updates here by itself',''],hero:hero('We are checking it')});
   POLL.n=0;pollGo(1200);
 }
-// while the Waiting card is open (and the page is on screen) it asks the server every few seconds, then less often
-const POLL={t:0,n:0};
+// while the Waiting / Approved / Not approved card is open (and the page is on screen) it asks the server again: an
+// admin can approve an order and reject it later (or the other way round), and the card follows the latest answer.
+// Waiting: every 8 s, then less often; Approved / Not approved: every 30 s, then every minute
+const POLL={t:0,n:0},PK='.cko[data-k=wait],.cko[data-k=ok],.cko[data-k=bad]';
 function pollGo(ms){clearTimeout(POLL.t);POLL.t=setTimeout(pollTick,ms)}
 async function pollTick(){
-  if(!$('.cko[data-k=wait]')||!ORD)return;
+  if(!$(PK)||!ORD)return;
   if(document.hidden)return pollGo(4000);
   const code=ORD.code,r=await rpc('cbt_store_order_status',{p_code:code,p_mobile:ORD.mobile});
-  if(!$('.cko[data-k=wait]')||!ORD||ORD.code!==code)return;
-  if(r.ok&&(r.status==='paid'||r.status==='rejected')){sentSet(code,{st:r.status,ok_at:Date.now()});OWNS=ownSet();banDraw();if(LOADED===1)draw(false);return vStep()}
+  if(!$(PK)||!ORD||ORD.code!==code)return;
   if(!r.ok&&(r.error==='missing'||r.error==='order'))return;   // the server is not updated yet, or the order was deleted
-  POLL.n++;pollGo(POLL.n<20?8000:POLL.n<50?20000:60000);
+  if(r.ok&&sentNew(code,r.status)){OWNS=ownSet();banDraw();if(LOADED===1)draw(false);return vStep()}
+  POLL.n++;pollGo($('.cko[data-k=wait]')?(POLL.n<20?8000:POLL.n<50?20000:60000):(POLL.n<10?30000:60000));
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('.cko[data-k=wait]'))pollGo(300)});
+// the server's answer differs from what this phone remembers: keep the new one (and show its banner again)
+function sentNew(code,st){
+  const o=SENT()[code];st=st==='paid'||st==='rejected'?st:'pending';if(!o||o.st===st)return false;
+  sentSet(code,{st,ok_at:Date.now(),seen:false});return true;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$(PK))pollGo(300)});
 /* the store page: "Payment is being checked" (yellow), "Subscription approved" (green) or "Not approved" (red) for
    orders sent from this phone with this number; an approved series says "Bought" instead of Buy now */
 let OWNS=new Set();
@@ -1508,13 +1515,14 @@ function sentOpen(code){
   const S=SENT()[code];if(!S)return;const o=LSg('store_ord',null);
   ORD=o&&o.code===code?o:Object.assign({code,name:(ME()||{}).name||''},S);IT=ST.items.find(i=>i.id===ORD.item)||null;vStep();
 }
-// once when the store opens: ask the server about up to 3 orders that are still being checked
+// once when the store opens: ask the server again about the 3 newest orders of the last 30 days (waiting, approved or
+// not approved), so a later change by the admin shows here too (banner, Bought)
 async function sentCheck(){
   const m=ME();if(!m)return;const S=SENT(),now=Date.now();let ch=false;
-  for(const [c,o] of Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&o.st==='pending'&&now-(o.at||0)<7*864e5).slice(0,3)){
+  for(const [c,o] of Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&o.st!=='gone'&&now-(o.at||0)<30*864e5).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,3)){
     const r=await rpc('cbt_store_order_status',{p_code:c,p_mobile:o.mobile});
     if(!r.ok&&r.error==='missing')break;
-    if(r.ok&&r.status!=='pending'){sentSet(c,{st:r.status,ok_at:now});ch=true}else if(!r.ok&&r.error==='order'){sentSet(c,{st:'gone'});ch=true}
+    if(r.ok){if(sentNew(c,r.status))ch=true}else if(r.error==='order'){sentSet(c,{st:'gone'});ch=true}
   }
   OWNS=ownSet();banDraw();if(ch&&LOADED===1)draw(false);
 }
