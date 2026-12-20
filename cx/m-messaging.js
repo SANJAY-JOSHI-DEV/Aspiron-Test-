@@ -87,7 +87,7 @@ AX.mod({
   sub: 'Notices, home banners and phone notifications for students.',
   async render(ctx) {
     const tab = ctx.parts[0] || 'notices';
-    ctx.head({ title: 'Broadcasts', sub: 'Talk to your students: notices in the app, banners on their Home, and notifications on their phone — to everyone or to one test series.',
+    ctx.head({ title: tab === 'push' ? 'Push' : 'Broadcasts', sub: 'Talk to your students: notices in the app, banners on their Home, and notifications on their phone — to everyone or to one test series.',
       tabs: [{ id: 'notices', title: 'Notices', icon: 'bell' }, { id: 'banners', title: 'Home banners', icon: 'image' }, { id: 'push', title: 'Phone notification', icon: 'smartphone' }], tab,
       actions: can() ? (tab === 'notices' ? h`<button class="btn pri" data-act="newN">${icon('plus', 16)} New notice</button>` : tab === 'banners' ? h`<button class="btn pri" data-act="newB">${icon('plus', 16)} New banner</button>` : '') : '' });
     AX.act(document.getElementById('ax-ph'), { newN: () => notice(null, ctx), newB: () => banner(null, ctx) });
@@ -110,7 +110,15 @@ async function notices(ctx) {
   if (!ctx.alive()) return;
   if (!r.ok) { AX.set(ctx.el, r.error === 'missing' ? h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time setup needed', text: 'Notices need the base database update (supabase_v7_update.sql). Run it once in Supabase → SQL Editor.' })}</div>` : UI.errorBox(r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
   NL = r.items || [];
-  AX.set(ctx.el, h`${pushCard(pc)}
+  // Communication overview (P09): real counts only; support tickets are not part of this panel
+  const ovHtml = (att) => { const cnt = go => att.filter(a => String(a.go || '').split('?')[0].startsWith(go)).reduce((s, a) => s + (a.count || 0), 0);
+  const d30 = Date.now() - 30 * 864e5, ov = [['Live announcements', fmt.num(NL.filter(n => n.active).length), 'bell', '', 'shown in the app now'], ['Announcements · 30 days', fmt.num(NL.filter(n => AX.fmt.ms(n.at) >= d30).length), 'megaphone', '', 'written in 30 days'],
+    AX.mods.doubts && AX.allowed(AX.mods.doubts) ? ['Open Doubts', fmt.num(cnt('#/doubts')), 'msg', '#/doubts?f=open', 'waiting for an answer'] : null,
+    AX.mods.reviews && AX.allowed(AX.mods.reviews) ? ['Reviews waiting', fmt.num(cnt('#/reviews')), 'star', '#/reviews?f=pending', 'to show or hide'] : null,
+    ['Support Tickets', '—', 'inbox', '', 'not set up in this panel']].filter(Boolean);
+  return join(ov, ([l, v, ic, go, f]) => go ? h`<a class="ov-c" href="${go}"><span class="si">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small><em>${f}</em></span></a>` : h`<div class="ov-c ${v === '—' ? 'na' : ''}"><span class="si">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small><em>${f}</em></span></div>`); };
+  const offA = AX.on('attention', L => { const el = document.getElementById('cm-ov'); if (!el || !ctx.alive()) return offA(); AX.set(el, ovHtml(L)); });
+  AX.set(ctx.el, h`<div class="ov-strip" id="cm-ov">${ovHtml(AX.getAttention ? AX.getAttention() : [])}</div>${pushCard(pc)}
     <div class="callout info mt16">${icon('info')}<div class="sm">Students see notices under the 🔔 bell in the app. A notice for chosen test series is shown only to the students of those series${audOn() ? '' : ' (needs supabase_v36_notice_audience.sql)'}. Students can tap <b>“Haan, padh liya”</b> on each notice.</div></div>
     <div class="col gap16 mt16">${NL.length ? join(NL, n => h`<div class="card row top" style="gap:14px;${n.active ? '' : 'opacity:.62'}">
         <span class="av" style="--c:${n.active ? '#14b8a6' : '#64748b'}">${icon('bell', 18)}</span>

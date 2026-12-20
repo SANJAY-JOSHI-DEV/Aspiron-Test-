@@ -11,6 +11,11 @@ grant all on t to anon;
 grant all on sequence t_n_seq to anon;
 create function pg_temp.chk(p_name text, p_ok boolean, p_info text default '') returns void language sql as
   $$ insert into t (name, ok, info) values (p_name, coalesce(p_ok, false), coalesce(p_info, '')) $$;
+create function pg_temp.close_open(p_mobile text) returns void language sql security definer as $$
+  update cbt_private.sessions set submitted = true
+   where not submitted and student_id = (select id from cbt_private.students where mobile = p_mobile);
+$$;
+grant execute on function pg_temp.close_open(text) to anon;
 grant execute on function pg_temp.chk(text, boolean, text) to anon;
 select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
 -- v62: the admin-key check of the sign-in is tested in section 27; the other sections sign in without it
@@ -64,8 +69,10 @@ insert into cbt_private.tests (id, series_id, title, duration, data, question_co
 select 'aaaaaaaa-0000-0000-0000-000000000077', series_id, 'Paid second', duration, data, question_count, 5
   from cbt_private.tests where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 set role anon;
+select pg_temp.close_open('9000000002');
 select pg_temp.chk('3a start: no answer / explanation in the questions',
   not ((public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-000000000002')->'test'->'questions')::text ~ '"(answer|explanation)"'));
+select pg_temp.close_open('9000000001');
 select pg_temp.chk('3b start: a paid test is locked for a free student',
   public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000077')->>'error' = 'locked');
 select pg_temp.chk('3c files: a paid series file is locked for a free student',
@@ -90,6 +97,7 @@ select pg_temp.chk('5 A opens B''s result: not found',
   public.cbt_review('9000000001','AAAA1111','dev-aaaaaaaa',((:'held')::jsonb->'result'->>'id')::uuid)->>'error' = 'not_found');
 
 -- ===== 6. a score sent by the browser is ignored =====
+select pg_temp.close_open('9000000001');
 select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004')->>'ok';
 select pg_temp.chk('6 tampered score: {"score":999} ignored, graded on the server',
   (public.cbt_submit('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004','{"score":999,"max":999,"0":3}','tamper-1')->'result'->>'score')::numeric = 4);
@@ -99,6 +107,7 @@ select pg_temp.chk('6c answers cannot be changed after submit',
   public.cbt_save('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004','{"0":0}','tamper-1')->>'error' = 'no_session');
 
 -- ===== 7. expired timer =====
+select pg_temp.close_open('9000000002');
 select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-000000000004')->>'ok';
 reset role;
 update cbt_private.sessions set started_at = started_at - 2400000, ends_at = ends_at - 2400000
@@ -117,6 +126,7 @@ insert into cbt_private.tests(id,series_id,title,duration,data,question_count,ac
   ('aaaaaaaa-0000-0000-0000-000000000005','22222222-2222-2222-2222-222222222222','Live 9PM',180,'[{"q":"LQ","options":["a","b","c","d"],"answer":1}]',1,true,false,
    (extract(epoch from now())*1000)::bigint+120000,(extract(epoch from now())*1000)::bigint+3600000);
 set role anon;
+select pg_temp.close_open('9000000001');
 select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000005')::text as live \gset
 reset role;
 select pg_temp.chk('8 start 2 min before Live ends: the attempt ends at Live ends',
@@ -127,6 +137,7 @@ insert into cbt_private.rate_hits(student_id, kind) select 'bbbbbbbb-0000-0000-0
 insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice) values
   ('aaaaaaaa-0000-0000-0000-000000000006','22222222-2222-2222-2222-222222222222','Another',30,'[{"q":"A","options":["a","b","c","d"],"answer":0}]',1,true,false);
 set role anon;
+select pg_temp.close_open('9000000002');
 select pg_temp.chk('9 the 31st new attempt in an hour is refused (busy)',
   public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-000000000006')->>'error' = 'busy');
 reset role;
@@ -236,6 +247,7 @@ insert into cbt_private.tests(id,series_id,title,duration,data,question_count,ac
    '[{"q":"KQ","options":["a","b","c","d"],"answer":2,"explanation":"KEY"}]',1,true,false,(extract(epoch from now())*1000)::bigint+3600000,null)
   on conflict (id) do nothing;
 set role anon;
+select pg_temp.close_open('9000000002');
 select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000000f1')->>'ok';
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000000f1','{"0":2}','r1-live') as r1 \gset
 select pg_temp.chk('17a R1 only "Live ends": no answer key or score at submit',
@@ -322,6 +334,7 @@ insert into cbt_private.tests(id,series_id,title,duration,data,question_count,ac
    '[{"q":"PQ","options":["a","b","c","d"],"answer":1,"explanation":"PKEY"}]',1,true,true,(extract(epoch from now())*1000)::bigint+3600000,null)
   on conflict (id) do nothing;
 set role anon;
+select pg_temp.close_open('9000000002');
 select pg_temp.chk('18c R5 practice + "Live ends" ahead: no answer key at the start',
   not (public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000000f5')::text ~ '"answer"|PKEY'));
 select pg_temp.chk('18d R5 practice + "Live ends" ahead: no answer key at submit',
@@ -1036,6 +1049,7 @@ select id, 'aaaaaaaa-0000-0000-0000-000000000068', 'Ended live', 8, 8, 2, 0, 0, 
 insert into cbt_private.test_pdfs (test_id, url) values ('aaaaaaaa-0000-0000-0000-000000000068', 'https://drive.google.com/file/d/abc/view')
   on conflict (test_id) do update set url = excluded.url;
 set role anon;
+select pg_temp.close_open('9000000002');
 select pg_temp.chk('33a re-attempt: "Live ends" passed with no result time -> the test opens again',
   (public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-000000000068')->>'ok')::boolean);
 select pg_temp.chk('33b answer-key PDF: given once the result time (here "Live ends") has passed',
@@ -1274,6 +1288,7 @@ insert into cbt_private.test_pdfs (test_id, url) values ('aaaaaaaa-0000-0000-000
   on conflict (test_id) do update set url = excluded.url;
 set role anon;
 select public.cbt_catalog('9000000001','AAAA1111','dev-aaaaaaaa') as c77 \gset
+select pg_temp.close_open('9000000001');
 select pg_temp.chk('34a free student: the first test of a paid series is free, the next one locked (catalog and start)',
   (select not (x->>'locked')::boolean from jsonb_array_elements(:'c77'::jsonb->'tests') x where x->>'id' = 'aaaaaaaa-0000-0000-0000-000000000001')
   and (select (x->>'locked')::boolean from jsonb_array_elements(:'c77'::jsonb->'tests') x where x->>'id' = 'aaaaaaaa-0000-0000-0000-000000000077')
@@ -1293,6 +1308,7 @@ insert into cbt_private.series_access (student_id, series_id)
 select id, '11111111-1111-1111-1111-111111111111' from cbt_private.students where mobile = '9000000001' on conflict do nothing;
 update cbt_private.tests set result_at = cbt_private.now_ms() - 1000 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 set role anon;
+select pg_temp.close_open('9000000001');
 select pg_temp.chk('34d paid student: every test, file, announcement and answer-key PDF opens',
   (public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000077')->>'ok')::boolean
   and (public.cbt_file_part('9000000001','AAAA1111','dev-aaaaaaaa','ffffffff-0000-0000-0000-000000000001',0)->>'ok')::boolean
@@ -1461,21 +1477,38 @@ select ('aaaaaaaa-0000-0000-0000-0000000008a' || g)::uuid, '22222222-2222-2222-2
 on conflict (id) do nothing;
 select count(*) as r0 from cbt_private.results \gset
 set role anon;
-select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb',('aaaaaaaa-0000-0000-0000-0000000008a' || g)::uuid)->>'ok' from generate_series(1, 5) g;
+
+set role anon;
+select pg_temp.close_open('9000000002');
+select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a1');
 -- a normal submit, as the app sends it (answers + times), with fields a student must never set
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a1',
   '{"0":1,"1":2,"2":0,"_t":{"0":30,"1":40,"2":50},"score":999,"correct":999,"rank":1,"paid":true,"isAdmin":true,"role":"admin"}', 'v1-normal') as v1a \gset
+select pg_temp.close_open('9000000002');
+select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a2');
 -- too big (over 60,000 characters) and not an object
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a2',
   (select jsonb_object_agg(g::text, 1) from generate_series(1, 9000) g), 'v1-big') as v1b \gset
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a2', '[1,2,3]', 'v1-array') as v1c \gset
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a2', '"text"', 'v1-string') as v1c2 \gset
+set role postgres;
+select pg_temp.chk('41b V1 answers over 60,000 characters are refused and nothing is saved (the attempt stays open)',
+  :'v1b'::jsonb->>'error' = 'bad_request' and not exists (select 1 from cbt_private.results where client_id = 'v1-big')
+  and exists (select 1 from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+               where st.mobile = '9000000002' and s.test_id = 'aaaaaaaa-0000-0000-0000-0000000008a2' and not s.submitted));
+set role anon;
+select pg_temp.close_open('9000000002');
+select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a3');
 -- under the limit but full of answers for questions the test does not have, negative and wrong-type values
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a3',
   (select jsonb_object_agg(g::text, 1) from generate_series(3, 4000) g) || '{"0":1,"1":-7,"2":"3","00":1,"-1":2,"_t":{"0":-5,"1":99999,"2":"x","7":10,"99":10}}', 'v1-extra') as v1d \gset
+select pg_temp.close_open('9000000002');
+select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a4');
 -- a 100,000-character client id: cut to 80, and sending it again gives the same result (no second row)
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a4', '{"0":1}', repeat('z', 100000)) as v1e \gset
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a4', '{"0":1}', repeat('z', 100000)) as v1e2 \gset
+select pg_temp.close_open('9000000002');
+select public.cbt_start('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a5');
 -- no answers at all still submits (every question skipped)
 select public.cbt_submit('9000000002','BBBB2222','dev-bbbbbbbb','aaaaaaaa-0000-0000-0000-0000000008a5', null, 'v1-null') as v1f \gset
 -- another student's number with this student's code
@@ -1485,10 +1518,6 @@ select pg_temp.chk('41a V1 a normal submit is graded by the server: score 999 / 
   :'v1a'::jsonb->>'ok' = 'true' and (:'v1a'::jsonb->'result'->>'score')::numeric = 7 and (:'v1a'::jsonb->'result'->>'correct')::int = 2
   and (select answers = '{"0":1,"1":2,"2":0}'::jsonb and times = '{"0":30,"1":40,"2":50}'::jsonb from cbt_private.results where client_id = 'v1-normal')
   and not exists (select 1 from cbt_private.results where client_id = 'v1-normal' and score = 999));
-select pg_temp.chk('41b V1 answers over 60,000 characters are refused and nothing is saved (the attempt stays open)',
-  :'v1b'::jsonb->>'error' = 'bad_request' and not exists (select 1 from cbt_private.results where client_id = 'v1-big')
-  and exists (select 1 from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
-               where st.mobile = '9000000002' and s.test_id = 'aaaaaaaa-0000-0000-0000-0000000008a2' and not s.submitted));
 select pg_temp.chk('41c V1 answers that are a list or a text are refused (wrong type)',
   :'v1c'::jsonb->>'error' = 'bad_request' and :'v1c2'::jsonb->>'error' = 'bad_request'
   and not exists (select 1 from cbt_private.results where client_id in ('v1-array', 'v1-string')));
@@ -1509,15 +1538,21 @@ select pg_temp.chk('41h V1 exactly four results were added (normal, extra keys, 
 select pg_temp.chk('CK1 v82: a random cron key is kept in the private settings (48 hex characters)',
   coalesce((select value ~ '^[0-9a-f]{48}$' from cbt_private.settings where key = 'cron_key'), false));
 delete from net.test_log;
+-- v116: the minute job now calls send-push only when an alert is due (1 worker per 100 due alerts, max 4), so one due
+-- "test is LIVE" alert is put in first; every call must still carry the current cron key
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at) values ('8116000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'CK2', now() - interval '1 minute')
+  on conflict do nothing;
 do $$ declare c text; begin
   select command into c from cron.job where jobname = 'cbt-test-alerts';
   execute c;   -- run the minute job once (pg_net stand-in records each request)
 end $$;
-select pg_temp.chk('CK2 v82: the minute job still calls send-push 4 times with mode "due", each with the current cron key',
+select pg_temp.chk('CK2 v82 + v116: with an alert due, the minute job calls send-push with mode "due" and the current cron key',
   (select count(*) from net.test_log where url like '%/functions/v1/Send-push' and body->>'mode' = 'due'
      and headers->>'x-cron-key' = (select value from cbt_private.settings where key = 'cron_key')
-     and headers->>'apikey' like 'sb_publishable_%') = 4
+     and headers->>'apikey' like 'sb_publishable_%') = 1
+  and (select count(*) from net.test_log where url like '%/functions/v1/Send-push') = 1
   and (select count(*) from cron.job where jobname = 'cbt-test-alerts') = 1);
+delete from public.cbt_test_alerts where title = 'CK2';
 select pg_temp.chk('CK3 v82: the website (anon / authenticated) cannot read the cron key',
   not has_table_privilege('anon', 'cbt_private.settings', 'SELECT') and not has_schema_privilege('anon', 'cbt_private', 'USAGE')
   and not has_table_privilege('authenticated', 'cbt_private.settings', 'SELECT'));
@@ -2223,6 +2258,1406 @@ select pg_temp.chk('51a a wrong code for a number with a pending request gives t
   and public.cbt_login('9000000051', 'ABCD1234', 'dev-51515151')->>'error' = 'invalid'
   and public.cbt_login('9000000052', 'ABCD1234', 'dev-51515151')->>'error' = 'invalid');
 select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== 52. v93: PYQ analyzer — own progress only, server-checked answers, free chapters, reports, verification =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000093','Pyq Student','9000000093','approved','s93',cbt_private.hash_code('s93','PPPP9393')) on conflict do nothing;
+delete from cbt_private.plan_grants where student_id = 'bbbbbbbb-0000-0000-0000-000000000093';
+insert into public.cbt_pyq (id, exam, subject, chapter, topic, year, paper, qno, q, options, answer, rkey) values
+  ('93930000-0000-0000-0000-000000000001', 'NEET', 'bio', 'cell', 'Cell organelles', 2023, 'NEET 2023', 5, 'Which organelle <script>x93()</script>?', '["a","b","c","d"]', 2, 'whichorganelle93'),
+  ('93930000-0000-0000-0000-000000000002', 'NEET', 'bio', 'cell', 'Cell organelles', 2021, 'NEET 2021', 9, 'Which organelle again?', '["a","b","c","d"]', 2, 'whichorganelle93'),
+  ('93930000-0000-0000-0000-000000000003', 'NEET', 'phy', 'nuclei', 'Radioactivity', 2022, 'NEET 2022', 3, 'Half life?', '["a","b","c","d"]', 0, 'halflife93')
+  on conflict do nothing;
+update cbt_private.plan_settings set enforce = false;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow93 \gset
+set role anon;
+select public.cbt_pyq_attempt('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000001'::uuid,1)::text as at93 \gset
+select pg_temp.chk('52a an answer is marked by the server, saved only for the student who gave it, never shown to another student',
+  (:'at93')::jsonb->>'right' = 'false' and ((:'at93')::jsonb->>'answer')::int = 2
+  and public.cbt_pyq_attempt('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000001'::uuid,2)->>'right' = 'true'
+  and jsonb_array_length(public.cbt_pyq_progress('9000000093','PPPP9393','dev-93939393','NEET')->'items') = 1
+  and jsonb_array_length(public.cbt_pyq_progress('9000000002','BBBB2222','dev-bbbbbbbb','NEET')->'items') = 0
+  and public.cbt_pyq_progress('9000000093','WRONG999','dev-93939393','NEET')->>'ok' = 'false'
+  and public.cbt_pyq_attempt('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000001'::uuid,7)->>'error' = 'invalid_choice'
+  and public.cbt_pyq_mark('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000003'::uuid,true,null)->>'ok' = 'true'
+  and jsonb_array_length(public.cbt_pyq_progress('9000000093','PPPP9393','dev-93939393','NEET')->'items') = 2);
+select pg_temp.chk('52b the summary gives counts and totals only (no single student''s answers), and says the repeat',
+  public.cbt_pyq_summary('9000000002','BBBB2222','dev-bbbbbbbb','NEET')->>'v93' = 'true'
+  and (public.cbt_pyq_summary('9000000002','BBBB2222','dev-bbbbbbbb','NEET')->'ch'->'cell'->>6)::int >= 2
+  and public.cbt_pyq_summary('9000000002','BBBB2222','dev-bbbbbbbb','NEET')::text !~ '9000000093'
+  and public.cbt_pyq_summary('9000000002','WRONG999','dev-bbbbbbbb','NEET')->>'ok' = 'false');
+reset role;
+update cbt_private.plan_settings set enforce = true;
+select public.cbt_admin_pyq(:'ow93','free_set','{"chapters":["nuclei","bad id!"]}')->>'n' as fr93 \gset
+set role anon;
+select pg_temp.chk('52c locks on: a Free student opens only the free chapters, analysis counts stay open, practice and revision lists keep to free chapters',
+  :'fr93' = '1'
+  and public.cbt_pyq_chapter('9000000093','PPPP9393','dev-93939393','NEET','cell')->>'error' = 'plan'
+  and public.cbt_pyq_chapter('9000000093','PPPP9393','dev-93939393','NEET','nuclei')->>'ok' = 'true'
+  and public.cbt_pyq_summary('9000000093','PPPP9393','dev-93939393','NEET')->'acc'->>'open' = 'false'
+  and public.cbt_pyq_summary('9000000093','PPPP9393','dev-93939393','NEET')->'free' ? 'nuclei'
+  and public.cbt_pyq_attempt('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000001'::uuid,2)->>'error' = 'plan'
+  and jsonb_array_length(public.cbt_pyq_questions('9000000093','PPPP9393','dev-93939393',array['93930000-0000-0000-0000-000000000001','93930000-0000-0000-0000-000000000003']::uuid[])->'items') = 1
+  and public.cbt_pyq_practice('9000000093','PPPP9393','dev-93939393','{"n":50}')->>'limited' = 'true'
+  and not exists (select 1 from jsonb_array_elements(public.cbt_pyq_practice('9000000093','PPPP9393','dev-93939393','{"n":50}')->'items') x where x->>'c' <> 'nuclei'));
+select pg_temp.chk('52d reports: bad reasons refused, one open report per question',
+  public.cbt_pyq_report('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000003'::uuid,'hack','x')->>'error' = 'invalid'
+  and public.cbt_pyq_report('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000003'::uuid,'answer','<img src=x onerror=alert(1)>')->>'ok' = 'true'
+  and public.cbt_pyq_report('9000000093','PPPP9393','dev-93939393','93930000-0000-0000-0000-000000000003'::uuid,'answer','again')->>'already' = 'true');
+select public.cbt_admin_pyq(:'ow93','bulk','{"items":[{"subject":"bio","chapter":"cell","year":2020,"paper":"NEET 2020","q":"imported","options":["a","b","c","d"],"answer":1,"verified":true}]}')->>'added' as bk93 \gset
+select pg_temp.chk('52e admin: a view-only member cannot verify or edit; import never marks verified; verify and edits are logged with who',
+  public.cbt_admin_pyq(:'vt','verify','{"paper":"NEET 2023"}')->>'error' = 'forbidden'
+  and public.cbt_admin_pyq(:'vt','free_set','{"chapters":[]}')->>'error' = 'forbidden'
+  and :'bk93' = '1'
+  and public.cbt_admin_pyq(:'ow93','list','{"paper":"NEET 2020"}')->'items'->0->>'verified' = 'false'
+  and (public.cbt_admin_pyq(:'ow93','verify','{"paper":"NEET 2023"}')->>'n')::int >= 1
+  and public.cbt_admin_pyq(:'ow93','save','{"id":"93930000-0000-0000-0000-000000000003","item":{"subject":"phy","chapter":"nuclei","year":2022,"paper":"NEET 2022","q":"Half life?","options":["a","b","c","d"],"answer":0,"difficulty":"hard","qtype":"numerical","verified":true}}')->>'ok' = 'true'
+  and public.cbt_admin_pyq(:'ow93','save','{"id":"93930000-0000-0000-0000-000000000003","item":{"subject":"xx","chapter":"nuclei","year":2022,"paper":"P","q":"q","options":["a"]}}')->>'error' = 'invalid'
+  and jsonb_array_length(public.cbt_admin_pyq(:'ow93','reports','{}')->'items') >= 1
+  and jsonb_array_length(public.cbt_admin_pyq(:'ow93','audit','{"id":"93930000-0000-0000-0000-000000000003"}')->'items') >= 1
+  and jsonb_array_length(public.cbt_admin_pyq(:'ow93','dups','{}')->'repeated') >= 1);
+reset role;
+select pg_temp.chk('52f students cannot read or change the new tables directly',
+  not has_table_privilege('anon', 'cbt_private.pyq_progress', 'select') and not has_table_privilege('anon', 'cbt_private.pyq_reports', 'select')
+  and not has_table_privilege('anon', 'cbt_private.pyq_free', 'insert') and not has_table_privilege('anon', 'cbt_private.pyq_audit', 'select')
+  and not has_table_privilege('authenticated', 'cbt_private.pyq_progress', 'update'));
+update cbt_private.plan_settings set enforce = false;
+
+-- ===== 53. v94: no DELETE / UPDATE without WHERE inside a function =====
+-- Supabase's API (pg-safeupdate) refuses them even inside our functions ("DELETE requires a WHERE clause"): turning the
+-- plan locks on failed that way. A plain PostgreSQL here does not refuse them, so every function body is read instead.
+do $$ declare bad text; begin
+  with f as (select n.nspname || '.' || p.proname fn, p.prosrc src from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname in ('public', 'cbt_private') and p.prolang in (select oid from pg_language where lanname in ('plpgsql', 'sql'))),
+       c as (select fn, regexp_replace(s, '--[^\n]*', '', 'g') s from f, regexp_split_to_table(src, ';') s),
+       -- the text from the last DELETE / UPDATE of each statement on: it must have a WHERE (upserts and FOR UPDATE are not updates)
+       st as (select fn, s, substring(s from '(?i).*\m((delete\s+from|update)\s.*)$') tail from c)
+  select string_agg(distinct fn, ' ') into bad from st
+   where tail is not null and tail !~* '\mwhere\M'
+     and not (tail ~* '^update' and s ~* '(on\s+conflict|for\s+(no\s+key\s+)?update)');
+  perform pg_temp.chk('53 no function runs a DELETE or UPDATE without WHERE (Supabase refuses it)', bad is null, coalesce(bad, ''));
+end $$;
+select public.cbt_admin_plan_access(:'ow93', 'enforce', '{"on":true}')->>'ok' as lk94on \gset
+select (select enforce from cbt_private.plan_settings where id = 1) as lk94a, (select count(*) from cbt_private.plan_usage) as lk94n \gset
+select public.cbt_admin_plan_access(:'ow93', 'enforce', '{"on":false}')->>'ok' as lk94off \gset
+select pg_temp.chk('53b turning the plan locks on and off works and clears the use counts',
+  :'lk94on' = 'true' and :'lk94a' = 't' and :'lk94n' = '0' and :'lk94off' = 'true'
+  and not (select enforce from cbt_private.plan_settings where id = 1));
+
+-- ===== 54. v95 promotions board: influencer code, leads, commission per series =====
+select set_config('request.headers', '{"x-real-ip":"203.0.113.95"}', false);
+delete from public.cbt_store_tries;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow95 \gset
+select public.cbt_admin_promos(:'ow95','create','{"name":"Rahul YT","code":"rahul-yt","commission":"30","ucode":"rahul10","ucode_on":true}')->>'id' as pl95 \gset
+select pg_temp.chk('54a influencer code: bad format, empty-but-on and a used code are refused',
+  public.cbt_admin_promos(:'ow95','create','{"name":"X1","code":"x-one","commission":"5","ucode":"<b>"}')->>'error' = 'ucode'
+  and public.cbt_admin_promos(:'ow95','create','{"name":"X1","code":"x-one","commission":"5","ucode":"","ucode_on":true}')->>'error' = 'ucode_empty'
+  and public.cbt_admin_promos(:'ow95','create','{"name":"X1","code":"x-one","commission":"5","ucode":"RAHUL10"}')->>'error' = 'ucode_exists'
+  and (select ucode = 'RAHUL10' and ucode_on from public.cbt_promo_links where code = 'rahul-yt'));
+-- an older panel (no ucode in the data) keeps the saved code
+select public.cbt_admin_promos(:'ow95','update', jsonb_build_object('id', :'pl95', 'name', 'Rahul YT', 'commission', '30', 'active', true))->>'ok' as up95 \gset
+select pg_temp.chk('54b update without the code keeps it', :'up95' = 'true' and (select ucode = 'RAHUL10' and ucode_on from public.cbt_promo_links where code = 'rahul-yt'));
+select public.cbt_admin_promos(:'ow95','rates', jsonb_build_object('id', :'pl95', 'rates', '[{"item":"cccccccc-0000-0000-0000-000000000001","commission":"77"},{"item":"cccccccc-0000-0000-0000-0000000000ff","commission":"9"}]'::jsonb))->>'ok' as rt95 \gset
+select pg_temp.chk('54c commission per series: saved, unknown series dropped, bad data refused',
+  :'rt95' = 'true' and (select count(*) = 1 and min(commission) = 77 from public.cbt_promo_rates where link_id = :'pl95')
+  and public.cbt_admin_promos(:'ow95','rates', jsonb_build_object('id', :'pl95', 'rates', '[{"item":"cccccccc-0000-0000-0000-000000000001","commission":"-1"}]'::jsonb))->>'error' = 'rates'
+  and public.cbt_admin_promos('wrong-password','rates', jsonb_build_object('id', :'pl95', 'rates', '[]'::jsonb))->>'ok' = 'false');
+select public.cbt_store_order('cccccccc-0000-0000-0000-000000000001','Code Buyer','9855555555')->>'code' as po95 \gset
+set role anon;
+select public.cbt_promo_use(:'po95', '9811111111', 'RAHUL10')->>'applied' as pu95a \gset
+select public.cbt_promo_use(:'po95', '9855555555', 'NOPE99')->>'applied' as pu95b \gset
+select public.cbt_promo_use(:'po95', '9855555555', 'rahul10')->>'applied' as pu95c \gset
+select public.cbt_promo_codes_on()->>'on' as pc95 \gset
+select public.cbt_promo_lead('rahul-yt', '<script>Lead</script> One', '9866666666', 'neet') as ld95 \gset
+select public.cbt_promo_lead('no-such-link', 'Ghost', '9866666667', 'neet') as ld95b \gset
+select count(*) from (select public.cbt_promo_lead('rahul-yt', 'Spam', (9870000000 + g)::text, 'jee') from generate_series(1, 15) g) z \gset
+reset role;
+select pg_temp.chk('54d anon cannot read leads, rates or the admin function body',
+  not has_table_privilege('anon', 'public.cbt_promo_leads', 'select') and not has_table_privilege('anon', 'public.cbt_promo_rates', 'select')
+  and not has_function_privilege('anon', 'cbt_private.cbt_admin_promos__core(text,text,jsonb)', 'execute'));
+select pg_temp.chk('54e influencer code: another number and a wrong code do nothing; the right code (any case) ties the order',
+  :'pu95a' = 'false' and :'pu95b' = 'false' and :'pu95c' = 'true' and :'pc95' = 'true'
+  and (select promo_code = 'rahul-yt' and promo_via = 'code' from public.cbt_store_orders where code = :'po95'));
+select pg_temp.chk('54f leads: saved without markup, unknown link ignored, at most 10 new leads per connection per hour',
+  (select name from public.cbt_promo_leads where mobile = '9866666666') = 'scriptLead/script One'
+  and not exists (select 1 from public.cbt_promo_leads where mobile = '9866666667')
+  and (select count(*) from public.cbt_promo_leads where code = 'rahul-yt') = 10);
+update public.cbt_store_orders set status = 'paid' where code = :'po95';
+select pg_temp.chk('54g paid order gets the series rate (77), not the normal one (30)', (select promo_rate from public.cbt_store_orders where code = :'po95') = 77);
+select pg_temp.chk('54h admin: get shows code, leads count and series; orders shows leads and how the order came',
+  (select (x->>'people')::int = 11 and x->>'ucode' = 'RAHUL10' and (x->>'earned')::int = 77 and (x->>'via_code')::int = 1
+     from jsonb_array_elements(public.cbt_admin_promos(:'ow95','get')->'links') x where x->>'code' = 'rahul-yt')
+  and jsonb_array_length(public.cbt_admin_promos(:'ow95','get')->'items') >= 1
+  and jsonb_array_length(public.cbt_admin_promos(:'ow95','orders','{"code":"rahul-yt"}')->'leads') = 10
+  and public.cbt_admin_promos(:'ow95','orders','{"code":"rahul-yt"}')->'orders'->0->>'via' = 'code');
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== 55. v96 commission as a % of the price; one commission for everyone =====
+insert into public.cbt_store_items(id,title,price,active,buy_on,series_id) values
+  ('cccccccc-0000-0000-0000-000000000096','Series 799',799,true,true,'11111111-1111-1111-1111-111111111111') on conflict do nothing;
+select public.cbt_admin_promos(:'ow95','create','{"name":"Pct Link","code":"pct-link","commission":"10","pct":true}')->>'id' as pl96 \gset
+select public.cbt_admin_promos(:'ow95','create','{"name":"Other Link","code":"other-link","commission":"20"}')->>'id' as ol96 \gset
+select pg_temp.chk('55a % above 100 is refused (normal, per series, everyone)',
+  public.cbt_admin_promos(:'ow95','create','{"name":"Bad","code":"bad-pct","commission":"150","pct":true}')->>'error' = 'pct'
+  and public.cbt_admin_promos(:'ow95','rates', jsonb_build_object('id', :'pl96', 'rates', '[{"item":"cccccccc-0000-0000-0000-000000000001","commission":"101","pct":true}]'::jsonb))->>'error' = 'rates'
+  and public.cbt_admin_promos(:'ow95','bulk','{"commission":"200","pct":true}')->>'error' = 'pct'
+  and (select commission_pct from public.cbt_promo_links where code = 'pct-link'));
+select public.cbt_admin_promos(:'ow95','rates', jsonb_build_object('id', :'pl96', 'rates', '[{"item":"cccccccc-0000-0000-0000-000000000096","commission":"15","pct":true}]'::jsonb))->>'ok' as rt96 \gset
+select public.cbt_store_order('cccccccc-0000-0000-0000-000000000001','Pct One','9877000001')->>'code' as o96a \gset
+select public.cbt_store_order('cccccccc-0000-0000-0000-000000000096','Pct Two','9877000002')->>'code' as o96b \gset
+update public.cbt_store_orders set promo_code = 'pct-link' where code in (:'o96a', :'o96b');
+update public.cbt_store_orders set status = 'paid' where code in (:'o96a', :'o96b');
+select pg_temp.chk('55b 10% of ₹499 = ₹50 (normal %), 15% of ₹799 = ₹120 (series %)',
+  :'rt96' = 'true' and (select promo_rate from public.cbt_store_orders where code = :'o96a') = 50
+  and (select promo_rate from public.cbt_store_orders where code = :'o96b') = 120);
+select public.cbt_admin_promos(:'ow95','update', jsonb_build_object('id', :'ol96', 'name', 'Other Link', 'commission', '20'))->>'ok' as u96 \gset
+select pg_temp.chk('55c an update without pct keeps ₹', :'u96' = 'true' and not (select commission_pct from public.cbt_promo_links where code = 'other-link'));
+select public.cbt_admin_promos(:'ow95','rates_all', jsonb_build_object('id', :'pl96'))->>'ok' as ra96 \gset
+select pg_temp.chk('55d per-series commissions copied to every influencer',
+  :'ra96' = 'true' and (select commission = 15 and pct from public.cbt_promo_rates where link_id = :'ol96' and item_id = 'cccccccc-0000-0000-0000-000000000096'));
+select public.cbt_admin_promos(:'ow95','bulk','{"commission":"12","pct":true,"clear":true}')->>'ok' as bk96 \gset
+select pg_temp.chk('55e one commission for every active influencer; per-series removed; paid orders unchanged',
+  :'bk96' = 'true' and not exists (select 1 from public.cbt_promo_links where active and not (commission = 12 and commission_pct))
+  and not exists (select 1 from public.cbt_promo_rates r join public.cbt_promo_links l on l.id = r.link_id where l.active)
+  and (select promo_rate from public.cbt_store_orders where code = :'o96b') = 120
+  and public.cbt_admin_promos('wrong-password','bulk','{"commission":"1","pct":false}')->>'ok' = 'false');
+
+-- ===== 56. v97 Level Up: XP only from real work, nothing to read or write directly =====
+update cbt_private.students set fail_count = 0, locked_until = 0, devices = '{}' where mobile = '9000000002';
+select public.cbt_login('9000000002','BBBB2222','dev-bbbbbbbb')->>'token' as tk97 \gset
+insert into cbt_private.tests (id, series_id, title, duration, data, question_count, practice, opens_at, closes_at, result_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000971','11111111-1111-1111-1111-111111111111','XP open',30,'[]',20,false,null,null,null),
+  ('aaaaaaaa-0000-0000-0000-000000000972','11111111-1111-1111-1111-111111111111','XP held',30,'[]',20,false,
+   (extract(epoch from now() - interval '1 hour') * 1000)::bigint, (extract(epoch from now() + interval '1 hour') * 1000)::bigint, null);
+select (public.cbt_xp_me('9000000002', :'tk97', 'dev-bbbbbbbb')->>'xp')::int as xp0 \gset
+insert into cbt_private.results (student_id, test_id, test_title, score, max_score, correct, wrong, skipped, created_at)
+select 'bbbbbbbb-0000-0000-0000-00000000000b', 'aaaaaaaa-0000-0000-0000-000000000971', 'XP open', 0, 80, 10, 0, 10, now() - (k || ' minutes')::interval
+  from generate_series(1, 4) k;
+insert into cbt_private.results (student_id, test_id, test_title, score, max_score, correct, wrong, skipped)
+values ('bbbbbbbb-0000-0000-0000-00000000000b', 'aaaaaaaa-0000-0000-0000-000000000972', 'XP held', 0, 80, 20, 0, 0);
+select (public.cbt_xp_me('9000000002', :'tk97', 'dev-bbbbbbbb')->>'xp')::int as xp1 \gset
+select pg_temp.chk('56a XP: first attempt 2 per right answer, one re-attempt 1, later attempts 0, a held-back live result 0 until it is out',
+  :xp1 - :xp0 = 10 * 2 + 10, :xp0 || ' -> ' || :xp1);
+insert into public.cbt_cheat_flags (student_id, test_id) values ('bbbbbbbb-0000-0000-0000-00000000000b', 'aaaaaaaa-0000-0000-0000-000000000971');
+select pg_temp.chk('56b XP: a test flagged for cheating gives none',
+  (public.cbt_xp_me('9000000002', :'tk97', 'dev-bbbbbbbb')->>'xp')::int = :xp0);
+delete from public.cbt_cheat_flags where test_id = 'aaaaaaaa-0000-0000-0000-000000000971';
+select pg_temp.chk('56c leaderboard: names shortened, no mobile, ids or other private fields',
+  (select bool_and(not (x ?| array['mobile','student_id','id','email','code','name_full']) and x->>'name' !~ ' ')
+     from jsonb_array_elements(public.cbt_xp_board('9000000002', :'tk97', 'dev-bbbbbbbb', 'all')->'top') x));
+set role anon;
+do $$ begin
+  begin perform count(*) from cbt_private.xp_board; perform pg_temp.chk('56d anon cannot read the XP table', false);
+  exception when insufficient_privilege then perform pg_temp.chk('56d anon cannot read the XP table', true); end;
+  begin perform cbt_private.xp_save('bbbbbbbb-0000-0000-0000-00000000000b'); perform pg_temp.chk('56e anon cannot run xp_save / xp_refresh', false);
+  exception when insufficient_privilege then perform pg_temp.chk('56e anon cannot run xp_save / xp_refresh', true); end;
+end $$;
+reset role;
+delete from cbt_private.results where test_id in ('aaaaaaaa-0000-0000-0000-000000000971','aaaaaaaa-0000-0000-0000-000000000972');
+
+-- ===== 57. v98 weekly leagues: climb / hold / drop, the edges, nothing to read directly =====
+insert into cbt_private.tests (id, series_id, title, duration, data, question_count) values
+  ('aaaaaaaa-0000-0000-0000-000000000981','11111111-1111-1111-1111-111111111111','League test',30,'[]',200),
+  ('aaaaaaaa-0000-0000-0000-000000000982','11111111-1111-1111-1111-111111111111','Older test',30,'[]',400);
+insert into cbt_private.students (id, name, mobile, status)
+select ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, 'League ' || k || ' Kid', '98100000' || lpad(k::text, 2, '0'), 'approved'
+  from generate_series(1, 10) k;
+-- last week: a level-2 league of 6 (XP 600, 50, 400, 300, 200, 20) and a level-1 league of 3 and a level-10 league of 1
+insert into cbt_private.results (student_id, test_id, test_title, score, max_score, correct, wrong, skipped, created_at)
+select ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, 'aaaaaaaa-0000-0000-0000-000000000981', 'League test', 0, 0,
+       (array[300,25,200,150,100,10,40,30,5,150])[k], 0, 500, ((cbt_private.xp_week() - 4)::timestamp at time zone 'Asia/Kolkata') + interval '10 hours'
+  from generate_series(1, 10) k;
+insert into cbt_private.league_level (student_id, level, best)
+select ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, case when k <= 6 then 2 when k <= 9 then 1 else 10 end, case when k = 10 then 10 else 2 end
+  from generate_series(1, 10) k;
+insert into cbt_private.league_member (week, student_id, level, grp, joined_at)
+select cbt_private.xp_week() - 7, ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, case when k <= 6 then 2 when k <= 9 then 1 else 10 end, 900,
+       now() - interval '10 days' + (k || ' seconds')::interval
+  from generate_series(1, 10) k;
+-- v99 XP Marks: the two climbers of the level-2 league have 750+ total XP (an older test two weeks ago);
+-- a level-5 league of 3 where the winner has only 800 total XP (mark for level 6 is 4,000) → "ready", stays at 5
+insert into cbt_private.results (student_id, test_id, test_title, score, max_score, correct, wrong, skipped, created_at)
+select ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, 'aaaaaaaa-0000-0000-0000-000000000982', 'Older test', 0, 0, 200, 0, 200,
+       ((cbt_private.xp_week() - 11)::timestamp at time zone 'Asia/Kolkata') + interval '10 hours'
+  from unnest(array[1, 3]) k;
+insert into cbt_private.students (id, name, mobile, status)
+select ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, 'League ' || k || ' Kid', '98100000' || lpad(k::text, 2, '0'), 'approved'
+  from generate_series(11, 13) k;
+insert into cbt_private.results (student_id, test_id, test_title, score, max_score, correct, wrong, skipped, created_at)
+select ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, 'aaaaaaaa-0000-0000-0000-000000000981', 'League test', 0, 0,
+       (array[400, 60, 50])[k - 10], 0, 500, ((cbt_private.xp_week() - 4)::timestamp at time zone 'Asia/Kolkata') + interval '10 hours'
+  from generate_series(11, 13) k;
+insert into cbt_private.league_level (student_id, level, best) select ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, 5, 5 from generate_series(11, 13) k;
+insert into cbt_private.league_member (week, student_id, level, grp, joined_at)
+select cbt_private.xp_week() - 7, ('bbbbbbbb-0000-0000-0098-' || lpad(k::text, 12, '0'))::uuid, 5, 900, now() - interval '10 days' + (k || ' seconds')::interval
+  from generate_series(11, 13) k;
+select cbt_private.league_tick();
+select pg_temp.chk('57a league of 6 at level 2: top third climbs (needs 100+ XP), bottom third drops, the middle holds',
+  (select string_agg(m.zone || ':' || l.level, ',' order by m.rank) from cbt_private.league_member m join cbt_private.league_level l on l.student_id = m.student_id
+    where m.week = cbt_private.xp_week() - 7 and m.level = 2 and m.grp = 900) = 'up:3,up:3,stay:2,stay:2,down:1,down:1');
+select pg_temp.chk('57b level 1 has no drop zone; level 10 has no climb zone; Dr. stays with best level 10',
+  not exists (select 1 from cbt_private.league_member where week = cbt_private.xp_week() - 7 and grp = 900 and level = 1 and zone = 'down')
+  and (select zone from cbt_private.league_member where student_id = 'bbbbbbbb-0000-0000-0098-000000000010' and week = cbt_private.xp_week() - 7) = 'stay'
+  and (select best from cbt_private.league_level where student_id = 'bbbbbbbb-0000-0000-0098-000000000010') = 10);
+select pg_temp.chk('57g v99: Climb zone without the XP Mark = "ready", the level stays',
+  (select m.zone || ':' || l.level from cbt_private.league_member m join cbt_private.league_level l on l.student_id = m.student_id
+    where m.student_id = 'bbbbbbbb-0000-0000-0098-000000000011' and m.week = cbt_private.xp_week() - 7) = 'ready:5');
+select pg_temp.chk('57c a top-third student under 100 XP does not climb',
+  (select zone from cbt_private.league_member where student_id = 'bbbbbbbb-0000-0000-0098-000000000007' and week = cbt_private.xp_week() - 7) <> 'up'
+  and (select level from cbt_private.league_level where student_id = 'bbbbbbbb-0000-0000-0098-000000000007') = 1);
+update cbt_private.students set salt = 's98', code_hash = cbt_private.hash_code('s98', 'LGUE9898') where mobile = '9810000001';
+select public.cbt_login('9810000001','LGUE9898','dev-lg980001')->>'token' as tk98 \gset
+insert into cbt_private.results (student_id, test_id, test_title, score, max_score, correct, wrong, skipped)
+values ('bbbbbbbb-0000-0000-0098-000000000001', 'aaaaaaaa-0000-0000-0000-000000000981', 'x', 0, 0, 12, 0, 0);
+select public.cbt_league('9810000001', :'tk98', 'dev-lg980001') as lg98 \gset
+select pg_temp.chk('57d this week: joins at the new level, sees only short names, no ids or phone numbers',
+  (:'lg98'::jsonb->>'in')::boolean and (:'lg98'::jsonb->>'level')::int = 3
+  and (select bool_and(not (x ?| array['student_id','id','mobile','email']) and x->>'name' !~ ' ') from jsonb_array_elements(:'lg98'::jsonb->'members') x)
+  and jsonb_array_length(:'lg98'::jsonb->'history') = 1);
+set role anon;
+do $$ begin
+  begin perform count(*) from cbt_private.league_member; perform pg_temp.chk('57e anon cannot read the league tables', false);
+  exception when insufficient_privilege then perform pg_temp.chk('57e anon cannot read the league tables', true); end;
+  begin perform cbt_private.league_close(current_date); perform pg_temp.chk('57f anon cannot close a week', false);
+  exception when insufficient_privilege then perform pg_temp.chk('57f anon cannot close a week', true); end;
+end $$;
+reset role;
+
+-- ===== v101: My purchases (receipts) and the account deletion request =====
+insert into cbt_private.students (id, name, mobile, status, salt, code_hash) values
+  ('bbbbbbbb-0000-0000-0101-000000000001', 'Order One', '9820000001', 'approved', 's101', cbt_private.hash_code('s101', 'ORDE1010')),
+  ('bbbbbbbb-0000-0000-0101-000000000002', 'Order Two', '9820000002', 'approved', 's102', cbt_private.hash_code('s102', 'ORDE2020'));
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, list_price, coupon_code, coupon_off, paid_at) values
+  ('V101A', 'Paid series', 399, 'Order One', '9820000001', 'paid', 499, 'SAVE100', 100, now()),
+  ('V101B', 'Still pending', 100, 'Order One', '9820000001', 'pending', 100, null, 0, null),
+  ('V101C', 'Belongs to student two', 100, 'Order Two', '9820000002', 'paid', 100, null, 0, now());
+select public.cbt_my_orders('9820000001', 'ORDE1010', 'dev-or101001') as or101 \gset
+select pg_temp.chk('58a my orders: only my own PAID orders, with the price breakup',
+  (:'or101'::jsonb->>'ok')::boolean and jsonb_array_length(:'or101'::jsonb->'orders') = 1
+  and :'or101'::jsonb->'orders'->0->>'code' = 'V101A' and (:'or101'::jsonb->'orders'->0->>'off')::int = 100 and (:'or101'::jsonb->'orders'->0->>'list')::int = 499
+  and :'or101'::jsonb->>'delete_at' is null);
+select pg_temp.chk('58b my orders: a wrong access code gets nothing',
+  public.cbt_my_orders('9820000001', 'WRONG0000', 'dev-or101001')->>'ok' = 'false' and public.cbt_my_orders('9820000001', 'WRONG0000', 'dev-or101001') ? 'orders' = false);
+select public.cbt_delete_request('9820000001', 'ORDE1010', 'dev-or101001', 'x<b>"y') as dr1 \gset
+select public.cbt_delete_request('9820000001', 'ORDE1010', 'dev-or101001', 'again') as dr2 \gset
+select pg_temp.chk('58c deletion request: sent once (a second tap does not add another), the reason is cleaned, nothing is deleted',
+  (:'dr1'::jsonb->>'ok')::boolean and (:'dr2'::jsonb->>'ok')::boolean
+  and (select count(*) from cbt_private.delete_requests where mobile = '9820000001' and status = 'pending') = 1
+  and (select reason from cbt_private.delete_requests where mobile = '9820000001') = 'xby'
+  and exists (select 1 from cbt_private.students where mobile = '9820000001')
+  and (public.cbt_my_orders('9820000001', 'ORDE1010', 'dev-or101001')->>'delete_at') is not null);
+select pg_temp.chk('58d deletion request: another student cannot send or withdraw it for me, a wrong code is refused',
+  public.cbt_delete_request('9820000002', 'WRONG0000', 'dev-or101002', '')->>'ok' = 'false'
+  and (select count(*) from cbt_private.delete_requests where mobile = '9820000002') = 0);
+select public.cbt_delete_cancel('9820000001', 'ORDE1010', 'dev-or101001') as dr3 \gset
+select pg_temp.chk('58e deletion request: I can withdraw it',
+  (:'dr3'::jsonb->>'ok')::boolean and (select status from cbt_private.delete_requests where mobile = '9820000001') = 'cancelled'
+  and (public.cbt_my_orders('9820000001', 'ORDE1010', 'dev-or101001')->>'delete_at') is null);
+set role anon;
+do $$ begin
+  begin perform count(*) from cbt_private.delete_requests; perform pg_temp.chk('58f anon cannot read the deletion requests', false);
+  exception when insufficient_privilege then perform pg_temp.chk('58f anon cannot read the deletion requests', true); end;
+  begin perform count(*) from public.cbt_store_orders; perform pg_temp.chk('58g anon cannot read the store orders directly', false);
+  exception when insufficient_privilege then perform pg_temp.chk('58g anon cannot read the store orders directly', true); end;
+end $$;
+reset role;
+
+-- ===== v102: the owner handles deletion requests =====
+insert into cbt_private.students (id, name, mobile, status, salt, code_hash) values
+  ('bbbbbbbb-0000-0000-0102-000000000001', 'Leaver One', '9830000001', 'approved', 's201', cbt_private.hash_code('s201', 'LEAV1010')),
+  ('bbbbbbbb-0000-0000-0102-000000000002', 'Stayer Two', '9830000002', 'approved', 's202', cbt_private.hash_code('s202', 'LEAV2020'));
+select public.cbt_delete_request('9830000001', 'LEAV1010', 'dev-lv102001', 'privacy') ->> 'ok' as d1 \gset
+select public.cbt_delete_request('9830000002', 'LEAV2020', 'dev-lv102002', '') ->> 'ok' as d2 \gset
+select (x->>'id') as rq1 from jsonb_array_elements(public.cbt_admin_delreq(:'ow87', 'get', '{}')->'items') x where x->>'mobile' = '9830000001' \gset
+select (x->>'id') as rq2 from jsonb_array_elements(public.cbt_admin_delreq(:'ow87', 'get', '{}')->'items') x where x->>'mobile' = '9830000002' \gset
+select pg_temp.chk('59a owner sees the requests (with the reason); a wrong key sees nothing',
+  public.cbt_admin_delreq(:'ow87', 'get', '{}')->>'ok' = 'true' and (public.cbt_admin_delreq(:'ow87', 'get', '{}')->>'pending')::int >= 2
+  and public.cbt_admin_delreq('wrong-key', 'get', '{}')->>'ok' = 'false' and public.cbt_admin_delreq('wrong-key', 'get', '{}') ? 'items' = false);
+select pg_temp.chk('59b a viewer cannot delete or reject (needs Full access to Students)',
+  public.cbt_admin_delreq(:'vt87', 'delete', jsonb_build_object('id', :'rq1'))->>'error' = 'forbidden'
+  and exists (select 1 from cbt_private.students where mobile = '9830000001'));
+select public.cbt_admin_delreq(:'ow87', 'delete', jsonb_build_object('id', :'rq1'))->>'ok' as x59c \gset
+select pg_temp.chk('59c Delete now removes the student and clears the request (only the last 4 digits stay)',
+  :'x59c' = 'true'
+  and not exists (select 1 from cbt_private.students where mobile = '9830000001')
+  and (select status || '|' || name || '|' || reason || '|' || mobile from cbt_private.delete_requests where id = :'rq1'::uuid) = 'done|||******0001');
+select public.cbt_admin_delreq(:'ow87', 'reject', jsonb_build_object('id', :'rq2'))->>'ok' as x59d \gset
+select pg_temp.chk('59d Reject keeps the student and closes the request; it cannot be handled twice',
+  :'x59d' = 'true'
+  and exists (select 1 from cbt_private.students where mobile = '9830000002')
+  and (select status from cbt_private.delete_requests where id = :'rq2'::uuid) = 'rejected'
+  and public.cbt_admin_delreq(:'ow87', 'delete', jsonb_build_object('id', :'rq2'))->>'error' = 'not_found'
+  and (public.cbt_my_orders('9830000002', 'LEAV2020', 'dev-lv102002')->>'delete_at') is null);
+set role anon;
+do $$ begin
+  begin perform pg_temp.chk('59e anon cannot run the admin function without the wrapper checks', public.cbt_admin_delreq('x', 'get', '{}')->>'ok' = 'false');
+  exception when others then perform pg_temp.chk('59e anon cannot run the admin function without the wrapper checks', true); end;
+end $$;
+reset role;
+
+-- ===== v103: free access in My purchases =====
+insert into cbt_private.series (id, title) values
+  ('aaaaaaaa-0000-0000-0103-000000000001', 'Gifted series'), ('aaaaaaaa-0000-0000-0103-000000000002', 'Bought in the store');
+insert into public.cbt_store_items (id, title, price, active, buy_on, series_id) values
+  ('cccccccc-0000-0000-0103-000000000001', 'Store item for the bought series', 100, true, true, 'aaaaaaaa-0000-0000-0103-000000000002');
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, list_price, paid_at) values
+  ('V103A', 'cccccccc-0000-0000-0103-000000000001', 'Store item for the bought series', 100, 'Order One', '9820000001', 'paid', 100, now());
+insert into cbt_private.series_access (student_id, series_id) values
+  ('bbbbbbbb-0000-0000-0101-000000000001', 'aaaaaaaa-0000-0000-0103-000000000001'),
+  ('bbbbbbbb-0000-0000-0101-000000000001', 'aaaaaaaa-0000-0000-0103-000000000002');
+select public.cbt_my_orders('9820000001', 'ORDE1010', 'dev-or101001') as fr103 \gset
+select pg_temp.chk('60a free access: a series given to the student is listed with a receipt number and the date it was given',
+  jsonb_array_length(:'fr103'::jsonb->'free') = 1 and :'fr103'::jsonb->'free'->0->>'title' = 'Gifted series'
+  and :'fr103'::jsonb->'free'->0->>'code' ~ '^FREE-[0-9A-F]{6}$' and (:'fr103'::jsonb->'free'->0->>'at') is not null);
+select pg_temp.chk('60b free access: a series the student already bought in the store is only listed as the order',
+  not exists (select 1 from jsonb_array_elements(:'fr103'::jsonb->'free') x where x->>'title' = 'Bought in the store')
+  and exists (select 1 from jsonb_array_elements(:'fr103'::jsonb->'orders') x where x->>'code' = 'V103A'));
+select pg_temp.chk('60c free access: another student sees none of it',
+  jsonb_array_length(public.cbt_my_orders('9820000002', 'ORDE2020', 'dev-or101002')->'free') = 0);
+select pg_temp.chk('60d free access: the date table is closed to anon',
+  not has_table_privilege('anon', 'cbt_private.access_dates', 'SELECT'));
+
+-- ===== v105: how an order was paid, on the receipt (only the last 4 of the transaction id) =====
+update public.cbt_store_orders set utr = '4111 2222 3333 4821', payer = 'Order One' where code = 'V103A';
+select public.cbt_my_orders('9820000001', 'ORDE1010', 'dev-or101001') as or105 \gset
+select pg_temp.chk('61a receipt: "Paid via UPI" with only the last 4 of the transaction id, never the whole id',
+  (select x->>'via' = 'UPI' and x->>'ref' = '4821' from jsonb_array_elements(:'or105'::jsonb->'orders') x where x->>'code' = 'V103A')
+  and position('41112222' in :'or105') = 0 and position('3333' in :'or105') = 0);
+select pg_temp.chk('61b receipt: a paid order without a transaction id says Online; the free list from v103 is still there',
+  (select x->>'via' from jsonb_array_elements(:'or105'::jsonb->'orders') x where x->>'code' = 'V101A') in ('Online', 'UPI')
+  and jsonb_array_length(:'or105'::jsonb->'free') = 1);
+-- ===== 58. v107 one open test per account, on one device =====
+reset role;
+insert into cbt_private.tests (id, series_id, title, duration, data, question_count, active, practice) values
+  ('aaaaaaaa-0000-0000-0000-000000000958','22222222-2222-2222-2222-222222222222','Device test A',30,'[{"q":"Q1","options":["a","b","c","d"],"answer":1}]',1,true,false),
+  ('aaaaaaaa-0000-0000-0000-000000000959','22222222-2222-2222-2222-222222222222','Device test B',30,'[{"q":"Q1","options":["a","b","c","d"],"answer":1}]',1,true,false)
+on conflict (id) do nothing;
+update cbt_private.students set fail_count = 0, locked_until = 0, devices = '{}', max_devices = 2 where mobile = '9000000002';
+update cbt_private.students set devices = array['dev-phonea','dev-phoneb'] where mobile = '9000000002';
+select public.cbt_login('9000000002','BBBB2222','dev-phonea')->>'token' as tka58 \gset
+select public.cbt_login('9000000002','BBBB2222','dev-phoneb')->>'token' as tkb58 \gset
+set role anon;
+select pg_temp.close_open('9000000002');
+select public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'ok' as s58a \gset
+select pg_temp.chk('58a second phone: the same test is refused while the first phone runs it',
+  public.cbt_start('9000000002',:'tkb58','dev-phoneb','aaaaaaaa-0000-0000-0000-000000000958')->>'error' = 'running_elsewhere');
+select pg_temp.chk('58b second phone: another test is refused too (one open attempt per account)',
+  public.cbt_start('9000000002',:'tkb58','dev-phoneb','aaaaaaaa-0000-0000-0000-000000000959')->>'error' = 'running_elsewhere');
+reset role;
+select pg_temp.chk('58c second phone: save and submit are refused, nothing is saved',
+  public.cbt_save('9000000002',:'tkb58','dev-phoneb','aaaaaaaa-0000-0000-0000-000000000958','{"0":1}'::jsonb,'b58')->>'error' = 'running_elsewhere'
+  and public.cbt_submit('9000000002',:'tkb58','dev-phoneb','aaaaaaaa-0000-0000-0000-000000000958','{"0":1}'::jsonb,'b58s')->>'error' = 'running_elsewhere'
+  and not exists (select 1 from cbt_private.results where client_id = 'b58s'));
+set role anon;
+select pg_temp.chk('58d first phone keeps working: resume and save',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'ok' = 'true'
+  and public.cbt_save('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958','{"0":1}'::jsonb,'a58')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('58e only one open attempt per account at any time',
+  (select count(*) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+    where st.mobile = '9000000002' and not s.submitted) = 1);
+set role anon;
+-- ===== 59. v108 (was v93): Question of the Day — write a question, or take one from a test (not before its result) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow93 \gset
+select public.cbt_admin_login('viewer1','Tr7k-9mQz-pLx2','V')->>'token' as vt93 \gset
+select (cbt_private.qotd_day() + 2)::text as d93 \gset
+update cbt_private.tests set result_at = (extract(epoch from now()) * 1000)::bigint + 3600000 where id = 'aaaaaaaa-0000-0000-0000-000000000001';   -- its result is not out
+set role anon;
+select public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','phy','q','<b>Owner</b> wrote this?','options',jsonb_build_array('1 J','2 J','3 J','4 J'),'answer','2','explanation','Because.')) as w93 \gset
+select public.cbt_admin_qotd_add(:'ow93','add_test',jsonb_build_object('date',:'d93','subject','chem','test_id','aaaaaaaa-0000-0000-0000-000000000004','idx',jsonb_build_array(0, 0, 7))) as t93 \gset
+select public.cbt_admin_qotd_add(:'ow93','add_test',jsonb_build_object('date',:'d93','subject','chem','test_id','aaaaaaaa-0000-0000-0000-000000000004','idx',jsonb_build_array(0))) as t93b \gset
+select pg_temp.chk('49a the admin writes a question (kept as text) and takes one from a test with its result out; a repeat is skipped',
+  (:'w93'::jsonb)->>'ok' = 'true' and (:'w93'::jsonb)->>'added' = '1'
+  and (:'t93'::jsonb)->>'added' = '1' and (:'t93'::jsonb)->>'bad' = '1'
+  and (:'t93b'::jsonb)->>'added' = '0' and (:'t93b'::jsonb)->>'skipped' = '1'
+  and jsonb_array_length(public.cbt_admin_qotd(:'ow93','list',jsonb_build_object('from',:'d93','to',:'d93'))->'items') = 2
+  and exists (select 1 from jsonb_array_elements(public.cbt_admin_qotd(:'ow93','list',jsonb_build_object('from',:'d93','to',:'d93'))->'items') i where i->>'q' = '<b>Owner</b> wrote this?' and i->>'a' = '2'));
+select pg_temp.chk('49b a test whose result is not out is refused (no early answers); bad input is refused',
+  public.cbt_admin_qotd_add(:'ow93','add_test',jsonb_build_object('date',:'d93','subject','phy','test_id','aaaaaaaa-0000-0000-0000-000000000001','idx',jsonb_build_array(0)))->>'error' = 'held'
+  and public.cbt_admin_qotd_add(:'ow93','test',jsonb_build_object('test_id','aaaaaaaa-0000-0000-0000-000000000001'))->>'held' = 'true'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','phy','q','Two options only?','options',jsonb_build_array('a','b'),'answer','0'))->>'error' = 'options'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','phy','q','Bad answer here','options',jsonb_build_array('a','b','c','d'),'answer','4'))->>'error' = 'answer'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date',:'d93','subject','<x>','q','Bad subject here','options',jsonb_build_array('a','b','c','d'),'answer','1'))->>'error' = 'subject'
+  and public.cbt_admin_qotd_add(:'ow93','write',jsonb_build_object('date','2001-01-01','subject','phy','q','Old day here','options',jsonb_build_array('a','b','c','d'),'answer','1'))->>'error' = 'date'
+  and public.cbt_admin_qotd_add(:'ow93','test',jsonb_build_object('test_id','nope'))->>'error' = 'test');
+select pg_temp.chk('49c the picker lists series and tests; a viewer may look but not add; a wrong password gets nothing',
+  jsonb_array_length(public.cbt_admin_qotd_add(:'ow93','series','{}')->'series') >= 2
+  and public.cbt_admin_qotd_add(:'ow93','test',jsonb_build_object('test_id','aaaaaaaa-0000-0000-0000-000000000004'))->'items'->0->>'use' = 'true'
+  and public.cbt_admin_qotd_add(:'vt93','write',jsonb_build_object('date',:'d93','subject','phy','q','Viewer writes?','options',jsonb_build_array('a','b','c','d'),'answer','1'))->>'error' = 'forbidden'
+  and public.cbt_admin_qotd_add('wrong','series','{}')->>'ok' = 'false');
+reset role;
+select pg_temp.chk('49d the test question is linked to its test in the bank; the helpers are private; the change is in the activity log',
+  exists (select 1 from cbt_private.qbank where src = 'test:aaaaaaaa-0000-0000-0000-000000000004:0')
+  and not has_function_privilege('anon', 'cbt_private.qotd_put(uuid,date)', 'execute')
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_qotd_add' and act = 'write' and who = 'Owner'));
+delete from cbt_private.qotd where show_on = cbt_private.qotd_day() + 2;
+
+
+-- ===== 60. v107 folder cards + v109: a Drive resource in a test folder — edit it, open its link (admin only) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow109 \gset
+select public.cbt_admin_login('viewer1','Tr7k-9mQz-pLx2','V')->>'token' as vt109 \gset
+set role anon;
+select public.cbt_admin_files(:'ow109','link',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111','title','AITS 01 paper','kind','notes','url','https://drive.google.com/file/d/abc123/view','free',false,'grp','g109','plabel','Question paper'))->>'id' as r109 \gset
+select pg_temp.chk('62a get says v107 + v109; the owner edits the name, link and button text; the link is checked',
+  public.cbt_admin_files(:'ow109','get',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111'))->>'v109' = 'true'
+  and public.cbt_admin_files(:'ow109','get',jsonb_build_object('series_id','11111111-1111-1111-1111-111111111111'))->'layout'->:'r109'->>'grp' = 'g109'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','title','AITS 01 · paper','url','https://docs.google.com/document/d/xyz/edit','plabel','Paper <b>'))->>'ok' = 'true'
+  and public.cbt_admin_files(:'ow109','url',jsonb_build_object('id',:'r109'))->>'url' = 'https://docs.google.com/document/d/xyz/edit'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','url','https://evil.example.com/x'))->>'error' = 'url'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','url','javascript:alert(1)'))->>'error' = 'url'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id',:'r109','title','   '))->>'error' = 'title'
+  and public.cbt_admin_files(:'ow109','edit',jsonb_build_object('id','00000000-0000-0000-0000-000000000000','title','x'))->>'error' = 'not_found');
+select pg_temp.chk('62b a view-only member cannot read the link or edit; a wrong password gets nothing; students never get the link',
+  public.cbt_admin_files(:'vt109','url',jsonb_build_object('id',:'r109'))->>'ok' = 'false'
+  and public.cbt_admin_files(:'vt109','edit',jsonb_build_object('id',:'r109','title','hack'))->>'ok' = 'false'
+  and public.cbt_admin_files('wrong','url',jsonb_build_object('id',:'r109'))->>'ok' = 'false'
+  and not (public.cbt_catalog('9876500001','x','d')::text like '%docs.google.com/document/d/xyz%'));
+reset role;
+select pg_temp.chk('62c the edit is saved (button text cleaned) and is in the activity log',
+  exists (select 1 from cbt_private.series_files where id = :'r109'::uuid and title = 'AITS 01 · paper' and plabel = 'Paper b' and url like 'https://docs.google.com/%')
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_files' and act = 'edit' and who = 'Owner'));
+delete from cbt_private.series_files where id = :'r109'::uuid;
+
+-- ===== 63. audit 2026-12-01 (A27-01): the bare owner password opens nothing outside the sign-in =====
+reset role;
+delete from cbt_private.admin_totp where acct = 'owner'; delete from cbt_private.admin_fails; delete from cbt_private.admin_ip_blocks;
+delete from cbt_private.settings where key in ('admin_locked_until', 'team_locked_until');
+insert into cbt_private.settings (key, value) values ('admin_gate', encode(sha256(convert_to('aspiron-admin:TestKey77', 'UTF8')), 'hex'))
+  on conflict (key) do update set value = excluded.value;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.63"}', false);
+set role anon;
+select pg_temp.chk('63a with two-step sign-in OFF, the right owner password sent straight to admin functions opens nothing (no key, no session)',
+  public.cbt_admin('OwnerPass2026x','students','{}')->>'error' = 'need_session'
+  and public.cbt_admin_me('OwnerPass2026x')->>'error' = 'need_session'
+  and public.cbt_admin_store('OwnerPass2026x','get','{}')->>'ok' = 'false'
+  and public.cbt_admin_team('OwnerPass2026x','get','{}')->>'ok' = 'false'
+  and public.cbt_admin('OwnerPass2026x','set_password','{"password":"Hacked2026xx"}')->>'ok' is distinct from 'true');
+select pg_temp.chk('63b the sign-in still needs the page key, and with it the owner gets a working session',
+  public.cbt_admin_login('','OwnerPass2026x','X')->>'error' = 'gate'
+  and public.cbt_admin_me(public.cbt_admin_login('','OwnerPass2026x','X','','TestKey77')->>'token')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('63c the owner password was not changed by the refused call',
+  cbt_private.adm_pw_ok((select value from cbt_private.settings where key = 'admin_salt'),
+                        (select value from cbt_private.settings where key = 'admin_hash'), 'OwnerPass2026x'));
+delete from cbt_private.settings where key = 'admin_gate'; delete from cbt_private.admin_fails;
+
+-- ===== 64. v110: an attempt whose time ran out (never saved) does not lock the student out of every test =====
+reset role;
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000002';
+select pg_temp.close_open('9000000002');
+set role anon;
+select public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'ok' as s64a \gset
+reset role;
+update cbt_private.sessions s set answers = null, started_at = s.started_at - 36000000, ends_at = s.ends_at - 36000000
+  from cbt_private.students st where st.id = s.student_id and st.mobile = '9000000002' and not s.submitted;
+set role anon;
+select pg_temp.chk('64a time over, nothing saved: the next test starts (no database error) and the old attempt is closed',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000959')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('64b the expired attempt is closed, the new one is the only open attempt',
+  (select bool_and(s.submitted) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+    where st.mobile = '9000000002' and s.test_id = 'aaaaaaaa-0000-0000-0000-000000000958')
+  and (select count(*) from cbt_private.sessions s join cbt_private.students st on st.id = s.student_id
+    where st.mobile = '9000000002' and not s.submitted) = 1);
+set role anon;
+select pg_temp.chk('64c same phone, another test while one is running: "other_open" with the running test, not a database error',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'error' = 'other_open'
+  and public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000958')->>'title' = 'Device test B');
+select pg_temp.chk('64d the running test still resumes on its own phone, and another phone is still refused',
+  public.cbt_start('9000000002',:'tka58','dev-phonea','aaaaaaaa-0000-0000-0000-000000000959')->>'ok' = 'true'
+  and public.cbt_start('9000000002',:'tkb58','dev-phoneb','aaaaaaaa-0000-0000-0000-000000000958')->>'error' = 'running_elsewhere');
+reset role;
+select pg_temp.close_open('9000000002');
+
+
+-- ===== 65. v111: a student's reviews stay when the student is blocked or deleted =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-0000000000e1','Riya Sharma','9000000111','approved','sd',cbt_private.hash_code('sd','EEEE5555')),
+  ('bbbbbbbb-0000-0000-0000-0000000000e2','Karan Mehta','9000000112','approved','sd',cbt_private.hash_code('sd','FFFF6666')) on conflict do nothing;
+insert into public.cbt_reviews (series_id, student_id, mobile, name, rating, body, status, reply)
+  values ('11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-0000000000e1','9000000111','Riya S.',5,'Great series, the tests are just like NEET.','shown','Thank you Riya!'),
+         ('11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-0000000000e2','9000000112','Karan M.',4,'Very good solutions.','shown','');
+insert into cbt_private.test_reviews (test_id, student_id, rating, body)
+  values ('aaaaaaaa-0000-0000-0000-000000000004','bbbbbbbb-0000-0000-0000-0000000000e1',5,'Nice paper with fair questions.'),
+         ('aaaaaaaa-0000-0000-0000-000000000004','bbbbbbbb-0000-0000-0000-0000000000e2',4,'Good test, a little long.');
+select pg_temp.chk('65a a test review saves the student name; a block does not touch reviews',
+  (select name from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000e1') = 'Riya Sharma'
+  and (select count(*) from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2
+  and (select count(*) from cbt_private.test_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2);
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow110 \gset
+set role anon;
+select public.cbt_admin_test_reviews(:'ow110','get') as g110 \gset
+reset role;
+select pg_temp.chk('65b after the students are deleted their store reviews stay (name, stars, text, reply); only the phone number is cleared',
+  (select count(*) from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2
+  and exists (select 1 from public.cbt_reviews where name = 'Riya S.' and rating = 5 and body like 'Great series%' and reply = 'Thank you Riya!' and mobile = '' and status = 'shown')
+  and not exists (select 1 from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2') and mobile <> ''));
+select pg_temp.chk('65c after the students are deleted their test reviews stay and Test feedback shows their name (no "deleted student")',
+  (select count(*) from cbt_private.test_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2')) = 2
+  and exists (select 1 from jsonb_array_elements((:'g110'::jsonb)->'items') i where i->>'name' = 'Riya Sharma' and i->>'body' like 'Nice paper%' and i->>'mobile' = '')
+  and exists (select 1 from jsonb_array_elements((:'g110'::jsonb)->'items') i where i->>'name' = 'Karan Mehta')
+  and (:'g110'::jsonb)::text !~* 'deleted');
+delete from public.cbt_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
+delete from cbt_private.test_reviews where student_id in ('bbbbbbbb-0000-0000-0000-0000000000e1','bbbbbbbb-0000-0000-0000-0000000000e2');
+
+
+-- ===== 66. v112: a review is a snapshot: a changed name or number never rewrites an old review =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-0000000000f1','Raman Kumar','9000000121','approved','sd',cbt_private.hash_code('sd','GGGG7777')) on conflict do nothing;
+insert into public.cbt_reviews (series_id, student_id, mobile, name, rating, body, status, created_at, updated_at)
+  values ('11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-0000000000f1','9000000121','Raman K.',5,'Raman wrote this one.','shown', now() - interval '5 days', now() - interval '5 days');
+insert into cbt_private.test_reviews (test_id, student_id, rating, body) values ('aaaaaaaa-0000-0000-0000-000000000004','bbbbbbbb-0000-0000-0000-0000000000f1',5,'Raman rated this test.');
+update cbt_private.students set name = 'Aman Kumar' where id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-0000000000f1', '9000000122', 'test', true) as mv112 \gset
+select pg_temp.chk('66a the student renames and changes the number: the old store review and the old test review keep the old name, number and date',
+  (select mobile from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-0000000000f1') = '9000000122'
+  and exists (select 1 from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Raman K.' and mobile = '9000000121'
+              and created_at < now() - interval '4 days' and updated_at < now() - interval '4 days')
+  and exists (select 1 from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Raman Kumar' and mobile = '9000000121'));
+insert into cbt_private.test_reviews (test_id, student_id, rating, body) values ('aaaaaaaa-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-0000000000f1',4,'Aman rated this test.');
+update public.cbt_reviews set rating = 4, body = 'Aman edited it.', name = 'Aman K.', mobile = '9000000122', updated_at = now() where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select pg_temp.chk('66b a NEW test review has the new name and number; a review the student re-posts takes the new name and number',
+  exists (select 1 from cbt_private.test_reviews where body = 'Aman rated this test.' and name = 'Aman Kumar' and mobile = '9000000122')
+  and exists (select 1 from cbt_private.test_reviews where body = 'Raman rated this test.' and name = 'Raman Kumar' and mobile = '9000000121')
+  and exists (select 1 from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Aman K.' and mobile = '9000000122' and body = 'Aman edited it.'));
+update public.cbt_reviews set status = 'shown', pinned = true, reply = 'Thanks!' where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+update public.cbt_reviews set name = 'Hacked', mobile = '9999999999' where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select pg_temp.chk('66c a reply, pin or hide by the admin, or any other update, does not rewrite the name or the number',
+  exists (select 1 from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and name = 'Aman K.' and mobile = '9000000122' and pinned and reply = 'Thanks!'));
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow112 \gset
+set role anon;
+select public.cbt_admin_test_reviews(:'ow112','get') as g112 \gset
+reset role;
+select pg_temp.chk('66d after the student is deleted: every review stays with the name it was written under; the phone is cleared; Test feedback lists them',
+  (select count(*) from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and mobile = '') = 1
+  and (select count(*) from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1' and mobile = '') = 2
+  and exists (select 1 from jsonb_array_elements((:'g112'::jsonb)->'items') i where i->>'name' = 'Raman Kumar' and i->>'body' like 'Raman rated%' and i->>'mobile' = '')
+  and exists (select 1 from jsonb_array_elements((:'g112'::jsonb)->'items') i where i->>'name' = 'Aman Kumar' and i->>'body' like 'Aman rated%'));
+delete from public.cbt_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+delete from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0000-0000000000f1';
+-- ===== 115. attacker test 24 Nov 2026 (supabase_v115_pentest_fixes.sql) =====
+select set_config('request.headers', '{"x-real-ip":"198.51.100.60"}', false);
+-- P-01: re-solving an OLD question must not give this week's XP again (PYQ and Question bank)
+insert into public.cbt_pyq (id, exam, subject, chapter, year, paper, qno, q, options, answer)
+values ('52525252-0000-0000-0000-0000000000aa', 'NEET', 'Physics', 'Units', 2024, 'NEET 2024', 5252, 'PYQ 52?', '["a","b","c","d"]', 1);
+select '52525252-0000-0000-0000-0000000000aa' as q52, 1 as a52 \gset
+insert into cbt_private.qbank (id, subject, chapter, q, options, answer, active)
+values ('52525252-0000-0000-0000-000000000052', 'Physics', 'Units', 'QB 52?', '["a","b","c","d"]', 2, true);
+select public.cbt_pyq_attempt('9000000001','AAAA1111','dev-aaaaaaaa', :'q52', :a52)->>'right' as r52a,
+       public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 2)->>'right' as r52b \gset
+update cbt_private.pyq_progress set at = at - interval '8 days', first_ok_at = first_ok_at - interval '8 days'
+ where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a' and qid = :'q52';
+update cbt_private.qb_log set at = at - interval '8 days', first_ok_at = first_ok_at - interval '8 days'
+ where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a' and qid = '52525252-0000-0000-0000-000000000052';
+select cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()) as wk52a,
+       (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'xp')::int as all52a \gset
+select public.cbt_pyq_attempt('9000000001','AAAA1111','dev-aaaaaaaa', :'q52', :a52)->>'right' as r52c,
+       public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 2)->>'right' as r52d \gset
+select pg_temp.chk('115a P-01 re-solving an old PYQ / question-bank question gives no new weekly XP (league farming)',
+  :'r52a' = 'true' and :'r52b' = 'true' and :'r52c' = 'true' and :'r52d' = 'true'
+  and cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()) = :wk52a
+  and (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'week_xp')::int = :wk52a,
+  'week XP before ' || :wk52a || ', after ' || cbt_private.xp_between('bbbbbbbb-0000-0000-0000-00000000000a', cbt_private.xp_week()));
+select pg_temp.chk('115b P-01 the XP earned stays (a later wrong try does not take it away; total XP unchanged by re-solving)',
+  public.cbt_qb_check('9000000001','AAAA1111','dev-aaaaaaaa', '52525252-0000-0000-0000-000000000052', 0)->>'right' = 'false'
+  and (cbt_private.xp_calc('bbbbbbbb-0000-0000-0000-00000000000a')->>'xp')::int = :all52a);
+delete from cbt_private.pyq_progress where qid = '52525252-0000-0000-0000-0000000000aa';
+delete from public.cbt_pyq where id = '52525252-0000-0000-0000-0000000000aa';
+delete from cbt_private.qb_log where qid = '52525252-0000-0000-0000-000000000052';
+delete from cbt_private.qbank where id = '52525252-0000-0000-0000-000000000052';
+
+-- P-02: joining requests: 10 a day per address; 1000 old requests (3 days) no longer stop every new student
+insert into cbt_private.access_requests (ip, created_at)
+select md5('cbt-access|198.51.100.52'), now() - interval '3 hours' from generate_series(1, 10);
+select set_config('request.headers', '{"x-real-ip":"198.51.100.52"}', false);
+select pg_temp.chk('115c P-02 an address that sent 10 requests today is refused (not only 5 in the last hour)',
+  public.cbt_request_access('Day Limit', '9852000001')->>'error' = 'busy');
+insert into cbt_private.students (name, mobile, status, created_at)
+select 'Flood ' || g, '6' || lpad(g::text, 9, '0'), 'pending', now() - interval '3 days' from generate_series(1, 1000) g;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.53"}', false);
+select pg_temp.chk('115d P-02 1000 fake requests from 3 days ago do not stop a real new student joining today',
+  public.cbt_request_access('Real Student', '9852000002')->>'status' = 'received');
+delete from cbt_private.students where mobile like '6%' and name like 'Flood %';
+delete from cbt_private.students where mobile in ('9852000001', '9852000002');
+
+-- P-03: a stranger cannot block a buyer by making orders for the buyer's number
+select set_config('request.headers', '{"x-real-ip":"198.51.100.54"}', false);
+do $$ begin for i in 1 .. 5 loop perform public.cbt_store_order('cccccccc-0000-0000-0000-000000000001', 'Not Me', '9853000003'); end loop; end $$;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.55"}', false);
+select pg_temp.chk('115e P-03 after 5 orders for a number from another address, the real buyer can still order',
+  public.cbt_store_order('cccccccc-0000-0000-0000-000000000001', 'Real Buyer', '9853000003')->>'ok' = 'true');
+delete from public.cbt_store_orders where mobile = '9853000003';
+
+-- P-05: at most 60 generated tests a day per student
+delete from cbt_private.rate_hits where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a';
+insert into cbt_private.gen_tests (student_id, title, qids, duration, starts_at, submitted_at)
+select 'bbbbbbbb-0000-0000-0000-00000000000a', 'flood', '{}', 30, 0, cbt_private.now_ms() from generate_series(1, 60);
+select pg_temp.chk('115f P-05 a student who made 60 tests today cannot make more (database size)',
+  public.cbt_gen_create('9000000001','AAAA1111','dev-aaaaaaaa', '{}')->>'error' = 'busy');
+delete from cbt_private.gen_tests where title = 'flood';
+
+-- P-06: a repeat lead from someone else does not change the name the owner sees
+select code as pl52 from public.cbt_promo_links where active limit 1 \gset
+select set_config('request.headers', '{"x-real-ip":"198.51.100.56"}', false);
+select public.cbt_promo_lead(:'pl52', 'Real Name', '9856000006', 'neet')->>'ok' as l52a \gset
+update public.cbt_promo_leads set last_at = now() - interval '5 minutes' where mobile = '9856000006';
+select set_config('request.headers', '{"x-real-ip":"198.51.100.57"}', false);
+select public.cbt_promo_lead(:'pl52', 'Hacked Name', '9856000006', 'jee')->>'ok' as l52b \gset
+select pg_temp.chk('115g P-06 nobody can overwrite the name (or course) on another person''s lead',
+  (select name from public.cbt_promo_leads where mobile = '9856000006') = 'Real Name'
+  and (select course from public.cbt_promo_leads where mobile = '9856000006') = 'neet');
+delete from public.cbt_promo_leads where mobile = '9856000006';
+
+-- P-07: alerts a stranger can cause never use up the Telegram budget; owner / team alerts still go out
+insert into cbt_private.settings (key, value) values ('tg_token', '123456789:test'), ('tg_chat', '1')
+  on conflict (key) do update set value = excluded.value;
+delete from cbt_private.tg_sent;
+do $$ begin for i in 1 .. 10 loop perform cbt_private.sec_event('many:code_guessing', 'high', '', 'flood ' || i); end loop; end $$;
+select count(*) as tg52a from cbt_private.tg_sent \gset
+select cbt_private.sec_event('2fa_off', 'high', 'Owner', 'real alert');
+select pg_temp.chk('115h P-07 10 attacker-made alerts send at most 3 Telegram messages, and a real 2FA-off alert still goes out',
+  :tg52a <= 3 and (select count(*) from cbt_private.tg_sent) = :tg52a + 1, :tg52a || ' sent for 10 attacker alerts');
+delete from cbt_private.settings where key in ('tg_token', 'tg_chat');
+delete from cbt_private.tg_sent;
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== v113: a corrected answer key (or marks) counts every result of the test again =====
+select public.cbt_admin(:'ow112', 'test_save', '{"series_id":"22222222-2222-2222-2222-222222222222","title":"Key fix","duration":30,"correct":4,"wrong":1,"questions":[{"q":"Q1","options":["a","b","c","d"],"answer":0},{"q":"Q2","options":["a","b","c","d"],"answer":1},{"q":"Q3","options":["a","b","c","d"],"answer":2}]}')->>'id' as t113 \gset
+insert into cbt_private.results(student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,late)
+  select id, :'t113', 'Key fix', 3, 12, 1, 1, 1, 60, '{"0":0,"1":2}', false from cbt_private.students order by id limit 1;
+select public.cbt_admin(:'ow112', 'test_save', jsonb_build_object('id', :'t113', 'series_id', '22222222-2222-2222-2222-222222222222', 'title', 'Key fix', 'duration', 30, 'correct', 4, 'wrong', 1,
+  'questions', '[{"q":"Q1","options":["a","b","c","d"],"answer":0},{"q":"Q2","options":["a","b","c","d"],"answer":2},{"q":"Q3","options":["a","b","c","d"],"answer":2}]'::jsonb)) as s113 \gset
+select pg_temp.chk('67a the answer key corrected after students submitted: their saved score, right, wrong and skipped follow the new key',
+  (:'s113'::jsonb->>'ok')::boolean
+  and exists (select 1 from cbt_private.results where test_id = :'t113' and correct = 2 and wrong = 0 and skipped = 1 and score = 8 and max_score = 12));
+update cbt_private.tests set data = jsonb_set(data, '{0,q}', '"Q1 typo fixed"') where id = :'t113';
+update cbt_private.tests set wrong_marks = 0, correct_marks = 5 where id = :'t113';
+select pg_temp.chk('67b a text-only edit changes no result; new marks count again (the answers the student gave never change)',
+  exists (select 1 from cbt_private.results where test_id = :'t113' and correct = 2 and score = 10 and max_score = 15 and answers = '{"0":0,"1":2}'::jsonb));
+delete from cbt_private.results where test_id = :'t113';
+delete from cbt_private.tests where id = :'t113';
+
+-- ===== v114: report a question from a test result =====
+select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'answer','  Key says <B> but C is right ') as r114 \gset
+select pg_temp.chk('68a a student reports a question of a test they took: it is saved as a report with the reason, the note without markup, and shows in My Doubts and Admin → Doubts',
+  (:'r114'::jsonb->>'ok')::boolean
+  and exists (select 1 from cbt_private.doubts where id = (:'r114'::jsonb->>'id')::uuid and kind = 'report' and reason = 'answer' and body = 'Key says B but C is right' and status = 'open')
+  and exists (select 1 from jsonb_array_elements(public.cbt_doubts_list('9000000001','AAAA1111','dev-aaaaaaaa')->'items') i where i->>'kind' = 'report' and i->>'reason' = 'answer')
+  and exists (select 1 from jsonb_array_elements(public.cbt_admin_doubts(:'ow112','get','{"kind":"report"}')->'items') i where i->>'kind' = 'report')
+  and not exists (select 1 from jsonb_array_elements(public.cbt_admin_doubts(:'ow112','get','{"kind":"report"}')->'items') i where i->>'kind' <> 'report'));
+select pg_temp.chk('68b the same question again answers "already reported"; not taken / result hidden / bad question are refused',
+  (public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'solution','')->>'already')::boolean
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000087',0,'answer','')->>'error' = 'not_taken'
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000002',0,'answer','')->>'error' = 'hidden'
+  and public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',99,'answer','')->>'error' = 'question');
+delete from cbt_private.doubts where kind = 'report';
+select public.cbt_q_report('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000004',0,'drop table','') as r114b \gset
+select pg_temp.chk('68c an unknown reason is saved as other, and an empty note gets a plain sentence',
+  (:'r114b'::jsonb->>'ok')::boolean and exists (select 1 from cbt_private.doubts where kind = 'report' and reason = 'other' and body = 'Something is wrong'));
+delete from cbt_private.doubts where kind = 'report';
+
+-- ===== 116. less bandwidth: light store lists + pictures once per version; the minute timer only when something is due =====
+-- a realistic picture: 250,000 characters of base64 on one store item, one banner and the store poster
+select 'data:image/jpeg;base64,' || repeat('QUJD', 62500) as pic116 \gset
+update public.cbt_store_items set image = :'pic116' where id = 'cccccccc-0000-0000-0000-000000000001';
+insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000116', 'B116', 'x', :'pic116', true);
+insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000117', 'Off', 'x', :'pic116', false);
+update cbt_private.store_look set poster = :'pic116' where id = 1;
+select octet_length(public.cbt_store()::text) as full116, octet_length(public.cbt_store_lite()::text) as lite116 \gset
+select pg_temp.chk('116a the light store list carries no picture text, gives a version code, and keeps every other field of the full list',
+  public.cbt_store_lite()::text not like '%data:image%' and (public.cbt_store_lite()->>'lite')::boolean
+  and (select count(*) from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = 'cccccccc-0000-0000-0000-000000000001' and length(e->>'img_v') = 12) = 1
+  and jsonb_array_length(public.cbt_store_lite()->'items') = jsonb_array_length(public.cbt_store()->'items')
+  and (select bool_and((f - 'image') = (l - 'image' - 'img_v')) from jsonb_array_elements(public.cbt_store()->'items') with ordinality a(f, n)
+         join jsonb_array_elements(public.cbt_store_lite()->'items') with ordinality b(l, m) on n = m)
+  and public.cbt_store_lite()->'settings' = public.cbt_store()->'settings',
+  'cbt_store ' || :full116 || ' bytes -> cbt_store_lite ' || :lite116 || ' bytes');
+select pg_temp.chk('116b one picture comes from cbt_media with the same version code; an inactive banner, a bad id or kind gives nothing',
+  public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'data' = :'pic116'
+  and public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'v'
+      = (select e->>'img_v' from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = 'cccccccc-0000-0000-0000-000000000001')
+  and public.cbt_media('banner', '11611611-0000-0000-0000-000000000116')->>'data' = :'pic116'
+  and public.cbt_media('banner', '11611611-0000-0000-0000-000000000117')->>'error' = 'not_found'
+  and public.cbt_media('poster', '1')->>'data' = :'pic116'
+  and public.cbt_media('store', 'x'' or 1=1--')->>'error' = 'id'
+  and public.cbt_media('orders', 'cccccccc-0000-0000-0000-000000000001')->>'error' = 'kind');
+select pg_temp.chk('116c banners and the store poster: light versions without picture text, with version codes',
+  public.cbt_banners_lite()::text not like '%data:image%' and public.cbt_store_look_lite()::text not like '%data:image%'
+  and length(public.cbt_store_look_lite()->>'poster_v') = 12
+  and (select count(*) from jsonb_array_elements(public.cbt_banners_lite()->'items') e where e->>'id' = '11611611-0000-0000-0000-000000000116' and length(e->>'img_v') = 12) = 1);
+select pg_temp.chk('116d the light lists and cbt_media are open to the website only (anon), not to logins; the timer is private',
+  has_function_privilege('anon', 'public.cbt_store_lite()', 'execute') and has_function_privilege('anon', 'public.cbt_media(text,text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.cbt_media(text,text)', 'execute')
+  and not has_function_privilege('anon', 'cbt_private.alerts_tick()', 'execute'));
+-- the timer
+delete from public.cbt_test_alerts; delete from public.cbt_result_alerts;
+select count(*) as posts0 from net.test_log where url like '%Send-push%' \gset
+select cbt_private.alerts_tick() as w0 \gset
+select count(*) as posts1 from net.test_log where url like '%Send-push%' \gset
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at) values ('9000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'T116', now() - interval '1 minute');
+select cbt_private.alerts_tick() as w1 \gset
+select count(*) as posts2 from net.test_log where url like '%Send-push%' \gset
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at)
+select '8' || lpad(g::text, 9, '0'), 'aaaaaaaa-0000-0000-0000-000000000001', 'T116', now() - interval '2 minutes' from generate_series(1, 250) g;
+select cbt_private.alerts_tick() as w2 \gset
+select pg_temp.chk('116e the minute timer calls send-push only when an alert is due, with 1 worker per 100 due alerts (max 4)',
+  :w0 = 0 and :posts1 = :posts0 and :w1 = 1 and :posts2 = :posts1 + 1 and :w2 = 3
+  and (select body->>'mode' from net.test_log where url like '%Send-push%' order by id desc limit 1) = 'due'
+  and (select headers ? 'x-cron-key' from net.test_log where url like '%Send-push%' order by id desc limit 1)
+  and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%'),
+  'nothing due: ' || :w0 || ' calls; 1 due: ' || :w1 || '; 251 due: ' || :w2);
+delete from public.cbt_test_alerts where title = 'T116';
+delete from public.cbt_banners where id in ('11611611-0000-0000-0000-000000000116', '11611611-0000-0000-0000-000000000117');
+update public.cbt_store_items set image = '' where id = 'cccccccc-0000-0000-0000-000000000001';
+update cbt_private.store_look set poster = '' where id = 1;
+
+-- ===== 117. security audit: "New code" also unjoins a login joined with the old code (supabase_v117) =====
+reset role;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.117"}', false);
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000117','Link Reset','9000000117','approved','s117',cbt_private.hash_code('s117','OLDC1170'));
+insert into auth.users(id,email,email_confirmed_at) values
+  ('a0000000-0000-0000-0000-000000000117','taker117@example.com',now()), ('a0000000-0000-0000-0000-000000000118','real117@example.com',now());
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000117"}', false);
+select public.student_link('9000000117','OLDC1170','dev-take0117')->>'ok' as l117 \gset
+select set_config('request.jwt.claims', '', false);
+-- the student signs in with the old code: the automatic bcrypt upgrade of the code must not unjoin the login
+select public.cbt_login('9000000117','OLDC1170','dev-real0117')->>'ok' as c117 \gset
+select pg_temp.chk('117a a code upgrade on sign-in keeps the joined login (normal use)', :'l117' = 'true' and :'c117' = 'true'
+  and (select auth_uid from cbt_private.students where mobile = '9000000117') = 'a0000000-0000-0000-0000-000000000117'
+  and (select salt from cbt_private.students where mobile = '9000000117') like 'b1$%');
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow117 \gset
+select public.cbt_admin(:'ow117','student_code','{"id":"bbbbbbbb-0000-0000-0000-000000000117"}')->>'code' as nc117 \gset
+select public.cbt_admin(:'ow117','student_devices_reset','{"id":"bbbbbbbb-0000-0000-0000-000000000117"}')->>'ok' as dr117 \gset
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000117"}', false);
+select pg_temp.chk('117b after "New code" a login joined with the old code gets no token and cannot join again with the old code',
+  length(:'nc117') >= 6 and :'dr117' = 'true' and public.student_signin('dev-take0117')->>'error' = 'not_linked'
+  and public.student_link('9000000117','OLDC1170','dev-take0117')->>'error' = 'invalid'
+  and (select auth_uid from cbt_private.students where mobile = '9000000117') is null);
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000118"}', false);
+select pg_temp.chk('117c the real student joins their own login with the new code, then the login alone signs in',
+  public.student_link('9000000117', :'nc117', 'dev-real0117')->>'ok' = 'true'
+  and left(public.student_signin('dev-real0117')->>'token', 4) = 'st1.');
+select set_config('request.jwt.claims', '', false);
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000117';
+delete from auth.users where id in ('a0000000-0000-0000-0000-000000000117', 'a0000000-0000-0000-0000-000000000118');
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== 118. security audit: a question-bank picture must be a real picture (supabase_v118, app2.js zoom) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow118 \gset
+select public.cbt_admin_qbank(:'ow118', 'add', jsonb_build_object('items', jsonb_build_array(
+  jsonb_build_object('subject', 'phy', 'q', 'PIC118-GOOD', 'options', jsonb_build_array('a','b','c','d'), 'answer', 1,
+    'img', 'data:image/png;base64,iVBORw0KGgo=', 'oimg', jsonb_build_array('', 'data:image/jpeg;base64,AAAA', null, 'https://example.com/a.png')),
+  jsonb_build_object('subject', 'phy', 'q', 'PIC118-BAD', 'options', jsonb_build_array('a','b','c','d'), 'answer', 1,
+    'img', 'data:image/png;base64,AA"><img src=x onerror=alert(118)>', 'oimg', jsonb_build_array('', 'javascript:alert(1)', null, null))))) as add118 \gset
+select pg_temp.chk('118a a picture that is not a base64 image or https link is left out; real pictures and the questions stay',
+  (:'add118'::jsonb->>'added')::int = 2
+  and (select img from cbt_private.qbank where q = 'PIC118-GOOD') = 'data:image/png;base64,iVBORw0KGgo='
+  and (select oimg->>1 from cbt_private.qbank where q = 'PIC118-GOOD') = 'data:image/jpeg;base64,AAAA'
+  and (select img is null and oimg is null from cbt_private.qbank where q = 'PIC118-BAD'),
+  :'add118');
+select pg_temp.chk('118b the question bank keeps the v35 wrapper (team permission check and activity log)',
+  pg_get_functiondef('public.cbt_admin_qbank(text,text,jsonb)'::regprocedure) like '%cbt-wrap-v35.4%'
+  and exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_qbank' and act = 'add' and at > now() - interval '1 minute'));
+delete from cbt_private.qbank where q in ('PIC118-GOOD', 'PIC118-BAD');
+
+-- ===== 119. security audit: check_code (phones, suspension, login join) follows the sign-in rules (supabase_v119) =====
+reset role;
+select set_config('request.headers', '{"x-real-ip":"198.51.100.119"}', false);
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash,devices,max_devices) values
+  ('bbbbbbbb-0000-0000-0000-000000000119','Swap One','9000000119','approved','s119',cbt_private.hash_code('s119','SWAP1190'),'{dev-one11901,dev-two11902}',1),
+  ('bbbbbbbb-0000-0000-0000-000000000120','Asked To Join','9000000120','pending','s120',cbt_private.hash_code('s120','PEND1200'),'{}',2);
+set role anon;
+select pg_temp.chk('119a a number that asked to join says "pending" only to the right code, anyone else gets "invalid"',
+  public.cbt_suspension('9000000120','WRONG120')->>'error' = 'invalid'
+  and public.cbt_suspension('9000000120','PEND1200')->>'error' = 'pending');
+reset role;
+select count(*) as cf119 from cbt_private.code_fail_ips where ip = '198.51.100.119' \gset
+set role anon;
+select public.cbt_suspension('9000000119','WRONG119')->>'error' as w119a, public.cbt_suspension('9999999119','WRONG119')->>'error' as w119b \gset
+reset role;
+select pg_temp.chk('119b wrong codes and unknown numbers sent to check_code are counted per address, like the sign-in',
+  :'w119a' = 'invalid' and :'w119b' = 'invalid'
+  and (select count(*) from cbt_private.code_fail_ips where ip = '198.51.100.119') = :cf119 + 2);
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile in ('9000000119', '9000000120');
+select public.cbt_login('9000000119','SWAP1190','dev-one11901')->>'token' as tk119 \gset
+insert into cbt_private.code_fail_ips (ip) select '198.51.100.119' from generate_series(1, 100);
+set role anon;
+select pg_temp.chk('119c an address stopped after 100 wrong codes cannot try codes through check_code; the phone''s token still works',
+  public.cbt_suspension('9000000119','SWAP1190')->>'error' = 'busy'
+  and public.cbt_devices('9000000119', :'tk119', 'dev-one11901')->>'ok' = 'true');
+reset role;
+delete from cbt_private.code_fail_ips where ip = '198.51.100.119';
+set role anon;
+select pg_temp.chk('119d a token copied to another phone does not open "My phones" or "sign out a phone"',
+  public.cbt_devices('9000000119', :'tk119', 'dev-xxx11909')->>'error' = 'invalid'
+  and public.cbt_device_swap('9000000119', :'tk119', 'dev-xxx11909', left(md5('dev|dev-two11902'), 12))->>'error' = 'invalid');
+-- the account allows 1 phone but has 2 (the limit was lowered): signing out one still leaves no room, the sign-in fails
+select public.cbt_device_swap('9000000119','SWAP1190','dev-new11903', left(md5('dev|dev-two11902'), 12))->>'error' as sw119a \gset
+reset role;
+select pg_temp.chk('119e when the sign-in on the new phone fails, "sign out a phone" changes nothing (phone kept, no swap used)',
+  :'sw119a' = 'device_limit'
+  and (select devices from cbt_private.students where mobile = '9000000119') = '{dev-one11901,dev-two11902}'
+  and not exists (select 1 from public.cbt_device_swaps where student_id = 'bbbbbbbb-0000-0000-0000-000000000119'), :'sw119a');
+update cbt_private.students set max_devices = 2 where mobile = '9000000119';
+set role anon;
+select public.cbt_device_swap('9000000119','SWAP1190','dev-new11903', left(md5('dev|dev-two11902'), 12))->>'ok' as sw119b \gset
+reset role;
+select pg_temp.chk('119f a normal "sign out a phone" still works (normal use)',
+  :'sw119b' = 'true' and (select devices from cbt_private.students where mobile = '9000000119') = '{dev-one11901,dev-new11903}'
+  and (select count(*) from public.cbt_device_swaps where student_id = 'bbbbbbbb-0000-0000-0000-000000000119') = 1);
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000119', 'bbbbbbbb-0000-0000-0000-000000000120');
+select set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false);
+
+-- ===== 120. security audit: a practice test's answer key stays on the server until the answer is locked (supabase_v120) =====
+reset role;
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+delete from cbt_private.rate_hits;
+insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice,closes_at,result_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000120','22222222-2222-2222-2222-222222222222','Practice key on lock',30,
+   '[{"q":"Q1","options":["a","b","c","d"],"answer":2,"explanation":"E1","eimg":"https://x/e1.png"},{"q":"Q2","options":["a","b","c","d"],"answer":1,"explanation":"E2"}]',2,true,true,null,null),
+  ('aaaaaaaa-0000-0000-0000-000000000121','22222222-2222-2222-2222-222222222222','Practice key held',30,
+   '[{"q":"Q1","options":["a","b","c","d"],"answer":0}]',1,true,true,null,(extract(epoch from now() + interval '1 day') * 1000)::bigint);
+set role anon;
+select pg_temp.close_open('9000000001');
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')::text as s120 \gset
+select pg_temp.chk('120a practice start: no answer, explanation or solution picture is sent to the phone',
+  (:'s120')::jsonb->>'ok' = 'true' and jsonb_array_length((:'s120')::jsonb->'test'->'questions') = 2
+  and not (((:'s120')::jsonb->'test'->'questions')::text ~ '"(answer|explanation|eimg)"'), left(:'s120', 300));
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',0,3)::text as c120a \gset
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',0,2)::text as c120b \gset
+select pg_temp.chk('120b checking an answer locks it and only then gives that question''s key and solution',
+  (:'c120a')::jsonb->>'ok' = 'true' and ((:'c120a')::jsonb->>'choice')::int = 3 and ((:'c120a')::jsonb->>'answer')::int = 2
+  and (:'c120a')::jsonb->>'explanation' = 'E1' and (:'c120a')::jsonb->>'eimg' = 'https://x/e1.png', :'c120a');
+select pg_temp.chk('120c after the key is shown the locked answer cannot be changed (a second check keeps the first choice)',
+  ((:'c120b')::jsonb->>'choice')::int = 3 and ((:'c120b')::jsonb->>'answer')::int = 2, :'c120b');
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')::text as s120r \gset
+select pg_temp.chk('120d resume: the locked answer and its key come back; an unanswered question still has no key',
+  (:'s120r')::jsonb->'session'->'locked' = '{"0":3}'::jsonb
+  and ((:'s120r')::jsonb->'test'->'questions'->0->>'answer')::int = 2
+  and not ((:'s120r')::jsonb->'test'->'questions'->1 ? 'answer'), left(:'s120r', 400));
+select pg_temp.chk('120e checks are refused for a wrong question or option, a wrong code, and a test with no open attempt',
+  public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',2,0)->>'error' = 'bad_request'
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,4)->>'error' = 'bad_request'
+  and public.cbt_check('9000000001','WRONG999','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,1)->>'ok' = 'false'
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121',0,0)->>'error' = 'no_session');
+-- the phone (or a forged request) sends the right answer for question 1 instead of the locked wrong one
+select public.cbt_submit('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120','{"0":2,"1":1}','cid-120')::text as u120 \gset
+reset role;
+select pg_temp.chk('120f submit grades the locked answer, not the one the phone sends afterwards',
+  (select answers->>'0' = '3' and correct = 1 and wrong = 1 from cbt_private.results where client_id = 'cid-120'), left(:'u120', 300));
+select pg_temp.chk('120g ... and the practice attempt still ranks and earns test XP as before',
+  exists (select 1 from cbt_private.test_ranks('aaaaaaaa-0000-0000-0000-000000000120') where o_student = 'bbbbbbbb-0000-0000-0000-00000000000a')
+  and (select sum(o_xp) from cbt_private.xp_rows('bbbbbbbb-0000-0000-0000-00000000000a')
+        where o_at = (select created_at from cbt_private.results where client_id = 'cid-120')) = 2);
+-- a practice test whose key waits for its result time: no key at the start and no key from a check
+set role anon;
+select pg_temp.close_open('9000000001');
+select pg_temp.chk('120h a practice test with a future result time gives no key at the start or from a check',
+  not ((public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121')->'test'->'questions')::text ~ '"answer"')
+  and public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000121',0,0)->>'error' = 'hidden');
+select pg_temp.close_open('9000000001');
+-- the server's auto-submit (time over, answers saved on the server) also grades the locked answer
+select public.cbt_start('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120')->>'ok' as s120b \gset
+select public.cbt_check('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120',1,0)->>'ok' as c120c \gset
+select public.cbt_save('9000000001','AAAA1111','dev-aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000120','{"0":2,"1":1}','cid-120b')->>'ok' as v120b \gset
+reset role;
+update cbt_private.sessions set ends_at = ends_at - 3600000, started_at = started_at - 3600000
+ where not submitted and test_id = 'aaaaaaaa-0000-0000-0000-000000000120';
+select cbt_private.autosubmit('bbbbbbbb-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000120') as a120 \gset
+select pg_temp.chk('120i the server''s auto-submit also grades the locked answer, not a later saved one',
+  :'s120b' = 'true' and :'c120c' = 'true' and :'v120b' = 'true' and :'a120' = '1'
+  and (select answers->>'1' = '0' and answers->>'0' = '2' from cbt_private.results where client_id = 'cid-120b'));
+-- XP and ranks earned in the past are unchanged: an old practice attempt (key shown at the start) still counts
+insert into cbt_private.results(student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,late,created_at) values
+  ('bbbbbbbb-0000-0000-0000-00000000000b','aaaaaaaa-0000-0000-0000-000000000120','Practice key on lock',40,40,10,0,0,30,'{"0":2}',false,'2026-01-01 10:00:20+00');
+select pg_temp.chk('120j past practice attempts keep their rank and their XP exactly as before',
+  exists (select 1 from cbt_private.test_ranks('aaaaaaaa-0000-0000-0000-000000000120') where o_student = 'bbbbbbbb-0000-0000-0000-00000000000b' and o_rank = 1)
+  and (select sum(o_xp) from cbt_private.xp_rows('bbbbbbbb-0000-0000-0000-00000000000b') where o_at = '2026-01-01 10:00:20+00') = 30);
+delete from cbt_private.results where test_id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+delete from cbt_private.sessions where test_id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+delete from cbt_private.tests where id in ('aaaaaaaa-0000-0000-0000-000000000120', 'aaaaaaaa-0000-0000-0000-000000000121');
+
+-- ===== 121. security audit: an own test never serves or marks a held question (supabase_v121) =====
+reset role;
+delete from cbt_private.rate_hits where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a';
+insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice,closes_at,result_at) values
+  ('aaaaaaaa-0000-0000-0000-000000000122','22222222-2222-2222-2222-222222222222','Live again',60,'[{"q":"HELD121","options":["a","b","c","d"],"answer":2}]',1,true,false,
+   (extract(epoch from now())*1000)::bigint + 3600000, (extract(epoch from now())*1000)::bigint + 7200000);
+insert into cbt_private.qbank (id, subject, q, options, answer, src) values
+  ('12121212-0000-0000-0000-000000000001', 'phy', 'HELD121', '["a","b","c","d"]', 2, 'test:aaaaaaaa-0000-0000-0000-000000000122:0'),
+  ('12121212-0000-0000-0000-000000000002', 'phy', 'OPEN121', '["a","b","c","d"]', 1, null);
+-- an own test made while the result was out; the owner then moved the result time back into the future
+insert into cbt_private.gen_tests (id, student_id, title, qids, duration, starts_at) values
+  ('12121212-0000-0000-0000-0000000000a1', 'bbbbbbbb-0000-0000-0000-00000000000a', 'Old own test',
+   '{12121212-0000-0000-0000-000000000001,12121212-0000-0000-0000-000000000002}', 30, 0);
+select public.cbt_gen_start('9000000001','AAAA1111','dev-aaaaaaaa','12121212-0000-0000-0000-0000000000a1') as gs121 \gset
+select public.cbt_gen_submit('9000000001','AAAA1111','dev-aaaaaaaa','12121212-0000-0000-0000-0000000000a1',
+  '{"12121212-0000-0000-0000-000000000001":2,"12121212-0000-0000-0000-000000000002":1}') as gm121 \gset
+select pg_temp.chk('121a opening an own test leaves the held question out; marking does not count it (no answer oracle)',
+  (:'gs121'::jsonb->>'ok')::boolean and jsonb_array_length(:'gs121'::jsonb->'questions') = 1 and :'gs121' not like '%HELD121%'
+  and (:'gm121'::jsonb->'test'->>'correct')::int = 1 and (:'gm121'::jsonb->'test'->>'wrong')::int = 0, :'gm121');
+select public.cbt_gen_create('9000000001','AAAA1111','dev-aaaaaaaa', '{"copy":"12121212-0000-0000-0000-0000000000a1"}') as gc121 \gset
+select pg_temp.chk('121b a retake leaves the held question out and keeps the others (normal use)',
+  (:'gc121'::jsonb->>'n')::int = 1
+  and (select qids from cbt_private.gen_tests where id = (:'gc121'::jsonb->>'id')::uuid) = '{12121212-0000-0000-0000-000000000002}', :'gc121');
+delete from cbt_private.gen_tests where student_id = 'bbbbbbbb-0000-0000-0000-00000000000a' and title like 'Old own test%';
+delete from cbt_private.qbank where id in ('12121212-0000-0000-0000-000000000001', '12121212-0000-0000-0000-000000000002');
+delete from cbt_private.tests where id = 'aaaaaaaa-0000-0000-0000-000000000122';
+
+-- ===== 122. security audit: the number-change history is cut for a member without Contacts (supabase_v122) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow122 \gset
+select public.cbt_admin_team(:'ow122','user_save','{"name":"View 122","username":"view122","password":"Tr7k-9mQz-pL122","perms":{"students":"view"}}')->>'ok' as u122 \gset
+select public.cbt_admin_login('view122','Tr7k-9mQz-pL122','V')->>'token' as vt122 \gset
+insert into cbt_private.mobile_changes (student_id, old_mobile, new_mobile, by_who)
+  values ('bbbbbbbb-0000-0000-0000-00000000000a', '9812345122', '9000000001', 'test');
+select public.cbt_admin_edit(:'vt122','info','{"id":"bbbbbbbb-0000-0000-0000-00000000000a"}')::text as e122 \gset
+select public.cbt_admin_edit(:'ow122','info','{"id":"bbbbbbbb-0000-0000-0000-00000000000a"}')::text as o122 \gset
+select pg_temp.chk('122a a member without Contacts sees the old and new numbers of a number change cut (98•••••122)',
+  :'u122' = 'true' and :'e122' like '%"ok": true%' and :'e122' not like '%9812345122%' and :'e122' not like '%9000000001%'
+  and :'e122' like '%"old": "98•••••122"%', :'e122');
+select pg_temp.chk('122b the owner still sees them in full (normal use)', :'o122' like '%"old": "9812345122"%' and :'o122' like '%"new": "9000000001"%');
+delete from cbt_private.mobile_changes where old_mobile = '9812345122';
+delete from cbt_private.admin_users where username = 'view122';
+
+-- ===== 123. security audit: the language page's order codes need Store view (supabase_v123) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow123 \gset
+select public.cbt_admin_team(:'ow123','user_save','{"name":"Nothing 123","username":"none123","password":"Tr7k-9mQz-pL123","perms":{}}')->>'ok' as u123a,
+       public.cbt_admin_team(:'ow123','user_save','{"name":"Store 123","username":"store123","password":"Tr7k-9mQz-pL124","perms":{"store":"view"}}')->>'ok' as u123b \gset
+select public.cbt_admin_login('none123','Tr7k-9mQz-pL123','N')->>'token' as nt123 \gset
+select public.cbt_admin_login('store123','Tr7k-9mQz-pL124','S')->>'token' as st123 \gset
+select pg_temp.chk('123a a member with no permissions cannot list the store order codes; overview still opens for everyone',
+  :'u123a' = 'true' and public.cbt_admin_lang(:'nt123','orders','{}')->>'error' = 'forbidden'
+  and public.cbt_admin_lang(:'nt123','overview','{}')->>'ok' = 'true');
+select pg_temp.chk('123b a member with Store view (and the owner) still get the list (normal use)',
+  :'u123b' = 'true' and public.cbt_admin_lang(:'st123','orders','{}')->>'ok' = 'true'
+  and public.cbt_admin_lang(:'ow123','orders','{}')->>'ok' = 'true');
+delete from cbt_private.admin_users where username in ('none123', 'store123');
+
+-- ===== 124. security audit: the wallet moves with a number change (supabase_v124) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000124','Wallet Mover','9000000124','approved','s124',cbt_private.hash_code('s124','WALL1240'));
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000124', 200, 'admin', 'test 124'), ('9812300124', 50, 'admin', 'left on a number');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000124', '9000000125', 'admin', true), '') as mv124 \gset
+select pg_temp.chk('124a after a number change the wallet is on the new number; the old number has nothing to spend',
+  :'mv124' = '' and cbt_private.wallet_balance('9000000125') = 200 and cbt_private.wallet_balance('9000000124') = 0, :'mv124');
+select pg_temp.chk('124b a student cannot move to a number that still has wallet money',
+  cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000124', '9812300124', 'student', false) = 'taken'
+  and (select mobile from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000124') = '9000000125');
+delete from cbt_private.wallet_txn where note in ('test 124', 'left on a number');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000124';
+
+-- ===== 125. security audit: an unapproved payment claim stops holding a coupon use after 48 hours (supabase_v125) =====
+reset role;
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at, paid_at, coupon_code) values
+  ('ASP-K125A', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Fake Claim', '9125000001', 'pending', now() - interval '5 days', now() - interval '4 days', 'CPN125'),
+  ('ASP-K125B', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Real Claim', '9125000002', 'pending', now() - interval '3 days', now() - interval '1 hour', 'CPN125'),
+  ('ASP-K125C', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'New Order',  '9125000003', 'pending', now() - interval '1 hour', null, 'CPN125'),
+  ('ASP-K125D', 'cccccccc-0000-0000-0000-000000000001', 'Item', 99, 'Paid Long',  '9125000004', 'paid', now() - interval '30 days', now() - interval '29 days', 'CPN125');
+-- installing v125 changes nothing: claims sent before the file was run hold their use as before
+select pg_temp.chk('125b a claim sent before v125 was installed still holds its coupon use (nothing changes at install)',
+  cbt_private.coupon_used('CPN125') = 4, cbt_private.coupon_used('CPN125')::text);
+update cbt_private.install_marks set at = now() - interval '10 days' where name = 'v125_coupon_claims';   -- v125 installed 10 days ago
+select pg_temp.chk('125a a payment claim older than 48 hours that was never approved no longer holds a coupon use; recent claims, new and paid orders do',
+  cbt_private.coupon_used('CPN125') = 3, cbt_private.coupon_used('CPN125')::text);
+update cbt_private.install_marks set at = now() where name = 'v125_coupon_claims';
+delete from public.cbt_store_orders where code like 'ASP-K125_';
+
+-- ===== 126. security audit: referral data follows a number change; a deleted student's number starts clean (supabase_v126) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000126','Referrer 126','9000000126','approved','s126',cbt_private.hash_code('s126','REFR1260'));
+insert into cbt_private.refer_codes (mobile, code) values ('9000000126', 'asp12600');
+insert into cbt_private.refer_links (mobile, referrer, code) values ('9000000127', '9000000126', 'asp12600');
+insert into cbt_private.wallet_txn (mobile, amount, kind, order_code, ref_mobile, note) values ('9000000126', 150, 'refer', 'ASP-R126', '9000000127', 'Referral 126');
+insert into public.cbt_result_alerts (mobile, test_id) values ('9000000126', 'aaaaaaaa-0000-0000-0000-000000000001');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000126', '9000000128', 'admin', true), '') as mv126 \gset
+select pg_temp.chk('126a a number change moves the referral code, who-brought-whom, the reward and result alerts; nothing stays on the old number',
+  :'mv126' = '' and (select mobile from cbt_private.refer_codes where code = 'asp12600') = '9000000128'
+  and (select referrer from cbt_private.refer_links where mobile = '9000000127') = '9000000128'
+  and cbt_private.wallet_balance('9000000128') = 150 and cbt_private.wallet_balance('9000000126') = 0
+  and exists (select 1 from public.cbt_result_alerts where mobile = '9000000128')
+  and not exists (select 1 from public.cbt_result_alerts where mobile = '9000000126')
+  and (cbt_private.refer_info('9000000128')->>'earned')::int = 150 and cbt_private.refer_info('9000000126')->>'code' is null);
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000126';
+select pg_temp.chk('126b after the student is deleted, the next person on that number gets no referral code, history or wallet money',
+  cbt_private.refer_info('9000000128')->>'code' is null and (cbt_private.refer_info('9000000128')->>'earned')::int = 0
+  and jsonb_array_length(cbt_private.refer_info('9000000128')->'history') = 0 and cbt_private.wallet_balance('9000000128') = 0
+  and not exists (select 1 from cbt_private.refer_links where referrer = '9000000128')
+  and not exists (select 1 from public.cbt_result_alerts where mobile = '9000000128')
+  and exists (select 1 from cbt_private.wallet_txn where note = 'Referral 126'));   -- the owner's records stay
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000128', 40, 'admin', 'New holder 126');
+select pg_temp.chk('126c money given to the new holder after that counts as usual (normal use)', cbt_private.wallet_balance('9000000128') = 40);
+delete from cbt_private.wallet_txn where note in ('Referral 126', 'New holder 126');
+-- a waiting request is not a student: rejecting it keeps the number's referral link, wallet and store orders
+insert into cbt_private.students(id,name,mobile,status) values ('bbbbbbbb-0000-0000-0000-000000000133','Waiting 126e','9000000133','pending');
+insert into cbt_private.refer_links (mobile, referrer, code) values ('9000000133', '9000000002', 'asp126e0');
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000133', 25, 'admin', 'Waiting 126e');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000133';
+select pg_temp.chk('126e rejecting or replacing a waiting request changes nothing on its number: referral link, wallet, no "left" mark (normal use)',
+  exists (select 1 from cbt_private.refer_links where mobile = '9000000133' and referrer = '9000000002')
+  and cbt_private.wallet_balance('9000000133') = 25
+  and not exists (select 1 from cbt_private.vacated_mobiles where mobile = '9000000133'));
+delete from cbt_private.refer_links where mobile = '9000000133';
+delete from cbt_private.wallet_txn where note = 'Waiting 126e';
+delete from cbt_private.vacated_mobiles where mobile = '9000000128';
+
+-- the admin moves a student onto a number that only had a waiting access request: the student's wallet stays visible
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000129','Mover 126','9000000129','approved','s129',cbt_private.hash_code('s129','MOVE1290'));
+insert into cbt_private.students(id,name,mobile,status) values ('bbbbbbbb-0000-0000-0000-000000000130','Waiting 126','9000000130','pending');
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000129', 70, 'admin', 'Mover 126');
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0000-000000000129', '9000000130', 'admin', true), '') as mv126b \gset
+select pg_temp.chk('126d moving onto a number that only had a waiting request keeps the student''s wallet (normal use)',
+  :'mv126b' = '' and cbt_private.wallet_balance('9000000130') = 70 and not exists (select 1 from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000130'));
+delete from cbt_private.wallet_txn where note = 'Mover 126';
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000129';
+delete from cbt_private.vacated_mobiles where mobile in ('9000000130');
+
+-- ===== 127. security audit: My purchases never shows a deleted student's orders to the next holder of the number (supabase_v127) =====
+reset role;
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000131','Old Holder','9000000131','approved','s131',cbt_private.hash_code('s131','OLDH1310'));
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at) values
+  ('ASP-O127A', 'cccccccc-0000-0000-0000-000000000001', 'Old holder series', 499, 'Old Holder', '9000000131', 'paid', now() - interval '10 days');
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000131';
+update cbt_private.vacated_mobiles set at = now() - interval '5 days' where mobile = '9000000131';
+-- the new person buys in the store (before an account is made for them), then is approved on the same number
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, created_at) values
+  ('ASP-O127B', 'cccccccc-0000-0000-0000-000000000001', 'New holder series', 299, 'New Holder', '9000000131', 'paid', now() - interval '1 day');
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000132','New Holder','9000000131','approved','s132',cbt_private.hash_code('s132','NEWH1320'));
+select public.cbt_my_orders('9000000131','NEWH1320','dev-new13200')::text as mo127 \gset
+select pg_temp.chk('127a the next holder of a deleted student''s number does not see that student''s orders; their own store order shows',
+  :'mo127' like '%"ok": true%' and :'mo127' not like '%ASP-O127A%' and :'mo127' like '%ASP-O127B%', left(:'mo127', 200));
+delete from cbt_private.students where id = 'bbbbbbbb-0000-0000-0000-000000000132';
+delete from public.cbt_store_orders where code in ('ASP-O127A', 'ASP-O127B');
+delete from cbt_private.vacated_mobiles where mobile = '9000000131';
+
+-- ===== 128. security audit: a social link cannot hide another site behind "user@" (supabase_v128, config.js) =====
+reset role;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow128 \gset
+select pg_temp.chk('128a "https://instagram.com:@evil.example/" (a user name, the browser opens evil.example) is refused',
+  not cbt_private.social_url_ok('instagram', 'https://instagram.com:@evil.example/login')
+  and not cbt_private.social_url_ok('instagram', 'https://www.instagram.com:x@evil.example/')
+  and public.cbt_admin_social(:'ow128','save','{"links":[{"platform":"instagram","url":"https://instagram.com:@evil.example/login","shown":true}]}')->>'error' = 'url');
+select pg_temp.chk('128b normal links (www., a port, @channel in the path, a query) still pass (normal use)',
+  cbt_private.social_url_ok('instagram', 'https://www.instagram.com/yourpage/')
+  and cbt_private.social_url_ok('instagram', 'https://instagram.com:443/yourpage')
+  and cbt_private.social_url_ok('youtube', 'https://www.youtube.com/@channel')
+  and cbt_private.social_url_ok('facebook', 'https://facebook.com?id=1')
+  and cbt_private.social_url_ok('instagram', 'https://WWW.Instagram.com/x'));
+
+-- ===== 131. Books & PDFs (supabase_v131): the paid PDF link only for an approved order of that number =====
+reset role;
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.130"}', false); end $$;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow131 \gset
+insert into public.cbt_store_items (id, title, price, active, buy_on) values ('cccccccc-0000-0000-0000-000000000130', 'Class 10 Sample Papers', 149, true, true)
+  on conflict (id) do nothing;
+select pg_temp.chk('131a the admin saves a PDF book with a https link',
+  public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"format":"pdf","cls":"10","subject":"Science","papers":10,"pages":240,"solved":true},"file":"https://drive.google.com/file/d/SECRET130/view"}')->>'ok' = 'true');
+select pg_temp.chk('131b a javascript:, http:// or quoted link and an unknown format are refused',
+  public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{},"file":"javascript:alert(1)"}')->>'error' = 'file'
+  and public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{},"file":"http://x.example/a.pdf"}')->>'error' = 'file'
+  and public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{},"file":"https://x.example/a\"onmouseover=1"}')->>'error' = 'file'
+  and public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"format":"exe"}}')->>'error' = 'book'
+  and public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"pages":"lots"}}')->>'error' = 'book');
+select pg_temp.chk('131c without the admin password nothing is saved or read',
+  coalesce(public.cbt_admin_store_book('wrong', 'get', '{}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_store_book('', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"series"}')->>'ok', 'false') = 'false'
+  and (select kind from public.cbt_store_items where id = 'cccccccc-0000-0000-0000-000000000130') = 'book');
+select pg_temp.chk('131d the public store list shows the book details but never the paid link',
+  public.cbt_store()::text like '%Class 10 Sample Papers%' and public.cbt_store()::text like '%"kind": "book"%'
+  and public.cbt_store()::text not like '%SECRET130%' and public.cbt_store_lite()::text not like '%SECRET130%');
+set role anon;
+select pg_temp.chk('131e signed-out visitors cannot read the private tables', not exists (
+  select 1 from information_schema.table_privileges where table_schema = 'cbt_private' and grantee in ('anon', 'authenticated', 'PUBLIC')
+     and table_name in ('store_book_files', 'store_ship', 'store_book_tries')));
+select public.cbt_store_order('cccccccc-0000-0000-0000-000000000130', 'Book Buyer', '9130000001')->>'code' as bk131 \gset
+select public.cbt_store_book_get(:'bk131', '9130000001')::text as g131 \gset
+select pg_temp.chk('131f an order that is not approved yet gets no link', :'g131' like '%"pending"%' and :'g131' not like '%SECRET130%', :'g131');
+reset role;
+update public.cbt_store_orders set status = 'paid' where code = :'bk131';
+set role anon;
+select public.cbt_store_book_get(:'bk131', '9130000001')::text as g131 \gset
+select pg_temp.chk('131g the approved order with its own number gets the link', :'g131' like '%SECRET130%', :'g131');
+select public.cbt_store_book_get(:'bk131', '9130000002')::text as g131 \gset
+select pg_temp.chk('131h the right code with another number gets nothing', :'g131' like '%"order"%' and :'g131' not like '%SECRET130%', :'g131');
+select pg_temp.chk('131i a printed-book address cannot be put on a PDF order, nor with a bad PIN',
+  public.cbt_store_ship(:'bk131', '9130000001', '{"name":"Asha","phone":"9130000001","line1":"12 Main Road","city":"Kota","state":"Rajasthan","pin":"324001"}')->>'error' = 'not_print'
+  and public.cbt_store_ship(:'bk131', '9130000001', '{"name":"Asha","phone":"9130000001","line1":"12 Main Road","city":"Kota","state":"Rajasthan","pin":"12"}')->>'error' = 'address');
+do $$ begin for i in 1..13 loop perform public.cbt_store_book_get('ASP-ZZZZ' || i, '9130000001'); end loop; end $$;
+select public.cbt_store_book_get(:'bk131', '9130000001')::text as g131 \gset
+select pg_temp.chk('131j after 12 wrong codes in an hour this device gets "busy", even with the right code (no guessing)',
+  :'g131' like '%"busy"%' and :'g131' not like '%SECRET130%', :'g131');
+reset role;
+delete from cbt_private.store_book_tries where true;
+update public.cbt_store_items set book = '{"format":"print","cls":"12"}' where id = 'cccccccc-0000-0000-0000-000000000130';
+update public.cbt_store_orders set status = 'pending' where code = :'bk131';
+-- printed books are OFF until the owner turns them on (Admin → Store → Books & PDFs)
+set role anon;
+select pg_temp.chk('131m printed books start switched off: hidden from the store, no address taken, no new order',
+  public.cbt_store()->'books' = '{"on": true, "print": false}'::jsonb
+  and public.cbt_store()::text not like '%Class 10 Sample Papers%' and public.cbt_store_lite()::text not like '%Class 10 Sample Papers%'
+  and public.cbt_store_ship(:'bk131', '9130000001', '{"name":"Asha","phone":"9130000001","line1":"12 Main Road","city":"Kota","state":"Rajasthan","pin":"324001"}')->>'error' = 'print_off');
+do $$ begin
+  perform public.cbt_store_order('cccccccc-0000-0000-0000-000000000130', 'Book Buyer', '9130000003');
+  insert into t(name, ok, info) values ('131n an order for a switched-off book is refused', not exists (select 1 from public.cbt_store_orders where mobile = '9130000003'), 'order made');
+exception when others then
+  insert into t(name, ok, info) values ('131n an order for a switched-off book is refused', sqlerrm = 'book_off', sqlerrm);
+end $$;
+reset role;
+select pg_temp.chk('131o the switches need the admin password and take only true / false',
+  coalesce(public.cbt_admin_store_book('wrong', 'opts', '{"print":true}')->>'ok', 'false') = 'false'
+  and public.cbt_admin_store_book(:'ow131', 'opts', '{"print":"yes"}')->>'error' = 'opts'
+  and public.cbt_admin_store_book(:'ow131', 'opts', '{"books":1}')->>'error' = 'opts'
+  and public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"format":"print"}}')->>'error' = 'print_off'
+  and public.cbt_store()->'books'->>'print' = 'false');
+select public.cbt_admin_store_book(:'ow131', 'opts', '{"print":true}')::text as o131 \gset
+select pg_temp.chk('131p the owner turns printed books on: the printed book is listed again',
+  :'o131'::jsonb->'opts' = '{"on": true, "print": true}'::jsonb and public.cbt_store()::text like '%Class 10 Sample Papers%', :'o131');
+set role anon;
+select pg_temp.chk('131k a printed book takes a clean delivery address once the order is made (no markup kept)',
+  public.cbt_store_ship(:'bk131', '9130000001', '{"name":"<b>Asha</b>","phone":"+91 91300 00001","line1":"12 Main Road <script>","city":"Kota","state":"Rajasthan","pin":"324001"}')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('131l the saved address has no < or > left', (select name || line1 from cbt_private.store_ship where code = :'bk131') !~ '[<>]');
+select public.cbt_admin_store_book(:'ow131', 'opts', '{"books":false}')::text as o131 \gset
+select pg_temp.chk('131q the whole Books section off: no book on the store, test series still there',
+  :'o131'::jsonb->>'ok' = 'true'
+  and public.cbt_store()->'books' = '{"on": false, "print": true}'::jsonb
+  and public.cbt_store()::text not like '%Class 10 Sample Papers%'
+  and not exists (select 1 from jsonb_array_elements(public.cbt_store()->'items') e where e->>'kind' = 'book')
+  and (select count(*) from jsonb_array_elements(public.cbt_store()->'items')) = (select count(*) from public.cbt_store_items where active and kind = 'series'), :'o131');
+select pg_temp.chk('131r anon cannot read or change the switches table', not exists (
+  select 1 from information_schema.table_privileges where table_schema = 'cbt_private' and grantee in ('anon', 'authenticated', 'PUBLIC') and table_name = 'store_book_opts'));
+delete from cbt_private.store_book_opts where true;
+
+-- ===== 137. Order status (supabase_v137): waiting / approved only for the code and mobile that belong together =====
+delete from cbt_private.store_book_tries where true;
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.137"}', false); end $$;
+set role anon;
+select public.cbt_store_order_status(:'bk131', '9130000001')::text as s137 \gset
+select pg_temp.chk('137a a new order reads "pending" with its title and item, and nothing private',
+  :'s137' like '%"pending"%' and :'s137' like '%Class 10 Sample Papers%' and :'s137' like '%cccccccc-0000-0000-0000-000000000130%'
+  and :'s137' not like '%Book Buyer%' and :'s137' not like '%SECRET130%', :'s137');
+reset role;
+update public.cbt_store_orders set status = 'paid' where code = :'bk131';
+set role anon;
+select public.cbt_store_order_status(lower(:'bk131'), '+91 91300 00001')::text as s137 \gset
+select pg_temp.chk('137b after the admin approves, it reads "paid" (code in any case, number with +91 and spaces)', :'s137' like '%"paid"%', :'s137');
+reset role;
+update public.cbt_store_orders set status = 'rejected' where code = :'bk131';
+set role anon;
+select pg_temp.chk('137c a rejected order reads "rejected"', public.cbt_store_order_status(:'bk131', '9130000001')->>'status' = 'rejected');
+select pg_temp.chk('137d the right code with another number, or a bad code, gets nothing',
+  public.cbt_store_order_status(:'bk131', '9130000002')->>'error' = 'order'
+  and public.cbt_store_order_status('ASP-<b>', '9130000001')->>'error' = 'order'
+  and public.cbt_store_order_status(null, null)->>'error' = 'order');
+reset role;
+select pg_temp.chk('137e right answers are not counted as wrong tries', (select count(*) from cbt_private.store_book_tries) = 3);
+set role anon;
+do $$ begin for i in 1..10 loop perform public.cbt_store_order_status('ASP-YYYY' || i, '9130000001'); end loop; end $$;
+select pg_temp.chk('137f after 12 wrong tries in an hour this device gets "busy", even with the right code',
+  public.cbt_store_order_status(:'bk131', '9130000001')->>'error' = 'busy');
+reset role;
+delete from cbt_private.store_book_tries where true;
+delete from public.cbt_store_orders where code = :'bk131';
+delete from public.cbt_store_items where id = 'cccccccc-0000-0000-0000-000000000130';
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false); end $$;
+
+-- ===== 132. free enrolment + bulk access (supabase_v132) =====
+reset role;
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.132"}', false); end $$;
+select public.cbt_admin_login('','OwnerPass2026x','Owner')->>'token' as ow132 \gset
+insert into cbt_private.series (id, title, is_free, active) values
+  ('aaaaaaaa-0000-0000-0132-000000000001', 'JEE series (needs access)', false, true),
+  ('aaaaaaaa-0000-0000-0132-000000000002', 'Free for everybody series', true, true);
+insert into cbt_private.students (id, name, mobile, status, salt, code_hash, keep) values
+  ('bbbbbbbb-0000-0000-0132-000000000001', 'Jee Student', '9132000001', 'approved', 's1321', cbt_private.hash_code('s1321', 'JEES1321'), '{"pf":{"exam":"JEE","cls":"Class 12"}}'),
+  ('bbbbbbbb-0000-0000-0132-000000000002', 'Neet Student', '9132000002', 'approved', 's1322', cbt_private.hash_code('s1322', 'NEET1322'), '{"pf":{"exam":"NEET","cls":"Class 12"}}'),
+  ('bbbbbbbb-0000-0000-0132-000000000003', 'No Exam Student', '9132000003', 'approved', 's1323', cbt_private.hash_code('s1323', 'NOEX1323'), '{}'),
+  ('bbbbbbbb-0000-0000-0132-000000000004', 'Second Jee', '9132000004', 'approved', 's1324', cbt_private.hash_code('s1324', 'JEES1324'), '{"pf":{"exam":"jee"}}');
+select public.cbt_admin_store(:'ow132', 'save_item', '{"title":"Free JEE series","price":0,"series_id":"aaaaaaaa-0000-0000-0132-000000000001","active":true}')::text as sv132 \gset
+select (:'sv132'::jsonb->>'id') as it132 \gset
+update public.cbt_store_items set course = 'jee', buy_on = true where id = :'it132'::uuid;
+select pg_temp.chk('132a the admin saves a store item with price 0', :'sv132'::jsonb->>'ok' = 'true'
+  and (select price from public.cbt_store_items where id = :'it132'::uuid) = 0, :'sv132');
+select pg_temp.chk('132b a negative price, a price above 200000, a missing price and a text price are still refused',
+  public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x","price":-1}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x","price":200001}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x"}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"x","price":"free"}')->>'error' = 'fields'
+  and public.cbt_admin_store(:'ow132', 'save_item', '{"title":"","price":0}')->>'error' = 'fields');
+select pg_temp.chk('132c a wrong admin password cannot save a free item', coalesce(public.cbt_admin_store('wrong', 'save_item', '{"title":"x","price":0}')->>'ok', 'false') = 'false');
+set role anon;
+select public.cbt_store_enrol_free(:'it132'::uuid, '9132000001', 'JEES1321', 'dev-jee13201')::text as en132 \gset
+reset role;
+select pg_temp.chk('132d a signed-in JEE student enrols: access for that one series + one paid Rs 0 "Free enrolment" order',
+  :'en132'::jsonb->>'ok' = 'true' and :'en132'::jsonb->>'already' = 'false'
+  and exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001')
+  and (select count(*) from public.cbt_store_orders where mobile = '9132000001' and item_id = :'it132'::uuid and status = 'paid' and amount = 0 and payer = 'Free enrolment') = 1, :'en132');
+set role anon;
+select pg_temp.chk('132e a second tap changes nothing: already, still one order, still one access',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000001', 'JEES1321', 'dev-jee13201')::text like '%"already": true%', '');
+reset role;
+select pg_temp.chk('132e2 still exactly one order and one access row',
+  (select count(*) from public.cbt_store_orders where mobile = '9132000001' and item_id = :'it132'::uuid) = 1
+  and (select count(*) from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001') = 1);
+set role anon;
+select pg_temp.chk('132f signed out / wrong code / wrong number: signin, nothing granted',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'WRONG999', 'dev-neet1322')->>'error' = 'signin'
+  and public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', '', 'dev-neet1322')->>'error' = 'signin'
+  and public.cbt_store_enrol_free(:'it132'::uuid, '9999999999', 'NEET1322', 'dev-neet1322')->>'error' = 'signin'
+  and public.cbt_store_enrol_free(:'it132'::uuid, null, null, null)->>'error' = 'signin');
+-- owner, 17 Dec: a free item is for ANY student who taps Enrol free (any exam, any class); nobody gets it without tapping
+reset role;
+select pg_temp.chk('132g0 before tapping, the NEET and the no-exam students do not have the series (nothing is given by itself)',
+  not exists (select 1 from cbt_private.series_access where student_id in ('bbbbbbbb-0000-0000-0132-000000000002', 'bbbbbbbb-0000-0000-0132-000000000003', 'bbbbbbbb-0000-0000-0132-000000000004')));
+set role anon;
+select pg_temp.chk('132g a NEET student and a student with no exam set CAN enrol in the item shown for JEE (no exam check)',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'ok' = 'true'
+  and public.cbt_store_enrol_free(:'it132'::uuid, '9132000003', 'NOEX1323', 'dev-noex1323')->>'ok' = 'true');
+reset role;
+select pg_temp.chk('132h each of them has the one series and one Rs 0 order; the student who did not tap has nothing',
+  (select count(*) from cbt_private.series_access where student_id in ('bbbbbbbb-0000-0000-0132-000000000002', 'bbbbbbbb-0000-0000-0132-000000000003') and series_id = 'aaaaaaaa-0000-0000-0132-000000000001') = 2
+  and (select count(*) from public.cbt_store_orders where mobile in ('9132000002', '9132000003') and item_id = :'it132'::uuid and amount = 0 and status = 'paid') = 2
+  and not exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000004'));
+-- "Show for" exam tags only place the item in the store; they do not block enrolment
+insert into cbt_private.store_item_tags (item_id, exams) values (:'it132'::uuid, '["NEET"]') on conflict (item_id) do update set exams = excluded.exams;
+set role anon;
+select pg_temp.chk('132i exam tags do not block: a JEE student enrols in an item tagged NEET',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'ok' = 'true');
+reset role;
+delete from cbt_private.store_item_tags where item_id = :'it132'::uuid;
+update public.cbt_store_items set course = '' where id = :'it132'::uuid;
+set role anon;
+select pg_temp.chk('132j a second tap by the NEET student changes nothing (already)',
+  public.cbt_store_enrol_free(:'it132'::uuid, '9132000002', 'NEET1322', 'dev-neet1322')->>'already' = 'true');
+reset role;
+-- items that must be refused
+insert into public.cbt_store_items (id, title, price, active, buy_on, series_id) values
+  ('cccccccc-0000-0000-0132-000000000010', 'Paid item', 100, true, true, 'aaaaaaaa-0000-0000-0132-000000000001'),
+  ('cccccccc-0000-0000-0132-000000000011', 'Inactive free item', 0, false, true, 'aaaaaaaa-0000-0000-0132-000000000001'),
+  ('cccccccc-0000-0000-0132-000000000012', 'Free item of a free-for-everybody series', 0, true, true, 'aaaaaaaa-0000-0000-0132-000000000002'),
+  ('cccccccc-0000-0000-0132-000000000013', 'Free item, buy off', 0, true, false, 'aaaaaaaa-0000-0000-0132-000000000001'),
+  ('cccccccc-0000-0000-0132-000000000014', 'Free item without a series', 0, true, true, ''),
+  ('cccccccc-0000-0000-0132-000000000015', 'Free item, series is not a series', 0, true, true, 'not-a-uuid');
+delete from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000004';
+delete from public.cbt_store_orders where mobile = '9132000004';
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile like '91320000%';
+delete from public.cbt_store_tries;
+do $$ declare c text; bad text := ''; begin
+  set local role anon;
+  foreach c in array array['10', '11', '12', '13', '14', '15'] loop
+    if public.cbt_store_enrol_free(('cccccccc-0000-0000-0132-0000000000' || c)::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'error' is distinct from 'item' then bad := bad || c || ' '; end if;
+  end loop;
+  if public.cbt_store_enrol_free('cccccccc-0000-0000-0132-0000000000ff'::uuid, '9132000004', 'JEES1324', 'dev-jee13204')->>'error' is distinct from 'item' then bad := bad || 'unknown '; end if;
+  reset role;
+  perform pg_temp.chk('132k refused: a priced item, an inactive item, a series that is free for everybody, Buy now off, no series, a bad series id, an unknown item', bad = '', bad);
+end $$;
+reset role;
+select pg_temp.chk('132l ...and none of them gave access or made an order',
+  not exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000004')
+  and not exists (select 1 from public.cbt_store_orders where mobile = '9132000004'));
+-- too many wrong tries from one address: busy
+do $$ declare i int; v_it uuid := (select id from public.cbt_store_items where title = 'Free JEE series'); begin
+  set local role anon;
+  for i in 1..25 loop perform public.cbt_store_enrol_free('cccccccc-0000-0000-0132-000000000010'::uuid, '9132000004', 'JEES1324', 'dev-jee13204'); end loop;
+  perform pg_temp.chk('132m too many refused tries from one address: busy (rate limit)',
+    public.cbt_store_enrol_free(v_it, '9132000004', 'JEES1324', 'dev-jee13204')->>'error' = 'busy');
+  reset role;
+end $$;
+delete from public.cbt_store_tries;
+select pg_temp.chk('132n My purchases lists the free enrolment as a paid Free order',
+  exists (select 1 from jsonb_array_elements(public.cbt_my_orders('9132000001', 'JEES1321', 'dev-jee13201')->'orders') x where x->>'title' = 'Free JEE series' and x->>'via' = 'Free' and (x->>'amount')::int = 0));
+select pg_temp.chk('132o the free order adds no money: the paid total of the orders is unchanged by it',
+  (select coalesce(sum(amount), 0) from public.cbt_store_orders where payer = 'Free enrolment') = 0);
+-- bulk give / remove / list
+delete from cbt_private.series_access where series_id = 'aaaaaaaa-0000-0000-0132-000000000001' and student_id in ('bbbbbbbb-0000-0000-0132-000000000003', 'bbbbbbbb-0000-0000-0132-000000000004');   -- start the bulk checks with 2 of the 4 enrolled
+select public.cbt_admin_access_bulk(:'ow132', 'list', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')::text as bl132 \gset
+select pg_temp.chk('132p list: every student with exam, class, has access; the enrolled one has access, the new ones not',
+  :'bl132'::jsonb->>'ok' = 'true' and jsonb_array_length(:'bl132'::jsonb->'students') >= 4
+  and (select (x->>'has')::boolean and x->>'exam' = 'JEE' and x->>'cls' = 'Class 12' from jsonb_array_elements(:'bl132'::jsonb->'students') x where x->>'mobile' = '9132000001')
+  and (select not (x->>'has')::boolean from jsonb_array_elements(:'bl132'::jsonb->'students') x where x->>'mobile' = '9132000003'), left(:'bl132', 200));
+select public.cbt_admin_access_bulk(:'ow132', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003","bbbbbbbb-0000-0000-0132-000000000004","bbbbbbbb-0000-0000-0132-000000000003","not-an-id","bbbbbbbb-0000-0000-0132-0000000000ff"]}')::text as gv132 \gset
+select pg_temp.chk('132q give: only real students get the series (a repeated id, a bad id and an unknown id are ignored)',
+  :'gv132'::jsonb->>'ok' = 'true' and (:'gv132'::jsonb->>'changed')::int = 2
+  and (select count(*) from cbt_private.series_access where series_id = 'aaaaaaaa-0000-0000-0132-000000000001' and student_id::text like 'bbbbbbbb-0000-0000-0132-%') = 4, :'gv132');
+select public.cbt_admin_access_bulk(:'ow132', 'remove', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003","bbbbbbbb-0000-0000-0132-000000000004"]}')::text as rm132 \gset
+select pg_temp.chk('132r remove: takes the access back for the chosen students only',
+  (:'rm132'::jsonb->>'changed')::int = 2
+  and (select count(*) from cbt_private.series_access where series_id = 'aaaaaaaa-0000-0000-0132-000000000001' and student_id::text like 'bbbbbbbb-0000-0000-0132-%') = 2);
+select pg_temp.chk('132s bulk needs a signed-in admin: wrong password, no password and a student token do nothing',
+  coalesce(public.cbt_admin_access_bulk('wrong', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003"]}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_access_bulk('', 'remove', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000001"]}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_access_bulk('JEES1321', 'list', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')->>'ok', 'false') = 'false'
+  and exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001'));
+select pg_temp.chk('132t bulk refuses a bad series, a bad list, more than 2000 ids and an unknown action',
+  public.cbt_admin_access_bulk(:'ow132', 'give', '{"series_id":"nope","student_ids":[]}')->>'error' = 'series'
+  and public.cbt_admin_access_bulk(:'ow132', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":"all"}')->>'error' = 'ids'
+  and public.cbt_admin_access_bulk(:'ow132', 'give', ('{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":' || (select jsonb_agg(gen_random_uuid())::text from generate_series(1, 2001)) || '}')::jsonb)->>'error' = 'ids'
+  and public.cbt_admin_access_bulk(:'ow132', 'wipe', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')->>'error' = 'action');
+select pg_temp.chk('132u a view-only team member may list but not give or remove',
+  public.cbt_admin_access_bulk(:'vt', 'list', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001"}')->>'ok' = 'true'
+  and coalesce(public.cbt_admin_access_bulk(:'vt', 'give', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000003"]}')->>'ok', 'false') = 'false'
+  and coalesce(public.cbt_admin_access_bulk(:'vt', 'remove', '{"series_id":"aaaaaaaa-0000-0000-0132-000000000001","student_ids":["bbbbbbbb-0000-0000-0132-000000000001"]}')->>'ok', 'false') = 'false'
+  and exists (select 1 from cbt_private.series_access where student_id = 'bbbbbbbb-0000-0000-0132-000000000001' and series_id = 'aaaaaaaa-0000-0000-0132-000000000001'));
+select pg_temp.chk('132v the new functions are not open to the signed-in "authenticated" role and the password-free ones are not open to PUBLIC',
+  not has_function_privilege('authenticated', 'public.cbt_store_enrol_free(uuid,text,text,text)', 'execute')
+  and not has_function_privilege('public', 'public.cbt_store_enrol_free(uuid,text,text,text)', 'execute')
+  and not has_function_privilege('public', 'public.cbt_admin_access_bulk(text,text,jsonb)', 'execute'));
+-- clean up
+delete from cbt_private.series_access where student_id::text like 'bbbbbbbb-0000-0000-0132-%';
+delete from public.cbt_store_orders where mobile like '91320000%';
+delete from public.cbt_store_items where id::text like 'cccccccc-0000-0000-0132-%' or id = :'it132'::uuid;
+delete from cbt_private.students where id::text like 'bbbbbbbb-0000-0000-0132-%';
+delete from cbt_private.series where id::text like 'aaaaaaaa-0000-0000-0132-%';
+do $$ begin perform set_config('request.headers', '{"x-real-ip":"203.0.113.10"}', false); end $$;
+
+-- ===== 133. review photos fetched once per version (supabase_v133) =====
+select 'data:image/jpeg;base64,' || repeat('QUJD', 8000) as pic133 \gset
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
+  ('bbbbbbbb-0000-0000-0000-000000000133','Photo Shown','9000000133','approved','sd',cbt_private.hash_code('sd','EEEE1331')),
+  ('bbbbbbbb-0000-0000-0000-000000000134','Photo Hidden','9000000134','approved','sd',cbt_private.hash_code('sd','EEEE1341')) on conflict do nothing;
+insert into public.cbt_reviews (id, series_id, student_id, mobile, name, photo, rating, body, status)
+  values ('13313313-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000133','9000000133','Shown P.',:'pic133',5,'Has a photo.','shown'),
+         ('13313313-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000134','9000000134','Hidden P.',:'pic133',5,'Hidden one.','hidden');
+select octet_length(public.cbt_store_reviews()::text) as full133, octet_length(public.cbt_store_reviews_lite()::text) as lite133 \gset
+select pg_temp.chk('133a the light review list carries no picture text, but a version code and the review id, and keeps every other field',
+  public.cbt_store_reviews_lite()::text not like '%data:image%' and (public.cbt_store_reviews_lite()->>'lite')::boolean
+  and (select count(*) from jsonb_array_elements(public.cbt_store_reviews_lite()->'items') i, jsonb_array_elements(i->'list') r
+        where r->>'id' = '13313313-0000-0000-0000-000000000001' and length(r->>'photo_v') = 12) >= 1
+  and jsonb_array_length(public.cbt_store_reviews_lite()->'items') = jsonb_array_length(public.cbt_store_reviews()->'items')
+  and (select bool_and(l->'count' is not distinct from f->'count' and l->'avg' is not distinct from f->'avg' and l->'stars' is not distinct from f->'stars' and jsonb_array_length(l->'list') = jsonb_array_length(f->'list'))
+       from jsonb_array_elements(public.cbt_store_reviews()->'items') with ordinality a(f, n)
+       join jsonb_array_elements(public.cbt_store_reviews_lite()->'items') with ordinality b(l, m) on n = m)
+  and public.cbt_store_reviews_lite()::text not like '%9000000133%',
+  'cbt_store_reviews ' || :full133 || ' bytes -> lite ' || :lite133 || ' bytes');
+select pg_temp.chk('133b cbt_media review: the photo of a shown review with the same version code; a hidden review, an unknown or bad id gives nothing',
+  public.cbt_media('review', '13313313-0000-0000-0000-000000000001')->>'data' = :'pic133'
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000001')->>'v'
+      = (select r->>'photo_v' from jsonb_array_elements(public.cbt_store_reviews_lite()->'items') i, jsonb_array_elements(i->'list') r where r->>'id' = '13313313-0000-0000-0000-000000000001' limit 1)
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000002')->>'error' = 'not_found'
+  and public.cbt_media('review', '13313313-0000-0000-0000-000000000009')->>'error' = 'not_found'
+  and public.cbt_media('review', 'x'' or 1=1--')->>'error' = 'id'
+  and public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'ok' is not null
+  and public.cbt_media('orders', '13313313-0000-0000-0000-000000000001')->>'error' = 'kind');
+select pg_temp.chk('133c the light review list is open to the website only (anon), not to logins',
+  has_function_privilege('anon', 'public.cbt_store_reviews_lite()', 'execute') and not has_function_privilege('authenticated', 'public.cbt_store_reviews_lite()', 'execute')
+  and has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute'));
+delete from public.cbt_reviews where id in ('13313313-0000-0000-0000-000000000001','13313313-0000-0000-0000-000000000002');
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000133','bbbbbbbb-0000-0000-0000-000000000134');
 
 -- ===== report =====
 \t off

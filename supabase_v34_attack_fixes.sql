@@ -141,6 +141,10 @@ begin
     execute 'select exists (select 1 from cbt_private.admin_totp where acct = ''owner'' and enabled)' into v_2fa;
     if v_2fa then return 'need_2fa'; end if;
   end if;
+  -- audit 2026-12-01 (A27-01): once v35 is installed, the bare password works only through cbt_admin_login
+  if coalesce(current_setting('cbt.pwlogin', true), '') <> '1' and to_regclass('cbt_private.admin_sessions') is not null then
+    return 'need_session';
+  end if;
   select value into h from settings where key = 'admin_hash';
   if h is null then return 'not_set'; end if;
   select value into sl from settings where key = 'admin_salt';
@@ -170,7 +174,7 @@ begin
     if (select count(*) from admin_fail_log where at > now() - interval '1 hour') >= 100 then
       insert into settings values ('admin_locked_until',(t + 900000)::text)
         on conflict (key) do update set value = excluded.value;
-      delete from admin_fail_log;
+      delete from admin_fail_log where true;   -- v94: Supabase refuses a DELETE without WHERE
     end if;
     return 'invalid';
   end if;

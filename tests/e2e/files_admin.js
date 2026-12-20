@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..', '..'), PORT = 8771, BASE = `http://127.0.0.1:${PORT}/`;
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = +process.env.E2E_PORT || 8771, BASE = `http://127.0.0.1:${PORT}/`;
 const SUPA = /SUPABASE_URL:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'))[1];
 const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const db = new Client();   // PGHOST / PGUSER / PGDATABASE … of the throw-away test database (tests/db/build.sh)
@@ -56,7 +56,6 @@ async function rpcRoute(route) {
   await page.goto(BASE + 'cp-dt764twzf54s5m.html'); await page.waitForSelector('#lg-p');
   await page.fill('#lg-p', 'OwnerPass2026x'); await page.click('#lg-go'); await page.waitForSelector('#ax-page');
   await page.goto(BASE + 'cp-dt764twzf54s5m.html#/tests/s/' + SER + '/settings'); await page.waitForTimeout(2200);
-  await page.screenshot({ path: process.env.SHOTS + '/dbg.png' }); console.log((await page.textContent('#ax-page')).slice(0, 300).replace(/\s+/g, ' '));
   await page.locator('[data-act=media]').first().click();
   await page.waitForSelector('#mf-t'); await page.waitForTimeout(800);
   const row = async t => (await q(`select free, url, kind, ready from cbt_private.series_files where title = $1`, [t]))[0];
@@ -64,7 +63,7 @@ async function rpcRoute(route) {
   // 1. a Drive link, free for everyone
   await page.click('#mf-src [data-v=link]'); await page.waitForSelector('#mf-u');
   await page.fill('#mf-t', 'e2e89 drive free'); await page.fill('#mf-u', 'https://drive.google.com/file/d/1E2eFreeAbCdEfGh/view?usp=sharing');
-  await page.click('#mf-a [data-v=free]'); await page.screenshot({ path: process.env.SHOTS + '/adm_form.png' });
+  await page.click('#mf-a [data-v=free]'); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/adm_form.png' });
   await page.click('[data-act=fUp]'); await page.waitForTimeout(1500);
   let r1 = await row('e2e89 drive free');
   ok(r1 && r1.free === true && /^https:\/\/drive\.google\.com\//.test(r1.url) && r1.ready, 'Drive link added as free (database row)');
@@ -81,7 +80,7 @@ async function rpcRoute(route) {
   const fid = (await q(`select id from cbt_private.series_files where title = 'e2e89 drive paid'`))[0].id;
   const pill = async t => (await page.locator('.ts-file', { hasText: t }).first().innerText()).replace(/\s+/g, ' ');
   ok(/Students with the series/.test(await pill('e2e89 drive paid')) && /Free for everyone/.test(await pill('e2e89 drive free')), 'rows show Free for everyone / Students with the series');
-  await page.screenshot({ path: process.env.SHOTS + '/adm_rows.png', fullPage: false });
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/adm_rows.png', fullPage: false });
   await page.click(`[data-act=fFree][data-id="${fid}"]`); await page.waitForTimeout(1200);
   ok((await row('e2e89 drive paid')).free === true && /Free for everyone/.test(await pill('e2e89 drive paid')), '"Make free" works and the row updates at once');
   await page.click(`[data-act=fFree][data-id="${fid}"]`); await page.waitForTimeout(1200);

@@ -9,7 +9,7 @@ Static website on GitHub Pages + Supabase (database functions). No build step: u
 |---|---|---|
 | `index.html` | Student app (test series store + My tests, results, mistakes, tracker, PYQ, reviews, Refer & earn) | `config.js`, `app1.js` … `app29.js` (+ `login.css`, `landing.css`), `pyq-syllabus.js`, `v3.js` + `v3.css` (new design, beta, off by default) |
 | `cp-dt764twzf54s5m.html` | Admin panel (needs the private access key + admin password) | `config.js`, `parser.js`, `qrcode.js`, `cx/core.js`, `cx/ui.js`, `cx/amsg.js`, `cx/lang.js`, `cx/m-*.js` (incl. `cx/m-ops.js`: Storage + Billing & costs, needs `supabase_v70_ops.sql`), `cx/shell.js` |
-| `store.html` | Public store, in the admin console's design (menu on the left on computers, menu bar at the bottom on phones): name + mobile + course (NEET / JEE) once; pages Home (the student's course in rows by section — Full syllabus, Subject-wise …, arranged in Store setup), Search, Reviews, Help and Profile & settings (details, course, theme, the last order, Sign out / Delete account — opened from the Settings button in the top bar), Explore page (description, schedule, demo tests, reviews), Coming soon · Notify me, UPI payment, verify on Telegram / WhatsApp (message + payment screenshot), light / dark / auto theme | `store-theme.js`, `store.css`, `config.js`, `qrcode.js`, `store.js` `store.html?ref=CODE` is a promotion link: the visit and the orders made after it are counted in Admin → Store → Promotions. Links: `#/search`, `#/reviews`, `#/help`, `#/me` open a page, `#x=<id>` a series' Explore page |
+| `store.html` | Public store, in the admin console's design (menu on the left on computers, menu bar at the bottom and a ☰ menu drawer at the top left on phones): a welcome in five animated steps, once (name, class 9 / 10 / 11 / 12 / Dropper, exam NEET / JEE / CBSE / CUET, mobile, city; no Google or email; filled in from the student app on the same phone); pages Home (the student's course in rows by section — Full syllabus, Subject-wise …, arranged in Store setup), Books & PDFs (Class 10 / 12 sample paper books, My books), Search, Reviews, Help and Profile & settings (details, course, theme, the last order, Sign out / Delete account — opened from the Settings button in the top bar), Explore page (description, schedule, demo tests, reviews), Coming soon · Notify me, UPI payment, verify on Telegram / WhatsApp (message + payment screenshot), light / dark / auto theme | `store-theme.js`, `store.css`, `config.js`, `qrcode.js`, `store.js` `store.html?ref=CODE` is a promotion link: the visit and the orders made after it are counted in Admin → Store → Promotions. Links: `#/books`, `#/search`, `#/reviews`, `#/help`, `#/me` open a page, `#x=<id>` a series' Explore page |
 | `admin.html` | Decoy "404" page (the real admin page has a hidden name); looks exactly like `404.html` | – |
 
 Scripts load in number order; a later file adds to or replaces functions of earlier ones.
@@ -58,6 +58,14 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Separate styles.** Everything is drawn inside a Shadow DOM (`#v3host`), so `v3.css` cannot change the classic design and the
   classic CSS cannot change the new one. It has its own theme (Light / Dark / Black, 5 palettes each, `cbt_v3_theme`); the exam
   screen keeps the classic theme.
+- **One feature, one way to open (`FEAT` + `openF(key)` in `v3.js`).** Every place that opens a feature uses this one list:
+  Home (quick buttons and the tiles lower down), the menu, quick search, Library, Tools, the computer's side buttons and the
+  Ultra Learning cards on a series page. So *Results* is always the Results page (Waiting, History, Leaderboard, Analysis,
+  Mistakes), *Test history* is always the history list, and *3D models* is always the 3D Lab (it checks the plan inside, so
+  no plan wall is shown in front of it, from anywhere). An Ultra Learning card finds its feature by its name in Admin → Plans
+  (the words in the list), so "3D models", "3-D Models" or "3D Lab" all open the Lab.
+  **A new feature:** add one line to `FEAT` and use `data-a="f" data-k="<key>"` on any button; never write a second opener.
+  `tests/e2e/features.js` checks this (and that every menu item goes through the list).
 - **Addresses:** `#/` Home, `#/x/test`, `#/x/tools`, `#/x/lib`, `#/x/stats`. Every other address opens the classic page.
 - **Home** follows the test series picked in the top band (▾): *Upcoming Events* and the *Weekly Schedule* show only that
   series. The schedule can go to any week (‹ ›) or month (month name or the calendar button).
@@ -65,8 +73,46 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   offer boxes, the Admin → Broadcasts → Home banners as a slider, and the test series. *My Test Series* opens its own page.
   The filter is Exam / Class / Subject, set in Admin → Tests page (see v61 below).
 - **Not built yet** (shown as *Coming soon* in the Library): books reader, handwritten notes and DPPs, mindmaps and flashcards,
-  download manager. XP, syllabus progress and overall leaderboards need new data and are not shown.
+  download manager. Syllabus progress needs new data and is not shown (XP, streak and the overall leaderboard: see Level Up below).
 - **To remove it:** delete `v3.js`, `v3.css` and the `<script src="v3.js?v=…">` line in `index.html`.
+
+> **Every time `v3.css` or `v3.js` changes, raise BOTH numbers together:** `const V3VER=…` at the top of `v3.js` (this is the `?v=` of `v3.css`) and `v3.js?v=…` in `index.html`.
+> If `V3VER` is left alone, phones keep the old stylesheet and new screens look unstyled. `tests/e2e/purchases.js` checks that the two match.
+
+## My purchases, receipts and account deletion (`v3.js`, `supabase_v101_orders_delete.sql`)
+- **Profile** is ONE calm page (v130): a dark hero (photo with the pencil badge outside the circle, name, level, XP / Average / Day streak as plain numbers, no boxes); the details slide over it as you scroll, the hero fades and the photo + name move into the top bar. Details are read-only; **Edit** opens a sheet (v131): First | Last name, E-mail, mobile with a fixed +91 (read-only, Change goes to support), Male / Female, State | City (pick from a list or type), date of birth, then Optional: school or coaching, parent | dream college, about; *Update details* stays at the bottom. The edit icon everywhere (student app, store, admin) is a plain pencil. A ⋮ menu has: My purchases, Exam countdown, Settings, Chat with support, Account deletion, Log out.
+- **My purchases** (Profile ⋮, Settings, menu): the student's own PAID store orders, free ones too (`cbt_my_orders`). An order opens as a receipt printer (v140): a small POS printer (cutter teeth on its slot, a window with the paper roll turning, a green LCD, a status light) prints a real-looking thermal slip that rises out of the slot header first, one phone tick per printed line. Pull the slip sideways: it bends at the cutter, tears off (torn edge, a stub stays in the cutter), follows the finger anywhere, and you drop it on **Download** (the paper window then closes in place; *Print it again* reprints). Tapping Download first tears it by itself. The slip shows receipt no., date & time, billed to, mobile, e-mail, paid via (v105), item, coupon / wallet, total and the amount in words, with a barcode.
+  (one smooth print from the top, the machine shakes and its roller turns; then a finger hint "swipe down", and the paper tears off into the Download button; CSS + a little JS in `rcpView`, off with reduced motion). **Download / Share receipt** draw a PNG invoice on the phone (canvas, brand logo, billed-to, table with lines, totals, PAID stamp, amount in words); nothing is uploaded. Address, GSTIN and email are printed only if you fill `INVOICE` in `config.js` (they are empty now, so nothing is invented).
+- **Flash cards** (`supabase_v106_flash_cards.sql`, then `supabase_v35_admin_team.sql` again): Admin → Flash cards (Tests & questions) makes decks; type one card per line as `Front || Back`. Students open them from Ultra Learning, the Library (With Ultra) or quick search (`FEAT.flash` → `openFlash`): a deck list, then cards that flip, *Again* / *Got it*, and a review-only round. The plan is the new feature row `flash` (Ultra only) in Plans → Access; like the others it is only locked once the owner turns the locks on. A plan label with no page yet (a new row in Admin → Plans) opens a "being prepared" sheet instead of doing nothing: add it to `FEAT` when its page exists. Browser test: `PGDATABASE=e2e node tests/e2e/flash.js`.
+- **Series page extras** (`supabase_v104_series_extra.sql`, then `supabase_v35_admin_team.sql` again): Admin → Series page → *More on the Description tab* holds, per series, an orientation video link, Other details (numbered list), FAQs (`Question || Answer`) and Recommended study material (`Title || picture link || open link`). Students read them with `cbt_series_extra()`; without the SQL they are simply not shown. The series page top bar has SP points (XP number), a bell (Announcements, no longer a tab) and three dots (Share, SP points, Receipt). The *Pro & Ultra* tab lists what the Pro and Ultra plans add (from Admin → Plans). Browser test: `PGDATABASE=e2e node tests/e2e/seriespage.js`.
+- **Description page** (`supabase_v129_description_page.sql`, run once after v104): the Description tab of a series page is a validity ring, tiles (orientation video, Tests, Schedule, Syllabus, Answer keys), How it works, What you get, a Compare plans table, Inside this series, study material, About and FAQs with an *Ask us* button. In Admin → Series page → *Description page* the admin sets the video title, language and parts (`0:00 || Part name`, tapping one jumps there; the video plays inside the app with YouTube's privacy mode), the How it works steps (`When || Title || One line`), the Ask us link (empty = the student's Doubts page), which tiles show, and the order and visibility of every section. A section with nothing in it is never shown. Browser test: `PGDATABASE=e2e node tests/e2e/description_admin.js`.
+- **Name on the series page** (`supabase_v130_series_heading.sql`, run once after v129): in Admin → Series page, each series can set the font of its name (7 to pick from, shown with the series name), its size and colour, its own words, a small line above it and whether the numbers row shows. The series page and its folders take their colours from the student's theme, and on phones that support it the name and cover move with the scroll on the compositor (smooth, no lag).
+- **Free access** (`supabase_v103_free_access.sql`): a series given in Students → access is listed in My purchases as *Free access* with its own receipt (`FREE-XXXXXX`, "ACCESS RECEIPT", FREE stamp). A series already bought in the store appears only as the order; the Free-for-everybody tag is not listed. New grants keep their date (`cbt_private.access_dates`, a trigger on `series_access`); older ones show "Earlier".
+- **Account deletion** (Settings → Additional settings, or Profile ⋮): warning, then a sheet that needs the word DELETE, then `cbt_delete_request`. It is only a request in
+  `cbt_private.delete_requests`; the owner deletes the student in Admin and sets the request to `done`. The student can withdraw it (`cbt_delete_cancel`).
+- **Who handles a deletion request:** the owner, in Admin → Students & accounts → Deletion requests (`cx/m-delreq.js`, `supabase_v102_delete_requests.sql`, then v35 again). Needs Full access to Students; a viewer can only look.
+  The app shows the student the 24-hour promise; the app and the server never delete by themselves. Delete now = Students → Delete, and the request keeps only the last 4 digits of the number.
+- Log out asks "Do you want to log out?" first (same sheet from the menu, Settings and Profile).
+- Test by hand: `PGDATABASE=e2e node tests/e2e/purchases.js` (SHOTS=dir for screenshots). `break_it.sql` sections 58 and 59 cover the SQL; `tests/e2e/delreq_admin.js` the admin page.
+
+## Class + exam: first-time setup and test series for each student (`v3.js`, `store.js`, `supabase_v100_student_category.sql`)
+- **Categories:** class Class 9 / Class 10 / Class 11 / Class 12 / Dropper; exam NEET / JEE / CBSE / CUET (`PF3` in `v3.js`,
+  `CLS` and `CN` in `store.js`; the classic profile in `app6.js` uses the same lists).
+- **App, first sign-in:** a full-screen setup in five steps — welcome, *How the app works* (test series, live tests and
+  All-India rank, result analysis, PYQ), class tiles, exam tiles (a tapped tile moves on by itself), *All set* with
+  notifications and install. **There is no Skip:** until the class and exam are saved, the setup opens again on every page
+  and every app open. They are saved in the profile (`cbt_pf_<mobile>`) and on the account (`cbt_keep`), so another phone
+  does not ask again. A student whose old profile has *College*, *Boards* or *Other* is asked once (Boards → CBSE is ticked).
+- **Change any time:** Settings → *Class and exam*, the line under the name in the menu, Profile, or **Change** on the
+  Tests page. The new design only; the classic design keeps its own profile sheet.
+- **Test series for the student:** the Tests page shows only the series tagged (Admin → Tests page) with the student's exam
+  and class, with a bar *Test series for you · NEET · Class 12* — **See all** shows every series, **Change** switches the
+  category. A series with no tags shows for everyone.
+- **Store welcome:** five steps, one at a time with motion (name → class → exam → mobile → city; progress bar, each step
+  slides in, tiles pop with a tick, a finishing ring). No Google or email. Filled in from the student app on the same
+  phone. Saved in `store_me` (`{name, mobile, course, cls, city}`); Profile & settings → Edit changes class and city, the
+  exam tiles switch the store's series. Admin → Store → Edit → *Show for*: Everyone / NEET / JEE / CBSE / CUET only.
+- **Setup:** PENDING.md → 1.18. Test by hand: `PGDATABASE=e2e node tests/e2e/onboarding.js` (not in CI).
 
 ## Landing page before sign-in (`app29.js`, `landing.css`)
 - Anyone not signed in first sees the landing page (not the sign-in form): top bar (☰ menu · logo · **Login / Register**), banners
@@ -230,6 +276,144 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - Locks: see *Plan access* below (v92).
 - **Setup:** run `supabase_v90_plans.sql` once (after v89), then `supabase_v35_admin_team.sql` again. Until then the
   Upgrade pill works as before.
+
+## PYQ Analyzer (`supabase_v93_pyq_analyzer.sql`, `v3.js`, `cx/m-pyq.js`)
+- **Student (Library → PYQ Analyzer):** three steps, each its own page.
+  1. `#/pyq`: how many years of real papers we have (questions, papers, chapters), then **Choose your exam**: NEET (UG),
+     JEE Main and JEE Advanced (the JEE ones say *Coming soon*). *Data coverage* lists the years not added yet (never shown as 0).
+  2. `#/pyq/NEET`: the three subjects (Biology, Chemistry, Physics: questions, chapters, most asked chapter), a search for any
+     chapter or topic, then **Your practice**: Continue where you left off, Smart practice, My performance, Wrong answers, Saved
+     questions; a short *How to use* (can be closed) and the plan card.
+  3. `#/pyq/NEET/s/bio`: Class 11 / Class 12, the most asked chapters of that class, and the chapters: **Biology by NCERT unit**
+     (Unit 1 Diversity in the Living World … Unit 10 Ecology; `PYQ_UNITS` in `pyq-syllabus.js`), a unit opens its chapters in
+     place; Physics and Chemistry as a chapter list. *By unit / NCERT order* or *Most asked*.
+- **Chapter (`#/pyq/NEET/<chapter>`):** questions, per paper, years, papers, repeated; syllabus status; **Practice chapter PYQs**;
+  year-wise bar chart (5 / 10 / all years, tap a year; years without a paper are hatched); topic weightage (tap → its questions);
+  key insights (most asked topic, recent years, repeats, numerical vs theory, formulas and concepts when the admin added them);
+  the question list with search, topic / year / status (not tried, wrong, right, saved) and *Repeated*, with active filters and *Clear all*.
+- **Practice:** one question at a time — paper, year, Q no., topic, *Verified* (only when the admin verified it), *Asked 2×*;
+  pick → **Submit answer** → right / wrong → correct answer, step-by-step solution, formula, concept, NCERT reference, related
+  PYQs (each a fold-out, shown only when the data exists — nothing is made up); Save, Revise later, Report error; Previous / Next,
+  the list of all question numbers (right / wrong / not answered) and a summary with *Practise the wrong ones*. `x^2`, `H_2O`
+  style text is shown as superscript / subscript.
+- **Smart practice (`#/pyq/practice`):** chapter-wise, topic-wise, year-wise (a whole paper in question order), repeated, weak
+  chapters, wrong answers, mixed; subject, chapter, topic, years, difficulty (only if set), 10–45 questions, *only current
+  syllabus*. The server picks **real PYQs only** (no AI questions).
+- **My performance (`#/pyq/me`):** answered / right / wrong / left, accuracy, each subject, chapter strength (Strong 75%+,
+  Improving 50–74%, Needs practice below 50%, after 3 answers) and revision lists (wrong, saved, revise later, all) with *Practice again*.
+  Progress is saved to the student's account (`cbt_private.pyq_progress`); a student only ever gets their own rows.
+- **Plans:** the analysis (counts, charts, weightage) is open to every student. Questions follow Plans → Access & limits
+  (feature *PYQ bank*): Ultra (and any plan set to unlimited) opens every chapter; Free / Basic open only the **free chapters**
+  the admin picks. A locked chapter shows its full analysis and an *Unlock* card, and opening it spends nothing.
+- **Admin → PYQ bank → Add questions:** 1) choose the paper, 2) choose how: Paste text, PDF, Word, Text file, Photo (OCR),
+  Excel / CSV or From a test (the same reader as Test studio; an answer key at the end is read too), 3) check the chapter of each
+  question (filled in automatically) and save. A paper already in the bank can get more questions (e.g. only Biology).
+- **Admin → PYQ bank:** verified count, **Verify all** per paper (only after checking the official key), **Edit** every
+  field (question, options, answer, solution, difficulty, type, concept, formula, NCERT / source reference, session, paper
+  code, syllabus status, verified) with **History** (who changed what, when), **Add one question**, **Import CSV** (checks every
+  row, explains bad rows, chapter by name; Excel → Save as CSV UTF-8; template button), **Student reports** (open / fixed /
+  dismissed), **Free chapters**, **Duplicates & repeats**. Imported questions are never marked verified.
+- **Setup:** run `supabase_v93_pyq_analyzer.sql` once (after v92), then `supabase_v35_admin_team.sql` again. Nothing is deleted:
+  new columns have empty defaults, existing questions start as not verified. Then Admin → PYQ bank → Free chapters, and
+  Admin → Plans → Access & limits (PYQ bank: Free / Basic 0, Ultra unlimited; Pro as you like) and turn the locks on when ready.
+- **Tests:** `tests/db/break_it.sql` section 52; by hand `tests/e2e/pyq.js` (student walk-through on phone + computer, plan lock)
+  then `tests/e2e/pyq_admin.js`.
+
+## Level Up: XP, streak, levels, awards, one leaderboard (`supabase_v97_levelup.sql`, `v3.js`)
+- **XP is worked out on the server** from what the student really did (the phone cannot change it). Per **right answer** in a test:
+  live attempt **3 XP**, first attempt on another day **2 XP**, the 2nd attempt **1 XP** (3rd and later 0, so one test cannot be farmed).
+  **Full test bonus**: first attempt with 90%+ questions answered (10+ questions) **+20** live, **+10** otherwise.
+  **Practice**: each PYQ Analyzer / Question bank / Question of the Day question answered right **1 XP** (once per question).
+  A test flagged for cheating gives 0; a held-back live result counts once its result is out.
+- **Streak:** a day counts when the student answers **25 questions** that day (India time): questions answered in tests (right or wrong) and practice questions together (no lectures, so no 10-minute rule). **Streak Shield**: 1 to start, +1 for every 7 days in a row
+  (2 at most). One missed day uses a shield (the streak stays); two days in a row, or one without a shield, start it again.
+- **Weekly leagues decide the level** (`supabase_v98_leagues.sql`): every Monday (India time) students play in leagues of up to 45 at
+  their own level, from every test series together; a student joins with their first XP of the week. Sunday night each league is
+  ranked by that week's XP: **Climb zone** (top third, 15 of 45, needs 100+ XP) → one level up; **Hold zone** (middle third) → same
+  level; **Drop zone** (bottom third) → one level down. Level 1 has no Drop zone, level 10 no Climb zone; a small league uses
+  thirds of its size, so a student alone cannot climb. So level 10 takes at least 9 good weeks. A week is closed the first time
+  anyone opens the app after it ends (no scheduled job). No XP in a week = not in that league, level kept.
+- **Two keys per level** (`supabase_v99_xp_marks.sql`): a student goes up only with BOTH the next level's **XP Mark** (total XP:
+  Seeker 250 · Scholar 750 · Achiever 1,500 · Ranker 2,500 · Topper 4,000 · Elite 6,000 · Legend 9,000 · Mastermind 13,000 ·
+  Aspiron Doctor 20,000) AND a **Climb-zone** finish that week. Climb zone without the mark = **Ready to climb**: the level stays and
+  the student climbs in a later week once the mark is reached. So Dr. needs 20,000 XP and at least 9 good weeks. The Level Up page
+  shows both keys with their progress; the level road shows each XP Mark; league rows show an "XP Mark" lock.
+- **10 levels:** Aspirant · Seeker · Scholar · Achiever · Ranker · Topper · Elite · Legend · Mastermind · **Aspiron Doctor**, each with
+  its own crest. At level 10 the name shows a shining golden **Dr.** in front and the Golden Stethoscope badge after it (menu,
+  profile, leagues, leaderboard); the title stays for good. Names and colours: `LVL3` in `v3.js`.
+- **14 awards** (bronze, silver, gold, platinum), harder than before and tied to the leagues: first climb, podium (top 3), league champion,
+  5 climbs, streaks of 7 / 30 / 100 days, live tests, accuracy, full tests, practice, right answers, Golden Stethoscope (`AW3`).
+  Level road and awards slide left-right with ‹ › buttons.
+- **Leaderboard:** *My league* (this week's league with the three zones, a countdown to Sunday night and past weeks) and
+  *All students* (all-time XP, every test series); rows show the level crest, Dr. title, test series, questions, awards and streak.
+  Only the first name is shown (as on the test ranks). The board copy (`cbt_private.xp_board`) is brought up to date when someone opens it
+  (at most every 2 minutes, 300 students per time): no scheduled job, no extra cost.
+- **Explained in stories (v111):** full-screen pages with bars on top, Next / Back and a tap on either side; colours and art
+  animate on every page. *Level Up story* (7 pages: XP, tests, practice, weekly league, 10 levels, the two keys) plays once on
+  the first open (`cbt_v3_lvintro`) and from the quick buttons on Level Up and the ⓘ on the league. *Streak story* (4 pages: the
+  25-question ring fills, Streak Shield, +1 shield per 7 days, two missed days break it) opens from *What's a streak?*.
+  The streak sheet shows today's ring (N/25), the week and two buttons: *Complete my streak* and *What's a streak?*.
+  Level Up is shorter: hero with the two keys, 4 quick buttons, streak, level road, awards. Crests have crystal facets
+  and a twinkle. **Every test card and live / upcoming card shows the XP per right answer for this student** (3 live,
+  2 first attempt, 1 one re-attempt; nothing once no more XP is possible).
+- **Where:** Home top line (XP and streak chips open Level Up / the streak sheet), menu → *Level Up & Streak* and *XP Leaderboard*,
+  Results → Leaderboard, `#/lvl`, `#/xpb`. A new level plays a full-screen celebration (confetti off in lite mode / reduced motion);
+  new XP since the last look shows a small "+N XP".
+- **Before the SQL is run** the app works out the same test XP on the phone (no practice XP), and the leaderboard says *coming soon*.
+- Tests: `tests/db/break_it.sql` sections 56 (XP) and 57 (leagues); `tests/e2e/v3_xss.js` opens Level Up and the leaderboard with a script payload in names.
+
+## Promotions board (`supabase_v95_promo_board.sql`, `cx/m-promos.js`, `store.js`)
+- **Board:** Admin → Sales & billing → Promotions opens as a table, one line per influencer: code, clicks, leads, orders,
+  paid, conversion, revenue, commission, owed (tap a column title to sort; totals at the bottom). *Cards* shows the old cards,
+  unchanged (the view is remembered on the computer).
+- **Influencer dashboard:** tap a line or a card. Actions (Edit, Share, Payouts, Report for influencer, Pause), 10 numbers,
+  and four tabs: **Leads** (every student the link brought: name, mobile, course, when, bought / order waiting / not bought,
+  what they bought and the commission; Call / WhatsApp; CSV), **Orders** (as before: count / do not count), **By test series**
+  (orders, paid, revenue, commission per series) and **Commission** (a different ₹ per test series; empty = the normal
+  commission). The rate is saved on the order when it is marked paid, as before, so a change never alters past orders.
+- **Report for influencer:** clicks, students joined, paid students, commission per series, earned / paid / balance due.
+  No student name or number. Screenshot it, *Copy text* or *WhatsApp*.
+- **Influencer code (optional):** Edit → *Influencer code* (3–20 letters or numbers, e.g. RAHUL10) and *Code is on*. A student
+  who types it in the store's coupon box is counted for that influencer (the box shows even when coupons are off). It gives no
+  discount by itself; a coupon in Coupons & Refer with the same code gives its discount too. A typed code wins over a link
+  opened earlier. Wrong codes count toward the store's "too many tries" limit.
+- **Leads:** a student who opens `store?ref=CODE` and enters name + mobile is saved for that link (`cbt_promo_leads`), even
+  before buying (at most 10 new leads per connection per hour). Only the admin panel sees them; team members without
+  *Contact details* get the numbers cut, as everywhere.
+- **Setup:** run `supabase_v95_promo_board.sql` once (after v94). It replaces only the real function behind the v35 wrapper,
+  so v35 does not need to run again. If `supabase_v30_promotions.sql` is ever run again, run `v35_admin_team` and then
+  v95 again. `supabase_check_installed.sql` row 35 then says "ok".
+- **Tests:** `tests/db/break_it.sql` section 54.
+- **Phone layout (m-promos v6):** on a phone the board is a list (name, clicks · leads · paid, owed). The influencer page shows
+  Report / Pay / Share / Edit, three numbers (paid students, commission earned, owed now), the funnel clicks › leads › orders ›
+  paid, and four equal tabs. Series and Commission are tables on a computer and two-line cards on a phone. The commission is
+  set only in the **Commission** tab (the *Default* row = any series left empty); Edit no longer asks for it.
+- **Commission in ₹ or % (`supabase_v96_promo_percent.sql`):** every commission (normal and per series) is ₹ per paid
+  student or a % of what the student paid (10% → ₹30 on ₹299, ₹80 on ₹799; rounded to the rupee, saved on the order when
+  it is paid). Commission tab: *Same for every series* (Fill all / Clear all), a live "= ₹30 on ₹299", and *Save + use
+  for every influencer* (copies the per-series list and the normal commission to every other influencer). Promotions page:
+  **Commission for everyone** sets the normal commission of every active influencer (optionally paused ones too) and, with
+  *Same for every test series*, removes their per-series commissions. Setup: run v96 once after v95 (v35 not needed);
+  `supabase_check_installed.sql` row 36 says "ok". Tests: `break_it.sql` section 55.
+
+## "DELETE requires a WHERE clause" fix (`supabase_v94_where_fix.sql`)
+- Supabase refuses a DELETE or UPDATE without WHERE that comes through the app's API, even inside our functions. Three
+  places cleared a whole table that way: **Turn locks on** (Admin → Plans → Access & limits) always failed with
+  "DELETE requires a WHERE clause" and the locks stayed Off; the students' overall rank could not be rebuilt; and the
+  admin sign-in pause after 100 wrong passwords in an hour was never set. Each now says `where true` (same rows as before).
+- `tests/db/break_it.sql` check 53 reads every function and fails if any DELETE / UPDATE has no WHERE.
+- **Setup:** run `supabase_v94_where_fix.sql` once (after v93), then `supabase_v35_admin_team.sql` again.
+  `supabase_check_installed.sql` row 34 then says "ok".
+
+## Question of the Day: three ways to add (`supabase_v88_qotd.sql`, `supabase_v108_qotd_sources.sql`)
+- Admin → Question of the Day → **Add questions** first asks how:
+  1. **Write a question:** subject (chapter optional), the question, 4 options, the right one, the explanation.
+  2. **From a test series:** pick a series, one of its tests, tick its questions, and choose their subject.
+  3. **From the Question bank** (as before).
+- Written and test questions are saved in the Question bank too (a test question once, linked as `test:<test>:<n>`), so
+  students can practise them later. Text questions only, at most 40 a day. A test whose result is not out yet is refused,
+  so its answers never show early.
+- **Setup:** run `supabase_v108_qotd_sources.sql` once (after v92), then `supabase_v35_admin_team.sql` again.
 
 ## Plan access: what each plan may use (`supabase_v91_plan_access.sql`)
 - **The server decides.** One list of features with a limit per plan: -1 = unlimited, 0 = not in the plan, N = N uses a
@@ -410,6 +594,101 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - Colours, radii and shadows come from tokens (`--x-*` on `:root`, built from the theme tokens), so every mode and
   palette works. Access rules are unchanged: locked tests, files and PDFs stay closed on the server.
 
+## Books & PDFs on the store (`store.js`, `store.css`, `cx/m-store.js`, `cx/m-orders.js`, `supabase_v131_store_books.sql`)
+- **Setup:** run `supabase_v131_store_books.sql` once in Supabase → SQL Editor, then `supabase_v35_admin_team.sql` again
+  (it adds the admin function `cbt_admin_store_book`). Run v131 again if you ever re-run v13 or v54 (they rewrite `cbt_store()`).
+  `supabase_check_installed.sql` shows row 58.
+- **Two switches — Admin → Store → Books & PDFs:** *Books & PDFs section on the store* (on by default) and *Printed books —
+  home delivery* (**off by default**: only PDF books are sold online). A switched-off book is left out of the store list by
+  the server, and a new order for it is refused (`book_off`); a printed book's address step answers `print_off`. Orders
+  already paid stay: with Books off, a student who bought a PDF still opens it in *My books* (the *My orders* tab).
+  The same tab lists every book with its state (On sale / Hidden / Printed off / No PDF link) and an *Add book* button.
+- **Admin → Store → Items → Add / Edit:** *What are you selling?* → **Test series** or **Book / PDF**. A book has: format
+  (PDF / eBook or Printed book), class 9–12, board, subject (big on the drawn cover), number of sample papers, pages, edition,
+  language, "Solutions inside", and for a PDF the **link to the full PDF** (`https://` only — e.g. Google Drive set to
+  "Anyone with the link"). Free sample pages: Explore pages → Demo test 1 / 2 (the store shows them as *Sample 1 / 2*).
+- **Look (v133, premium; v134 font and dark):** one typeface (Plus Jakarta Sans since v134; Noto Sans Devanagari for Hindi),
+  a plain background (no colour washes), black and white with one blue for links, hairline borders, smaller type. Light and
+  dark; since v134 dark is a soft charcoal like the student app (`#17181B`), with clearer lines and text.
+- **Wordmark (v134):** no logo picture at the top. The top bar (phones, centred), the sidebar and the ☰ menu show the
+  student app's **ASPIRON / EDUCATION** wordmark (the same letter shapes, `.bmk` in `store.css`); a light shine runs across it
+  on load and when it is tapped (tapping it opens Home).
+- **Profile (v134, `#/me`):** your card (initial, name, mobile, exam / class / city, ✎ edit), three tiles (book orders,
+  wallet, store rating), the open order, then grouped rows: *Your store* (My orders, Refer & earn, Reviews), *Your exam*
+  and *Theme* (switches), coming-soon items you asked about, *Help* (Help & FAQ, Chat with us) and *Account* (Sign out,
+  Delete account).
+- **Checkout (v135, full screen):** Buy now opens the payment on the whole screen (computers: one centred column). A dark
+  top shows the amount (it counts up; coupon and wallet show as chips, the price before them is struck through), the series,
+  the medium and who it is for (*Change*). Below it the three steps are cards: **1 Pay** (a ticket: *Scan QR* or *Pay to
+  UPI ID*, then *Pay to* and the order code; the coupon box, wallet switch and the "pay only if your UPI app shows <name>"
+  line), **2 Payment details** (name on the account, UTR; the address for a printed book) and **3 Verify on chat** (a receipt
+  with a *Sent* stamp, *Edit*, then Telegram / WhatsApp). A done step folds into one green line (*Change* goes back to
+  Pay); the later steps wait with a lock. ← goes back or closes, and so does the phone's Back button (one step at a time: Verify → Payment details → Pay → closed). The green **Help** button (top right, v136) opens WhatsApp (else Telegram) with the order code, series, amount and mobile already written. The
+  bottom bar keeps *Save QR* (phones) and *Payment done* (v137). Moving forward slides the next card up, going back slides down;
+  reaching step 3 the first time bursts confetti. Everything stops with *reduce motion*.
+- **Pay step, Waiting, Approved (v137, `supabase_v137_order_status.sql`):**
+  - **Setup:** run `supabase_v137_order_status.sql` once in Supabase → SQL Editor (after v131). Without it the store still
+    works; the Waiting card just does not turn green by itself.
+  - **Top of Pay:** the series name first, then the medium, the student and *Change*, a thin line, then *Amount to pay*
+    with the old price struck and a green chip (*Save ₹…*, or the coupon). The logo is a small, light watermark on the
+    right (`store-img/wm.png`); no circles.
+  - **Coupon box** sits right under *Pay ₹…*, above the ways to pay: one box with *Apply* inside (dashed when empty, dark
+    while typing). Applied, it turns into a green ticket with the code and *Remove*; the amount counts down and the QR
+    changes to the new amount.
+  - **Two ways to pay:** *Scan QR* (a plain QR, no logo; the grey box says "Scan the QR code and pay ₹…") and *UPI ID*
+    (UPI ID, amount and order code with copy buttons; the student pays with *Pay to UPI ID* in any UPI app). The pill slides
+    under the picked tab and the card grows or shrinks to it.
+  - **Bottom:** *Save QR* and *Payment done →* are the same size (Save QR shows only with Scan QR; computers: one button).
+  - **After WhatsApp / Telegram** the step becomes **Waiting for verification**: the order code and amount on top, a
+    status list (Paid → Sent on WhatsApp → Checking your payment → Subscription active), the receipt under *View*, and
+    "You can close this page … no need to pay again". It asks `cbt_store_order_status(code, mobile)` every 8 seconds
+    while open and on screen (then every 20 s, then every minute). When the admin approves the order (Admin → Orders),
+    the top turns green with confetti: **Your subscription is approved!** and *Open in student app* (books: *Open My
+    books*). A rejected order says *Not approved* with *Message support*.
+  - **Store page:** for orders sent from this phone with this number, a yellow *Payment is being checked* banner (tap: the
+    status), a green *Subscription approved · Open* banner (× hides it) or a red *Payment not approved*. An approved series
+    shows *Already yours* and *Bought* instead of Buy now, so no one pays twice. The phone keeps this in `store_sent`
+    (cleared on sign-out).
+  - **Motion:** only the changed card moves: it grows or shrinks to its new height (0.45 s, soft ease-out, no bounce), the
+    tab pill slides, a coupon or status change keeps the place on the page. Everything stops with *reduce motion*.
+  - **Fix:** after a tap on WhatsApp / Telegram the button no longer turns white on phones (the hover colour stuck).
+- **Motion (v134):** pages glide in, Profile's parts follow one after another, a soft ripple where a finger lands, cards lean
+  to the mouse on a computer. All of it stops with *reduce motion*.
+- **Home (v133):** a short greeting and *Pick your NEET test series* (the words rise in), then a **3D stack** of the
+  course's top three series (with a photo first): swipe it or tap a side cover to bring it forward, it turns by itself every
+  few seconds while untouched and on screen, and on a computer it tilts towards the mouse; the line under it shows the front
+  series' name, price and *Explore*. Then **jump chips** — one per section set in *Store setup* (the "batches"), Books and
+  Reviews — the section rows, the **book shelf** (books stand in 3D; a tap opens one), one strip of four reasons, Refer & earn,
+  reviews and the checkout card (its steps behind an ⓘ). The exam is changed in the ☰ menu or on Profile.
+- **Dock and menu (v133; v134 like the student app):** phones: **Home · Books · My orders · Profile** on a floating bar
+  at the bottom (the student app's bar: a soft pill glides to the open tab; press and slide along the bar, the pill follows,
+  let go to open that tab); Search is the 🔍 in the top bar
+  (computers: the search box, or `/`); Help, Reviews, Refer & earn, the exam and the theme are in the ☰ menu.
+  **My orders** (`#/orders`) shows the open order (continue paying or verify), *My books* and a link to the student app,
+  where bought test series open.
+- **Cards (v132, clean; v133 smaller):** photo (the medium, *English + हिंदी*, on the photo), name, rating, price, then
+  **Explore now** and **Buy now** side by side in one line. The short description is on the Explore page. Cards grow as they
+  slide into a row. Every motion stops with the phone's *reduce motion* setting.
+- **ⓘ info buttons (v132, the whole store page):** explanations are not written out on the page. The line under a page's
+  title, Books' points, an empty box's text, the reviews note, the privacy line and the sidebar's safe-UPI
+  note sit behind an ⓘ next to their heading; tapping it shows them in a small bubble (tap outside, scroll or Esc closes it).
+  One observer in `store.js` (`tipify`) adds the ⓘ to anything drawn later. Sheets (checkout, forms, menu) keep their words.
+- **☰ Menu (phones):** the three-line button at the top left opens a drawer from the left: your details, every page
+  (Home, Books & PDFs, My orders, Search, Reviews, Refer & earn), your open order, Help & FAQ, Chat with us, Profile, your
+  exam, the theme and the store's pages (FAQ, About, Contact, Privacy, Terms, Refunds). Back or Esc closes it.
+- **Store page:** a *Books & PDFs* page (menu, dock on phones, `#/books`) with class chips (the student's class first),
+  PDF / Printed filter, book cards with a drawn cover, and a row of books on Home. Checkout is the same UPI checkout as a test
+  series (coupons and wallet work). A printed book asks for the **delivery address** after paying (`cbt_store_ship`).
+- **After approval** (Admin → Orders → *Approve* on a book order: no student account, no series): the student opens
+  *Books → My books* → **Open PDF**. The PDF link comes only from the server (`cbt_store_book_get`), only for an approved order
+  and only with that order code + its mobile number; it is never saved on the phone. 12 wrong tries per hour from one
+  connection → "wait an hour". Bought on another phone: type the order code in *My books*. A printed book shows the address
+  on the order card and in the approval message.
+- Books never show in the student app's test series lists (`app23.js`, `app29.js`, `v3.js` skip `kind = 'book'`).
+- **Optional safety:** `STORE_UPI: ["yourid@bank"]` in `config.js` — the store then shows a UPI ID only if it is one of these,
+  so a wrong ID saved in the admin panel pauses payments instead of sending money elsewhere.
+- Tests: `tests/db/break_it.sql` section 130 (links, PINs, tries, private tables, the two switches, refused orders).
+
 ## Test series page like a store (`app23.js`, `supabase_v54_store_map.sql`, `store.js`)
 - **Test series** (`#/series`): search bar, **exam (NEET / JEE) and class (11 / 12 / Dropper)** — first taken from the student's
   profile, then saved on the phone — and category chips (the store's sections + Free). Cards show the store's price, offer,
@@ -432,7 +711,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 
 ## Coupons and Refer & earn (`supabase_v52_coupons_refer.sql`, `store.js`, `app22.js`, `cx/m-offers.js`)
 - **Coupons — Admin → Coupons & Refer → Coupons → New coupon:** a code (e.g. `DIWALI`), *Works till* (and an optional start), then a discount on each series: % off or ₹ off (Biology ₹100 off, Chemistry 20% off …). A series left empty does not take that code. **Each series has one coupon only**: only that code works for it, any other code is refused; a new code on a series replaces its old one. *Remove* stops it at once on every series; at the end time it stops by itself. *Message* copies a ready WhatsApp text with the code and the discounts. **Coupon box on the store** (switch at the top of the Coupons tab): off = students do not see “Have a coupon code?” at all and no code works (checked in the database too); on = the box is back. Your coupons are kept either way. (Needs `supabase_v52_coupons_refer.sql` run again, then `supabase_v35_admin_team.sql`.)
-- **Store checkout:** step 1 (Pay) has *Have a coupon code?* → **Apply**. The discount is worked out in the database from the database price; the UPI amount, QR and the Telegram / WhatsApp message show the new amount (price, coupon, wallet, amount). The amount cannot change any more after “I have already paid”. Wrong codes count towards the store's 20-wrong-tries-an-hour limit.
+- **Store checkout:** step 1 (Pay) has *Have a coupon code?* → **Apply**. The discount is worked out in the database from the database price; the UPI amount, QR and the Telegram / WhatsApp message show the new amount (price, coupon, wallet, amount). The amount cannot change any more after “Payment done” (earlier: “I have paid”). Wrong codes count towards the store's 20-wrong-tries-an-hour limit.
 - **Refer & earn — store page:** menu → *Refer & earn* (also a card on Home and on Profile). Every student gets the link `store.html?r=asp48213` (a short code, `supabase_v71_refer_code.sql`; students who joined earlier keep their old `<first name + last 5 digits>` link) (e.g. `rahul43210`) with Share, WhatsApp and Copy message, and sees friends joined, friends bought, total earned and wallet balance. **Student app:** Profile → *Refer & earn* (and a card on Home, which can be hidden for 7 days) — the same link: it always opens the **store**, never the app; the app page also lists the friends (first name, last 3 digits, bought or not).
 - **Who counts:** a **new** number (no paid order, no student account yet, not the sharer's own number) that opens the link and enters its details on the store is *joined* (the first link wins). Joining gives nothing. When you approve that student's **first** paid order (amount above ₹0), the sharer gets the reward — **₹25** by default (Coupons & Refer → Refer & earn → Settings; can be paused). Undo / reject / delete of that order takes the reward back.
 - **Wallet:** cannot be withdrawn. At checkout the student turns on **Use wallet balance**: it pays part of the price, or all of it (then there is no UPI step — *Confirm order*, and the order shows *Wallet balance* in Orders to approve as usual). The money is held by the order; a rejected or deleted order, or a pending order left unpaid for 48 h, gives it back by itself. Orders show the price, coupon and wallet used. Admin → Refer & earn lists every sharer (joined, bought, earned, used, balance, details) and **Wallet** adds or removes money by hand (never below ₹0).
@@ -502,7 +781,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 ## Many coupon codes, limits and the scratch card (`supabase_v60_coupons_many.sql`)
 - **Many codes at once** (changed from one per series): Admin → Coupons & Refer → **New coupon** as often as you like. Each code works on any series you put it on, with its own discount. Making a new code never switches off another one.
 - **Limit:** *Valid for how many orders?* — the code stops when that many orders (pending or paid) have it. Empty = no limit. Edit a code later to change its limit, end date or discounts; the card shows *used of … · left*. Remove one series from a code (✕ on the line) or delete the whole code (Remove).
-- **Store:** each series with a live code shows *20% off · 37 of 50 left*. The codes are never shown on the store.
+- **Store:** the cards do not show coupon offers (v132): the student sees the code on the scratch card at checkout and types it in the coupon box. The codes are never shown on the store.
 - **Scratch card:** when a student taps **Buy now** and a live code exists, a card opens: scratch it, the code appears, **Copy code**, then **Continue to pay** and paste it in the coupon box. A successful apply bursts confetti.
 - **Private code:** switch off *Show on the scratch card and the store* (e.g. a code for one promoter). It works only when typed; the card shows **Private**.
 - **Safety:** an unpaid order holds a use of a limited code only for 24 hours (or once payment details are sent), so a limit cannot be used up by orders that are never paid; two orders at the same moment cannot pass the limit.
@@ -642,3 +921,16 @@ Never put the admin password or a secret / service_role key in `config.js` or an
   (owner only). Paste a Google Drive / Docs link shared as "Anyone with the link → Viewer". Students see a **PDF** button next to the
   test and the file in Library → Notes & PDFs. Only `https://drive.google.com/…` and `https://docs.google.com/…` links are accepted
   (checked on the server and in the app), and a student only gets links of tests they can open.
+
+## Free enrolment and giving a series to many students (`supabase_v132_free_enrol.sql`, `cx/m-tests.js`, `cx/m-store.js`, `store.js`, `v3.js`)
+- **Setup:** run `supabase_v132_free_enrol.sql` once in Supabase → SQL Editor, then `supabase_v35_admin_team.sql` again. `supabase_check_installed.sql` shows row 59.
+- **Two types of series (Admin → Test studio → Edit):** *Free for every student* (`is_free`: opens for ALL students, any exam) and *Students need access* (paid, or free enrolment from the store). Switching a series from the first to the second asks: remove it from everyone, or keep it for the students who already attempted a test of it.
+- **Price 0:** a store item may cost ₹0 (the item table check now allows 0 to 200000). The student app and `store.html` show **Free / Enrol free**. `cbt_store_enrol_free` (signed-in student only) checks the item is active, on sale, free, a test series whose series is not free for everybody, and that the student's exam (from their profile) matches the item's course / exam tags; then it adds the access and one paid ₹0 "Free enrolment" order (Admin → Orders shows a *Free* pill; totals stay in rupees).
+- **Series → Students tab:** every student with exam, class, access and "attempted"; filters, search, Select all shown, **Give access / Remove access** (up to 2000 per call, `cbt_admin_access_bulk`, Students permission).
+- Browser test: `tests/e2e/free_enrol.js` (by hand). DB checks 132a-132v in `tests/db/break_it.sql`.
+
+## Less egress, part 2: review photos and Home lists (`supabase_v133_review_photos.sql`, `media.js`, `v3.js`)
+- `cbt_store_reviews()` sent every review's profile photo (up to 30 KB of base64 each, 30 reviews per series) on each visit of the store, the landing page and the student app Home. `cbt_store_reviews_lite()` sends the same list with a version code `photo_v` and the review `id` instead of the picture; `cbt_media('review', id)` gives one photo (only of a review that is shown). `cbtLite.reviews(rpc)` in `media.js` loads the light list and fills the photos from the picture cache (Cache Storage, once per version); if v133 is not installed it uses the old function. The old `cbt_store_reviews()` is unchanged.
+- The student app Home keeps its five lists (explore, reviews, schedules, languages, store map) in `localStorage` key `v3_extras` for 10 minutes (the map per mobile, no picture text). `cx/core.js` clears it with the other store copies after an admin store, banner, coupon, promo or refer change.
+- Setup: run `supabase_v133_review_photos.sql` once after v132 and v116; `supabase_check_installed.sql` shows row 60. Tests: `tests/db/break_it.sql` checks 133a-133c, `tests/e2e/media_cache.js`.
+- Not changed in this round (owner decision): question pictures inside tests (`cbt_start`) and moving pictures to files / Storage.

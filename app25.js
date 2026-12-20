@@ -17,7 +17,6 @@ const qbSub=s=>QB_SUB[s]||(s?String(s).replace(/\b\w/g,c=>c.toUpperCase()):'Gene
 const qbSyl=()=>{try{return window.qbSubjects?qbSubjects():PYQ_SYL.NEET.subjects}catch(e){return []}};
 const qbChapObj=(s,c)=>{const sb=qbSyl().find(x=>x.id===s);return sb&&sb.chapters.find(x=>x.id===c)};
 function qbChap(s,c){if(!c)return 'Other';const ch=qbChapObj(s,c);return ch?ch.name:c}
-function qbChapCls(s,c){const ch=qbChapObj(s,c);return ch?ch.cls:99}
 const qbLbl=(L,k)=>(L.find(x=>x[0]===k)||[k,k])[1];
 const qbEmptyF=()=>({ex:'',s:[],c:[],t:[],l:[],y:[],o:[]});
 /* NEET → Physics, Chemistry, Biology; JEE → Physics, Chemistry, Maths (first from the student's profile) */

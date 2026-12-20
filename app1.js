@@ -260,7 +260,8 @@ async function loadCat(silent){
   CAT=r;CATAT=Date.now();SOFF=r.now-Date.now();BM=new Set((r.bookmarks||[]).map(b=>b.t+':'+b.i));if(r.name&&AUTH&&AUTH.name!==r.name){AUTH.name=r.name;LS.set('cbt_auth',AUTH);updateHeader()}
   return true;
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AUTH&&!INTEST&&CAT&&Date.now()-CATAT>30000)route()});
+// v116: coming back to the app loads the list again only when it is over 5 minutes old (was 30 s: many calls a day)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AUTH&&!INTEST&&CAT&&Date.now()-CATAT>300000)route()});
 const navTab=h=>/^#\/(s|f)\//.test(h)||h==='#/series'?'series':isV2()&&(/^#\/(r|me|t|n)$/.test(h)||/^#\/h\//.test(h))?'me':isV2()&&/^#\/(lib|notes|m|b|pyq)(\/|$)/.test(h)?'lib':/^#\/h\//.test(h)||h==='#/r'?'results':h==='#/m'?'mk':h==='#/b'?'bm':h==='#/t'?'tr':'dash';
 const NAVRK=h=>{const t=navI().findIndex(x=>x[0]===navTab(h));return /^#\/(s|f|h)\//.test(h)||h==='#/n'?t+0.5:t};
 let LASTRK=null;

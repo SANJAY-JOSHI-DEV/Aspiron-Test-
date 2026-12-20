@@ -8,16 +8,18 @@
 const { h, icon, join, ui: UI, fmt } = AX;
 const can = () => AX.can('messaging', 'manage');
 const D = { items: [], waiting: 0, v87: false };
+// v114: a student's report on a question (Solutions → Report): why they think it is wrong
+const REASON = { answer: 'Answer key wrong', question: 'Mistake in question', options: 'Option wrong / missing', solution: 'Solution wrong / unclear', other: 'Other' };
 async function load() {
   return AX.cache.get('doubts', async () => { const r = await AX.api.call('cbt_admin_doubts', 'get', {}); if (r.ok) { D.items = r.items || []; D.waiting = +r.waiting || 0; D.v87 = !!r.v87; } return r; });
 }
 
 AX.mod({
   id: 'doubts', title: 'Doubts', icon: 'msg', group: 'Communication', order: 22, perm: 'messaging',
-  sub: 'Questions students ask on their test results. Answer them here; the student sees the answer in My Doubts.',
+  sub: 'Questions and error reports students send from their test results. Answer them here; the student sees the answer in My Doubts.',
   async render(ctx) {
     const f = ctx.q.f || 'open', sid = ctx.q.s || '';
-    ctx.head({ title: 'Doubts', sub: 'Students ask from a question of a test they took (once its result is out). Your answer shows in their My Doubts. Student mobile numbers are only visible here.' });
+    ctx.head({ title: 'Doubts', sub: 'Students ask a doubt or report an error (red Report tag) from a question of a test they took, once its result is out. For a report: open the Question, fix it (a corrected answer key re-counts every result by itself), then reply or close. Your answer shows in their My Doubts. Student mobile numbers are only visible here.' });
     AX.set(ctx.el, UI.skeleton(4));
     AX.cache.drop('doubts');
     const [r, cat] = await Promise.all([load(), AX.data.catalog()]);
@@ -29,15 +31,15 @@ AX.mod({
       AX.act(ctx.el, { retry: () => ctx.reload() }); return;
     }
     const ser = id => ((cat.ok && cat.series) || []).find(s => s.id === id);
-    const cnt = k => k === 'all' ? D.items.length : D.items.filter(x => x.status === k).length;
+    const cnt = k => k === 'all' ? D.items.length : k === 'report' ? D.items.filter(x => x.kind === 'report' && x.status === 'open').length : D.items.filter(x => x.status === k).length;
     const sids = [...new Set(D.items.map(x => x.series_id).filter(Boolean))];
-    const base = D.items.filter(x => (f === 'all' || x.status === f) && (!sid || x.series_id === sid));
-    AX.set(ctx.el, h`<div class="row wrap" style="gap:12px"><div class="chips">${join([['open', 'Waiting'], ['answered', 'Answered'], ['closed', 'Closed'], ['all', 'All']], ([k, l]) => h`<a class="chip ${f === k ? 'on' : ''} ${k === 'open' && cnt('open') ? 'alert' : ''}" href="${AX.link('doubts', Object.assign({ f: k }, sid ? { s: sid } : {}))}">${l}<em>${cnt(k)}</em></a>`)}</div><span class="grow"></span>
+    const base = D.items.filter(x => (f === 'all' || (f === 'report' ? x.kind === 'report' : x.status === f)) && (!sid || x.series_id === sid));
+    AX.set(ctx.el, h`<div class="row wrap" style="gap:12px"><div class="chips">${join([['open', 'Waiting'], ['report', 'Reports'], ['answered', 'Answered'], ['closed', 'Closed'], ['all', 'All']], ([k, l]) => h`<a class="chip ${f === k ? 'on' : ''} ${(k === 'open' || k === 'report') && cnt(k) ? 'alert' : ''}" href="${AX.link('doubts', Object.assign({ f: k }, sid ? { s: sid } : {}))}">${l}<em>${cnt(k)}</em></a>`)}</div><span class="grow"></span>
         ${sids.length > 1 ? h`<select class="inp sm" style="width:auto;max-width:220px" data-act="ser"><option value="">All series</option>${join(sids, s => h`<option value="${s}" ${s === sid ? AX.raw('selected') : ''}>${(ser(s) || {}).title || 'Series'}</option>`)}</select>` : ''}
         <div class="inp-wrap search" style="width:min(280px,100%)">${icon('search', 16)}<input class="inp sm" data-act="q" placeholder="Search name, mobile, text"></div></div>
       <div class="col gap16 mt16" id="db-list"></div>`);
     const row = x => h`<div class="card"><div class="row top">${UI.avatar(x.student, x.mobile)}
-          <div class="grow"><div class="row wrap gap6"><b>${x.student || 'Student'}</b>${x.status === 'open' ? UI.pill('Waiting', 'warn') : x.status === 'answered' ? UI.pill('Answered', 'ok') : UI.pill('Closed', 'bad')}${x.subject ? UI.pill(x.subject, 'gold') : ''}</div>
+          <div class="grow"><div class="row wrap gap6"><b>${x.student || 'Student'}</b>${x.status === 'open' ? UI.pill('Waiting', 'warn') : x.status === 'answered' ? UI.pill('Answered', 'ok') : UI.pill('Closed', 'bad')}${x.kind === 'report' ? UI.pill('Report' + (REASON[x.reason] ? ' · ' + REASON[x.reason] : ''), 'bad') : ''}${x.subject ? UI.pill(x.subject, 'gold') : ''}</div>
             <div class="xs mut">${fmt.mobile(x.mobile)} · ${(ser(x.series_id) || {}).title || 'Series'} · ${x.test || 'Test'} · Question ${(+x.qidx || 0) + 1} · ${fmt.dt(x.at)}</div>
             ${x.q ? h`<p class="mt8 sm mut" style="border-left:3px solid var(--line);padding-left:10px">${x.q}</p>` : ''}
             <p class="mt8" style="white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere">${x.body}</p>

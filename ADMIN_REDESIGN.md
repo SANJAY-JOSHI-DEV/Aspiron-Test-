@@ -83,15 +83,19 @@ Routes did not change (no redirect needed); only the menu groups did.
 | `#/team` | m-team.js | Team & security | cbt_admin_team, cbt_admin_security, cbt_admin_telegram | any (owner tabs) | tour ✓, admin.js |
 | `#/settings` | m-settings.js | Team & security | cbt_admin_2fa … | any | tour ✓, admin.js |
 
-## 3. Design (v3 "Graphite & Champagne")
-Same family as the student app (`v3.css`): warm paper, graphite, champagne-gold, Geist. New structure, not a recolour:
-- **Menu:** a floating graphite rail of 9 sections (Home, Students, Tests, Analytics, Storage, Sales, Messages, Costs,
-  Security); the pages of the open section are a strip under the top bar. Phones: floating dock + a tile menu.
-- **Page:** one dark hero card per page (title, subtitle, actions; the main action is gold), then white cards.
-- **Motion:** one entrance per page, numbers count up once, cards lean towards the pointer on computers;
-  all off with "reduce motion".
-- Files: `cx/cx2.css` (looks), `cx/shell.js` (rail, strip, motion). `cx/cx.css` stays the base layer. Routes, data
-  and permissions did not change. Light is the default; dark is one tap away.
+## 3. Design (one theme: calm, indigo accent, Geist)
+One stylesheet, `cx/cx.css` (tokens, light and dark, one indigo accent); the old `cx2.css`, `cx3.css` and `acad.css` are gone.
+Flat solid cards with thin borders, no gradients or heavy shadows, short smooth motion (all off with "reduce motion").
+- **Theme:** Light, Dark or System (Settings → Appearance, saved on this device). Light is the default.
+- **Menu: 7 sections**, every page once, nothing "Soon": Home, Students, Content, Exams, Sales, Messages, Admin (defined in
+  `DEPTS` in `cx/shell.js`). Computer: a full-height sticky side menu; the open section lists its pages. Phone / tablet: a strip
+  of the section's pages under the top bar, a bottom dock, and a full menu sheet.
+- **One navigation, not two:** menu pages that are also tabs of the open page (Students → Verification, Messages → Push,
+  Admin → Roles …) are hidden in the side menu / strip; the page's own tabs stay.
+- **Page:** title (same name as the menu item), subtitle in an info tip, action buttons, optional tabs, then cards.
+- **Home:** KPI row of equal columns, then a wide left column (Revenue, Student growth + Orders, Recent activity) and a right
+  column (Pending actions, Examinations); one column on phones.
+- Files: `cx/cx.css` (looks), `cx/shell.js` (menu, router). Routes, data and permissions did not change.
 
 ### Live monitor and Home (series first)
 - **Live now:** one board per test that is open now, each naming its series. Computer: all side by side (up to 3 in a row, then scroll). Phone: one screen per test, swipe left / right (or the arrows / dots). The student list below belongs to the open board.

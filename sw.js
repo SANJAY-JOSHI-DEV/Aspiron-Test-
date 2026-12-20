@@ -1,10 +1,10 @@
 /* Service worker: lets the site be installed like an app.
    Pages always come from the network first, so new uploads show up at once; files with ?v= come from the phone.
-   It never touches the database (Supabase) calls. */
+   It never touches the database (Supabase) calls. The pictures kept by media.js (cache 'cbt-media-…') are left alone. */
 const CACHE='cbt-shell-v7';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE&&!x.startsWith('cbt-media')).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const r=e.request,u=new URL(r.url);
   if(r.method!=='GET'||u.origin!==location.origin)return;

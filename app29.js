@@ -250,7 +250,7 @@ function lpSlides(){
 async function lpBanners(){
   lpBanWire();
   if(LPBAN)return;
-  try{const r=await rpc('cbt_banners',{},true);if(r&&r.ok){LPBAN=r.items||[];LS.set('cbt_promo',LPBAN);const t=$('#lpBt');if(t&&LPBAN.length){t.innerHTML=lpSlides();t.scrollLeft=0;LPI=0;lpBanWire()}}}catch(e){}
+  try{const r=await (window.cbtLite?cbtLite.banners(rpc):rpc('cbt_banners',{},true));if(r&&r.ok){LPBAN=r.items||[];LS.set('cbt_promo',LPBAN);const t=$('#lpBt');if(t&&LPBAN.length){t.innerHTML=lpSlides();t.scrollLeft=0;LPI=0;lpBanWire()}}}catch(e){}
 }
 function lpBanWire(){
   const t=$('#lpBt'),d=$('#lpDots');if(!t||!d)return;
@@ -270,7 +270,7 @@ function lpDots(){document.querySelectorAll('#lpDots button').forEach((b,j)=>b.c
 function lpItemsSkel(){return Array.from({length:2},()=>`<div class="lp-item sk"><i></i><b></b><span></span></div>`).join('')}
 async function lpStore(){
   if(!LPST){
-    try{const r=await rpc('cbt_store',{},true);LPST=r&&r.ok?(r.items||[]):[]}catch(e){LPST=[]}
+    try{const r=await (window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true));LPST=r&&r.ok?(r.items||[]).filter(x=>x&&x.kind!=='book'):[]}catch(e){LPST=[]}
   }
   const box=$('#lpItems');if(!box)return;
   const L=LPST.slice(0,6);
@@ -278,7 +278,7 @@ async function lpStore(){
   box.innerHTML=L.map(x=>{
     const img=x.image&&/^https:\/\/|^data:image\//.test(x.image)?`<img src="${esc(x.image)}" alt="" loading="lazy">`:`<div class="lp-ph">${lpMark()}<span>${esc(String(x.course||'').toUpperCase()||'TEST SERIES')}</span></div>`;
     const off=x.mrp&&x.price&&+x.mrp>+x.price?Math.round((1-x.price/x.mrp)*100):0;
-    const cta=x.buy_on?'Buy now':x.prebook?'Pre-book':'Coming soon';
+    const cta=x.buy_on?(+x.price===0?'Enrol free':'Buy now'):x.prebook?'Pre-book':'Coming soon';
     const feats=(Array.isArray(x.features)?x.features:[]).slice(0,3);
     return `<a class="lp-item" href="store#x=${encodeURIComponent(x.id)}">
       <div class="lp-im">${img}${x.badge?`<em>${esc(x.badge)}</em>`:''}</div>
@@ -334,7 +334,7 @@ async function lpInstall(btn){
 
 /* ---------- reviews (public cbt_store_reviews): shown on the page and given to Google as structured data ---------- */
 async function lpReviews(){
-  let r;try{r=await rpc('cbt_store_reviews',{},true)}catch(e){return}
+  let r;try{r=await (window.cbtLite?cbtLite.reviews(rpc):rpc('cbt_store_reviews',{},true))}catch(e){return}
   if(!r||!r.ok||!Array.isArray(r.items))return;
   const byId={};(LPST||[]).forEach(x=>byId[x.id]=x);
   const items=r.items.filter(x=>x&&x.count>0&&byId[x.id]);

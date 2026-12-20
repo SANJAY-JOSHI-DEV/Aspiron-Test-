@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..', '..'), PORT = 8768, BASE = `http://127.0.0.1:${PORT}/`;
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = +process.env.E2E_PORT || 8768, BASE = `http://127.0.0.1:${PORT}/`;
 const SUPA = /SUPABASE_URL:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'))[1];
 const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const db = new Client();   // PGHOST / PGUSER / PGDATABASE … of the throw-away test database (tests/db/build.sh)
@@ -255,6 +255,9 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(/expired/.test(await p.textContent('#er')) && !/error=/.test(p.url()), 'expired email link: clear message on the login screen');
   ok(!errs.length, 'no page errors (expired link) ' + errs.join(' | ')); await c.close();
   // the new design is the default: a student who never chose a design gets it right after signing in
+  // the new design asks for the class and exam first and cannot be skipped (tests/e2e/onboarding.js checks that): these
+  // students have chosen already, on their account, so the checks below start on Home
+  await q(`update cbt_private.students set keep = keep || '{"pf":{"cls":"Class 12","exam":"NEET"}}'::jsonb where mobile in ('9000000001','9000000002')`);
   await q(`update cbt_private.students set fail_count=0, locked_until=0, devices='{}' where mobile = '9000000002'`);
   { const c2 = await br.newContext({ viewport: { width: 390, height: 844 } }); const p2 = await c2.newPage(); const e2 = []; p2.on('pageerror', e => e2.push(e.message));
     await p2.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort()); await p2.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
@@ -326,7 +329,8 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     p9.on('pageerror', e => e9.push(e.message));
     await p9.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
     await p9.route(SUPA + '/rest/v1/rpc/**', async r => { const u = r.request().url(), J = o => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
-      if (/rpc\/cbt_store(\?|$)/.test(u)) { const rows = (await q('select public.cbt_store() as r'))[0].r; rows.items.forEach(x => { x.image = PNG; }); return J(rows); }
+      if (/rpc\/cbt_store(_lite)?(\?|$)/.test(u)) { const rows = (await q('select public.cbt_store() as r'))[0].r;   // v116: the app asks for cbt_store_lite
+      rows.items.forEach(x => { x.image = PNG; }); return J(rows); }
       if (/rpc\/cbt_store_look/.test(u)) return J({ ok: true, poster: PNG, link: '', tags: {} });
       if (/rpc\/cbt_banners/.test(u)) return J({ ok: true, items: [{ id: 'b1', title: 'Offer', img: PNG, link: '#/series' }] });
       return rpcRoute(r); });
@@ -372,7 +376,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     const fd = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('[data-a="resOpen"]')].map(b => b.querySelector('b').textContent + ':' + b.querySelector('small').textContent); });
     ok(fd.join('|') === 'Cumulative:1 file|Notes and PDFs:2 files|Problem series:1 file', 'Resources: the admin\'s folder order first; a PDF in the folder the admin chose (' + fd.join('|') + ')');
     await ev(() => { const r = document.getElementById('v3host').shadowRoot; r.querySelector('[data-a="resOpen"][data-k="cumulative"]').click(); }); await p10.waitForTimeout(1500);
-    const ins = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('.rs3r[data-a="pdfOpen"]')].map(b => b.dataset.id); });
+    const ins = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('.pf-it[data-a="pdfOpen"]')].map(b => b.dataset.id); });
     ok(ins.length === 1 && ins[0] === 'e0000000-0000-0000-0000-000000000002', 'Resources: a folder opens its own PDFs (' + ins.join(',') + ')');
     // entrance animation: a tab tap plays it once; nothing replays afterwards (data redraws stay still)
     await ev(() => { const r = document.getElementById('v3host').shadowRoot; window.__an = 0; r.addEventListener('animationstart', e => { if (/entUp|tabIn/.test(e.animationName)) window.__an++; }); r.querySelector('#scrBack').click(); }); await p10.waitForTimeout(900);
@@ -381,7 +385,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     ok(an1 > 0 && an2 === an1, 'Series page: a tab tap plays the entrance once, nothing replays later (' + an1 + ', ' + an2 + ')');
     // announcement with a link button: [text](https://…) is a tap button, a plain https:// address stays a link, nothing else becomes HTML
     await q(`insert into cbt_private.series_posts (series_id, title, body) values ('11111111-1111-1111-1111-111111111111', 'Link news', $1)`, ['Join: [Telegram channel](https://t.me/abc?x=1&y=2) and https://example.com/plain [bad](javascript:alert(1)) <b>x</b>']);
-    await ev(() => { document.getElementById('v3host').shadowRoot.querySelector('[data-a="xt"][data-v="a"]').click(); }); await p10.waitForTimeout(1800);
+    await ev(() => { const r = document.getElementById('v3host').shadowRoot; (r.querySelector('[data-a="annOpen"]') || r.querySelector('[data-a="xt"][data-v="a"]')).click();   /* v104: announcements open from the bell on the series page */ }); await p10.waitForTimeout(1800);
     const lk = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('.ann3 a')].map(a => [a.className, a.textContent.trim(), a.getAttribute('href')]).concat([[r.querySelectorAll('.ann3 p b').length]]); });
     ok(lk[0][0] === 'ab' && lk[0][1] === 'Telegram channel' && lk[0][2] === 'https://t.me/abc?x=1&y=2' && lk[1][0] === '' && lk[1][2] === 'https://example.com/plain' && !lk.some(x => /javascript/.test(x[2] || '')) && lk[lk.length - 1][0] === 0, 'Announcements: [text](https://…) is a link button, a plain address stays a link, javascript: and HTML stay text (' + JSON.stringify(lk) + ')');
     ok(!e10.length, 'no page errors (folders, re-attempt) ' + e10.join(' | ')); await c10.close(); }
@@ -398,7 +402,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     const tx12 = sel => p12.evaluate(x => { const e = document.getElementById('v3host').shadowRoot.querySelector(x); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
     await ck12('[data-ob="skip"]'); await p12.waitForTimeout(2600); await ck12('#sheet.open [data-a="close"]'); await p12.waitForTimeout(900);
     const tiles = await p12.evaluate(() => [...document.getElementById('v3host').shadowRoot.querySelectorAll('#qkBox .qk-t')].map(x => x.textContent.trim()));
-    ok(tiles.join('|') === 'Resources|All Tests|My Doubts', 'Home: My Doubts is the third shortcut tile (' + tiles.join('|') + ')');
+    ok(tiles.join('|') === 'Resources|All Tests|My Doubts|Results', 'Home: My Doubts is the third shortcut tile, Results the fourth (' + tiles.join('|') + ')');
     await ck12('#qkBox [data-k="doubts"]'); await p12.waitForTimeout(1500);
     if (off) {
       ok(/being set up/.test(await tx12('#scrB') || ''), 'Doubts: without the SQL the page says doubts are being set up');
@@ -419,6 +423,15 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     await ck12('#dbtGo'); await p12.waitForTimeout(1500);
     const dr = (await q(`select body, subject, qtext, status from cbt_private.doubts`))[0];
     ok(dr && dr.status === 'open' && dr.body === 'Why is option D right? bbold/b I did not get step 2' && dr.qtext === 'OQ', 'Ask doubt: sent to the teacher, markup characters removed (' + JSON.stringify(dr) + ')');
+    // v114: Report this question (next to Ask doubt), with a reason and a note
+    if ((await q(`select to_regprocedure('public.cbt_q_report(text,text,text,text,integer,text,text)') is not null as y`))[0].y) {
+      ok(await ck12('[data-a="qrRep"]'), 'Result: every question has a Report button'); await p12.waitForTimeout(600);
+      await p12.evaluate(() => { const r = document.getElementById('v3host').shadowRoot; r.querySelector('input[name="qrr"][value="answer"]').click(); r.querySelector('#qrrn').value = 'Right answer is C'; });
+      await ck12('[data-a="qrRepGo"]'); await p12.waitForTimeout(1500);
+      const rr = (await q(`select kind, reason, body, status from cbt_private.doubts where kind = 'report'`))[0];
+      ok(rr && rr.reason === 'answer' && rr.body === 'Right answer is C' && rr.status === 'open', 'Report: sent with the reason and the note (' + JSON.stringify(rr) + ')');
+      await q(`delete from cbt_private.doubts where kind = 'report'`);
+    }
     await ck12('#scrBack'); await p12.waitForTimeout(700);
     await ck12('#qkBox [data-k="doubts"]'); await p12.waitForTimeout(1800);
     const w1 = await p12.evaluate(() => { const b = document.getElementById('v3host').shadowRoot.querySelector('#scrB'); return [b.querySelectorAll('.dbc').length, (b.querySelector('.dbc .st') || {}).textContent, b.querySelectorAll('.dbc-b b').length, (b.querySelector('.dbc-w') || {}).textContent]; });
@@ -469,7 +482,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     await sr(r => { const b = r.querySelector('[data-ob="skip"]'); if (b) b.click(); }); await p6.waitForTimeout(2600);
     await sr(r => { const b = r.querySelector('#sheet.open [data-a="close"]'); if (b) b.click(); }); await p6.waitForTimeout(1200);
     const g = await sr(r => { const b = r.querySelector('#qkBox'); if (!b) return null; const L = [...b.querySelectorAll('.qk-t')]; return { n: L.length, labels: L.map(x => x.textContent.trim()).join('|'), clip: L.filter(x => { const l = x.querySelector('.qk-l'); return l.scrollWidth > l.clientWidth + 1; }).length, over: document.documentElement.scrollWidth > innerWidth, right: Math.max(...L.map(x => x.getBoundingClientRect().right)), w: innerWidth, up: (r.querySelector('.pillbtn.upg') || {}).textContent, zone: !!r.querySelector('.zgrid') }; });
-    ok(g && g.n === 3 && g.labels === 'Resources|All Tests|My Doubts' && !g.clip && !g.over && g.right <= g.w && g.up === 'Upgrade plan' && g.zone, `${cfg.n}: Home has the Resources, All Tests and My Doubts tiles, the Upgrade plan pill, and My study zone is still there ` + JSON.stringify(g));
+    ok(g && g.n === 4 && g.labels === 'Resources|All Tests|My Doubts|Results' && !g.clip && !g.over && g.right <= g.w && g.up === 'Upgrade plan' && g.zone, `${cfg.n}: Home has the Resources, All Tests, My Doubts and Results tiles in one row, the Upgrade plan pill, and My study zone is still there ` + JSON.stringify(g));
     await p6.screenshot({ path: path.join(__dirname, 'shots', `student_home_${cfg.n}.png`) });
     if (cfg.n === 'light' || cfg.n === 'dark') {
       await sr(r => r.querySelector('[data-k="res"]').click()); await p6.waitForTimeout(1200);
@@ -477,6 +490,15 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
       await p6.goBack(); await p6.waitForTimeout(900);
       await sr(r => r.querySelector('[data-k="tests"]').click()); await p6.waitForTimeout(1200);
       ok((await sr(r => { const b = r.querySelector('.utabs .on'); return b ? b.textContent.trim() : null; })) === 'Tests', `${cfg.n}: the All Tests tile opens the Tests tab`);
+      await p6.goBack(); await p6.waitForTimeout(900);
+      // v100: the Results tile opens one page with its segments side by side (chips + swipe), not a long list
+      await sr(r => r.querySelector('[data-k="results"]').click()); await p6.waitForTimeout(1500);
+      const rh0 = await sr(r => { const p = r.querySelector('#scrB .rh-pg'); return { t: r.querySelector('#scrT').textContent, tabs: [...r.querySelectorAll('#scrB .rh-tabs button')].map(b => b.textContent.trim().replace(/\d+$/, '').trim()).join('|'), panes: p ? p.children.length : 0, w: p ? p.scrollWidth > p.clientWidth * 4 : false, over: document.documentElement.scrollWidth > innerWidth }; });
+      ok(rh0.t === 'Results' && rh0.tabs === 'Waiting|History|Leaderboard|Analysis|Mistakes' && rh0.panes === 5 && rh0.w && !rh0.over, `${cfg.n}: Results page: five segments side by side ` + JSON.stringify(rh0));
+      await sr(r => r.querySelector('#scrB .rh-tabs [data-i="2"]').click()); await p6.waitForTimeout(1300);
+      const rh1 = await sr(r => { const p = r.querySelector('#scrB .rh-pg'); return { i: Math.round(p.scrollLeft / p.clientWidth), on: r.querySelector('#scrB .rh-tabs .on').textContent.trim() }; });
+      ok(rh1.i === 2 && /Leaderboard/.test(rh1.on), `${cfg.n}: Results: the Leaderboard chip slides to its segment ` + JSON.stringify(rh1));
+      await p6.screenshot({ path: path.join(__dirname, 'shots', `student_results_${cfg.n}.png`) });
       await p6.goBack(); await p6.waitForTimeout(900);
     }
     if (cfg.n === 'light') {
@@ -520,7 +542,8 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     let t = await qdOpen({ w: 390, h: 844, mode: 'light' }, pg => pg.route(SUPA + '/rest/v1/rpc/cbt_qotd_today', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"not found"}' })));
     ok(!(await t.sr(r => !!r.querySelector('#qdBox'))) && !t.er.length && (await t.sr(r => !!r.querySelector('#serBox') && !!r.querySelector('#qkBox') && !r.querySelector('.net3') && !!r.querySelector('.zgrid'))), 'stories: SQL not installed → no row, no errors, and Home (band, tiles, study zone) is intact ' + t.er.join('|')); await t.c.close();
     t = await qdOpen({ w: 390, h: 844, mode: 'light' });
-    ok(!(await t.sr(r => !!r.querySelector('#qdBox'))) && !t.er.length, 'stories: nothing set for today → no row ' + t.er.join('|')); await t.c.close();
+    ok(!(await t.sr(r => !!r.querySelector('#qdBox'))) && !t.er.length, 'stories: nothing set for today → no row ' + t.er.join('|'));
+    ok(await t.sr(r => !!r.querySelector('#serBox #hbTop .hb-sc[data-k="xp"]') && !r.querySelector('#hbTop .hb-tg')), 'top card: without questions of the day the small numbers still show, with no fold button'); await t.c.close();
   }
   await q(`insert into cbt_private.qbank (id, subject, q, options, answer, explanation) values
     ($1, 'phy', 'QD-P1 <img src=x onerror=window.__xss=1>', '["a1","b1","c1","d1"]', 1, 'KEY-P1'), ($2, 'phy', 'QD-P2', '["a2","b2","c2","d2"]', 2, 'KEY-P2'), ($3, 'bio', 'QD-B1', '["a3","b3","c3","d3"]', 0, 'KEY-B1')`, QI);
@@ -536,6 +559,12 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
       await t.sr(r => r.querySelector('#qdBox .hb-tg').click()); await t.pg.waitForTimeout(900);
       const st1 = await t.sr(r => { const s = r.querySelector('#hbS'), b = r.querySelector('#qdBox .hb-tg'); return { open: s.classList.contains('on'), h: Math.round(s.getBoundingClientRect().height), ex: b.getAttribute('aria-expanded'), op: getComputedStyle(r.querySelector('#hbS .qd-c')).opacity }; });
       ok(st1.open && st1.h > 60 && st1.ex === 'true' && st1.op === '1', `${cfg.n}: the small button opens the circles inside the card ` + JSON.stringify(st1));
+      // v105: folded = small numbers instead of the title; open = the title; the picture behind keeps its size
+      const vis = r => { const k = r.querySelector('#qdBox .hb-k'), st = r.querySelector('#qdBox .hb-st'), b = r.querySelector('#serBox'), cs = getComputedStyle(b), sv = r.querySelector('#serBox .hb-bg');
+        return { k: getComputedStyle(k).opacity, st: getComputedStyle(st).opacity, chips: [...st.querySelectorAll('.hb-sc')].map(x => x.dataset.k).join(','), bs: cs.backgroundSize, svh: sv ? Math.round(sv.getBoundingClientRect().height) : 0, bh: Math.round(b.getBoundingClientRect().height) }; };
+      const o1 = await t.sr(vis); await t.sr(r => r.querySelector('#qdBox .hb-tg').click()); await t.pg.waitForTimeout(900); const c1 = await t.sr(vis);
+      ok(o1.k === '1' && o1.st === '0' && c1.k === '0' && c1.st === '1' && /^xp,streak,prac/.test(c1.chips) && c1.bs === o1.bs && c1.svh === o1.svh && o1.bh > c1.bh + 40, `${cfg.n}: folded shows XP / streak / practised in place of the title, open shows the title; the picture keeps its size ` + JSON.stringify([c1, o1]));
+      await t.sr(r => r.querySelector('#qdBox .hb-tg').click()); await t.pg.waitForTimeout(900);
       if (cfg.flow) {
         await t.pg.reload(); await t.pg.waitForTimeout(3500);
         ok(await t.sr(r => r.querySelector('#hbS').classList.contains('on')), 'stories: the open card is remembered after a reload');
@@ -621,8 +650,8 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     await p14.waitForTimeout(1200);
     const L = () => sr(r => ({ plan: (r.querySelector('.lbr-p b') || {}).textContent || '', tags: r.querySelectorAll('.pm .lbr-tag').length, meters: [...r.querySelectorAll('.pm .lbr-m')].map(e => e.textContent.trim()), up: r.querySelectorAll('.pm [data-a="lbrUp"]').length, open: r.querySelectorAll('.pm [data-a="lmod"]').length, trk: !!r.querySelector('[data-h="#/trk"]'), dbt: !!r.querySelector('[data-h="#/doubts"]'), ultra: r.querySelectorAll('.lbr-u').length }));
     const l1 = await L();
-    if (cfg.n === 'old') { ok(!l1.plan && !l1.tags && l1.open === 3 && l1.trk && l1.ultra === 4 && !e14.length, 'Library without the v91 SQL: no plan card, every tool opens as before ' + JSON.stringify(l1) + e14.join('|')); await c14.close(); continue; }
-    ok(l1.plan === 'Basic' && l1.tags === 3 && l1.open === 3 && !l1.up && l1.meters.every(m => /Open to everyone/.test(m)) && l1.trk && l1.dbt && l1.ultra === 4, 'Library, locks off: Basic plan card, PRO tags, every tool still opens; tracker, doubts and the Ultra corner are there ' + JSON.stringify(l1));
+    if (cfg.n === 'old') { ok(!l1.plan && !l1.tags && l1.open === 3 && l1.trk && l1.ultra === 3 && !e14.length, 'Library without the v91 SQL: no plan card, every tool opens as before ' + JSON.stringify(l1) + e14.join('|')); await c14.close(); continue; }
+    ok(l1.plan === 'Basic' && l1.tags === 3 && l1.open === 3 && !l1.up && l1.meters.every(m => /Open to everyone/.test(m)) && l1.trk && l1.dbt && l1.ultra === 3, 'Library, locks off: Basic plan card, PRO tags, every tool still opens; tracker, doubts and the Ultra corner are there ' + JSON.stringify(l1));
     await q(`update cbt_private.plan_settings set enforce = true`);
     await p14.evaluate(() => { location.hash = '#/'; }); await p14.waitForTimeout(800); await p14.evaluate(() => { location.hash = '#/lib'; }); await p14.waitForTimeout(2500);
     const l2 = await L();
@@ -661,7 +690,21 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     ok(await tap('[data-a="thm"][data-v="light"]'), 'Light can be tapped'); await p3.waitForTimeout(600); ts = await ths(); ok(ts[0] === 'light' && /^light\//.test(ts[2]), 'Light is shown and saved: ' + ts.join(' '));
     ok(await tap('[data-a="thp"][data-v="C"]'), 'a theme card can be tapped'); await p3.waitForTimeout(600); ts = await ths(); ok(ts[1] === 'C' && ts[2] === 'light/C' && ts[3] === 'C', 'the tapped theme (and no other) is shown, ticked and saved: ' + ts.join(' '));
     ok(await tap('[data-a="thp"][data-v="I"]'), 'a new theme card can be tapped'); await p3.waitForTimeout(600); ts = await ths(); ok(ts[1] === 'I' && ts[2] === 'light/I' && ts[3] === 'I', 'new theme shown, ticked and saved: ' + ts.join(' '));
-    ok(await tap('[data-a="thReset"]'), 'Reset can be tapped'); await p3.waitForTimeout(600); ts = await ths(); ok(ts[0] === 'system' && ts[1] === 'A', 'Reset returns to the default: ' + ts.join(' '));
+    // v102: the theme rows slide left-right, "See all" pages show everything, and the picture can be blurred (saved)
+    const rows = await p3.evaluate(() => { const r = document.getElementById('v3host').shadowRoot, T = L => new Set([...L].map(e => Math.round(e.getBoundingClientRect().top))).size; return { pal: T(r.querySelectorAll('.palr .pal')), art: T(r.querySelectorAll('.artr .artc')), np: r.querySelectorAll('.palr .pal').length, over: document.documentElement.scrollWidth > innerWidth }; });
+    ok(rows.pal === 1 && rows.art === 1 && rows.np === 9 && !rows.over, 'theme page: pictures and light themes are one left-right row each ' + JSON.stringify(rows));
+    ok(await tap('[data-a="thArtAll"]'), 'See all pictures can be tapped'); await p3.waitForTimeout(900);
+    const ag = await p3.evaluate(() => { const r = document.getElementById('v3host').shadowRoot; return [r.querySelector('#scrT').textContent, r.querySelectorAll('.artg .artc').length, r.querySelectorAll('[data-a="thb"]:disabled').length]; });
+    ok(ag[0] === 'Picture themes' && ag[1] === 15 && ag[2] === 3, 'See all: every picture in a grid, blur off while the picture is Plain ' + JSON.stringify(ag));
+    ok(await tap('.artg [data-v="sunset"]'), 'a new picture can be tapped'); await p3.waitForTimeout(700);
+    ok(await tap('[data-a="thb"][data-v="2"]'), 'Strong blur can be tapped'); await p3.waitForTimeout(700);
+    const bl = await p3.evaluate(() => { const h = document.getElementById('v3host'), s = JSON.parse(localStorage.getItem('cbt_v3_theme') || '{}'); return [s.art, s.blur, h.dataset.art, /stdDeviation%3D%2211%22|stdDeviation="11"/.test(h.style.getPropertyValue('--art'))]; });
+    ok(bl[0] === 'sunset' && bl[1] === 2 && bl[2] === 'sunset' && bl[3], 'picture and Strong blur are used and saved ' + JSON.stringify(bl));
+    await p3.goBack(); await p3.waitForTimeout(900);
+    ok(await tap('[data-a="thPalAll"]'), 'See all themes can be tapped'); await p3.waitForTimeout(900);
+    ok((await p3.evaluate(() => document.getElementById('v3host').shadowRoot.querySelectorAll('#scrB .pals:not(.palr) .pal').length)) === 9, 'See all themes: all 9 light themes');
+    await p3.goBack(); await p3.waitForTimeout(900);
+    ok(await tap('[data-a="thReset"]'), 'Reset can be tapped'); await p3.waitForTimeout(600); ts = await ths(); ok(ts[0] === 'system' && ts[1] === 'A' && !(await p3.evaluate(() => JSON.parse(localStorage.getItem('cbt_v3_theme') || '{}').blur)), 'Reset returns to the default (no blur): ' + ts.join(' '));
     ok(!e3.length, 'no page errors (theme page by touch) ' + e3.join(' | ')); await c3.close(); }
   // the old design never comes back: not for a student who once chose it, not when the network fails, not on an unknown address
   await q(`update cbt_private.students set fail_count=0, locked_until=0, devices='{}' where mobile = '9000000002'`);

@@ -25,13 +25,13 @@ let SHOP=null,SHOPAT=0,shopBusy=null;
 function shopLoad(force){
   if(SHOP&&!SHOP.old&&!force&&Date.now()-SHOPAT<300000)return Promise.resolve(SHOP);
   if(shopBusy)return shopBusy;
-  shopBusy=Promise.all([rpc('cbt_store',{},true),rpc('cbt_store_explore',{},true),rpc('cbt_store_reviews',{},true),AUTH?rpc('cbt_store_map',{}):null]).then(([a,b,c,d])=>{
+  shopBusy=Promise.all([(window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true)),rpc('cbt_store_explore',{},true),(window.cbtLite?cbtLite.reviews(rpc):rpc('cbt_store_reviews',{},true)),AUTH?rpc('cbt_store_map',{}):null]).then(([a,b,c,d])=>{
     if(!a||!a.ok){if(!SHOP)SHOP={items:[],sections:[],ex:{},rv:{}};return SHOP}
     const ex={},rv={},map={};
     if(d&&d.ok&&d.map)for(const k in d.map)if(/^[0-9a-f-]{36}$/i.test(String(d.map[k])))map[k]=String(d.map[k]);
     ((b&&b.ok&&b.items)||[]).forEach(x=>{if(x&&x.id)ex[x.id]=x});
     ((c&&c.ok&&c.items)||[]).forEach(x=>{if(x&&x.id)rv[x.id]=x});
-    SHOP={items:a.items||[],sections:(a.settings&&a.settings.sections)||[],ex,rv,map};SHOPAT=Date.now();IMAP=null;
+    SHOP={items:(a.items||[]).filter(x=>x&&x.kind!=='book'),sections:(a.settings&&a.settings.sections)||[],ex,rv,map};SHOPAT=Date.now();IMAP=null;
     LS.set('cbt_shop',{t:SHOPAT,items:SHOP.items,sections:SHOP.sections,map});
     return SHOP;
   }).catch(()=>SHOP||(SHOP={items:[],sections:[],ex:{},rv:{}})).finally(()=>{shopBusy=null});

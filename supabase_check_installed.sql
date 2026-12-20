@@ -41,11 +41,13 @@ select 24, 'supabase_v74_login_code_once.sql', case when to_regprocedure('public
 union all
 -- v82 makes no function: 'ok' when the cron key exists and the minute job sends it (review F-05; then set CRON_KEY in send-push)
 select 25, 'supabase_v82_cron_key.sql', case when exists (select 1 from cbt_private.settings where key = 'cron_key')
-  and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%x-cron-key%') then 'ok' else 'MISSING — run this file' end
+  and (exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%x-cron-key%')
+       or (exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%')   -- v116 sends the header itself
+           and coalesce(pg_get_functiondef(to_regprocedure('cbt_private.alerts_tick()')), '') like '%x-cron-key%')) then 'ok' else 'MISSING — run this file' end
 union all
 -- v81 changes an existing function: 'ok' when submitting a test has the size limits (review V1)
 select 26, 'supabase_v81_submit_limits.sql', case when to_regprocedure('public.cbt_submit(text,text,text,uuid,jsonb,text)') is not null
-  and pg_get_functiondef(to_regprocedure('public.cbt_submit(text,text,text,uuid,jsonb,text)')) like '%v81: the same limit%' then 'ok' else 'MISSING — run this file' end
+  and pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_submit__v81(text,text,text,uuid,jsonb,text)'), to_regprocedure('public.cbt_submit(text,text,text,uuid,jsonb,text)'))) like '%v81: the same limit%' then 'ok' else 'MISSING — run this file' end
 union all
 -- v83 changes existing functions: 'ok' when both push functions have the owner check (review V2)
 select 27, 'supabase_v83_push_owner.sql', case when to_regprocedure('public.cbt_push_save(text,text,text,jsonb,boolean)') is not null
@@ -92,5 +94,162 @@ select 33, 'supabase_v92_error_hardening.sql', case when to_regprocedure('public
   and pg_get_functiondef(to_regprocedure('public.cbt_mistakes(text,text,text,integer,integer,text,text)')) like '%100000%'
   and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_reviews__core(text,text,jsonb)')) like '%v92: the id is read only after%'
   and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_suspects__core(text,text,jsonb)')) like '%v92: read only after the admin check%' then 'ok' else 'MISSING — run this file' end
+union all
+-- v94: 'ok' when "Turn locks on", the overall rank and the admin sign-in pause no longer clear a table without WHERE
+select 34, 'supabase_v94_where_fix.sql', case when to_regprocedure('cbt_private.cbt_admin_plan_access__core(text,text,jsonb)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_plan_access__core(text,text,jsonb)')) like '%delete from plan_usage where true%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.overall_refresh()')) like '%delete from overall_rank where true%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.admin_ok(text)')) like '%delete from admin_fail_log where true%' then 'ok'
+  when to_regprocedure('public.cbt_admin_plan_access(text,text,jsonb)') is not null
+  and pg_get_functiondef(to_regprocedure('public.cbt_admin_plan_access(text,text,jsonb)')) like '%delete from plan_usage where true%'
+  then 'run supabase_v35_admin_team.sql again'
+  else 'MISSING — run this file, then supabase_v35_admin_team.sql' end
+union all
+-- v95: 'ok' when the promotions board is in: influencer codes, leads, commission per series in the admin function
+select 35, 'supabase_v95_promo_board.sql', case when to_regprocedure('public.cbt_promo_lead(text,text,text,text)') is not null
+  and to_regprocedure('public.cbt_promo_use(text,text,text)') is not null
+  and to_regprocedure('cbt_private.cbt_admin_promos__core(text,text,jsonb)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_promos__core(text,text,jsonb)')) like '%cbt_promo_rates%' then 'ok'
+  else 'MISSING — run this file' end
+union all
+-- v96: 'ok' when a promotion commission can be a % of the price and set for everyone at once
+select 36, 'supabase_v96_promo_percent.sql', case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cbt_promo_rates' and column_name = 'pct')
+  and to_regprocedure('cbt_private.cbt_admin_promos__core(text,text,jsonb)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_promos__core(text,text,jsonb)')) like '%rates_all%' then 'ok'
+  else 'MISSING — run this file (after v95)' end
+union all
+-- v97: 'ok' when Level Up is in: XP, streak and the leaderboard of every student
+select 37, 'supabase_v97_levelup.sql', case when to_regclass('cbt_private.xp_board') is not null
+  and to_regprocedure('public.cbt_xp_me(text,text,text)') is not null
+  and to_regprocedure('public.cbt_xp_board(text,text,text,text)') is not null then 'ok'
+  else 'MISSING — run this file' end
+union all
+-- v98: 'ok' when the weekly leagues are in: level by league, climb / hold / drop zones
+select 38, 'supabase_v98_leagues.sql', case when to_regclass('cbt_private.league_member') is not null
+  and to_regprocedure('public.cbt_league(text,text,text)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.xp_save(uuid)')) like '%league_join%' then 'ok'
+  else 'MISSING — run this file (after v97)' end
+union all
+-- v99: 'ok' when a climb needs the XP Mark too (zone "ready")
+select 39, 'supabase_v99_xp_marks.sql', case when to_regprocedure('cbt_private.lv_mark(integer)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.league_close(date)')) like '%lv_mark%' then 'ok'
+  else 'MISSING — run this file (after v98)' end
+union all
+-- v100: 'ok' when the store can set a series for CBSE / CUET
+-- (after v35 the real code is in cbt_private.cbt_admin_store_layout__core; the public one is only the permission wrapper)
+select 40, 'supabase_v100_student_category.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store_layout__core(text,text,jsonb)')),
+    pg_get_functiondef(to_regprocedure('public.cbt_admin_store_layout(text,text,jsonb)'))) like '%cuet%' then 'ok'
+  else 'MISSING — run this file' end
+union all
+-- v101: 'ok' when My purchases (receipts) and the account deletion request are in
+select 41, 'supabase_v101_orders_delete.sql', case when to_regprocedure('public.cbt_my_orders(text,text,text)') is not null
+  and to_regprocedure('public.cbt_delete_request(text,text,text,text)') is not null
+  and to_regclass('cbt_private.delete_requests') is not null then 'ok'
+  else 'MISSING — run this file (after v100)' end
+union all
+-- v102: 'ok' when the owner can see and handle account deletion requests (run v35 again after it)
+select 42, 'supabase_v102_delete_requests.sql', case when to_regprocedure('public.cbt_admin_delreq(text,text,jsonb)') is not null
+  and to_regprocedure('cbt_private.cbt_admin_delreq__core(text,text,jsonb)') is not null then 'ok'
+  when to_regprocedure('public.cbt_admin_delreq(text,text,jsonb)') is not null then 'run supabase_v35_admin_team.sql again'
+  else 'MISSING — run this file (after v101), then v35 again' end
+union all
+-- v103: 'ok' when free access (given in Students → access) shows in My purchases with a receipt
+select 43, 'supabase_v103_free_access.sql', case when to_regclass('cbt_private.access_dates') is not null
+  and pg_get_functiondef(to_regprocedure('public.cbt_my_orders(text,text,text)')) like '%''free''%' then 'ok'
+  else 'MISSING — run this file (after v101)' end
+union all
+-- v104: 'ok' when the series page extras (video, other details, FAQs, study material) are installed
+select 44, 'supabase_v104_series_extra.sql', case when to_regprocedure('public.cbt_admin_series_extra(text,text,jsonb)') is not null
+  and to_regclass('cbt_private.series_extra') is not null then 'ok'
+  else 'MISSING — run this file (after v64), then v35 again' end
+union all
+-- v105: 'ok' when the receipt can say how an order was paid (UPI / Wallet / Free, last 4 of the transaction id)
+select 45, 'supabase_v105_receipt_payment.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_my_orders(text,text,text)')) like '%''via''%' then 'ok'
+  else 'MISSING — run this file (after v103)' end
+union all
+-- v106: 'ok' when Flash cards (decks the admin writes) are installed
+select 46, 'supabase_v106_flash_cards.sql', case when to_regprocedure('public.cbt_admin_flash(text,text,jsonb)') is not null
+  and to_regclass('cbt_private.flash_decks') is not null then 'ok'
+  else 'MISSING — run this file (after v91 and v104), then v35 again' end
+union all
+-- v107: 'ok' when one open test per account and the device check are in
+select 47, 'supabase_v107_one_device.sql', case when exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'sessions' and column_name = 'device')
+  and pg_get_functiondef(to_regprocedure('public.cbt_start(text,text,text,uuid)')) like '%running_elsewhere%' then 'ok'
+  else 'MISSING — run this file (after v106)' end
+union all
+-- v108: 'ok' when Question of the Day can take a written question or one from a test series (run v35 again after it)
+select 48, 'supabase_v108_qotd_sources.sql', case when to_regprocedure('cbt_private.cbt_admin_qotd_add__core(text,text,jsonb)') is not null then 'ok'
+  when to_regprocedure('public.cbt_admin_qotd_add(text,text,jsonb)') is not null then 'run supabase_v35_admin_team.sql again'
+  else 'MISSING — run this file' end
+union all
+-- v107 (folder cards): 'ok' when a test folder can hold Drive entries of one or two PDFs (Test studio → folder → Resource)
+select 49, 'supabase_v107_folder_cards.sql', case when exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'series_files' and column_name = 'grp') then 'ok'
+  else 'MISSING — run this file (after v106), then v35 again' end
+union all
+-- v109: 'ok' when a Drive resource can be edited and previewed from its folder (run v35 again after it)
+select 50, 'supabase_v109_resource_edit.sql', case when to_regprocedure('cbt_private.cbt_admin_files__core(text,text,jsonb)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_files__core(text,text,jsonb)')) like '%''v109''%' then 'ok'
+  when pg_get_functiondef(to_regprocedure('public.cbt_admin_files(text,text,jsonb)')) like '%''v109''%' then 'run supabase_v35_admin_team.sql again'
+  else 'MISSING — run this file (after v107 folder cards), then v35 again' end
+union all
+-- v110: 'ok' when an attempt whose time is over can no longer block the next test (fix for v107)
+select 51, 'supabase_v110_open_test_fix.sql', case when pg_get_functiondef(to_regprocedure('public.cbt_start(text,text,text,uuid)')) like '%other_open%' then 'ok'
+  else 'MISSING — run this file (after v107 one device)' end
+union all
+-- v111: 'ok' when a student's reviews stay after the student is deleted (run v35 again after it)
+select 52, 'supabase_v111_keep_reviews.sql', case when exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'test_reviews' and column_name = 'name')
+  and not exists (select 1 from pg_constraint where conrelid = 'cbt_private.test_reviews'::regclass and contype = 'f' and confrelid = 'cbt_private.students'::regclass)
+  and pg_get_functiondef(to_regprocedure('cbt_private.student_wipe()')) like '%v111%' then 'ok'
+  else 'MISSING — run this file (after v67 and v47), then v35 again' end
+union all
+-- v112: 'ok' when old reviews keep their name and number (a review is a snapshot); run v35 again after it
+select 53, 'supabase_v112_freeze_reviews.sql', case when to_regprocedure('public.cbt_review_freeze()') is not null
+  and exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'test_reviews' and column_name = 'mobile') then 'ok'
+  else 'MISSING — run this file (after v111), then v35 again' end
+union all
+-- v113: 'ok' when a corrected answer key (or marks) counts every result of the test again
+select 54, 'supabase_v113_regrade_on_key_change.sql', case when to_regprocedure('cbt_private.regrade_test(uuid)') is not null
+  and exists (select 1 from pg_trigger where tgname = 'test_regrade' and tgrelid = 'cbt_private.tests'::regclass) then 'ok'
+  else 'MISSING — run this file (after v112)' end
+union all
+-- v114: 'ok' when students can report a question from a result (reports show in Admin → Doubts)
+select 55, 'supabase_v114_question_reports.sql', case when to_regprocedure('public.cbt_q_report(text,text,text,text,integer,text,text)') is not null
+  and exists (select 1 from information_schema.columns where table_schema = 'cbt_private' and table_name = 'doubts' and column_name = 'kind')
+  and (pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_doubts__core(text,text,jsonb)'), to_regprocedure('public.cbt_admin_doubts(text,text,jsonb)'))) like '%v114%') then 'ok'
+  else 'MISSING — run this file (after v113)' end
+union all
+-- v115: 'ok' when the attacker-test fixes are in (XP dated by the first right answer, request limits per day)
+select 56, 'supabase_v115_pentest_fixes.sql', case when exists (select 1 from information_schema.columns
+    where table_schema = 'cbt_private' and table_name = 'pyq_progress' and column_name = 'first_ok_at')
+  and pg_get_functiondef(to_regprocedure('cbt_private.xp_calc(uuid)')) like '%first_ok_at%'
+  and pg_get_functiondef(to_regprocedure('public.cbt_request_access(text,text)')) like '%P-02%' then 'ok'
+  else 'MISSING — run this file (after v114; again after re-running v42, v45, v63, v91, v93, v95 or v98)' end
+union all
+-- v116: 'ok' when the light store lists exist and the minute timer calls send-push only when an alert is due
+select 57, 'supabase_v116_light_store_and_timer.sql', case when to_regprocedure('public.cbt_store_lite()') is not null
+  and to_regprocedure('public.cbt_media(text,text)') is not null
+  and exists (select 1 from cron.job where jobname = 'cbt-test-alerts' and command like '%alerts_tick%') then 'ok'
+  else 'MISSING — run this file (after v115; again after re-running v36 or v82)' end
+union all
+-- v131: 'ok' when the store sells Books & PDFs (book details, the paid PDF link, delivery addresses); run v35 again after it
+select 58, 'supabase_v131_store_books.sql', case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cbt_store_items' and column_name = 'kind')
+  and to_regprocedure('public.cbt_store_book_get(text,text)') is not null and to_regprocedure('public.cbt_store_ship(text,text,jsonb)') is not null
+  and pg_get_functiondef(to_regprocedure('public.cbt_store()')) like '%''kind''%' then 'ok'
+  else 'MISSING — run this file, then v35 again (run it again after re-running v13 or v54)' end
+union all
+-- v132: 'ok' when a store item may cost 0 (free enrolment) and an admin can give a series to many students; run v35 again after it
+select 59, 'supabase_v132_free_enrol.sql', case when to_regprocedure('public.cbt_store_enrol_free(uuid,text,text,text)') is not null
+  and to_regprocedure('public.cbt_admin_access_bulk(text,text,jsonb)') is not null
+  and pg_get_constraintdef((select oid from pg_constraint where conname = 'cbt_store_items_safe')) like '%price >= 0%' then 'ok'
+  else 'MISSING — run this file (after v131), then v35 again' end
+union all
+-- v133: 'ok' when the light review list exists and cbt_media can give one review photo (needs v116)
+select 60, 'supabase_v133_review_photos.sql', case when to_regprocedure('public.cbt_store_reviews_lite()') is not null
+  and pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%review%' then 'ok'
+  else 'MISSING — run this file (after v116; run it again if you ever re-run v116)' end
+union all
+-- v137: 'ok' when the store can tell a student whether their order is approved (waiting / approved card, Bought)
+select 61, 'supabase_v137_order_status.sql', case when to_regprocedure('public.cbt_store_order_status(text,text)') is not null
+  then 'ok' else 'MISSING — run this file (after v131)' end
 ) x
 order by n;

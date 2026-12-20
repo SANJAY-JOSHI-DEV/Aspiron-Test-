@@ -15,7 +15,8 @@
 --  How it works: every public.cbt_admin… function is moved to cbt_private.<name>__core and a small wrapper with
 --  the same name and arguments takes its place. The wrapper notes which function/action is being called, runs
 --  the real function (which checks the password/session in cbt_private.admin_ok as before) and logs the change.
---  The old admin password keeps working exactly as before (it is the owner).
+--  The owner password opens the panel only through the sign-in (cbt_admin_login: page key + locks + two-step code),
+--  which gives a session; sent straight to any other admin function it opens nothing (audit 2026-12-01, A27-01).
 --
 --  Run in Supabase → SQL Editor after v34. Safe to run again.
 --  RUN IT AGAIN whenever another SQL file (re)creates a cbt_admin… function (for example after re-running
@@ -161,7 +162,14 @@ revoke all on cbt_private.admin_fail_ips from public, anon, authenticated;
 alter table cbt_private.admin_fail_ips enable row level security;
 -- v62: the admin page key is checked by the database too (sha256 of 'aspiron-admin:' + key, the same as the page's gate).
 -- Without the key nobody can even try a password. Turn it off (only if you lost the key): delete from cbt_private.settings where key = 'admin_gate';
-insert into cbt_private.settings (key, value) values ('admin_gate', '6845fc7a6a7ca826e80c1b4deef95d4d70f70cd99d6b8120722efe88183492fe') on conflict (key) do nothing;
+-- audit 2026-12-07: the old key's full hash was written here and is public (it stays in git history), so it is no longer set
+-- from this file. An existing key in your database is not changed by this file. To set a NEW key (long and random, 20+
+-- characters), run in the SQL Editor only - never put the key or its hash in a file or a chat:
+--   insert into cbt_private.settings (key, value) values ('admin_gate', encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex'))
+--     on conflict (key) do update set value = excluded.value;
+--   select left(encode(sha256(convert_to('aspiron-admin:' || 'NEW-KEY', 'UTF8')), 'hex'), 4);  -- these 4 characters go into
+--   var H='…' in cp-dt764twzf54s5m.html (the page shows the sign-in only for a key whose hash starts with them).
+--   Then remove that query from the SQL Editor (it keeps a history), and open the panel once from …#k=NEW-KEY.
 -- v62: team sign-in switch (Team & access → Members → "Team sign-in"); off until the owner turns it on
 insert into cbt_private.settings (key, value) values ('team_login', 'off') on conflict (key) do nothing;
 revoke all on cbt_private.admin_totp, cbt_private.admin_fail_log_team from public, anon, authenticated;
@@ -312,9 +320,10 @@ revoke all on function cbt_private.adm_hmac1(bytea, bytea), cbt_private.adm_rand
 -- ---------- v73: contact details (phone, e-mail) are cut for team members without the "contacts" permission ----------
 -- Works on the finished answer of any admin function: every "…mobile" / "phone" value that is a 10-digit number becomes
 -- 98•••••210 and every "…email" value becomes ab•••@domain. The real value never leaves the database for them.
+-- v122: also "old" / "new" (the number-change history of cbt_admin_edit 'info')
 create or replace function cbt_private.mask_contacts(j jsonb) returns jsonb language sql immutable as $$
   select regexp_replace(regexp_replace(j::text,
-    '("(?:[a-z_]*mobile|phone)": ")([0-9]{2})[0-9]{5}([0-9]{3})"', '\1\2•••••\3"', 'g'),
+    '("(?:[a-z_]*mobile|phone|old|new)": ")([0-9]{2})[0-9]{5}([0-9]{3})"', '\1\2•••••\3"', 'g'),
     '("[a-z_]*email": ")([^"@\\]{1,2})[^"@\\]*@([^"\\]*)"', '\1\2•••@\3"', 'g')::jsonb
 $$;
 revoke all on function cbt_private.mask_contacts(jsonb) from public, anon, authenticated;
@@ -344,10 +353,11 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
     when 'cbt_admin_ann' then case when p_act in ('list', 'img') then 'messaging:view' else 'messaging:manage' end
     when 'cbt_admin_ann_aud'        then case when p_act = 'set' or p_act = 'forget' then 'messaging:manage' else 'messaging:view' end   -- v36
     when 'cbt_admin_practice' then case when p_act = 'list' then 'any' else 'content:manage' end
-    when 'cbt_admin_pyq'            then case when p_act in ('list', 'papers') then 'content:view' else 'content:manage' end
+    when 'cbt_admin_pyq'            then case when p_act in ('list', 'papers', 'get', 'reports', 'free_get', 'dups', 'audit') then 'content:view' else 'content:manage' end   -- v93: + get, reports, free_get, dups, audit
     when 'cbt_admin_series_cover'   then case when p_act = 'get' then 'content:view' else 'content:manage' end
     when 'cbt_admin_series_msg'     then case when p_act = 'get' then 'any' else 'content:manage' end   -- v40
-    when 'cbt_admin_lang'           then case when p_act in ('overview', 'orders') then 'any' when p_act = 'test_get' then 'content:view'
+    when 'cbt_admin_lang'           then case when p_act = 'overview' then 'any' when p_act = 'orders' then 'store:view'   -- v123: orders = Store view
+                                              when p_act = 'test_get' then 'content:view'
                                               when p_act = 'student_get' then 'students:view' when p_act = 'student_set' then 'students:manage'
                                               else 'content:manage' end   -- v41
     when 'cbt_admin_cheat'          then case when p_act = 'get' then 'integrity:view' else 'integrity:manage' end
@@ -382,12 +392,18 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
     when 'cbt_admin_refer_min'      then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v53
     when 'cbt_admin_qbank'          then case when p_act in ('stats', 'list', 'get') then 'content:view' else 'content:manage' end   -- v55
     when 'cbt_admin_qotd'           then case when p_act = 'list' then 'content:view' else 'content:manage' end   -- v87: Question of the Day
+    when 'cbt_admin_qotd_add'       then case when p_act in ('series', 'test') then 'content:view' else 'content:manage' end   -- v93
     when 'cbt_admin_social'         then case when p_act = 'get' then 'messaging:view' else 'messaging:manage' end   -- v57
     when 'cbt_admin_store_look'     then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v61
     when 'cbt_admin_series_meta'    then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v64
+    when 'cbt_admin_series_extra'   then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v104
+    when 'cbt_admin_store_book'     then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v131: Books & PDFs
+    when 'cbt_admin_access_bulk'    then case when p_act = 'list' then 'students:view' else 'students:manage' end   -- v132: give / remove a series for many students
+    when 'cbt_admin_flash'          then case when p_act = 'list' then 'content:view' else 'content:manage' end   -- v106: Flash cards
     when 'cbt_admin_test_reviews'   then case when p_act = 'get' then 'reviews:view' else 'reviews:manage' end   -- v67
     when 'cbt_admin_series_posts'   then case when p_act = 'get' then 'content:view' else 'content:manage' end   -- v77
     when 'cbt_admin_doubts'         then case when p_act = 'get' then 'messaging:view' else 'messaging:manage' end   -- v87
+    when 'cbt_admin_delreq'         then case when p_act = 'get' then 'students:view' else 'students:manage' end   -- v102
     when 'cbt_admin_plans'          then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v90
     when 'cbt_admin_plan_access'    then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v91
     when 'cbt_admin_suspects'       then case when p_act = 'ok' then 'integrity:manage' else 'integrity:view' end   -- v68
@@ -408,6 +424,7 @@ language sql immutable set search_path = cbt_private, pg_temp as $$
       or (p_fn = 'cbt_admin_store' and p_act in ('order_status', 'delete_item'))
       or (p_fn = 'cbt_admin_edit' and p_act in ('order_delete', 'order_edit', 'student_save'))
       or (p_fn = 'cbt_admin_plan_access' and p_act = 'grant')
+      or (p_fn = 'cbt_admin_access_bulk' and p_act in ('give', 'remove'))   -- v132
       or (p_fn = 'cbt_admin_team' and p_act = 'self_password')
 $$;
 revoke all on function cbt_private.admin_high_risk(text, text, text) from public, anon, authenticated;
@@ -523,6 +540,12 @@ begin
   if coalesce(current_setting('cbt.pwlogin', true), '') <> '1' and exists (select 1 from admin_totp where acct = 'owner' and enabled) then
     return 'need_2fa';
   end if;
+  -- audit 2026-12-01 (A27-01): the bare owner password works ONLY through cbt_admin_login (which checks the admin page key,
+  -- the locks and two-step sign-in, and opens a session). Sent straight to any other admin function it opens nothing,
+  -- so the page key, "sign out everywhere" and the 12-hour re-check cannot be skipped (tests/db/break_it.sql 63a-63c)
+  if coalesce(current_setting('cbt.pwlogin', true), '') <> '1' then
+    return 'need_session';
+  end if;
 
   -- (unchanged from v34) wrong passwords lock only the connection they come from
   select value into h from settings where key = 'admin_hash';
@@ -544,7 +567,7 @@ begin
     if (select count(*) from admin_fail_log where at > now() - interval '1 hour') >= 100 then
       insert into settings values ('admin_locked_until',(t + 900000)::text)
         on conflict (key) do update set value = excluded.value;
-      delete from admin_fail_log;
+      delete from admin_fail_log where true;   -- v94: Supabase refuses a DELETE without WHERE
     end if;
     return 'invalid';
   end if;
@@ -678,7 +701,7 @@ begin
       delete from admin_fail_log_team where at < now() - interval '2 hours';
       if (select count(*) from admin_fail_log_team where at > now() - interval '1 hour') >= 100 then
         insert into settings values ('team_locked_until', (t + 900000)::text) on conflict (key) do update set value = excluded.value;
-        delete from admin_fail_log_team;
+        delete from admin_fail_log_team where true;   -- v94: Supabase refuses a DELETE without WHERE
       end if;
       return jsonb_build_object('ok', false, 'error', 'invalid');
     end if;

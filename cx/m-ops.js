@@ -51,8 +51,9 @@ AX.mod({
     ctx.head({ title: 'Storage', sub: 'Live sizes read from the database now. Plan limits are Supabase Free plan numbers.',
       actions: h`<button class="btn sm" data-act="csv">${icon('download', 15)} Export CSV</button><button class="btn sm" data-act="ref">${icon('refresh', 15)} Refresh</button>` });
     AX.act(document.getElementById('ax-ph'), { ref: () => ctx.reload(), csv: () => r.ok && AX.u.csvDownload('aspiron-storage.csv', [['Kind', 'Name', 'Rows/files', 'Bytes'],
-      ...r.tables.map(t => ['table', t.schema + '.' + t.table, t.rows, t.bytes]), ...r.buckets.map(b => ['bucket', b.bucket, b.files, b.bytes]), ...r.largest.map(f => ['file', f.bucket + '/' + f.name, 1, f.bytes])]) });
+      ...(r.tables || []).map(t => ['table', t.schema + '.' + t.table, t.rows, t.bytes]), ...(r.buckets || []).map(b => ['bucket', b.bucket, b.files, b.bytes]), ...(r.largest || []).map(f => ['file', f.bucket + '/' + f.name, 1, f.bytes])]) });
     if (!r.ok) return errOut(ctx, r);
+    ['tables', 'buckets', 'largest', 'types', 'history'].forEach(k => { if (!Array.isArray(r[k])) r[k] = []; });   // a missing list shows as empty, never a broken page
     const hist = r.history || [], first = hist[0], days = first ? Math.max(1, (Date.parse(hist[hist.length - 1].day) - Date.parse(first.day)) / 864e5) : 0;
     const grow = hist.length > 1 && days >= 1 ? (r.db_bytes + r.file_bytes - first.db - first.files) / days : null;
     const tot = r.types.reduce((s, x) => s + x.bytes, 0), COL = { PDFs: '#2563eb', Images: '#0ea5e9', Videos: '#8b5cf6', Backups: '#f59e0b', Other: '#94a3b8' };
@@ -99,13 +100,13 @@ AX.mod({
     const [r, st] = await Promise.all([loadCosts(true), loadStorage()]);
     if (!ctx.alive()) return;
     ctx.head({ title: 'Billing & costs', sub: 'Bills are typed in by you (marked Manual). Usage the database can see is Live; the rest needs the provider\'s own dashboard.',
-      tabs: [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'services', title: 'Services & free plans', icon: 'globe' }, { id: 'bills', title: 'Bills', icon: 'fileText' }], tab,
+      tabs: [{ id: 'overview', title: 'Overview', icon: 'chart' }, { id: 'services', title: 'Integrations', icon: 'globe' }, { id: 'bills', title: 'Bills', icon: 'fileText' }], tab,
       actions: h`<button class="btn sm pri" data-act="add">${icon('plus', 15)} Add bill</button>` });
     AX.act(document.getElementById('ax-ph'), { add: () => addBill(ctx) });
+    if (tab === 'services') return services(ctx, st);   // the integrations list does not need the bills
     if (!r.ok) return errOut(ctx, r);
-    const L = r.costs, B = r.budgets || {}, m = month(), pm = prevMonth(), y = m.slice(0, 4);
+    const L = r.costs || [], B = r.budgets || {}, m = month(), pm = prevMonth(), y = m.slice(0, 4);
     const now = Date.now(), soon = L.filter(c => !c.paid && c.due_ms && c.due_ms < now + 7 * 864e5);
-    if (tab === 'services') return services(ctx, st);
     if (tab === 'bills') return bills(ctx, L);
     const svcs = [...new Set([...SERVICES.map(s => s.id), ...Object.keys(B), ...L.map(c => c.service)])];
     const bud = Object.values(B).reduce((s, v) => s + Number(v), 0), cur = sumOf(L, null, m);
@@ -142,11 +143,20 @@ AX.mod({
   }
 });
 
+// P11: the only live check this panel can make — a signed-in call to the database; nothing else is shown as 'connected'
+const HC = { ok: null, ms: 0, at: 0 };
+const hcPill = () => HC.ok == null ? UI.pill('Not checked', '') : HC.ok ? UI.pill('Responding', 'ok', true) : UI.pill('Not responding', 'bad', true);
+const hcText = () => HC.ok == null ? 'Tap Check now to test the database connection.' : (HC.ok ? HC.ms + ' ms · ' : '') + 'checked ' + new Date(HC.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+async function healthCheck() { const t0 = performance.now(), r = await AX.api.rpc('cbt_admin_me', {}); HC.ok = !!(r && r.ok); HC.ms = Math.round(performance.now() - t0); HC.at = Date.now();
+  const a = document.getElementById('ops-hc'), b = document.getElementById('ops-hct'); if (a) AX.set(a, hcPill()); if (b) b.textContent = hcText(); }
 function services(ctx, st) {
+  if (HC.ok == null) setTimeout(healthCheck, 0);
+  if (!ctx.el.__hc) { ctx.el.__hc = 1; AX.act(ctx.el, { hc: b => UI.busy(b, healthCheck) }); }
   const live = { db: st && st.ok ? st.db_bytes : null, files: st && st.ok ? st.file_bytes : null };
   const val = (l, v) => l.n ? fmt.num(v) : fmt.bytes(v);
   AX.set(ctx.el, h`<div class="callout info">${icon('info')}<div class="sm">Found in this app's code and config (the file is shown on each card). Limits are each provider's published free plan; check your own plan if you upgraded. Usage that only the provider can see needs its dashboard: ${NA.toLowerCase()} here, and no provider key is stored in the browser.</div></div>
-    <div class="ops-svc mt16">${join(SERVICES.filter(s => s.on()), s => h`<div class="card"><div class="row"><b class="grow">${s.id}</b>${UI.pill('Connected', 'ok', true)}</div>
+    <div class="ops-svc mt16">${join(SERVICES.filter(s => s.on()), s => h`<div class="card"><div class="row"><b class="grow">${s.id}</b>${s.id === 'Supabase' ? h`<span id="ops-hc">${hcPill()}</span>` : h`<span data-tip="Found in this app's code and config. This panel cannot check it live.">${UI.pill('Configured', 'info')}</span>`}</div>
+      ${s.id === 'Supabase' ? h`<div class="row wrap gap6 mt8"><span class="xs mut" id="ops-hct">${hcText()}</span><span class="grow"></span><button class="btn xs" data-act="hc" data-busy="Checking…">${icon('refresh', 13)} Check now</button></div>` : ''}
       <div class="xs mut">${s.cat}</div><div class="xs faint mt4 mono ell" title="${s.ev}">${s.ev}</div>
       ${s.limits.length ? h`<div class="ops-lim">${join(s.limits, l => { const v = l.live ? live[l.live] : null; return h`<div class="mt8"><div class="row xs"><span class="grow">${l.k}</span><b class="num">${v == null ? NA : val(l, v) + ' / ' + val(l, l.max)}</b></div>${v == null ? '' : meter(v, l.max)}<div>${src(v == null ? 'Plan limit ' + val(l, l.max) : 'Live')}</div></div>`; })}</div>`
         : h`<div class="xs mut mt8">Free · no usage limit to track here.</div>`}</div>`)}</div>`);

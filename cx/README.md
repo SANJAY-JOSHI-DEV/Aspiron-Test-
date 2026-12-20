@@ -25,7 +25,7 @@ No build step, no framework. Each module is one classic script wrapped in an IIF
   bell/badges refresh. Re-render the visible view (do not leave stale numbers — this was a real bug in the old panel).
 - Mobile first: the page must work at 390 px wide with no horizontal scroll. Tables: wrap in `.tbl-wrap` and offer a
   card/list layout on phones, or keep columns few. Bottom bar covers the last 90 px on phones (the page already pads).
-- Glass (`.glass`) only for chrome and KPI cards; data lives on solid `.card`s. Use the design tokens/classes in `cx.css`.
+- Glass (`.glass`) only for chrome and KPI cards; data lives on solid `.card`s. Use the design tokens/classes in `cx.css` — the only stylesheet (one theme; Light / Dark / System). No gradients or heavy shadows.
 - English UI text, short and friendly (the owner reads Hinglish/Hindi; keep sentences simple). Keep exact message
   templates sent to students as they are in the inventory (they are known to work).
 
@@ -34,7 +34,7 @@ No build step, no framework. Each module is one classic script wrapped in an IIF
 AX.mod({
   id: 'students',            // route #/students/...
   title: 'Students', short: 'Students', icon: 'users',      // icon = key of AX.ICONS (cx/core.js)
-  group: 'Students & accounts',  // '', 'Students & accounts', 'Tests & questions', 'Analytics', 'Content & storage', 'Sales & billing', 'Communication', 'Costs & integrations', 'Team & security'
+  group: 'Students',  // set by the shell from the menu (DEPTS in shell.js): '', 'Students', 'Content', 'Exams', 'Sales', 'Messages', 'Admin'
   order: 10, perm: 'students',   // module key needed to SEE it ('any' = everyone, 'owner' = owner only)
   sub: 'One-line page subtitle',
   async render(ctx) { ... },
@@ -101,7 +101,7 @@ check `errors` is empty, `H.unknown` lists no unexpected calls, and `H.overflow(
 | access | m-access.js | Access check | Students & accounts / 12 | owner |
 | qotd | m-qotd.js | Question of the Day | Tests & questions / 45 | content |
 
-Groups were renamed in the v13 redesign (see `ADMIN_REDESIGN.md`); the table's old group names map to the new ones there.
+The menu is 7 sections (Home, Students, Content, Exams, Sales, Messages, Admin) defined once in `DEPTS` in `cx/shell.js`; the group column above is the old naming. A page's title must equal its menu name.
 
 Cross-module hooks (define in your module, call others defensively: `AX.openStudent ? AX.openStudent(x) : AX.go('students/'+id)`):
 - `AX.openStudent(idOrMobile)` — Students: opens the student 360° drawer.

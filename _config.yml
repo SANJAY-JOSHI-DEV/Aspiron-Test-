@@ -1,2 +1,15 @@
-# GitHub Pages: also publish the .well-known folder (security.txt). Nothing else is changed.
+# GitHub Pages: also publish the .well-known folder (security.txt).
 include: [".well-known"]
+# Not part of the website: notes, database scripts, tests and tools stay in the repository but are not served
+# on aspironeducation.com (so the security notes and SQL are not one click away from a visitor).
+exclude:
+  - "*.md"
+  - "*.sql"
+  - "tests"
+  - "scripts"
+  - "supabase"
+  - "security-audit"
+  - "Gemfile"
+  - "Gemfile.lock"
+  - "node_modules"
+  - "vendor"

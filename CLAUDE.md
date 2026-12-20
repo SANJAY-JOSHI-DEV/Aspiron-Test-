@@ -18,3 +18,9 @@ Do not do any of these without the owner's clear permission:
 
 When you write a workflow, keep it small: `timeout-minutes` set, `ubuntu-latest`, and the rarest
 schedule that still does the job.
+
+## One feature, one way to open (student app, `v3.js`)
+
+Every feature the student can open is listed once in `FEAT` in `v3.js` and opened with `openF(key)`. When you add a
+feature, or a new button, tile, menu row or card for one, add it to `FEAT` (if new) and call `openF`; do not write a
+second way to open it. Same name = same page, from every place. Run `tests/e2e/features.js` after such a change.

@@ -10,94 +10,156 @@ const greet = () => { const H = new Date().getHours(); return H < 5 ? 'Working l
 const oSeg = o => o.status === 'paid' ? 'done' : o.status === 'rejected' ? 'rej' : (o.payer || o.utr) ? 'verify' : 'unpaid';
 const ms = t => AX.fmt.ms(t) || 0;
 
+const RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '12 months']];
+const GRAN = [['d', 'Daily'], ['w', 'Weekly'], ['m', 'Monthly']];
+const autoGran = r => r === '365' ? 'm' : r === '90' ? 'w' : 'd';
+// time buckets that end today: daily (max 90), weekly (rolling 7 days), monthly (calendar months)
+function buckets(g, days) {
+  const out = [], now = new Date(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  if (g === 'm') { const n = Math.min(12, Math.max(3, Math.ceil(days / 30))); for (let i = n - 1; i >= 0; i--) { const a = new Date(now.getFullYear(), now.getMonth() - i, 1), b = new Date(now.getFullYear(), now.getMonth() - i + 1, 1); out.push({ a: +a, b: +b, label: a.toLocaleDateString('en-IN', { month: 'short' }) + (a.getMonth() === 0 || i === n - 1 ? ' ' + String(a.getFullYear()).slice(2) : '') }); } return out; }
+  if (g === 'w') { const n = Math.min(26, Math.max(4, Math.ceil(days / 7))), end = +t0 + DAY; for (let i = n - 1; i >= 0; i--) { const b = end - i * 7 * DAY, a = b - 7 * DAY; out.push({ a, b, label: new Date(a).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }); } return out; }
+  const n = Math.min(90, days); for (let i = n - 1; i >= 0; i--) { const a = +t0 - i * DAY; out.push({ a, b: a + DAY, label: i === 0 ? 'Today' : new Date(a).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }); } return out;
+}
+const fill = (B, rows, val) => B.map(k => ({ label: k.label, value: rows.reduce((s, r) => s + (r.at >= k.a && r.at < k.b ? val(r) : 0), 0) }));
+const pctCh = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
+const delta = d => d == null ? '' : h`<span class="hm-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
+// Pending actions: fixed rows (link prefix → counts from the attention centre), then anything else that waits
+const PEND = [['Pending Student Verification', 'Payments sent — check the UTR and approve', '#/orders/verify', 'checkCircle', 'orders'], ['Unresolved Doubts', 'Students waiting for an answer', '#/doubts', 'msg', 'doubts'],
+  ['Question Reports', 'Problems students found in questions', '#/reports', 'flag', 'reports'],
+  ['Access Requests', 'New students waiting for an access code', '#/students/requests', 'userPlus', 'students'], ['Pending Test Reviews', 'Reviews to show or hide on the store', '#/reviews', 'star', 'reviews']];
+const goPath = g => String(g || '').split('?')[0];
+let PH = null;
+
 AX.mod({
   id: 'home', title: 'Command centre', short: 'Home', icon: 'home', group: '', order: 1, perm: 'any',
   async render(ctx) {
     const me = AX.session.me || {};
     const first = String(me.name || 'Owner').split(' ')[0];
-    ctx.head({ title: greet() + ', ' + first,
-      sub: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · here is what needs you today.',
-      actions: h`${AX.can('content', 'manage') ? h`<button class="btn" data-act="newTest">${icon('plus', 16)} New test</button>` : ''}${AX.can('store') ? h`<a class="btn pri" href="#/orders">${icon('checkCircle', 16)} Verify payments</a>` : ''}` });
-    const ph = document.getElementById('ax-ph');
-    AX.act(ph, { newTest() { if (AX.openTest) AX.openTest(null); else AX.go('tests'); } });
-    AX.set(ctx.el, h`<div id="hm-live"></div>${UI.skeleton(5, 'kpi')}<div class="grid g2 mt16">${UI.skeleton(5)}${UI.skeleton(5)}</div>`);
+    const V = { r: RANGES.some(x => x[0] === AX.ls.get('hm_rng', '30')) ? AX.ls.get('hm_rng', '30') : '30', g: null, gm: 'new' };
+    V.g = autoGran(V.r);
+    const head = () => ctx.head({ title: greet() + ', ' + first,
+      lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Here’s what’s happening across Aspiron Education today.',
+      actions: h`<div class="seg hm-rng" role="radiogroup" aria-label="Date range">${join(RANGES, ([v, l]) => h`<button type="button" data-act="rng" data-v="${v}" class="${V.r === v ? 'on' : ''}" role="radio" aria-checked="${V.r === v ? 'true' : 'false'}">${l}</button>`)}</div>
+        <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>
+        <span class="hm-qa">${AX.can('content', 'manage') ? h`<button class="btn" data-act="newTest">${icon('plus', 16)} New test</button>` : ''}${AX.can('store') ? h`<a class="btn pri" href="#/orders/verify">${icon('checkCircle', 16)} Verify payments</a>` : ''}</span>` });
+    head();
+    AX.set(ctx.el, h`<div id="hm-live"></div>${UI.skeleton(6, 'kpi')}<div class="hm-g mt16"><div class="card">${UI.skeleton(5)}</div><div class="card">${UI.skeleton(5)}</div></div>`);
 
-    const canStore = AX.can('store'), canRes = AX.can('results');
+    const canStore = AX.can('store'), canRes = AX.can('results'), canStu = AX.can('students');
     const canPay = AX.can('payments') && AX.money;
-    const [ov, act, cat, sto, pay] = await Promise.all([
-      AX.cache.get('ov', () => AX.api.call('cbt_admin2', 'overview'), 30000),
-      AX.cache.get('activity', () => AX.api.call('cbt_admin3', 'activity'), 20000),
-      AX.data.catalog(),
-      canStore ? AX.data.store() : Promise.resolve(null),
-      canPay ? AX.data.payments() : Promise.resolve(null)
-    ]);
+    let o, a, cat, sto, pay, stu, doubts;
+    const load = async (force) => {
+      if (force) ['ov', 'activity'].forEach(k => AX.cache.drop(k));
+      const dm = AX.mods.doubts && AX.allowed(AX.mods.doubts) ? AX.mods.doubts : null;
+      const R = await Promise.all([
+        AX.cache.get('ov', () => AX.api.call('cbt_admin2', 'overview'), 30000),
+        AX.cache.get('activity', () => AX.api.call('cbt_admin3', 'activity'), 20000),
+        AX.data.catalog(force),
+        canStore ? AX.data.store(force) : Promise.resolve(null),
+        canPay ? AX.data.payments(force) : Promise.resolve(null),
+        canStu ? AX.data.students(force) : Promise.resolve(null),
+        dm ? Promise.resolve().then(() => dm.attention()).catch(() => null) : Promise.resolve(null)
+      ]);
+      [o, a, cat, sto, pay, stu, doubts] = R;
+      o = o && o.ok ? o : null; a = a && a.ok ? a : null;
+      doubts = Array.isArray(doubts) ? doubts.reduce((s, x) => s + (x.count || 0), 0) : null;
+    };
+    await load(false);
     if (!ctx.alive()) return;
-    const o = ov && ov.ok ? ov : null, a = act && act.ok ? act : null;
-    const orders = sto && sto.ok ? (sto.orders || []) : [];
-    const now = Date.now();
-    const paid = orders.filter(x => x.status === 'paid');
-    // all money received (approved orders + payments added by hand) by the day it was paid — same as the Payments page
-    const money = pay && pay.ok ? AX.money.build(pay, []).rows().map(x => ({ at: x.at, amount: x.amount })) : paid.map(x => ({ at: ms(x.paid_at || x.created_at), amount: Number(x.amount) || 0 }));
-    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    const today = money.filter(x => x.at >= +t0).reduce((s, x) => s + (x.amount || 0), 0);
-    const rev30 = money.filter(x => x.at > now - 30 * DAY).reduce((s, x) => s + (x.amount || 0), 0);
-    const revPrev = money.filter(x => x.at <= now - 30 * DAY && x.at > now - 60 * DAY).reduce((s, x) => s + (x.amount || 0), 0);
-    const verify = orders.filter(x => oSeg(x) === 'verify');
-    const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(now - i * DAY); d.setHours(0, 0, 0, 0); days.push({ t: d.getTime(), label: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), value: 0 }); }
-    money.forEach(x => { if (!x.at) return; const t = new Date(x.at); t.setHours(0, 0, 0, 0); const d = days.find(y => y.t === t.getTime()); if (d) d.value += x.amount || 0; });
-    // tests: live now / upcoming / waiting for results
-    const tests = (cat && cat.ok ? cat.tests : []) || [];
-    const liveNow = tests.filter(t => t.active && t.opens_at && ms(t.opens_at) <= now && (!t.closes_at || ms(t.closes_at) > now));
-    const soon = tests.filter(t => t.active && t.opens_at && ms(t.opens_at) > now && ms(t.opens_at) < now + 7 * DAY).sort((x, y) => ms(x.opens_at) - ms(y.opens_at));
-    const resWait = tests.filter(t => t.result_at && ms(t.result_at) > now && (!t.opens_at || ms(t.opens_at) <= now));
-    const att = AX.getAttention ? AX.getAttention() : [];
+    const ms_ = ms;
 
-    const kpis = [];
-    if (canStore || canPay) kpis.push(UI.kpi({ label: 'Money received · 30 days', value: fmt.inr(rev30), icon: 'rupee', hero: true, tone: 'gold', go: canPay ? '#/payments' : '#/store', delta: revPrev ? Math.round((rev30 - revPrev) * 100 / revPrev) : null, foot: 'Today ' + fmt.inr(today) + (revPrev ? ' · vs previous 30 days' : '') }));
-    if (o) {
-      kpis.push(UI.kpi({ label: 'Active students · 7 days', value: fmt.num(o.active7), icon: 'users', go: '#/students', foot: 'of ' + fmt.num(o.students) + ' students' }));
-      kpis.push(UI.kpi({ label: 'Attempts today', value: fmt.num(o.today), icon: 'activity', tone: 'info', go: canRes ? '#/results' : null, foot: fmt.num(o.week) + ' this week' }));
-      kpis.push(UI.kpi({ label: 'Average score', value: o.avg_pct == null ? '—' : Math.round(o.avg_pct) + '%', icon: 'target', tone: 'vio', foot: 'all attempts' }));
-    }
-    if (canStore) kpis.push(UI.kpi({ label: 'Payments to verify', value: fmt.num(verify.length), icon: 'checkCircle', tone: verify.length ? 'bad' : '', go: '#/orders', foot: verify.length ? 'oldest ' + fmt.ago(Math.min(...verify.map(x => ms(x.paid_at || x.created_at)))) : 'all clear' }));
+    const paint = () => {
+      const now = Date.now(), R = +V.r, from = now - R * DAY, prevFrom = now - 2 * R * DAY;
+      const orders = sto && sto.ok ? (sto.orders || []) : [];
+      const paid = orders.filter(x => x.status === 'paid');
+      // all money received (approved orders + payments added by hand) by the day it was paid — same as the Payments page
+      const money = pay && pay.ok ? AX.money.build(pay, []).rows().map(x => ({ at: x.at, amount: x.amount })) : paid.map(x => ({ at: ms_(x.paid_at || x.created_at), amount: Number(x.amount) || 0 }));
+      const sumIn = (L, a0, b0, f) => L.reduce((s, r) => s + (r.at >= a0 && r.at < b0 ? f(r) : 0), 0);
+      const rev = sumIn(money, from, now + 1, r => r.amount || 0), revPrev = sumIn(money, prevFrom, from, r => r.amount || 0);
+      const students = stu && stu.ok ? (stu.students || []).filter(s => s.status !== 'pending') : null;
+      const regs = students ? students.map(s => ({ at: ms_(s.created) })) : [];
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      const oAt = x => ms_(x.created_at), todayO = orders.filter(x => oAt(x) >= +t0).length, yestO = orders.filter(x => oAt(x) >= +t0 - DAY && oAt(x) < +t0).length;
+      const tests = (cat && cat.ok ? cat.tests : []) || [], series = (cat && cat.ok ? cat.series : []) || [];
+      const liveNow = tests.filter(t => t.active && t.opens_at && ms_(t.opens_at) <= now && (!t.closes_at || ms_(t.closes_at) > now));
+      const soon = tests.filter(t => t.active && t.opens_at && ms_(t.opens_at) > now).sort((x, y) => ms_(x.opens_at) - ms_(y.opens_at));
+      const done = tests.filter(t => t.active && t.closes_at && ms_(t.closes_at) <= now);
+      const resWait = tests.filter(t => t.result_at && ms_(t.result_at) > now && (!t.opens_at || ms_(t.opens_at) <= now));
+      const RL = (RANGES.find(x => x[0] === V.r) || [0, ''])[1];
 
-    const actIcon = { result: 'trophy', start: 'play', request: 'userPlus', join: 'user', report: 'flag' };
-    const actText = it => it.k === 'result' ? h`<b>${it.name}</b> finished <b>${it.title}</b> · ${it.score}/${it.max}${it.late ? ' (late)' : ''}`
-      : it.k === 'start' ? h`<b>${it.name}</b> started <b>${it.title}</b>` : it.k === 'request' ? h`<b>${it.name}</b> asked for access`
-      : it.k === 'join' ? h`<b>${it.name}</b> joined` : it.k === 'report' ? h`<b>${it.name}</b> reported Q${it.q} in <b>${it.title}</b>` : h`<b>${it.name || ''}</b> ${it.k}`;
-    const serT = id => { const x = ((cat && cat.ok && cat.series) || []).find(y => y.id === id); return x ? x.title : ''; };
-    const liveCard = t => h`<a class="card hm-lc" style="color:var(--tx)" href="${canRes ? '#/live/' + encodeURIComponent(t.id) : '#/tests'}" data-lc="${t.id}">
-      <div class="hm-lser ell">${icon('layers', 13)} <span class="ell">${serT(t.series_id) || 'Test'}</span></div>
-      <div class="hm-lt"><span class="live-dot"></span><b class="ell" title="${t.title}">${t.title}</b></div>
-      <div class="xs mut">${t.closes_at ? 'Ends ' + fmt.time(t.closes_at) : 'Open now'}${t.duration ? ' · ' + t.duration + ' min' : ''}</div>
-      ${canRes ? h`<div class="hm-lnums"><span><b data-lcn="writing">–</b><em>Writing</em></span><span><b data-lcn="done">–</b><em>Submitted</em></span><span><b data-lcn="waiting">–</b><em>Not started</em></span></div><div class="hm-lbar"><i class="done" data-lcb="done"></i><i class="writing" data-lcb="writing"></i></div>` : ''}</a>`;
-    const liveBox = liveNow.length ? h`<div class="hm-livebox"><div class="hm-lhead"><span class="live-dot"></span><b class="hm-ln">Live now</b><span class="mut sm hm-lc2">${fmt.plural(liveNow.length, 'test')}<span class="hm-lsr"> · ${fmt.plural(new Set(liveNow.map(t => t.series_id)).size, 'series', 'series')}</span></span><span class="grow"></span>${canRes ? h`<button class="btn xs ghost" data-act="lvref" title="Refresh the numbers" aria-label="Refresh the live numbers">${icon('refresh', 13)}</button><a class="btn xs ghost" href="#/live">Live monitor ${icon('chevR', 13)}</a>` : ''}</div><div class="hm-lg" data-c="${liveNow.length}">${join(liveNow.slice(0, 6), liveCard)}</div>${liveNow.length > 6 ? h`<div class="row center mt8"><a class="btn xs" href="#/live">+${liveNow.length - 6} more in Live monitor ${icon('chevR', 13)}</a></div>` : ''}</div>` : '';
-    const testRow = (t, kind) => h`<a class="li click" href="#/tests" style="color:var(--tx);text-decoration:none" data-act="test" data-id="${t.id}">
-      <span class="av sm" style="--c:${kind === 'live' ? '#10b981' : kind === 'res' ? '#c9a45c' : '#6366f1'}">${icon(kind === 'live' ? 'live' : kind === 'res' ? 'clock' : 'calendar', 15)}</span>
-      <div class="grow"><div class="t ell">${t.title}</div><div class="s">${kind === 'live' ? 'Live now' + (t.closes_at ? ' · ends ' + fmt.time(t.closes_at) : '') : kind === 'res' ? 'Result & answer key ' + fmt.dt(t.result_at) : fmt.dt(t.opens_at)}</div></div>
-      ${kind === 'live' ? h`<span class="pill ok"><span class="live-dot"></span> Live</span>` : kind === 'res' ? UI.pill('Result pending', 'gold') : UI.pill(fmt.ago(t.opens_at), 'info')}</a>`;
+      // B — six KPIs (only those this user may see; no made-up numbers)
+      const K = [];
+      if (canStu || o) { const tot = students ? students.length : o ? o.students : null, nw = students ? regs.filter(r => r.at >= from).length : null, nwP = students ? regs.filter(r => r.at >= prevFrom && r.at < from).length : null;
+        K.push(UI.kpi({ hero: true, label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
+      if (o) K.push(UI.kpi({ label: 'Active Students', value: fmt.num(o.active7), icon: 'activity', tone: 'info', go: canStu ? '#/students' : null, foot: 'last 7 days · ' + AX.fmt.pct(o.active7, o.students) + ' of all' }));
+      if (canStore || canPay) K.push(UI.kpi({ label: 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
+      if (canStore) K.push(UI.kpi({ label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
+      if (cat && cat.ok) K.push(UI.kpi({ label: 'Active Test Series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/tests' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
+      if (doubts != null) K.push(UI.kpi({ label: 'Pending Doubts', value: fmt.num(doubts), icon: 'msg', tone: doubts ? 'warn' : '', go: '#/doubts?f=open', foot: doubts ? 'waiting for an answer' : 'all answered' }));
 
-    AX.set(ctx.el, h`
-      ${a ? h`<div class="card glass row wrap" style="margin-bottom:16px;gap:18px"><span class="row gap6"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="row gap6"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${liveNow.length ? h`<span class="row gap6"><b>${liveNow.length}</b><span class="mut sm">${liveNow.length === 1 ? 'test' : 'tests'} live</span></span>` : ''}<span class="grow"></span>${canRes ? h`<a class="btn sm" href="#/live">${icon('live', 15)} Live monitor</a>` : ''}</div>` : ''}
-      ${liveBox}
-      ${kpis.length ? h`<div class="kpis">${kpis}</div>` : ''}
-      <div class="grid g2 mt16" style="align-items:start">
-        <div class="col gap16">
-          <div class="card pad0"><div class="card-h" style="padding:16px 16px 4px">${icon('bell')}<h3>Needs attention</h3><span class="grow"></span><button class="btn xs ghost" data-act="ref">${icon('refresh', 13)}</button></div>
-            <div class="list" id="hm-att">${attHtml(att)}</div></div>
-          ${canStore || canPay ? h`<div class="card"><div class="card-h">${icon('chart')}<h3>Money received · last 14 days</h3><span class="grow"></span><b class="num">${fmt.inr(days.reduce((s, d) => s + d.value, 0))}</b></div>
-            <div class="day-read" id="hm-mr"><span class="mut sm">${new Date(days[13].t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span><b>${fmt.inr(days[13].value)}</b><span class="mut sm">tap a day</span></div>
-            ${UI.chart.bars(days.map((d, i) => ({ label: i === 13 ? 'Today' : String(new Date(d.t).getDate()), value: d.value, title: d.label + ': ' + fmt.inr(d.value) })), { money: true, height: 150, pick: true, sel: 13, label: 'Money received per day' })}</div>` : ''}
-          ${o && (o.top || []).length ? h`<div class="card pad0"><div class="card-h" style="padding:16px 16px 4px">${icon('trophy')}<h3>Most attempted tests</h3></div><div class="list">${join(o.top.slice(0, 5), (t, i) => h`<div class="li ${canRes ? 'click' : ''}" data-act="ana" data-id="${t.id}"><span class="av sm" style="--c:${['#c9a45c', '#94a3b8', '#b45309', '#14b8a6', '#6366f1'][i]}">${i + 1}</span><div class="grow"><div class="t ell">${t.title}</div><div class="s">${fmt.num(t.students)} students · ${fmt.num(t.attempts)} attempts</div></div><div style="width:90px"><div class="bar-meter"><i style="width:${Math.round(t.avg_pct || 0)}%"></i></div><div class="xs mut mt4" style="text-align:right">${t.avg_pct == null ? '—' : Math.round(t.avg_pct) + '% avg'}</div></div></div>`)}</div></div>` : ''}
+      // C — revenue
+      const revCard = () => { const B = buckets(V.g, R), D = fill(B, money, r => r.amount || 0);
+        return h`<div class="hm-big"><b class="num">${fmt.inr(rev)}</b>${delta(pctCh(rev, revPrev))}<span class="mut sm">${RL}${revPrev ? ' · previous ' + fmt.inr(revPrev) : ''}</span></div>
+          ${money.length ? UI.chart.line([{ name: 'Revenue', data: D }], { money: true, height: 230, label: 'Revenue over time' }) : UI.empty({ icon: 'rupee', title: 'No payments yet', text: 'Approved orders and payments you add show here.' })}`; };
+      // D — student growth
+      const grCard = () => { if (!students) return UI.empty({ tone: 'lock', icon: 'lock', title: 'Needs Students access' });
+        const B = buckets(V.r === '7' ? 'd' : V.r === '365' ? 'm' : 'w', R), nw = fill(B, regs, () => 1); let tot = regs.filter(r => r.at < B[0].a).length;
+        const cum = nw.map(d => ({ label: d.label, value: (tot += d.value) }));
+        return h`<div class="hm-big"><b class="num">${fmt.num(nw.reduce((s, d) => s + d.value, 0))}</b><span class="mut sm">new registrations · ${RL}</span></div>
+          ${UI.chart.line(V.gm === 'total' ? [{ name: 'Total students', data: cum }] : [{ name: 'New registrations', data: nw }], { height: 190, legend: true, label: 'Student growth' })}`; };
+      // E — orders
+      const inR = orders.filter(x => oAt(x) >= from), seg = x => x.status === 'paid' ? 'done' : x.status === 'rejected' ? 'rej' : 'pend';
+      const ordCard = () => h`<div class="hm-stats">${join([['Total', inR.length, ''], ['Completed', inR.filter(x => seg(x) === 'done').length, 'ok'], ['Pending', inR.filter(x => seg(x) === 'pend').length, 'warn'], ['Failed', inR.filter(x => seg(x) === 'rej').length, 'bad']], ([l, v, tn]) => h`<div><b class="num ${tn}">${fmt.num(v)}</b><span>${l}</span></div>`)}</div>
+        <div class="list hm-ol">${orders.length ? join(orders.slice().sort((x, y) => oAt(y) - oAt(x)).slice(0, 5), x => h`<button type="button" class="li click" data-act="ord" data-code="${x.code}"><div class="grow"><div class="t ell">${x.name || 'Student'}</div><div class="s ell">${x.item_title || ''} · ${fmt.ago(oAt(x))}</div></div><b class="num sm">${fmt.inr(x.amount)}</b>${UI.pill(seg(x) === 'done' ? 'Paid' : seg(x) === 'rej' ? 'Failed' : oSeg(x) === 'verify' ? 'To verify' : 'Pending', seg(x) === 'done' ? 'ok' : seg(x) === 'rej' ? 'bad' : 'gold')}</button>`) : UI.empty({ icon: 'cart', title: 'No orders yet' })}</div>`;
+      // F — examinations
+      const testRow = (t, kind) => h`<a class="li click" href="#/tests" style="color:var(--tx);text-decoration:none" data-act="test" data-id="${t.id}">
+        <span class="av sm" style="--c:${kind === 'live' ? '#10b981' : kind === 'res' ? '#d97706' : '#6366f1'}">${icon(kind === 'live' ? 'live' : kind === 'res' ? 'clock' : 'calendar', 15)}</span>
+        <div class="grow"><div class="t ell">${t.title}</div><div class="s">${kind === 'live' ? 'Live now' + (t.closes_at ? ' · ends ' + fmt.time(t.closes_at) : '') : kind === 'res' ? 'Result & answer key ' + fmt.dt(t.result_at) : fmt.dt(t.opens_at)}</div></div>
+        ${kind === 'live' ? h`<span class="pill ok"><span class="live-dot"></span> Live</span>` : kind === 'res' ? UI.pill('Result pending', 'gold') : UI.pill('Upcoming', 'info')}</a>`;
+      const exCard = () => h`<div class="hm-stats">${join([['Upcoming', soon.length, 'info'], ['Live', liveNow.length, 'ok'], ['Completed', done.length, ''], ['Attempts · 7d', o ? o.week : '—', '']], ([l, v, tn]) => h`<div><b class="num ${tn}">${typeof v === 'number' ? fmt.num(v) : v}</b><span>${l}</span></div>`)}</div>
+        <div class="list">${liveNow.length + soon.length + resWait.length ? h`${join(liveNow.slice(0, 3), t => testRow(t, 'live'))}${join(resWait.slice(0, 3), t => testRow(t, 'res'))}${join(soon.slice(0, 5), t => testRow(t, 'soon'))}` : UI.empty({ icon: 'calendar', title: 'Nothing scheduled', text: 'Scheduled and live tests show up here.' })}</div>`;
+      // H — recent activity: student activity + orders and payments, newest first
+      const actIcon = { result: 'trophy', start: 'play', request: 'userPlus', join: 'user', report: 'flag', order: 'cart', paid: 'checkCircle' };
+      const actText = it => it.k === 'result' ? h`<b>${it.name}</b> finished <b>${it.title}</b> · ${it.score}/${it.max}${it.late ? ' (late)' : ''}`
+        : it.k === 'start' ? h`<b>${it.name}</b> started <b>${it.title}</b>` : it.k === 'request' ? h`<b>${it.name}</b> asked for access`
+        : it.k === 'join' ? h`New student registered: <b>${it.name}</b>` : it.k === 'report' ? h`<b>${it.name}</b> reported Q${it.q} in <b>${it.title}</b>`
+        : it.k === 'order' ? h`New order: <b>${it.name}</b> · ${it.title} · ${fmt.inr(it.amount)}` : it.k === 'paid' ? h`Payment completed: <b>${it.name}</b> · ${fmt.inr(it.amount)}` : h`<b>${it.name || ''}</b> ${it.k}`;
+      const feed = [...((a && a.items) || []).map(x => Object.assign({}, x, { at: ms_(x.at) })),
+        ...orders.slice(0, 60).map(x => ({ k: 'order', name: x.name, title: x.item_title || '', amount: x.amount, at: oAt(x) })),
+        ...paid.slice(0, 60).filter(x => x.paid_at).map(x => ({ k: 'paid', name: x.name, amount: x.amount, at: ms_(x.paid_at) }))].filter(x => x.at).sort((x, y) => y.at - x.at).slice(0, 10);
+      const actCard = () => h`<div class="list">${feed.length ? join(feed, it => h`<div class="li"><span class="av sm" style="--c:${AX.u.hue(it.k)}">${icon(actIcon[it.k] || 'activity', 15)}</span><div class="grow sm">${actText(it)}</div><span class="xs mut" style="white-space:nowrap">${fmt.ago(it.at)}</span></div>`) : UI.empty({ icon: 'activity', title: 'Quiet for now' })}</div>`;
+
+      const card = (id, title, ic, body, extra, cls) => h`<section class="card hm-c ${cls || ''}" id="${id}"><div class="card-h">${icon(ic)}<h3>${title}</h3><span class="grow"></span>${extra || ''}</div><div class="hm-cb">${body}</div></section>`;
+      const liveCard = t => h`<a class="card hm-lc" style="color:var(--tx)" href="${canRes ? '#/live/' + encodeURIComponent(t.id) : '#/tests'}" data-lc="${t.id}">
+        <div class="hm-lser ell">${icon('layers', 13)} <span class="ell">${(series.find(y => y.id === t.series_id) || {}).title || 'Test'}</span></div>
+        <div class="hm-lt"><span class="live-dot"></span><b class="ell" title="${t.title}">${t.title}</b></div>
+        <div class="xs mut">${t.closes_at ? 'Ends ' + fmt.time(t.closes_at) : 'Open now'}${t.duration ? ' · ' + t.duration + ' min' : ''}</div>
+        ${canRes ? h`<div class="hm-lnums"><span><b data-lcn="writing">–</b><em>Writing</em></span><span><b data-lcn="done">–</b><em>Submitted</em></span><span><b data-lcn="waiting">–</b><em>Not started</em></span></div><div class="hm-lbar"><i class="done" data-lcb="done"></i><i class="writing" data-lcb="writing"></i></div>` : ''}</a>`;
+      const liveBox = liveNow.length ? h`<div class="hm-livebox"><div class="hm-lhead"><span class="live-dot"></span><b class="hm-ln">Live now</b><span class="mut sm hm-lc2">${fmt.plural(liveNow.length, 'test')}<span class="hm-lsr"> · ${fmt.plural(new Set(liveNow.map(t => t.series_id)).size, 'series', 'series')}</span></span><span class="grow"></span>${canRes ? h`<button class="btn xs ghost" data-act="lvref" title="Refresh the numbers" aria-label="Refresh the live numbers">${icon('refresh', 13)}</button><a class="btn xs ghost" href="#/live">Live monitor ${icon('chevR', 13)}</a>` : ''}</div><div class="hm-lg" data-c="${liveNow.length}">${join(liveNow.slice(0, 6), liveCard)}</div>${liveNow.length > 6 ? h`<div class="row center mt8"><a class="btn xs" href="#/live">+${liveNow.length - 6} more in Live monitor ${icon('chevR', 13)}</a></div>` : ''}</div>` : '';
+
+      AX.set(ctx.el, h`
+        ${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
+        ${liveBox}
+        ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
+        <div class="hm-g mt16">
+          <div class="hm-col">
+          ${canStore || canPay ? card('hm-rev', 'Revenue', 'chart', revCard(), h`<div class="seg sm" role="radiogroup" aria-label="Group by">${join(GRAN, ([v, l]) => h`<button type="button" data-act="gran" data-v="${v}" class="${V.g === v ? 'on' : ''}" role="radio" aria-checked="${V.g === v ? 'true' : 'false'}">${l}</button>`)}</div>`, 'hm-revc') : ''}
+            <div class="hm-pair">
+          ${canStu ? card('hm-gr', 'Student growth', 'users', grCard(), h`<div class="seg sm">${join([['new', 'New'], ['total', 'Total']], ([v, l]) => h`<button type="button" data-act="gm" data-v="${v}" class="${V.gm === v ? 'on' : ''}">${l}</button>`)}</div>`) : ''}
+          ${canStore ? card('hm-ord', 'Orders overview', 'cart', ordCard(), h`<a class="btn xs ghost" href="#/orders/all">View all ${icon('chevR', 13)}</a>`) : ''}
+            </div>
+          ${a || orders.length ? card('hm-act', 'Recent activity', 'activity', actCard(), '') : ''}
+          ${o && (o.top || []).length ? card('hm-top', 'Most attempted tests', 'trophy', h`<div class="list">${join(o.top.slice(0, 5), (t, i) => h`<div class="li ${canRes ? 'click' : ''}" data-act="ana" data-id="${t.id}"><span class="av sm" style="--c:${['#6366f1', '#94a3b8', '#b45309', '#14b8a6', '#8b5cf6'][i]}">${i + 1}</span><div class="grow"><div class="t ell">${t.title}</div><div class="s">${fmt.num(t.students)} students · ${fmt.num(t.attempts)} attempts</div></div><div style="width:90px"><div class="bar-meter"><i style="width:${Math.round(t.avg_pct || 0)}%"></i></div><div class="xs mut mt4" style="text-align:right">${t.avg_pct == null ? '—' : Math.round(t.avg_pct) + '% avg'}</div></div></div>`)}</div>`) : ''}
+          ${o ? card('hm-att7', 'Test attempts · last 7 days', 'bars', h`<div class="day-read" id="hm-ar"><span class="mut sm">${(o.days || []).length ? o.days[o.days.length - 1].d : ''}</span><b>${fmt.num(((o.days || [])[(o.days || []).length - 1] || {}).n || 0)}</b><span class="mut sm">attempts · tap a day</span></div>${UI.chart.bars((o.days || []).map(d => ({ label: d.d, value: d.n })), { pick: true, sel: (o.days || []).length - 1, label: 'Attempts per day' })}`, h`<b class="num">${fmt.num((o.days || []).reduce((s, d) => s + (d.n || 0), 0))}</b>`) : ''}
+          </div>
+          <div class="hm-col">
+          ${card('hm-pend', 'Pending actions', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [])}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`)}
+          ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : '') : ''}
+          </div>
         </div>
-        <div class="col gap16">
-          <div class="card pad0"><div class="card-h" style="padding:16px 16px 4px">${icon('calendar')}<h3>Tests: live & coming up</h3><span class="grow"></span>${AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : ''}</div>
-            <div class="list">${soon.length + resWait.length ? h`${join(resWait.slice(0, 4), t => testRow(t, 'res'))}${join(soon.slice(0, 6), t => testRow(t, 'soon'))}` : UI.empty({ icon: 'calendar', title: 'Nothing scheduled this week', text: 'Scheduled and live tests show up here.' })}</div></div>
-          ${o ? h`<div class="card"><div class="card-h">${icon('bars')}<h3>Test attempts · last 7 days</h3><span class="grow"></span><b class="num">${fmt.num((o.days || []).reduce((s, d) => s + (d.n || 0), 0))}</b></div><div class="day-read" id="hm-ar"><span class="mut sm">${(o.days || []).length ? o.days[o.days.length - 1].d : ''}</span><b>${fmt.num(((o.days || [])[(o.days || []).length - 1] || {}).n || 0)}</b><span class="mut sm">attempts · tap a day</span></div>${UI.chart.bars((o.days || []).map(d => ({ label: d.d, value: d.n })), { pick: true, sel: (o.days || []).length - 1, label: 'Attempts per day' })}</div>` : ''}
-          ${a ? h`<div class="card pad0"><div class="card-h" style="padding:16px 16px 4px">${icon('activity')}<h3>Recent student activity</h3></div><div class="list">${(a.items || []).length ? join(a.items.slice(0, 8), it => h`<div class="li"><span class="av sm" style="--c:${AX.u.hue(it.k)}">${icon(actIcon[it.k] || 'activity', 15)}</span><div class="grow sm">${actText(it)}</div><span class="xs mut" style="white-space:nowrap">${fmt.ago(it.at)}</span></div>`) : UI.empty({ icon: 'activity', title: 'Quiet for now' })}</div></div>` : ''}
-        </div>
-      </div>
-      ${!o && !a && !kpis.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
+        ${!o && !a && !K.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
+      loadLive(false, liveNow);
+    };
     // live numbers: each live test once, from the cache the Live monitor uses (nothing is polled on Home)
     const fillLive = (t) => {
       const c = AX.live && AX.live.get(t.id), el = ctx.el.querySelector('[data-lc="' + t.id + '"]'); if (!c || !el) return;
@@ -106,30 +168,90 @@ AX.mod({
       const bd = el.querySelector('[data-lcb=done]'), bw = el.querySelector('[data-lcb=writing]');
       if (bd) bd.style.width = (n.el ? n.done * 100 / n.el : 0) + '%'; if (bw) bw.style.width = (n.el ? n.writing * 100 / n.el : 0) + '%';
     };
-    const loadLive = async (force) => { if (canRes && AX.live) { await AX.live.prep(cat); if (!ctx.alive()) return; liveNow.slice(0, 6).forEach(t => { fillLive(t); if (force || !AX.live.fresh(t.id, 30000)) AX.live.pull(t.id).then(() => { if (ctx.alive()) fillLive(t); }); }); } };
-    loadLive(false);
-    AX.act(ctx.el, {
-      lvref(b) { loadLive(true); },
+    const loadLive = async (force, liveNow) => { V.live = liveNow || V.live || []; if (canRes && AX.live && V.live.length) { await AX.live.prep(cat); if (!ctx.alive()) return; V.live.slice(0, 6).forEach(t => { fillLive(t); if (force || !AX.live.fresh(t.id, 30000)) AX.live.pull(t.id).then(() => { if (ctx.alive()) fillLive(t); }); }); } };
+    paint();
+    const handlers = {
+      rng(b) { V.r = b.dataset.v; V.g = autoGran(V.r); AX.ls.set('hm_rng', V.r); head(); paint(); },
+      gran(b) { V.g = b.dataset.v; paint(); },
+      gm(b) { V.gm = b.dataset.v; paint(); },
+      async refresh(b) { await UI.busy(b, async () => { await load(true); if (ctx.alive()) { paint(); AX.refreshAttention && AX.refreshAttention(); UI.toast('Updated'); } }); },
+      newTest() { if (AX.openTest) AX.openTest(null); else AX.go('tests'); },
+      lvref() { loadLive(true); },
       async ref(b) { await UI.busy(b, () => AX.refreshAttention()); },
+      ord(b) { if (AX.openOrder) AX.openOrder(b.dataset.code); else AX.go('orders/all'); },
       // tap a bar: show that day's number above the chart
       pick(el) {
-        const card = el.closest('.card'), i = +el.dataset.pick, money = card.querySelector('#hm-mr');
+        const card = el.closest('.card'), i = +el.dataset.pick;
         card.querySelectorAll('.bc').forEach((b, j) => { b.classList.toggle('sel', j === i); b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
-        if (money) { const d = days[i]; AX.set(money, h`<span class="mut sm">${new Date(d.t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span><b>${fmt.inr(d.value)}</b>`); }
-        else { const d = (o.days || [])[i]; if (d) AX.set(card.querySelector('#hm-ar'), h`<span class="mut sm">${d.d}</span><b>${fmt.num(d.n)}</b><span class="mut sm">attempts</span>`); }
+        const d = ((o && o.days) || [])[i]; if (d) AX.set(card.querySelector('#hm-ar'), h`<span class="mut sm">${d.d}</span><b>${fmt.num(d.n)}</b><span class="mut sm">attempts</span>`);
       },
       ana(el) { if (canRes && AX.openAnalytics) AX.openAnalytics(el.dataset.id); else if (canRes) AX.go('results'); },
       test(el, e) { if (AX.openTest && AX.can('content', 'manage')) { e.preventDefault(); AX.openTest(el.dataset.id); } }
-    });
-    const off = AX.on('attention', list => { if (!ctx.alive()) return off(); const box = document.getElementById('hm-att'); if (box) AX.set(box, attHtml(list)); });
+    };
+    AX.act(ctx.el, handlers);
+    // the header (range, refresh, quick buttons) stays when the page is redrawn in place: one listener, the latest handlers
+    PH = handlers; const ph = document.getElementById('ax-ph'); if (ph && !ph.__hm) { ph.__hm = 1; AX.act(ph, new Proxy({}, { get: (o, k) => PH && PH[k] })); }
+    const off = AX.on('attention', list => { if (!ctx.alive()) return off(); const box = document.getElementById('hm-att'); if (box) AX.set(box, pendHtml(list)); });
   }
 });
+function pendHtml(att) {
+  att = att || []; const used = new Set();
+  const rows = PEND.filter(p => !p[4] || (AX.mods[p[4]] && AX.allowed(AX.mods[p[4]]))).map(([t, sub, go, ic]) => {
+    const M = att.filter(a => goPath(a.go) === go || goPath(a.go).startsWith(go + '/') || (go === '#/orders/verify' && goPath(a.go) === '#/orders/verify')); M.forEach(a => used.add(a));
+    const n = M.reduce((s, a) => s + (a.count || 0), 0);
+    return h`<a class="li click hm-pr" href="${go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${n ? '#d97706' : '#10b981'}">${icon(ic, 15)}</span><div class="grow"><div class="t">${t}</div><div class="s">${n ? sub : 'All clear'}</div></div>${n ? h`<span class="pill gold">${n}</span>` : ''}${icon('chevR', 16)}</a>`;
+  });
+  const other = att.filter(a => !used.has(a) && a.count);
+  return h`${rows}${other.length ? h`<div class="md-g" style="padding:10px 14px 2px">Also waiting</div>${attHtml(other)}` : ''}`;
+}
 function attHtml(att) {
   return att && att.length ? join(att, x => h`<a class="li click" href="${x.go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${x.tone === 'bad' ? '#ef4444' : x.tone === 'gold' ? '#c9a45c' : '#14b8a6'}">${icon(x.icon || 'bell', 15)}</span><div class="grow"><div class="t">${x.title}</div>${x.sub ? h`<div class="s">${x.sub}</div>` : ''}</div><span class="pill ${x.tone || 'pri'}">${x.count}</span>${icon('chevR', 16)}</a>`)
     : UI.empty({ icon: 'checkCircle', title: 'All clear', text: 'Payments to verify, access requests and reports will appear here.' });
 }
 
 AX.css('home-live', `
+.ph-lead{margin-top:4px;font-size:13.5px;color:var(--mut);font-weight:450}
+.hm-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px;font-size:13px}
+.hm-sc{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-brd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-sm)}
+.hm-sc b{font-variant-numeric:tabular-nums}
+/* KPI row: the first card is the black hero, the rest are soft pastels */
+.hm-k .kpi{border:0}
+.hm-k .kpi:nth-child(2){background:var(--p-lav)}.hm-k .kpi:nth-child(3){background:var(--p-yel)}.hm-k .kpi:nth-child(4){background:var(--p-pink)}.hm-k .kpi:nth-child(5){background:var(--p-blue)}.hm-k .kpi:nth-child(6){background:var(--p-grn)}
+.hm-k .kpi:not(.hero) .k-l .ax-ic{background:#fff;box-shadow:var(--shadow-tile)}
+html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,255,255,.08)}
+.hm-g .card{border-radius:var(--r-2)}
+.hm-stats>div{border-radius:14px;padding:12px}
+.hm-stats>div:nth-child(2){background:var(--p-grn)}.hm-stats>div:nth-child(3){background:var(--p-yel)}.hm-stats>div:nth-child(4){background:var(--p-pink)}
+.hm-lc{border-radius:var(--r-2)}
+.hm-lbar{height:8px;border:0;background:var(--solid-3)}
+.hm-strip .btn{margin-left:auto}
+.hm-k{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+@media (max-width:759px){.hm-k{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-k>:last-child:nth-child(odd){grid-column:1/-1}}
+.hm-g{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.hm-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.hm-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.hm-pair>.hm-c{height:100%}
+.hm-pair>:only-child{grid-column:1/-1}
+@media (max-width:1100px){.hm-g,.hm-pair{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:759px){.hm-qa{display:none}}
+.hm-c{min-width:0}
+.hm-c .list .li{padding-left:0;padding-right:0}
+.hm-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:2px 0 10px}
+.hm-big b{font-size:32px;font-weight:600;letter-spacing:-.04em}
+.hm-d{font-size:12px;font-weight:650;padding:2px 7px;border-radius:999px}
+.hm-d.up{color:var(--ok);background:var(--ok-soft)}.hm-d.down{color:var(--bad);background:var(--bad-soft)}
+.hm-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.hm-stats>div{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:10px;background:var(--solid-2);min-width:0}
+.hm-stats b{font-size:20px;font-weight:650}.hm-stats b.ok{color:var(--ok)}.hm-stats b.warn{color:var(--warn)}.hm-stats b.bad{color:var(--bad)}.hm-stats b.info{color:var(--info)}
+.hm-stats span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-ol .li{width:100%;border:0;background:none;text-align:left;gap:10px}
+.hm-rng button{min-width:0}
+.ph .pa{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:759px){.ph .pa .hm-rng{flex:1}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.lchart{height:auto}
+
 .hm-livebox{margin-bottom:16px}
 .hm-lhead{display:flex;align-items:center;gap:10px;margin-bottom:10px;white-space:nowrap}
 .hm-lhead .btn{flex:none}
