@@ -128,7 +128,7 @@ AX.api = {
     // v116: the store page keeps its lists on this phone for 10 minutes; a store / banner / coupon change saved here
     // clears that copy, so the owner sees the change at once (other phones within 10 minutes)
     if (j.ok !== false && /^cbt_admin_(store|banners|coupons|promos|refer)/.test(fn) && !/^(get|list)$/.test(String(body.p_action || ''))) {
-      try { localStorage.removeItem('store_cache'); localStorage.removeItem('store_cache2'); localStorage.removeItem('cbt_shop'); localStorage.removeItem('v3_extras'); } catch (e) {}
+      try { localStorage.removeItem('store_cache'); localStorage.removeItem('store_cache2'); localStorage.removeItem('cbt_shop'); localStorage.removeItem('v3_extras'); Object.keys(localStorage).filter(k => k.startsWith('cbt_lite_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     }
     if (j.ok === false && opt.auth !== false && AUTH_ERR.includes(j.error)) AX.emit('auth:lost', j.error);
     // 'locked' from a password check inside Team & access (wrong current password) is not a lost sign-in
