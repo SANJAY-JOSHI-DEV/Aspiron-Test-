@@ -9,7 +9,7 @@ const can = () => AX.can('reviews', 'manage');
 const R = { items: [], moderate: false, at: 0 };
 const stars = n => raw('<span style="letter-spacing:1px;white-space:nowrap">' + '<span style="color:#f5a524">★</span>'.repeat(n) + '<span style="color:var(--line-2)">★</span>'.repeat(5 - n) + '</span>');
 async function load(force) {
-  return AX.cache.get('reviews', async () => { const r = await AX.api.call('cbt_admin_reviews', 'get'); if (r.ok) { R.items = r.items || []; R.moderate = !!r.moderate; R.at = Date.now(); } return r; }, 30000, force);
+  return AX.cache.get('reviews', async () => { const r = await AX.api.call('cbt_admin_reviews', 'get'); if (r.ok) { R.items = r.items || []; R.moderate = !!r.moderate; R.at = Date.now(); } return r; }, 300000, force);
 }
 
 AX.mod({

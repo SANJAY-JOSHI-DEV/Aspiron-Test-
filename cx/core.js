@@ -128,7 +128,7 @@ AX.api = {
     // v116: the store page keeps its lists on this phone for 10 minutes; a store / banner / coupon change saved here
     // clears that copy, so the owner sees the change at once (other phones within 10 minutes)
     if (j.ok !== false && /^cbt_admin_(store|banners|coupons|promos|refer)/.test(fn) && !/^(get|list)$/.test(String(body.p_action || ''))) {
-      try { localStorage.removeItem('store_cache'); localStorage.removeItem('store_cache2'); localStorage.removeItem('cbt_shop'); localStorage.removeItem('v3_extras'); } catch (e) {}
+      try { localStorage.removeItem('store_cache'); localStorage.removeItem('store_cache2'); localStorage.removeItem('cbt_shop'); localStorage.removeItem('v3_extras'); Object.keys(localStorage).filter(k => k.startsWith('cbt_lite_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     }
     if (j.ok === false && opt.auth !== false && AUTH_ERR.includes(j.error)) AX.emit('auth:lost', j.error);
     // 'locked' from a password check inside Team & access (wrong current password) is not a lost sign-in
@@ -234,8 +234,40 @@ AX.data = {
   students(force) { return AX.cache.get('students', () => AX.api.admin('students'), 30000, force); },
   results(force) { return AX.cache.get('results', () => AX.api.admin('results'), 30000, force); },
   payments(force) { return AX.cache.get('payments', () => AX.api.call('cbt_admin_payments', 'get'), 30000, force); },
-  store(force) { return AX.cache.get('store', () => AX.api.call('cbt_admin_store', 'get'), 30000, force); }
+  // v138 egress: 2 minutes (was 30 s); any change made in the panel still drops it at once (data:changed below)
+  store(force) { return AX.cache.get('store', () => AX.api.call('cbt_admin_store', 'get'), 120000, force); }
 };
+/* ---------- one store photo (supabase_v138_admin_light_store.sql) ----------
+   cbt_admin_store('get') sends image = '__keep' + img_v (version) instead of the picture. AX.storeImg(id, v) gives the picture:
+   from this phone (Cache Storage) when this version is kept, else ONE call ('image') and then kept. Saving '__keep' keeps the photo. */
+AX.storeImg = (() => {
+  const CN = 'cx-media-v1', mem = new Map(), busy = new Map(), dir = id => location.origin + '/__cx/store/' + encodeURIComponent(id) + '/';
+  return (id, v) => {
+    if (!id || !v) return Promise.resolve('');
+    const key = dir(id) + v;
+    if (mem.has(key)) return Promise.resolve(mem.get(key));
+    if (busy.has(key)) return busy.get(key);
+    const job = (async () => {
+      let c = null; try { c = self.caches ? await caches.open(CN) : null; } catch (e) { c = null; }
+      try { if (c) { const hit = await c.match(key); if (hit) { const d = await hit.text(); if (d) { mem.set(key, d); return d; } } } } catch (e) {}
+      const r = await AX.api.call('cbt_admin_store', 'image', { id });
+      const d = r && r.ok && /^data:image\//.test(r.image || '') ? r.image : '';
+      if (!d) return '';
+      mem.set(key, d);
+      try { if (c) { const old = (await c.keys()).filter(q => q.url.startsWith(dir(id)) && q.url !== key); await Promise.all(old.map(q => c.delete(q))); await c.put(key, new Response(d)); } } catch (e) {}
+      return d;
+    })().finally(() => busy.delete(key));
+    busy.set(key, job);
+    return job;
+  };
+})();
+// any <img data-sti="<item id>" data-stv="<version>"> put on the page gets its photo by itself
+new MutationObserver(() => {
+  document.querySelectorAll('img[data-sti]:not([data-stl])').forEach(im => {
+    im.dataset.stl = '1';
+    AX.storeImg(im.dataset.sti, im.dataset.stv).then(d => { if (d) im.src = d; else im.remove(); });
+  });
+}).observe(document.documentElement, { childList: true, subtree: true });
 // one store for the money and people data: any change anywhere (payment approved, access unlocked, payment added, student edited)
 // makes the next read of all three fresh, so dashboard, students, payments, store and reports never show old numbers
 AX.on('data:changed', () => ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)));

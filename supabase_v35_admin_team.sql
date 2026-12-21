@@ -362,7 +362,7 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
                                               else 'content:manage' end   -- v41
     when 'cbt_admin_cheat'          then case when p_act = 'get' then 'integrity:view' else 'integrity:manage' end
     when 'cbt_admin_payments'       then case when p_act = 'get' then 'payments:view' else 'payments:manage' end
-    when 'cbt_admin_store'          then case when p_act in ('get', 'series_cover') then 'store:view' else 'store:manage' end
+    when 'cbt_admin_store'          then case when p_act in ('get', 'series_cover', 'image') then 'store:view' else 'store:manage' end
     when 'cbt_admin_store_audit'    then 'store:view'
     when 'cbt_admin_store_explore'  then case when p_act = 'get' then 'store:view' else 'store:manage' end
     when 'cbt_admin_store_launch'   then case when p_act = 'get' then 'store:view' else 'store:manage' end

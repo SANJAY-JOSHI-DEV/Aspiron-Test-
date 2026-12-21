@@ -46,15 +46,33 @@
     return items;
   }
 
-  // a light list, or the old full one when the light function is not installed (or fails)
-  async function light(rpc, fn, old) {
-    let r = null; try { r = await rpc(fn, {}, true) } catch (e) {}
-    if (r && r.ok) return r;
-    return rpc(old, {}, true);
+  // A light list (no pictures). The last good answer is kept in this phone (localStorage, a few KB) for a while, so opening
+  // the page again does not ask the server; after that time it is asked again. If the server cannot be reached (weak
+  // network, timeout, busy) the kept copy is shown. The OLD heavy list (all pictures, about 0.6 MB) is asked ONLY when the
+  // light function is not installed on the server (404). Before this change any failure fetched the heavy list: that was
+  // most of the egress.
+  const KEEP = { cbt_store_lite: 600000, cbt_banners_lite: 1800000, cbt_store_look_lite: 1800000, cbt_store_reviews_lite: 1800000 };
+  const kk = fn => 'cbt_lite_' + fn;
+  function kept(fn, maxAge) {
+    try {
+      const c = JSON.parse(localStorage.getItem(kk(fn)) || 'null');
+      if (c && c.r && c.r.ok && typeof c.t === 'number' && c.t <= Date.now() && (maxAge == null || Date.now() - c.t < maxAge)) return c.r;
+    } catch (e) {}
+    return null;
   }
+  async function light(rpc, fn, old) {
+    // ?fresh=1 on the page address (owner after a change) skips the kept copy
+    const fresh = /[?&]fresh=1/.test(location.search) ? null : kept(fn, KEEP[fn]); if (fresh) return fresh;
+    let r = null; try { r = await rpc(fn, {}, true) } catch (e) {}
+    if (r && r.ok) { try { localStorage.setItem(kk(fn), JSON.stringify({ t: Date.now(), r })) } catch (e) {} return r }
+    if (r && (r.error === 'missing' || r.status === 404)) return rpc(old, {}, true);   // not installed yet: the old list
+    return kept(fn) || r || { ok: false, error: 'network' };   // any other failure: the last kept copy, never the heavy list
+  }
+  // the admin panel clears these after a store / banner change on this phone (cx/core.js clears keys that start with cbt_lite_)
+  const drop = () => { try { Object.keys(localStorage).filter(k => k.startsWith('cbt_lite_')).forEach(k => localStorage.removeItem(k)) } catch (e) {} };
 
   window.cbtLite = {
-    get, fill,
+    get, fill, drop,
     // the store list without pictures (r.lite = true), for keeping in localStorage; pictures come with fill()
     storeData: rpc => light(rpc, 'cbt_store_lite', 'cbt_store'),
     async store(rpc) { const r = await light(rpc, 'cbt_store_lite', 'cbt_store'); if (r && r.ok) await fill(rpc, 'store', r.items, 'image'); return r },

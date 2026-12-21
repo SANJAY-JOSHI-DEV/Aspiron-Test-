@@ -132,7 +132,7 @@ const numP = n => { const k = parseInt(n, 10); return k >= 0 ? k : ''; };
 const itemPayload = (x, over) => Object.assign({ id: x.id || '', title: x.title, subtitle: x.subtitle || '', price: x.price, mrp: x.mrp == null ? '' : x.mrp, badge: x.badge || '', color: x.color || 'blue', series_id: x.series_id || '', sort_order: x.sort_order || 0, active: x.active !== false, features: x.features || [], image: x.image || '' }, over || {});
 
 /* ---------- shared pieces ---------- */
-const cover = (x, cls) => h`<div class="st-cv ${cls || ''}" style="--cc:${hex(x.color)}">${x.image ? h`<img src="${x.image}" alt="" loading="lazy">` : h`<span>${(String(x.title || '?').trim()[0] || '?').toUpperCase()}</span>`}</div>`;
+const cover = (x, cls) => h`<div class="st-cv ${cls || ''}" style="--cc:${hex(x.color)}">${x.image === '__keep' ? h`<img data-sti="${x.id}" data-stv="${x.img_v || ''}" alt="">` : x.image ? h`<img src="${x.image}" alt="" loading="lazy">` : h`<span>${(String(x.title || '?').trim()[0] || '?').toUpperCase()}</span>`}</div>`;
 const COURSES = { neet: 'NEET', jee: 'JEE', cbse: 'CBSE', cuet: 'CUET' };
 const courseTxt = c => COURSES[c] || 'Everyone';
 const storeLink = () => h`<div class="card st-link"><div class="row wrap"><span class="st-li">${icon('store', 20)}</span><div class="grow"><b>Your store page</b><div class="xs mut mono ell">${S.storeUrl()}</div></div>
@@ -342,7 +342,8 @@ function editItem(x0, kind0) {
   const x = Object.assign({ title: '', subtitle: '', price: '', mrp: '', badge: '', features: [], color: 'blue', series_id: '', active: true, sort_order: nextOrd(), course: '', section: '', buy_on: true }, x0 ? JSON.parse(JSON.stringify(x0)) : {});
   let img = x.image || '', pendSched = null, fillDesc = '';
   const sch = () => { const s = !isNew && T.sched && T.sched[x.id]; return pendSched ? h`${icon('fileText', 15)} <b>${pendSched.name}</b> · ${kb(pendSched.size)} <span class="mut">(saved when you press Save)</span>` : s ? h`${icon('fileText', 15)} <b>${s.name || 'Schedule'}</b> · ${kb(s.size || 0)}` : T.sched === null ? h`<span class="mut">Schedules list is not available (supabase_v18_store_schedule.sql).</span>` : h`<span class="mut">No schedule yet</span>`; };
-  const photo = () => h`${img ? h`<img class="st-thumb" src="${img}" alt="">` : h`<span class="st-thumb ph">${icon('image', 20)}</span>`}<div class="grow xs mut">${img ? 'Photo on the card · ' + kb(img.length * 3 / 4) : 'No photo — a coloured card with the first letter is shown'}</div>`;
+  // img === '__keep': the saved photo, not downloaded yet (v138); saving sends '__keep' so it stays
+  const photo = () => img === '__keep' ? h`<img class="st-thumb" data-sti="${x.id}" data-stv="${x.img_v || ''}" alt=""><div class="grow xs mut">Photo on the card</div>` : h`${img ? h`<img class="st-thumb" src="${img}" alt="">` : h`<span class="st-thumb ph">${icon('image', 20)}</span>`}<div class="grow xs mut">${img ? 'Photo on the card · ' + kb(img.length * 3 / 4) : 'No photo — a coloured card with the first letter is shown'}</div>`;
   const b0 = bkOf(x) || {}, bk = Object.assign({ format: 'pdf', cls: '', board: 'CBSE', subject: '', papers: '', pages: '', edition: '', lang: '', solved: true }, b0.book || {});
   let kind = b0.kind === 'book' || (!x0 && kind0 === 'book') ? 'book' : 'series';
   UI.drawer({ title: isNew ? 'Add to the store' : kind === 'book' ? 'Edit book' : 'Edit test series', sub: isNew ? 'A test series or a book / PDF — it appears on the store page as a card.' : x.title, size: 'wide',
