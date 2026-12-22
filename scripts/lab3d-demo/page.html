@@ -1,0 +1,57 @@
+<title>3D Lab design demo</title>
+<meta name="claude:search" content="Working design demo of the 3D Lab for the Aspiron study app. Browse Biology, Chemistry and Physics chapters for Class 11 and 12, open a 3D animal cell, and use its tools: parts list, labels, cut, spread, X-ray, a guided tour and a test. Similar to a medical anatomy atlas app.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f4f8,#17151f);--st:light-dark(#e6e3ef,#211e2e);--st2:light-dark(#fbfaff,#322d47);--sf:light-dark(#fff,#1e1b29);--sf2:light-dark(#efedf5,#2a2638);--ln:light-dark(#e0dde9,#363147);--tx:light-dark(#1c1a26,#efedf6);--mt:light-dark(#5c5870,#a9a4bd);--ink:light-dark(#2c2845,#e9e5fa);--on:light-dark(#fff,#1b1730);--acc:light-dark(#5a4a9a,#b7a9ee);--ok:light-dark(#2d7a58,#6fcf9f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:radial-gradient(90% 60% at 50% 26%,var(--st2),var(--st));color:var(--tx);font:16px/1.5 Geist,'Noto Sans Devanagari',system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer;touch-action:manipulation}h1,h2,p,ul,ol{margin:0;padding:0;list-style:none}h1,h2{font-weight:600;letter-spacing:-.02em;line-height:1.2}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#sa{position:fixed;top:0;height:env(safe-area-inset-top,0px);width:0}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;transition:opacity .3s}.nocell #cv{opacity:0}
+.ib{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:12px}
+/* list screens */
+#pg{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain}
+.bar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top,0px) + 7px) max(8px,env(safe-area-inset-right,0px)) 7px max(8px,env(safe-area-inset-left,0px));height:calc(env(safe-area-inset-top,0px) + 58px)}
+.bar.sc{background:var(--bg)}.bar b{flex:1;font-weight:600;font-size:17px;letter-spacing:-.01em}.cls{height:40px;padding:0 14px;border-radius:12px;background:var(--sf);font-weight:500;font-size:15px;margin-right:6px}
+.sp{position:relative;display:flex;align-items:flex-end;padding:0 16px 14px}
+.open{display:flex;align-items:center;width:100%;gap:12px}.open span{flex:1}.open b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2}.open small{font-size:14px;color:var(--mt)}
+.open i,.op{font-style:normal;font-weight:500;font-size:15px;background:var(--ink);color:var(--on);padding:10px 20px;border-radius:12px}
+.sheet{position:relative;background:var(--bg);min-height:60%;border-radius:22px 22px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.find{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:14px;background:var(--sf);border:1px solid var(--ln);color:var(--mt)}.find input{flex:1;border:0;background:none;outline:0;font:inherit;color:var(--tx);height:100%}.find:focus-within{border-color:var(--acc)}
+.subs{display:flex;gap:22px;margin-top:20px;border-bottom:1px solid var(--ln)}.subs button{padding:8px 0 12px;font-size:18px;font-weight:500;color:var(--mt);border-bottom:2px solid transparent;margin-bottom:-1px}.subs [aria-pressed=true]{color:var(--tx);border-color:var(--tx)}
+.sum{font-size:14px;color:var(--mt);margin-top:12px}
+.chs li+li button{border-top:1px solid var(--ln)}.chs button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 0;min-height:64px}.no{width:24px;color:var(--mt);font-variant-numeric:tabular-nums;font-size:15px}.nm{flex:1;font-weight:500;line-height:1.35}.nm small{display:block;font-weight:400;font-size:14px;color:var(--mt)}.chs svg{color:var(--mt);flex:none}
+em{font-style:normal;font-size:13px;font-weight:500;color:var(--ok)}em.q{color:var(--mt);font-weight:400}.none{padding:24px 0;color:var(--mt)}
+h1{font-size:25px;margin-top:4px}.sheet h2{font-size:17px;margin:26px 0 4px}.sheet .sum{margin-top:6px}
+.tree li+li button{border-top:1px solid var(--ln)}.tree button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;min-height:58px}.op{padding:8px 16px}
+/* viewer */
+#vw{position:fixed;inset:0;pointer-events:none}#vw>*{pointer-events:auto}
+#vw .bar{position:absolute;left:0;right:0;pointer-events:none}#vw .bar>*{pointer-events:auto}
+#lab{position:absolute;inset:0;pointer-events:none!important}#lab svg{position:absolute;inset:0;width:100%;height:100%}#lab path{fill:none;stroke:var(--tx);stroke-width:1;opacity:.42}#lab path.on{stroke:var(--acc);opacity:1;stroke-width:1.6}#lab circle{fill:var(--tx);stroke:var(--sf);stroke-width:1.2}
+#lab button{position:absolute;left:0;top:0;pointer-events:auto;max-width:92px;font-size:13px;line-height:1.22;font-weight:500;padding:5px 0}#lab button{text-shadow:0 0 4px var(--st2),0 0 4px var(--st2),0 0 8px var(--st2)}#lab button.r{text-align:right}#lab button.on{color:var(--acc);font-weight:600}#lab button::after{content:'';position:absolute;inset:-3px -8px}
+#dock{position:absolute;left:0;right:0;bottom:0;background:var(--sf);border-radius:22px 22px 0 0;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -1px 0 var(--ln)}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf2);border-radius:12px;padding:3px}.modes button{text-align:center;height:38px;border-radius:10px;font-weight:500;font-size:15px;color:var(--mt)}.modes [aria-pressed=true]{background:var(--sf);color:var(--tx);box-shadow:0 1px 3px rgb(20 10 50/.16)}
+:root[data-theme=dark] .modes [aria-pressed=true]{background:var(--ln)}
+.tools{display:grid;grid-template-columns:repeat(6,1fr);margin:8px -8px 0}.tools button{display:grid;justify-items:center;gap:2px;padding:7px 0;font-size:13px;color:var(--mt);border-radius:12px;min-height:54px}.tools [aria-pressed=true]{color:var(--acc);font-weight:500}
+.info{padding:14px 0 6px}.hd{display:flex;align-items:flex-start;gap:8px}.hd>div,.hd>h2{flex:1}.hd h2{font-size:20px}.hd small{color:var(--mt);font-size:14px}.hd .ib{margin:-8px -10px 0 0}.tx{color:var(--acc);font-weight:500;font-size:15px;height:44px;margin-top:-8px}
+.info p{margin-top:6px}.info>ul:not(.pl){margin-top:8px;display:grid;gap:5px;max-height:17vh;overflow:auto}.info>ul:not(.pl) li{font-size:14.500px;color:var(--mt);padding-left:14px;position:relative;line-height:1.42}.info>ul:not(.pl) li::before{content:'';position:absolute;left:1px;top:.6em;width:5px;height:5px;border-radius:50%;background:var(--ln)}
+.act{display:flex;gap:8px;margin-top:12px}.act button{height:44px;padding:0 16px;border-radius:12px;background:var(--sf2);font-weight:500;font-size:15px;display:grid;place-items:center}.act button:first-child,.act button:nth-child(2):not([aria-label]){flex:1}.act button[aria-label]{width:48px;padding:0}.act .pri,.act [aria-pressed=true]{background:var(--ink);color:var(--on)}.act button:disabled{opacity:.4}
+.act.tr{align-items:center}.act.tr button{flex:none!important}.dots{flex:1;display:flex;justify-content:center;gap:5px}.dots i{width:14px;height:4px;border-radius:3px;background:var(--ln)}.dots .on{background:var(--acc)}
+.pl li{display:flex;align-items:center;border-top:1px solid var(--ln)}.pl li:first-child{border:0}.pn{flex:1;display:flex;align-items:center;gap:12px;min-height:46px;font-size:15.500px}.pn i{width:14px;height:14px;border-radius:50%;flex:none}.pl .on .pn{color:var(--acc);font-weight:600}.pl .off .pn{opacity:.45}.pl .ib{color:var(--mt)}.lst .pl{max-height:32vh;overflow:auto;margin-top:4px}
+.sl label{display:flex;justify-content:space-between;font-weight:500;font-size:15px}output{color:var(--mt);font-weight:400;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:32px;background:none;margin:2px 0 0}input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),var(--ln) var(--p))}input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),var(--ln) var(--p))}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--sf);border:2px solid var(--ink)}input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--sf);border:2px solid var(--ink)}
+#sidep{display:none}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translate(-50%,-12px);background:var(--ink);color:var(--on);font-size:14.500px;padding:11px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;width:max-content;max-width:min(88vw,420px);z-index:9}#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(min-width:900px){#pg{right:54%}.sheet{border-radius:0;background:none;padding:8px 24px 40px 32px}.sp{height:auto!important;padding:20px 24px 16px 32px}body[data-v=chap] .sp{display:none}body{background:var(--st)}.bar,.bar.sc{background:var(--st);padding-left:20px}#vw .bar{background:none}h1{font-size:32px}
+ #sidep{display:block;position:absolute;left:0;top:66px;bottom:0;width:300px;padding:8px 12px 20px 28px;overflow:auto}#dock{left:auto;right:20px;bottom:20px;width:352px;border-radius:20px;padding:12px 16px 12px;box-shadow:0 12px 40px -16px rgb(30 20 70/.3)}.info>ul:not(.pl){max-height:none}#lab button{max-width:150px;font-size:14px}.tools button{min-height:58px}}
+@media(max-height:640px) and (max-width:899px){.info>ul:not(.pl){display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="sa"></div><canvas id="cv" aria-label="3D animal cell. Drag to turn, pinch or scroll to zoom."></canvas>
+<div id="pg"></div>
+<div id="vw" hidden><div id="lab"></div><aside id="sidep"></aside><header class="bar"><button class="ib" id="upb" data-a="upv" aria-label="Back to the chapter"></button><b id="vt"></b><button class="cls" id="lang" data-a="lang"></button></header><section id="dock" aria-label="Tools"></section></div>
+<div id="toast" role="status"></div>
+<script src="lab.js"></script>
