@@ -127,7 +127,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   same page with still pictures. Every 3D object is measured and fitted into the free space, so it never covers the words or the bar.
 - The menu slides in from the left and closes with ✕. Login / Register opens the usual sign-in; the ✕ on the sign-in screen and the
   phone's Back button come back to the landing page.
-- **Get the app pop-up**: once per visit in a browser tab, once the sample question is passed or after 15 seconds (never in the installed app): *Install App* (Chrome's install prompt; on
+- **Get the app pop-up**: on every opening or refresh in a browser tab, a few seconds after the page opens or once the sample question is passed; closed, it stays closed until the page is opened again (never while the question is being answered, never in the installed app): *Install App* (Chrome's install prompt; on
   iPhone or when the browser offers none, short steps: Share → Add to Home Screen / menu ⋮ → Install app) or *Continue on Web*.
 - Skipped (sign-in shows at once) when the student comes back from Google / an email link, has a link to open after sign-in, or
   after a "please sign in again" message.
@@ -136,14 +136,14 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Founder**: Sanjay Joshi — on `/about` (and its FAQ) and as `founder` in the Organization
   JSON-LD of every page (`index.html`, `scripts/build_seo_pages.py`).
 - Colours: graphite + gold (`--acc`, `--grad` in `landing.css`, which also colours the sign-in).
-- On a computer (or "Desktop site" on a phone) the sign-in has the 3D logo on the left (one light for each digit of the mobile number) and the form
+- On a computer (or "Desktop site" on a phone) the sign-in has the student pass on the left and the form
   on the right; without 3D it is one column.
 - **Continue with Google** is shown. While `EMAIL_LOGIN` is `false` it opens the same steps with "Google sign-in is coming soon";
   once it is `true` (PENDING.md 4.3) it signs in with Google as before. Email + password stays locked ("Coming soon").
 
 ## Student login: email + password or Google (`app28.js`, `supabase_v65_auth.sql`)
-- New-design look (`login.css`): graphite hero with the gold Aspiron mark (slow gold ring, drifting glow, rising sparks, shine on the name), the form on a sheet that rises; side by side on a computer. Loops stop in lite mode and with reduce motion. Every login screen (also access code and request) uses it.
-- The login screen offers **Continue with Google** and **email + password** (create account, forgot password). *Sign in with access code* stays as a second option.
+- Look (`login.css`): a graphite and gold **student pass** drawn with CSS 3D (sharp on every phone, works without WebGL). The mobile number or email is written on it while it is typed; for the access code it turns round and shows only dots. Nothing is sent while typing. The gold ribbon behind it (`landing/scene.js`) grows with each digit. *Access code* and *Email* are two tabs over one form; on a computer the pass is on the left and the form on the right. Loops stop in lite mode and with reduce motion.
+- The login screen opens on **Access code** (mobile number + code). The **Email** tab has email + password (create account, forgot password), and **Continue with Google** is below both.
 - Supabase Auth is used only to prove who the student is: the database (`student_signin`) then gives the usual sign-in token (`st1.…`), the app keeps that, and the Supabase session is ended. Every other function, the 2-device limit, block and sign-out work as before.
 - A login is joined to **one** student (`students.auth_uid`). An existing student joins it once with mobile number + access code (`student_link`, 10 wrong codes an hour per login). A new student sends a request with name + mobile (`student_request`); after approval the login alone signs in. A request never joins a number that already has an account, and the answer never says whether it has one.
 - Only a confirmed email counts (Google logins are confirmed). The three `student_*` functions are open only to the `authenticated` role; everything `cbt_*` stays closed to it (v35).

@@ -45,7 +45,7 @@ const A = 'aaaaaaaa-0000-0000-0000-000000000004', B = 'aaaaaaaa-0000-0000-0000-0
   p.on('pageerror', e => errs.push(e.message));
   await p.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort()); await p.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
   await p.goto(BASE + 'index.html');
-  await p.waitForSelector('#lp .lp-login'); await p.evaluate(() => lpLogin()); await p.waitForSelector('#em');
+  await p.waitForSelector('#lp .lp-login'); await p.evaluate(() => lpLogin()); await p.waitForSelector('#ph');
   await p.evaluate(() => login('code')); await p.waitForSelector('#ph');
   await p.fill('#ph', '9000000001'); await p.fill('#cd', 'AAAA1111'); await p.click('#lbtn'); await p.waitForTimeout(3500);
   ok(await p.evaluate(() => !!(typeof AUTH !== 'undefined' && AUTH)), 'signed in');
