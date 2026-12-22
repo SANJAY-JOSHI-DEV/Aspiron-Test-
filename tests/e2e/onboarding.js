@@ -54,7 +54,7 @@ const CB = 'cccccccc-0000-0000-0000-0000000000c1', JE = 'cccccccc-0000-0000-0000
   await q(`insert into public.cbt_store_items(id,title,price,active,buy_on) values ($1,'CBSE Boards Pack',299,true,true),($2,'JEE Main Pack',399,true,true) on conflict (id) do nothing`, [CB, JE]);
   await q(`insert into cbt_private.store_item_tags(item_id,exams,classes) values ($1,'["CBSE"]','["Class 12"]'),($2,'["JEE"]','[]') on conflict (item_id) do update set exams=excluded.exams, classes=excluded.classes`, [CB, JE]);
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
-  const br = await chromium.launch();
+  const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })   // the 3D stage behind the sign-in needs WebGL;
   try {
     /* ---------- the student app ---------- */
     const c = await br.newContext({ viewport: { width: 390, height: 844 } });
@@ -63,9 +63,12 @@ const CB = 'cccccccc-0000-0000-0000-0000000000c1', JE = 'cccccccc-0000-0000-0000
     p.on('pageerror', e => errs.push(e.message));
     await p.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
     await p.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
-    await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp');
+    await p.goto(BASE + 'index.html?lp3=still'); await p.waitForSelector('#lp');
     await p.evaluate(() => { lpLogin(); login('code'); }); await p.waitForSelector('#ph');
+    await p.waitForSelector('html.lp3on', { state: 'attached', timeout: 90000 }).catch(() => {});
+    ok(await p.evaluate(() => !!document.querySelector('#lp3h canvas')), 'app 0 the 3D stage is up behind the sign-in');
     await p.fill('#ph', MOB); await p.fill('#cd', CODE); await p.click('#lbtn'); await wait(4500);
+    ok(await p.evaluate(() => !document.querySelector('#lp3h') && (document.elementFromPoint(195, 60) || {}).id === 'v3host'), 'app 0b signed in: the 3D stage is gone and the app is on the screen');
     let t = await ob(p);
     ok(t && /WELCOME TO ASPIRON/.test(t) && /Let’s start/.test(t), 'app 1 the setup opens after sign-in');
     ok(t && !/Skip/.test(t) && (await S(p, 'return !root.querySelector(".ob3 [data-ob=skip]")')), 'app 1b there is no Skip');

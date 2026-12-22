@@ -108,7 +108,9 @@ function lp3Mode(isLogin){
     LP3S=s;s.bind();document.documentElement.classList.add('lp3on');
   }).catch(e=>{lp3Stop();lp3Flat()});
   // signed in (or another page): the stage is taken away and its memory given back
-  const mo=new MutationObserver(()=>{if(!$('#app #lp')&&!$('#app .au3'))lp3Stop()});mo.observe($('#app'),{childList:true});LP3.mo=mo;
+  // (the new design only hides #app and never empties it: body.v3on is the sign that the app is open)
+  const mo=new MutationObserver(()=>{if(document.body.classList.contains('v3on')||!$('#app #lp')&&!$('#app .au3'))lp3Stop()});
+  mo.observe($('#app'),{childList:true});mo.observe(document.body,{attributes:true,attributeFilter:['class']});LP3.mo=mo;
 }
 function lp3Stop(){
   const s=LP3S;LP3S=null;LP3P=null;if(LP3.mo){LP3.mo.disconnect();LP3.mo=null}
