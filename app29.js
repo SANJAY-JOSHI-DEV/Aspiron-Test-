@@ -203,10 +203,10 @@ function lpWire(){
 }
 function lpTop(){const s=$('#lp');if(s)s.scrollTo({top:0,behavior:lpRM()?'auto':'smooth'})}
 function lpGo(id){lpMenu(false);const s=$('#lp'),e=document.getElementById(id);if(s&&e)s.scrollTo({top:e.offsetTop-(e.classList.contains('lp-s')?0:70)+(e.id==='lp-in'?e.offsetHeight*.12:0),behavior:lpRM()?'auto':'smooth'})}
-let LPSM=0,LPSB=null;
+let LPSM=0,LPSB=null;const lpKey=()=>innerWidth+'x'+innerHeight+(LP3NO?'f':'');   // the page is shorter without 3D
 function lpScroll(){   // the page height is read only when it changes, so scrolling never waits for the layout
   const s=$('#lp');if(!s)return;
-  if(LPSB!==s||s._w!==innerWidth*1e5+innerHeight){LPSB=s;s._w=innerWidth*1e5+innerHeight;s._p=$('#lpProg');const f=s.querySelector('.lp-tail');LPSM=s.scrollHeight-s.clientHeight;s._t=f.offsetTop-s.clientHeight*.4;const x=$('#lp-exam');s._a=x.offsetTop+x.offsetHeight-s.clientHeight*.3}
+  if(LPSB!==s||s._w!==lpKey()){LPSB=s;s._w=lpKey();s._p=$('#lpProg');const f=s.querySelector('.lp-tail');LPSM=s.scrollHeight-s.clientHeight;s._t=f.offsetTop-s.clientHeight*.4;const x=$('#lp-exam');s._a=x.offsetTop+x.offsetHeight-s.clientHeight*.3}
   const y=s.scrollTop;s._p.style.transform=`scaleX(${LPSM>0?Math.min(1,y/LPSM):0})`;
   if((y>4)!==s._sc){s._sc=y>4;s.classList.toggle('scrolled',s._sc)}
   if((y>s._t)!==s._en){s._en=y>s._t;s.classList.toggle('end',s._en)}
