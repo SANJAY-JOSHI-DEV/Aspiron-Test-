@@ -127,7 +127,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   same page with still pictures. Every 3D object is measured and fitted into the free space, so it never covers the words or the bar.
 - The menu slides in from the left and closes with ✕. Login / Register opens the usual sign-in; the ✕ on the sign-in screen and the
   phone's Back button come back to the landing page.
-- **Get the app pop-up**: once per visit in a browser tab, after 2 screens of scrolling or 15 seconds (never in the installed app): *Install App* (Chrome's install prompt; on
+- **Get the app pop-up**: once per visit in a browser tab, once the sample question is passed or after 15 seconds (never in the installed app): *Install App* (Chrome's install prompt; on
   iPhone or when the browser offers none, short steps: Share → Add to Home Screen / menu ⋮ → Install app) or *Continue on Web*.
 - Skipped (sign-in shows at once) when the student comes back from Google / an email link, has a link to open after sign-in, or
   after a "please sign in again" message.

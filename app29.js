@@ -206,11 +206,11 @@ function lpGo(id){lpMenu(false);const s=$('#lp'),e=document.getElementById(id);i
 let LPSM=0,LPSB=null;
 function lpScroll(){   // the page height is read only when it changes, so scrolling never waits for the layout
   const s=$('#lp');if(!s)return;
-  if(LPSB!==s||s._w!==innerWidth*1e5+innerHeight){LPSB=s;s._w=innerWidth*1e5+innerHeight;s._p=$('#lpProg');const f=s.querySelector('.lp-tail');LPSM=s.scrollHeight-s.clientHeight;s._t=f.offsetTop-s.clientHeight*.4}
+  if(LPSB!==s||s._w!==innerWidth*1e5+innerHeight){LPSB=s;s._w=innerWidth*1e5+innerHeight;s._p=$('#lpProg');const f=s.querySelector('.lp-tail');LPSM=s.scrollHeight-s.clientHeight;s._t=f.offsetTop-s.clientHeight*.4;const x=$('#lp-exam');s._a=x.offsetTop+x.offsetHeight-s.clientHeight*.3}
   const y=s.scrollTop;s._p.style.transform=`scaleX(${LPSM>0?Math.min(1,y/LPSM):0})`;
   if((y>4)!==s._sc){s._sc=y>4;s.classList.toggle('scrolled',s._sc)}
   if((y>s._t)!==s._en){s._en=y>s._t;s.classList.toggle('end',s._en)}
-  if(y>innerHeight*2.2&&!s._ap){s._ap=1;lpAppAsk()}
+  if(y>s._a&&!s._ap){s._ap=1;lpAppAsk()}
 }
 function lpHelp(){
   if(typeof supportSheet==='function')return supportSheet('Hi, I want to know about the test series.');
@@ -261,7 +261,7 @@ function lpPhones(){
   const t=document.documentElement.dataset.theme==='dark'?'dark':'light',i=(n,c)=>`<div class="lp-ph1 ${c}"><img src="${LP3.img}${t}-${n}.webp?v=${LP3V}" alt="" width="390" height="888" decoding="async"></div>`;
   return `<div class="lp-phones" aria-hidden="true">${i('stats','l')}${i('home','c')}${i('test','r')}</div>`;
 }
-// once per visit, after the visitor has looked at the page a little (2 screens down, or 15 seconds), never over the opening
+// once per visit, after the visitor has looked at the page a little (past the sample question, or 15 seconds), never over the opening or while answering
 let LPAT=0;
 function lpAppMaybe(){clearTimeout(LPAT);LPAT=setTimeout(lpAppAsk,15000)}
 function lpAppAsk(){
