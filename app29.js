@@ -8,7 +8,7 @@
    - Login / Register opens the usual sign-in (app28). The ✕ on the sign-in screen (and the phone's Back) comes back here.
    - The sign-in screen shows at once (no landing) when the student comes back from Google, has a link to open
      (cbt_after) or a sign-in message to read.
-   - "Get the app" pop-up: once per visit in a browser tab (never in the installed app): Install App / Continue on Web.
+   - "Get the app" pop-up: on every opening or refresh in a browser tab (never in the installed app): Install App / Continue on Web.
    Theme: graphite + gold, light / dark, styles in landing.css. */
 IC.menu=IC.menu||'<path d="M4 7h16M4 12h16M4 17h16"/>';
 IC.headset=IC.headset||'<path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/><path d="M19 20a3 3 0 01-3 3h-3"/>';
@@ -70,7 +70,7 @@ addEventListener('popstate',()=>{
 });
 
 /* ---------- 3D picture (landing/scene.min.js) ---------- */
-const LP3V=2;
+const LP3V=3;
 const LP3=window.LP3={img:'landing/img/',v:LP3V,pick:-1,marks:460,digits:0,login:false,model:0,g:0,paused:false,still:false,change(){},
  F:[['test','Test series','Full syllabus, part and chapter tests, live or whenever you are ready.'],['pyq','PYQ Analyzer','Previous year questions by chapter, and which chapters come most.'],['mistakes','Mistake Notebook','Every wrong or skipped question, saved until you master it.'],['lab3d','3D Lab','Models you can turn and zoom, sorted by subject and chapter.'],['ptable','Periodic table','Trends, groups and blocks, with notes on every element.'],['ranks','Ranks','Your place after each test, and overall.'],['tracker','Study tracker','A weekly plan with targets and your day streak.'],['lib','Library','Notes, question bank, flash cards and study material.'],['tools','Tools','Focus timer, marks calculator and rank estimator.'],['gen','Test generator','Pick chapters and time, and make your own test.']]};
 let LP3S=null,LP3P=null,LP3NO=false;
@@ -261,19 +261,20 @@ function lpPhones(){
   const t=document.documentElement.dataset.theme==='dark'?'dark':'light',i=(n,c)=>`<div class="lp-ph1 ${c}"><img src="${LP3.img}${t}-${n}.webp?v=${LP3V}" alt="" width="390" height="888" decoding="async"></div>`;
   return `<div class="lp-phones" aria-hidden="true">${i('stats','l')}${i('home','c')}${i('test','r')}</div>`;
 }
-// once per visit, after the visitor has looked at the page a little (past the sample question, or 15 seconds), never over the opening or while answering
-let LPAT=0;
-function lpAppMaybe(){clearTimeout(LPAT);LPAT=setTimeout(lpAppAsk,15000)}
+// "Get the app": a few seconds after the page opens, or once the sample question is passed. Closed with the cross it stays
+// closed until the page is opened or refreshed again. Never while the question is being answered, in the menu or in the app itself.
+let LPAT=0,LPAX=false;
+function lpAppMaybe(){clearTimeout(LPAT);LPAT=setTimeout(lpAppAsk,document.getElementById('splash')?7000:5000)}
 function lpAppAsk(){
   clearTimeout(LPAT);
-  if(lpStd())return;
-  let seen=false;try{seen=sessionStorage.getItem('cbt_lpapp')==='1'}catch(e){}
-  if(seen)return;
-  if($('#app .lp')&&!AUTH&&!$('#lpApp')&&!$('#lpMenu')&&!document.querySelector('#layer .modal'))lpAppShow();
+  if(LPAX||lpStd()||AUTH||!$('#app .lp')||$('#lpApp')||LS.get('cbt_installed',0))return;
+  const s=$('#lp'),x=$('#lp-exam'),y=s.scrollTop,at=y>x.offsetTop-s.clientHeight*.6&&y<x.offsetTop+x.offsetHeight-2;
+  if(at||$('#lpMenu')||document.querySelector('#layer .modal')){LPAT=setTimeout(lpAppAsk,4000);return}
+  lpAppShow();
 }
 function lpAppShow(force){
   if(lpStd()||$('#lpApp'))return;
-  try{sessionStorage.setItem('cbt_lpapp','1')}catch(e){}
+  LPAX=true;clearTimeout(LPAT);
   const d=document.createElement('div');d.id='lpApp';d.className='lp-pop';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Get the Aspiron app');
   d.innerHTML=`<div class="lp-pbg" onclick="lpAppClose()"></div><div class="lp-ps">
     <div class="lp-phd"><button class="lp-px" onclick="lpAppClose()" aria-label="Close">${ic('x',20)}</button>

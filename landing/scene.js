@@ -106,8 +106,7 @@ const beam=new T.Mesh(new T.CylinderGeometry(2,.75,4.9,48,1,true),new T.ShaderMa
 const COLS=23,bg=new RoundedBoxGeometry(.22,1,.6,3,.05);bg.translate(0,.5,0);const barH=Array.from({length:COLS},(_,i)=>.2+3.5*Math.exp(-((i-11)**2)/26));
 const barG=new T.InstancedMesh(bg,phys('#dba54f',1,.22),COLS),barD=new T.InstancedMesh(bg,phys('#1d1d23',.5,.22),COLS),barY=new T.Mesh(bg,phys('#ffc76a',.2,.22,{emissive:'#ff9d2e'}));[barG,barD].forEach(m=>{m.frustumCulled=false;stage.add(m)});stage.add(barY);const bo=new T.Object3D();
 
-/* ---------- sign-in arcs, dust, floor marks ---------- */
-const arcsG=new T.Group(),arcs=[];for(let i=0;i<10;i++){const a=Math.PI/5,m=new T.Mesh(new T.TorusGeometry(3.4,.035,10,24,a*.84),glow('#fff',.09));m.rotation.z=Math.PI/2-(i+1)*a+a*.08;m.userData.v=0;arcs.push(m);arcsG.add(m)}arcsG.position.set(0,.3,-1.1);stage.add(arcsG);
+/* ---------- dust, floor marks ---------- */
 const radial=s=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);s.forEach(([o,k])=>g.addColorStop(o,k));x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c)};
 const soft=radial([[0,'#fff'],[.45,'rgba(255,255,255,.4)'],[1,'rgba(255,255,255,0)']]);
 const DN=coarse?180:420,dustP=new Float32Array(DN*3);for(let i=0;i<DN;i++){dustP[i*3]=(Math.random()-.5)*24;dustP[i*3+1]=Math.random()*9+FLOOR;dustP[i*3+2]=Math.random()*14-7}
@@ -134,7 +133,7 @@ const CA=[[-2.4,.6,14.6,.25,.21],[2.3,.7,12.7,.05,.205],[-1.2,.3,12.6,.05,-.21],
    camera steps back and shifts until they stand in the free space (upright: between the top bar and the words; else: beside the words). */
 const FIT=[],fc=new T.PerspectiveCamera(30,1,2,200),fv=new T.Vector3(),fe=new T.Euler();
 const boxP=(w,y0,y1,z)=>[-w,w].flatMap(x=>[y0,y1].flatMap(y=>[-z,z].map(k=>[x,y,k])));
-function pts(k){if(UI.login)return boxP(3.45,-3.1,3.75,.4);if(k===0)return boxP(2.55,-3,2.85,.5);
+function pts(k){if(UI.login)return boxP(.2,-2.4,3.2,.1);if(k===0)return boxP(2.55,-3,2.85,.5);
  if(k===5)return[...boxP(1.35,-2.6,2.95,.1).map(([x,y,z])=>[x,y,z-2.6]),...boxP(3.1,-3,-2.6,.3).map(([x,y,z])=>[x,y,z+1.1])];if(k===7)return boxP(2.6,-3,2.85,.5);
  const o=PO[k],l=boxP(PW/2+.05,-PH/2-.05,PH/2+.05,.14);if(k===1||k===3)(k===1?C1:C3).forEach(g=>{const u=g.userData;l.push([u.cx+u.dx-u.w/2,u.cy+u.dy,u.z+.2],[u.cx+u.dx+u.w/2,u.cy+u.dy,u.z+.2])});
  if(k===4)l.push(...boxP(.95,-3,2.3,.9).map(([x,y,z])=>[x,y,z,1]));
@@ -146,13 +145,13 @@ function fitOne(k,x0,x1,y0,y1){const c=CA[k],L=pts(k);let f=1,X=0,Y=0;fc.aspect=
 let box=null,secs=[],txt=[],tops=[],tail=1e9;
 /* sharpness first: a phone never goes below 1.5 (2 and more on most), a slow one shows the still pictures instead */
 const DP=devicePixelRatio||1,QMAX=Math.min(DP,coarse?2.6:2),TIER=[QMAX,Math.min(QMAX,2.2),Math.min(QMAX,1.85),Math.min(QMAX,1.5)].filter((v,i,a)=>!i||v<a[i-1]-.05);
-let q0=0,dpr=QMAX,mx=0,my=0,sx=0,sy=0,P=0,th=isLight()?1:0,G=0,drag=0,dv=0,down=null,raf=0,last=0,t=0,intro=RM?1:0,vP=0,model=0,oW=0,oH=0,mouse=false,ref=16.7,win=[],hold=0,shown=false;
+let ld=0,q0=0,dpr=QMAX,mx=0,my=0,sx=0,sy=0,P=0,th=isLight()?1:0,G=0,drag=0,dv=0,down=null,raf=0,last=0,t=0,intro=RM?1:0,vP=0,model=0,oW=0,oH=0,mouse=false,ref=16.7,win=[],hold=0,shown=false;
 function tier(k){q0=cl(k,0,TIER.length-1);dpr=TIER[q0];fit(true)}
 function fit(force){const[w,h]=shape();if(!force&&w===oW&&h===oH)return;oW=w;oH=h;W=w;H=h;R.setPixelRatio(dpr);R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();measure();wake()}
 /* the page is measured here only (never inside a frame): reading the layout while scrolling is what makes scrolling stutter */
 function measure(){tops=secs.map(s=>[s.offsetTop,s.offsetHeight]);const x=box&&box.querySelector('.lp-tail');tail=x?x.offsetTop:1e9;
  const top=port?(W>560?84:72):short?56:86,g=port?Math.max(16,W*.05):0;
- if(UI.login){FIT[0]=port?fitOne(0,W*.2,W*.8,64,H*.42-18):fitOne(0,W*.05,W*.46,H*.12,H*.88);return}
+ if(UI.login){const c=document.querySelector('.au3-pass'),r=c&&c.offsetParent?c.offsetParent.getBoundingClientRect():null;if(r){const y=r.top+c.offsetTop,k=c.offsetHeight*.34;FIT[0]=fitOne(0,r.left+c.offsetLeft,r.left+c.offsetLeft+c.offsetWidth,y-k,y+c.offsetHeight+k)}return}
  txt.forEach((x,k)=>{if(k===6||!CA[k])return;const f=x.firstElementChild,r=secs[k].classList.contains('r');
   if(port)FIT[k]=fitOne(k,g,W-g,top,Math.max(top+110,f.offsetTop-(k===5?18:k===0?26:38)));
   else{const e=[...x.children].filter(c=>c.offsetWidth),a=Math.min(...e.map(c=>c.offsetLeft)),b=Math.max(...e.map(c=>c.offsetLeft+c.offsetWidth)),m=W*.035;FIT[k]=r?fitOne(k,m,a-m,top,H-(short?14:44)):fitOne(k,b+m,W-m,top,H-(short?14:44))}});
@@ -168,35 +167,33 @@ function frame(now){raf=0;if(dead)return;const real=now-last,dt=Math.min(.05,rea
  if(!RM)t+=dt;const ez=v=>RM?1:1-Math.exp(-dt*v);
  const g0=goal(),p0=P;P+=(g0-P)*ez(coarse?13:9);if(Math.abs(g0-P)<.0004)P=g0;const p=P;vP+=((RM?0:(P-p0)/dt)-vP)*ez(7);const rush=cl(Math.abs(vP)*.5),lean=cl(vP*.08,-.1,.1);th+=((isLight()?1:0)-th)*ez(5);if(th>.997)th=1;if(th<.003)th=0;
  sx+=(mx-sx)*ez(4.5);sy+=(my-sy)*ez(4.5);if(!down){drag+=dv*dt;dv*=.93;drag*=1-dt*.7}intro=Math.min(1,intro+dt/2.2);const iv=out(intro),m=small();
- const i=Math.min(6,Math.floor(p)),j=i+1,L=ss(seg(p,i+.42,i+1));for(let k=0;k<7;k++)q[k]=mix(PO[i][k],PO[j][k],L);
+ const i=Math.min(6,Math.floor(p)),j=i+1,L=ss(seg(p,i+.45,i+1));for(let k=0;k<7;k++)q[k]=mix(PO[i][k],PO[j][k],L);
  /* theme */
  S.environment=ENV[th>.5?1:0]||ENV[0]||ENV[1];lerpC(S.fog.color,'#0b0c10','#f6f6f7');lerpC(sky.material.uniforms.a.value,'#1d2029','#ffffff');lerpC(sky.material.uniforms.b.value,'#0b0c10','#eeeff2');lerpC(floor.material.uniforms.c.value,'#0b0c10','#f1f2f4');slotM.color.copy(col('#131517')).lerp(col('#f0f0ee'),th);floor.material.uniforms.k.value=mix(.9,.82,th);
  lerpC(ivory.color,'#f6f3ec','#17171c');ivory.metalness=.85*th;ivory.roughness=mix(.3,.2,th);ivory.envMapIntensity=mix(1,.8,th);gold.envMapIntensity=goldD.envMapIntensity=mix(1.25,.92,th);lerpC(gold.color,'#f0c067','#e2a53c');goldD.color.copy(gold.color);lerpC(cardM.color,'#2b2d33','#d9dadd');lerpC(steel.color,'#b4b1ab','#e4e5e9');rim.intensity=.6*(1-th);cur.intensity=mix(3.5,0,th)*(1-seg(p,.8,1.05));dust.material.opacity=.55*(1-th);dust.visible=th<.95;
  sky.material.uniforms.r.value=W/H*.62;const shift=mix(CA[i][4],CA[j][4],L);sky.material.uniforms.m.value.set(m?0:shift*2,m?.4:.12);
  /* logo */
- const e=UI.login?0:p<4?sm(seg(p,.1,.92)):1-out(seg(p,6.35,7));explode(Math.max(e,1-iv));logoH.rotation.set(0,Math.sin(t*.45)*.2+drag+(p<4?p*.7:(p-7)*.9),0);logoH.position.y=Math.sin(t*.8)*.06;
+ const e=UI.login?1:p<4?sm(seg(p,.1,.92)):1-out(seg(p,6.57,6.95));explode(Math.max(e,1-iv));logoH.rotation.set(0,Math.sin(t*.45)*.2+drag+(p<4?p*.7:(p-7)*.9),0);logoH.position.y=Math.sin(t*.8)*.06;
  /* phone */
- const D=drag*(i===6||j===6&&L>.5?0:1);P1.position.set(q[0],q[1]+(i===3||i===4?Math.sin(PI*L)*1.5:0)+(p>.8&&p<3.6?Math.sin(t*.9)*.05:0),q[2]);P1.rotation.set(q[3]+sy*.12+lean,q[4]+D+sx*.22+(p-Math.round(p))*.22,q[5]);P1.scale.setScalar(q[6]);P1.visible=!UI.login&&p>.3;P1.userData.gl.o.value=mix(-1.2,1.6,((P1.rotation.y*.6+.62+Math.sin(t*.35)*.12)%1+1)%1);P1.userData.gl.k.value=mix(.032,.012,th)*(1-dim*.4);
+ const D=drag*(i===6||j===6&&L>.5?0:1);P1.position.set(q[0],(i===6?mix(PO[6][1],PO[7][1],ss(seg(p,6.42,6.62))):q[1])+(i===3||i===4?Math.sin(PI*L)*.8:0)+(p>.8&&p<3.6?Math.sin(t*.9)*.05:0),q[2]);P1.rotation.set(q[3]+sy*.12+lean,q[4]+D+sx*.22+(p-Math.round(p))*.22,q[5]);P1.scale.setScalar(q[6]);P1.visible=!UI.login&&p>.3;P1.userData.gl.o.value=mix(-1.2,1.6,((P1.rotation.y*.6+.62+Math.sin(t*.35)*.12)%1+1)%1);P1.userData.gl.k.value=mix(.032,.012,th)*(1-dim*.4);
  let nm=NAMES[L>.5?j:i];if(nm==='exam'&&UI.pick>=0)nm+=UI.pick;const tx=shot(nm);P1.userData.s.map=tx;
  dim=Math.max(bump(p,.82,1.02,1.48,1.66),bump(p,2.82,3.02,3.48,3.66));P1.userData.s.color.setScalar(1-dim*mix(.12,.05,th));pop(C1,bump(p,.82,1.02,1.48,1.66),t,shot('home'));if(p>2.3)pop(C3,bump(p,2.82,3.02,3.48,3.66),t,shot('stats'));else C3.forEach(g=>g.visible=g.userData.hole.visible=false);
- {const a=Math.floor(RN*out(seg(p,.5,1.1))),b=Math.floor(RN*sm(seg(p,1.45,1.85)));ribbon.visible=a>b&&!UI.login;ribbon.geometry.setDrawRange(b*6,(a-b)*6);ribbon.rotation.y=p*1.6+t*.12}
+ {const lg=UI.login;ld+=((lg?.42+.058*UI.digits:0)-ld)*ez(3.2);const a=Math.floor(RN*(lg?Math.min(1,ld*iv):out(seg(p,.5,1.1)))),b=lg?0:Math.floor(RN*sm(seg(p,1.45,1.85)));ribbon.visible=a>b;ribbon.geometry.setDrawRange(b*6,(a-b)*6);ribbon.rotation.y=lg?t*.22+sx*.8:p*1.6+t*.12;ribbon.scale.set(lg?1.75:1,lg?.8:1,lg?1.75:1);ribbon.position.y=lg?.2:0}
  /* lab */
  const la=bump(p,3.86,4.12,4.48,4.66);lab.visible=la>.002;model+=(UI.model-model)*ez(6);if(lab.visible){const a=out(la)*(1-sm(model)),b=out(la)*sm(model);dna.scale.set(a+.001,a+.001,a+.001);atom.scale.setScalar(b+.001);dna.visible=a>.01;atom.visible=b>.01;dna.rotation.y=t*.5+drag*2+p*2;atom.rotation.y=drag*2+p;atom.userData.n.rotation.y=t*.4;el.forEach((x,k)=>x.rotation.z=k*2.1+t*(1.2+k*.25));beam.material.uniforms.a.value=la*mix(1,.8,th)}
  /* rank */
  const ra=bump(p,4.82,5.1,5.48,5.7),youX=UI.marks,you=cl(Math.round((UI.marks-360)/100*3.6+11),0,COLS-1);barG.visible=barD.visible=barY.visible=ra>.002;if(ra>.002){let ng=0,nd=0;for(let k=0;k<COLS;k++){const h=barH[k]*out(cl(ra*1.7-Math.abs(k-11)*.055));if(h<.01)continue;bo.position.set((k-11)*.27,FLOOR,1.1);bo.scale.set(1,h,1);if(k===you){barY.position.copy(bo.position);barY.scale.copy(bo.scale)}else{bo.updateMatrix();if(k<you)barG.setMatrixAt(ng++,bo.matrix);else barD.setMatrixAt(nd++,bo.matrix)}}barG.count=ng;barD.count=nd;barG.instanceMatrix.needsUpdate=barD.instanceMatrix.needsUpdate=true;barY.material.emissiveIntensity=mix(1.5,.45,th);lerpC(barD.material.color,'#1d1d23','#c9c6bf')}
  /* ring of screens */
- const ga=sm(seg(p,5.55,6))*(1-sm(seg(p,6.5,6.92))),n=ring.length;if(p>5.4){const want=UI.g+(p>6.25?1:0);G+=(want-G)*ez(down?16:8);if(p>5.9)UI.label(Math.round(G));const Rr=6.5;ring.forEach((o,k)=>{const a=(k-G)*TAU/n,x=Math.sin(a)*Rr,z=Math.cos(a)*Rr-Rr;if(k){const v=sm(cl(ga*1.6-Math.abs(((k+5)%n)-5)*.1));o.visible=v>.01&&z>-Rr*1.15;o.position.set(x,mix(-7,.05+Math.sin(t*.8+k)*.05,v),z);o.rotation.set(0,a+(1-v)*2,0);o.scale.setScalar(.9)}else{o.position.lerp(v3.set(x,.05,z),ga);o.rotation.y=mix(o.rotation.y,TAU+a,ga)}if(o.visible){const tt=shot(k===0&&p<5.75?nm:UI.F[k][0]);o.userData.s.map=tt;}})}else ring.forEach((o,k)=>{if(k)o.visible=false});
- /* sign-in arcs */
- arcsG.visible=UI.login;if(UI.login)arcs.forEach((o,k)=>{const w=UI.done?1.5:k<UI.digits?1:0;o.userData.v+=(w-o.userData.v)*ez(8);const v=o.userData.v,l=mix(.09,.62,th);o.material.color.setRGB(mix(l,mix(1,.85,th),cl(v)),mix(l,mix(.72,.5,th),cl(v)),mix(l,mix(.3,.1,th),cl(v)))});
+ const ga=sm(seg(p,5.55,6))*(1-sm(seg(p,6.42,6.62))),n=ring.length;if(p>5.4){const want=UI.g+(p>6.25?1:0);G+=(want-G)*ez(down?16:8);if(p>5.9)UI.label(Math.round(G));const Rr=6.5;ring.forEach((o,k)=>{const a=(k-G)*TAU/n,x=Math.sin(a)*Rr,z=Math.cos(a)*Rr-Rr;if(k){const v=sm(cl(ga*1.6-Math.abs(((k+5)%n)-5)*.1));o.visible=v>.01&&z>-Rr*1.15;o.position.set(x,mix(-7,.05+Math.sin(t*.8+k)*.05,v),z);o.rotation.set(0,a+(1-v)*2,0);o.scale.setScalar(.9)}else{o.position.lerp(v3.set(x,.05,z),ga);o.rotation.y=mix(o.rotation.y,TAU+a,ga)}if(o.visible){const tt=shot(k===0&&p<5.75?nm:UI.F[k][0]);o.userData.s.map=tt;}})}else ring.forEach((o,k)=>{if(k)o.visible=false});
  dust.rotation.y=t*.02+p*.5;dust.material.size=mix(.05,.075,rush);dust.position.y=Math.sin(t*.12)*.4;
  /* floor marks: warm light in the dark, soft shadow in the light */
- const near=(1-seg(Math.abs(q[1]),1.5,6))*(1-ga),lo=1-e;lerpC(bMain.material.color,'#c98f3a','#1a1713');bMain.material.opacity=mix(.4,.42,th)*Math.max(near*seg(p,.5,.9),lo);bMain.scale.set(mix(3.6,6.4,lo),mix(1.3,2,lo),1);bMain.position.z=q[2]*near;bWide.material.color.copy(bMain.material.color);bWide.material.opacity=mix(.26,.3,th)*Math.max(ra,ga*(m?.3:.7));bWide.scale.set(9,4,1);bWide.position.z=ra>0?1:0;
+ const near=(1-seg(Math.abs(q[1]),1.5,6))*(1-ga),lo=1-e;lerpC(bMain.material.color,'#c98f3a','#1a1713');bMain.material.opacity=mix(.4,.42,th)*(UI.login?.9:Math.max(near*seg(p,.5,.9),lo));bMain.scale.set(mix(3.6,6.4,lo),mix(1.3,2,lo),1);bMain.position.z=q[2]*near;bWide.material.color.copy(bMain.material.color);bWide.material.opacity=mix(.26,.3,th)*Math.max(ra,ga*(m?.3:.7));bWide.scale.set(9,4,1);bWide.position.z=ra>0?1:0;
  /* camera */
  const A=CA[i],B=CA[j],mid=Math.sin(PI*L),fi=FIT[UI.login?0:i]||[1,0,0],fj=FIT[UI.login?0:j]||fi,far=mix(fi[0],fj[0],L);cam.position.set(mix(A[0],B[0],L)+sx*1.4,mix(A[1],B[1],L)-sy*.8+mid*.3,(mix(A[2],B[2],L)+(1-iv)*4+rush*.35)*far);cam.lookAt(0,mix(A[3],B[3],L),0);
  S.fog.near=mix(16.5,20.5,ga)*far;S.fog.far=mix(32,38,ga)*far;cam.setViewOffset(W,H,-W*mix(fi[1],fj[1],L),-H*mix(fi[2],fj[2],L),W,H);
  cur.position.set(cam.position.x*.3+sx*9+(mouse?0:Math.sin(t*.7)*5),-sy*6+1+(mouse?0:Math.cos(t*.5)*1.5),5);
  /* words */
- for(let k=0;k<txt.length;k++){const a=k===0?1:sm(seg(p,k-.16,k-.01)),b=k===7?1:1-sm(seg(p,k+.5,k+.66)),o=Math.round(Math.min(a,b)*250)/250,x=txt[k];if(x._o===o)continue;x._o=o;x.style.opacity=o;x.style.visibility=o<.01?'hidden':'visible';if(!RM)x.style.transform=`translate3d(0,${((1-a)*46-(1-b)*46).toFixed(1)}px,0)`}
+ for(let k=0;k<txt.length;k++){const a=k===0?1:sm(seg(p,k-.16,k-.01)),b=k===7?1:1-sm(seg(p,k+.36,k+.49)),o=Math.round(Math.min(a,b)*250)/250,x=txt[k];if(x._o===o)continue;x._o=o;x.style.opacity=o;x.style.visibility=o<.01?'hidden':'visible';if(!RM)x.style.transform=`translate3d(0,${((1-a)*46-(1-b)*46).toFixed(1)}px,0)`}
  draw();if(!RM&&intro===1)pace(real,now);
  if(!RM)wake();else if(P!==g0||Math.abs(G-UI.g)>.01&&p>5.4||upq.length||Math.abs(th-(isLight()?1:0))>0||Math.abs(UI.model-model)>.01)wake()}
 /* keeps up with the screen: 60, 90, 120, 144 or 180 pictures a second, whatever it can show. One step softer only after

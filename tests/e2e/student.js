@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
 
 const calls = [];
 // the landing page (app29.js) comes first, then Login / Register opens the email / Google screen (app28.js): open the access-code screen
-const toLogin = async pg => { await pg.waitForSelector('#lp .lp-login'); await pg.evaluate(() => lpLogin()); await pg.waitForSelector('#em'); };
+const toLogin = async pg => { await pg.waitForSelector('#lp .lp-login'); await pg.evaluate(() => lpLogin()); await pg.waitForSelector('#ph'); };
 const codeScreen = async pg => { await toLogin(pg); await pg.evaluate(() => login('code')); await pg.waitForSelector('#ph'); };
 // a Supabase login (test only: an unsigned JWT; its "sub" goes to request.jwt.claims like PostgREST does)
 const fakeJwt = (sub, email) => ['e30', Buffer.from(JSON.stringify({ sub, email, role: 'authenticated' })).toString('base64url'), 'x'].join('.');
@@ -179,8 +179,13 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.click('.lp-top .lp-ib'); await p.waitForSelector('#lpMenu');
   await p.click('#lpMenu .lp-mh .lp-ib'); await p.waitForTimeout(400);
   ok(await p.$('#lpMenu') === null, 'landing: the menu opens and ✕ closes it');
-  await p.click('.lp-login'); await p.waitForSelector('#em');
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login(); }); await p.waitForSelector('#au3lock');
+  await p.reload(); await p.waitForSelector('#lp'); await p.waitForSelector('#lpApp', { timeout: 20000 }).catch(() => {});
+  ok(!!(await p.$('#lpApp')), 'landing: closed once, the "Get the app" pop-up comes again after a refresh');
+  await p.click('#lpApp .lp-btn.txt'); await p.waitForTimeout(400);
+  await p.click('.lp-login'); await p.waitForSelector('#ph');
+  await p.fill('#ph', '+91 98765 43210'); ok((await p.textContent('#au3num')) === '9876543210', 'sign-in: the mobile number is written on the student pass');
+  await p.fill('#cd', 'SECRET12'); ok(await p.evaluate(() => $('#au3pass').classList.contains('back') && document.querySelectorAll('#au3dots i.on').length === 8 && !/SECRET12/.test($('#au3pass').textContent)), 'sign-in: the pass turns for the access code and shows only dots');
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login(); }); await p.waitForSelector('#au3lock', { state: 'attached' });
   await p.click('.au3-btn.g'); await p.waitForTimeout(300);
   ok((await p.$$('.au3-steps li')).length === 4 && /coming soon/i.test(await p.textContent('.au3-note')), 'Google (switched off): shows how to get an access code');
   await p.click('.au3-x'); await p.waitForSelector('#lp');
@@ -222,12 +227,12 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.goto(BASE + 'index.html'); await toLogin(p);
   ok(await p.$('#cd') !== null && await p.$('#lbtn') !== null, 'login screen: the access code form is shown first');
   // the lock is checked with the email login switched off (the live setting is EMAIL_LOGIN: true in config.js)
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login(); }); await p.waitForSelector('#au3lock');
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login(); }); await p.waitForSelector('#au3lock', { state: 'attached' });
   ok(await p.evaluate(() => [...document.querySelectorAll('#au3lock input, #au3lock button')].every(e => e.disabled)), 'email + Google block: locked (every field and button disabled)');
   await p.evaluate(() => authPass()); await p.waitForTimeout(300);
   ok(!(await p.evaluate(() => localStorage.getItem('cbt_auth'))), 'locked: the email sign-in cannot be used');
   // email + Google are switched on for these checks
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.waitForSelector('#em');
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.click('.au3-tabs [data-t="email"]'); await p.waitForSelector('#em');
   ok(!!(await p.$('.lgo')) && /Continue with Google/.test(await p.textContent('.lgo')), 'login screen: Google button shown (switched on)');
   await p.fill('#em', 'e2e@example.com'); await p.fill('#pw', 'Wrong1234'); await p.click('#abtn'); await p.waitForTimeout(800);
   ok(/incorrect/.test(await p.textContent('#er')), 'email login: wrong password is refused');
@@ -243,7 +248,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(!errs.length, 'no page errors (email login) ' + errs.join(' | ')); await c.close();
   ({ c, p, errs } = await mk()); await p.route(SUPA + '/auth/v1/**', authRoute);
   await p.goto(BASE + 'index.html'); await toLogin(p);
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.waitForSelector('#em');
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.click('.au3-tabs [data-t="email"]'); await p.waitForSelector('#em');
   await p.fill('#em', 'e2e@example.com'); await p.fill('#pw', 'Right1234'); await p.click('#abtn'); await p.waitForTimeout(3000);
   au = await p.evaluate(() => JSON.parse(localStorage.getItem('cbt_auth')));
   ok(au && au.mobile === '9000000001' && await p.$('#cd') === null, 'email login: next time the login alone signs in (no code)');
@@ -257,7 +262,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(!errs.length, 'no page errors (Google return) ' + errs.join(' | ')); await c.close();
   ({ c, p, errs } = await mk());
   await p.goto(BASE + 'index.html#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
-  await p.waitForSelector('#em'); await p.waitForTimeout(500);
+  await p.waitForSelector('#ph'); await p.waitForTimeout(500);
   ok(/expired/.test(await p.textContent('#er')) && !/error=/.test(p.url()), 'expired email link: clear message on the login screen');
   ok(!errs.length, 'no page errors (expired link) ' + errs.join(' | ')); await c.close();
   // the new design is the default: a student who never chose a design gets it right after signing in

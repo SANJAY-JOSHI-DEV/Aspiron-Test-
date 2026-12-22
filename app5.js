@@ -46,7 +46,7 @@ let DIP=null;
 function syncTheme(){try{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).getPropertyValue('--bg').trim()||'#1d6fe8'}catch(e){}if(typeof brandGlow==='function')brandGlow()}
 const isStandalone=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone;
 function showInstall(ios){
-  if(isStandalone()||LS.get('cbt_noinst',0)||document.querySelector('.instbar'))return;
+  if(isStandalone()||LS.get('cbt_noinst',0)||document.querySelector('.instbar')||document.querySelector('#app .lp,#app .au3'))return;   // the landing page has its own pop-up
   const d=document.createElement('div');d.className='instbar';
   d.innerHTML=`<span class="mki">${ic('install',20)}</span><div class="grow"><b>Install this app</b><div class="sm mut">${ios?'Tap Share, then “Add to Home Screen”':'Open it like an app from your home screen'}</div></div>${ios?'':'<button class="btn sm" id="instgo">Install</button>'}<button class="iconbtn sm" id="instx" aria-label="Close">${ic('x',16)}</button>`;
   document.body.appendChild(d);

@@ -67,12 +67,12 @@ function sbErr(r){
   return 'Something went wrong. Please try again.';
 }
 const gIcon='<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
-// the new design (login.css): graphite hero with the gold mark + a sheet with the form
+// the sign-in design (login.css): a student pass that fills in as you type + a sheet with the form
 const fld=(id,type,lab,icon,ac,extra)=>`<div class="au3-f${type==='password'?' pw':''}">${ic(icon)}<input type="${type}" id="${id}" placeholder=" " autocomplete="${ac||'off'}" ${extra||''}><label for="${id}">${lab}</label>${type==='password'?`<button type="button" class="au3-eye" onclick="const i=$('#${id}');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">Show</button>`:''}</div>`;
 const F={
   em:(ac)=>fld('em','email','Email address','mail',ac||'email','inputmode="email" maxlength="254" autocapitalize="off" spellcheck="false"'),
   pw:(lab,ac)=>fld('pw','password',lab,'lock',ac,'maxlength="72"'),
-  ph:(id)=>fld(id||'ph','tel','Mobile number','phone','tel','inputmode="numeric" maxlength="14"'),
+  ph:(id)=>fld(id||'ph','tel','Mobile number','phone','tel','inputmode="numeric" maxlength="18"'),
   cd:()=>fld('cd','text','Access code','key','off','autocapitalize="characters" spellcheck="false" maxlength="12"'),
   nm:(id)=>fld(id||'rn','text','Full name','user','name','maxlength="60"')
 };
@@ -80,20 +80,45 @@ const authBusy=(b,t)=>{if(!b)return;b.dataset.t=b.dataset.t||b.innerHTML;b.disab
 const authEr=t=>{const e=$('#er');if(!e)return;e.textContent='';if(t)requestAnimationFrame(()=>{e.textContent=t})};
 const emailOn=()=>CFG.EMAIL_LOGIN===true;   // off: email / Google are shown locked
 const okMail=e=>/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
+/* The student pass on the sign-in screen: drawn with CSS, so it is sharp on every phone and works without 3D. The mobile
+   number is written on it while it is typed, and it turns round for the access code (shown only as dots). Nothing is sent. */
 function au3Shell(){
-  const chip=(i,t)=>`<span>${ic(i)}${t}</span>`;
+  const mk='<svg viewBox="285 335 510 465" aria-hidden="true"><use href="#bSw"/><use href="#bA"/><use href="#bCap"/><use href="#bArc"/><use href="#bTas"/><use href="#bSt"/></svg>';
+  const wm='<svg class="w" viewBox="63 821 954.5 130.7" aria-hidden="true"><use href="#bWord"/></svg>';
   return `<div class="au3" role="main">
-   <section class="au3-hero" aria-hidden="true"><i class="au3-orb o1"></i><i class="au3-orb o2"></i><i class="au3-orb o3"></i><i class="au3-grid"></i>
-    <i class="au3-spk"></i><i class="au3-spk"></i><i class="au3-spk"></i><i class="au3-spk"></i><i class="au3-spk"></i>
-    <div class="au3-mark"><svg viewBox="285 335 510 465"><use href="#bSw"/><use href="#bA"/><use href="#bCap"/><use href="#bArc"/><use href="#bTas"/><use href="#bSt"/></svg></div>
-    <div class="au3-word"><svg viewBox="63 821 954.5 130.7"><use href="#bWord"/></svg><i></i></div>
-    <div class="au3-edu">EDUCATION</div>
-    <p class="au3-tag">Real exam practice for <b>NEET</b> &amp; <b>JEE</b>, with your rank after every test.</p>
-    <div class="au3-chips">${chip('play','Live tests')}${chip('trophy','All-India rank')}${chip('target','Deep analysis')}</div>
+   <section class="au3-hero" aria-hidden="true">
+    <div class="au3-brand">${mk}${wm}</div>
+    <div class="au3-pass" id="au3pass"><div class="au3-turn">
+      <div class="au3-side f"><i class="au3-sheen"></i>
+        <div class="au3-pt">${mk}<span>${wm}<em>EDUCATION</em></span><b>Student Pass</b></div>
+        <i class="au3-chip"></i>
+        <div class="au3-num" id="au3num"></div>
+        <div class="au3-pb"><span>NEET</span><span>JEE</span><span>CBSE</span><i class="au3-bar"></i></div></div>
+      <div class="au3-side b"><i class="au3-strip"></i><small>Access code</small><div class="au3-dots" id="au3dots"></div><p>Keep this code private. Our team never asks for it.</p>${mk}</div>
+    </div></div>
    </section>
    <section class="au3-sheet"><div class="au3-card" id="au3c"></div>
     <p class="au3-legal">By continuing you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></section>
   </div>`;
+}
+function au3Pass(){
+  const n=$('#au3num'),d=$('#au3dots');if(!n)return;
+  const mail=AU3TAB==='email'&&$('#em')&&$('#em').offsetParent?$('#em').value.trim():null;
+  if(mail!==null){n.className='au3-num m';n.textContent=mail||'your@email.com';n.classList.toggle('e',!mail)}
+  else{const v=($('#ph')?$('#ph').value:'').replace(/\D/g,'').replace(/^(0|91)(?=\d{10})/,'').slice(0,10);n.className='au3-num';
+    n.innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<v.length?'on':''}">${v[i]||'0'}</i>`).join('')}
+  const c=$('#cd')?$('#cd').value.length:0;d.innerHTML=Array.from({length:Math.max(8,Math.min(12,c))},(_,i)=>`<i class="${i<c?'on':''}"></i>`).join('');
+}
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('.au3'))au3Pass()});
+document.addEventListener('focusin',e=>{const p=$('#au3pass');if(p&&e.target.closest&&e.target.closest('.au3'))p.classList.toggle('back',e.target.id==='cd')});
+// mobile + access code, or email: one at a time
+let AU3TAB='code';
+function au3Tab(t,focus){
+  AU3TAB=t==='email'?'email':'code';
+  document.querySelectorAll('.au3-tabs button').forEach(b=>{const on=b.dataset.t===AU3TAB;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+  document.querySelectorAll('.au3-p').forEach(p=>{p.hidden=p.dataset.p!==AU3TAB});
+  const pn=document.querySelector(`.au3-p[data-p="${AU3TAB}"]`),er=$('#er');if(pn&&er){if(focus)er.textContent='';pn.querySelector('.pri').before(er)}
+  const ps=$('#au3pass');if(ps)ps.classList.remove('back');au3Pass();
 }
 // login() and login('<screen>'): the new design for every screen, also the access code and the request
 {const _lg=login;login=function(mode){
@@ -161,19 +186,18 @@ function authScreen(card,mode,err){
      <a class="au3-btn pri" href="store">${ic('bag')} Go to Test Store ${ic('right')}</a>
      <button class="au3-btn sec" onclick="login('code')">${ic('key')} I have my access code</button>
      ${typeof supportSheet==='function'?`<button class="au3-btn soft" onclick="supportSheet('Hi, I want to buy a test series.')">${ic('msg')} Ask our team</button>`:''}`;
-  else h=`${top('Student sign in','Enter your mobile number and the access code given to you.')}
-     ${F.ph()}${F.cd()}${erBox}<button class="au3-btn pri" id="lbtn" onclick="doLogin()">Sign in ${ic('right')}</button>
-     <div class="au3-row c">New student?<button class="au3-link" onclick="login('buy')">Buy a test series first</button></div>
-     <div class="au3-or">or</div>
-     <button class="au3-btn g lgo" onclick="authGoogleTap()">${gIcon} Continue with Google</button>
-     <div class="au3-or">Email sign-in</div>
-     <div class="au3-lock" id="au3lock">
+  else h=`${top('Welcome back','Sign in and pick up where you left off.')}
+     <div class="au3-tabs" role="tablist"><button role="tab" data-t="code" id="au3t1" aria-controls="au3p1" onclick="au3Tab('code',1)">Access code</button><button role="tab" data-t="email" id="au3t2" aria-controls="au3lock" onclick="au3Tab('email',1)">Email</button><i></i></div>
+     <div class="au3-p" id="au3p1" data-p="code" role="tabpanel" aria-labelledby="au3t1">
+      ${F.ph()}${F.cd()}${erBox}<button class="au3-btn pri" id="lbtn" onclick="doLogin()">Sign in ${ic('right')}</button></div>
+     <div class="au3-p au3-lock" id="au3lock" data-p="email" role="tabpanel" aria-labelledby="au3t2" hidden>
       <div class="au3-lockbadge">${ic('lock')}<span>Coming soon</span></div>
       ${F.em('username')}${F.pw('Password','current-password')}
-      <div class="au3-row"><span></span><button class="au3-link" tabindex="-1" onclick="login('forgot')">Forgot password?</button></div>
-      <button class="au3-btn pri" tabindex="-1" id="abtn" style="margin-top:6px" onclick="authPass()">Sign in ${ic('right')}</button>
-      <div class="au3-row c">New here?<button class="au3-link" tabindex="-1" onclick="login('signup')">Create account</button></div>
-     </div>`;
+      <button class="au3-btn pri" id="abtn" onclick="authPass()">Sign in ${ic('right')}</button>
+      <div class="au3-row"><button class="au3-link" onclick="login('signup')">Create account</button><button class="au3-link" onclick="login('forgot')">Forgot password?</button></div></div>
+     <div class="au3-or">or</div>
+     <button class="au3-btn g lgo" onclick="authGoogleTap()">${gIcon} Continue with Google</button>
+     <div class="au3-row c">New student?<button class="au3-link" onclick="login('buy')">Get your access code</button></div>`;
   AU3BUY='';
   card.innerHTML=`<div class="au3-pane">${AU3NOTE&&!mode?`<div class="au3-note" id="afterNote">${esc(AU3NOTE)}</div>`:''}${h}</div>`;
   if(!emailOn()){
@@ -181,7 +205,9 @@ function authScreen(card,mode,err){
     if(lk){lk.setAttribute('aria-disabled','true');lk.querySelectorAll('input,button').forEach(e=>{if(e.classList.contains('lgo'))return;e.disabled=true;e.tabIndex=-1})}
   }
   if(emailOn()){const lk=card.querySelector('#au3lock');if(lk){lk.querySelectorAll('.au3-lockbadge').forEach(b=>b.remove())}}
-  card.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b=i.closest('.lsec')?$('#rbtn'):$('#abtn')||$('#lbtn')||$('#rbtn');b&&b.click()}));
+  card.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const pn=i.closest('.au3-p'),b=pn?pn.querySelector('.pri'):i.closest('.lsec')?$('#rbtn'):$('#abtn')||$('#lbtn')||$('#rbtn');b&&b.click()}));
+  if(card.querySelector('.au3-tabs')){card.querySelector('.au3-tabs').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){au3Tab(AU3TAB==='code'?'email':'code',1);card.querySelector('.au3-tabs [aria-selected=true]').focus()}});au3Tab(AU3TAB)}
+  else{const p=$('#au3pass');if(p)p.classList.remove('back');au3Pass()}
   if(mode==='go')authGo();
 }
 let AUTHMSG='',AUTHMAIL='',AU3BUY='';
