@@ -1,12 +1,15 @@
 /* app29: the landing page (home page before sign-in) and the "Get the app" pop-up.
-   - Shown to everyone who is not signed in, before the sign-in screen: top bar (menu · logo · Login / Register),
-     banners (Admin → Banners, public cbt_banners), hero, why Aspiron, exams, Test Store (public cbt_store), how to get
-     the access code, features, Get the app, footer with social links and policies, a support button.
+   - Shown to everyone who is not signed in, before the sign-in screen: top bar (menu · logo · links · Login / Register),
+     eight full-screen parts told by one 3D picture (landing/scene.js), then exams, Get the app, social links, policies.
+   - NO server calls from this page (owner's rule, saves egress): nothing is asked from Supabase. The screens on the phones
+     are small image files in landing/img. The 3D file and the images are loaded only when this page is shown, once per
+     ?v= number (sw.js keeps them on the phone). Raise LP3V when a file in landing/ changes.
+   - Phones without 3D or too slow for it, data saver and "reduce motion" get the same page with still pictures.
    - Login / Register opens the usual sign-in (app28). The ✕ on the sign-in screen (and the phone's Back) comes back here.
    - The sign-in screen shows at once (no landing) when the student comes back from Google, has a link to open
      (cbt_after) or a sign-in message to read.
    - "Get the app" pop-up: once per visit in a browser tab (never in the installed app): Install App / Continue on Web.
-   Theme: the tokens of login.css (graphite + gold, light / dark), styles in landing.css. */
+   Theme: graphite + gold, light / dark, styles in landing.css. */
 IC.menu=IC.menu||'<path d="M4 7h16M4 12h16M4 17h16"/>';
 IC.headset=IC.headset||'<path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/><path d="M19 20a3 3 0 01-3 3h-3"/>';
 IC.install=IC.install||'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>';
@@ -23,14 +26,15 @@ IC.phone=IC.phone||'<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="
 IC.mail=IC.mail||'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>';
 IC.qa='<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01"/>';
 
-let LPGO=false,LPBAN=null,LPST=null,LPI=0,LPT=null,LPHOLD=0;
+let LPGO=false;
 const lpStd=()=>typeof isStandalone==='function'&&!!isStandalone();
 const lpIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const lpRM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.lite==='1';
+// only the phone's own "reduce motion": lite mode (4 cores or fewer, low battery) is not used here, the 3D picture tests the
+// graphics chip itself and picks its quality, or gives up and shows still pictures
+const lpRM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lpMark=(c)=>`<svg class="${c||''}" viewBox="285 335 510 465" aria-hidden="true"><use href="#bSw"/><use href="#bA"/><use href="#bCap"/><use href="#bArc"/><use href="#bTas"/><use href="#bSt"/></svg>`;
 const lpWord=()=>`<svg class="lp-wm" viewBox="63 821 954.5 130.7" aria-hidden="true"><use href="#bWord"/></svg>`;
 const lpLogo=()=>`<span class="lp-logo" aria-label="Aspiron Education">${lpMark('lp-mk')}<span class="lp-lt">${lpWord()}<i>EDUCATION</i></span></span>`;
-const lpMoney=n=>'₹'+Number(n||0).toLocaleString('en-IN');
 
 /* Should the landing page show instead of the sign-in screen? */
 function lpWanted(mode){
@@ -44,6 +48,7 @@ function lpWanted(mode){
   if(lpWanted(mode))return lpShow();
   const r=_lg.apply(this,arguments);
   lpCloseBtn();
+  if($('#app .au3')&&!AUTH)lp3Mode(true);
   return r;
 }}
 // the ✕ on the sign-in screen: back to the landing page
@@ -64,130 +69,148 @@ addEventListener('popstate',()=>{
   if($('#app .au3')&&!(history.state&&history.state.lp==='login')){LPGO=false;lpShow()}
 });
 
+/* ---------- 3D picture (landing/scene.min.js) ---------- */
+const LP3V=1;
+const LP3=window.LP3={img:'landing/img/',v:LP3V,pick:-1,marks:460,digits:0,login:false,model:0,g:0,paused:false,still:false,change(){},
+ F:[['test','Test series','Full syllabus, part and chapter tests, live or whenever you are ready.'],['pyq','PYQ Analyzer','Previous year questions by chapter, and which chapters come most.'],['mistakes','Mistake Notebook','Every wrong or skipped question, saved until you master it.'],['lab3d','3D Lab','Models you can turn and zoom, sorted by subject and chapter.'],['ptable','Periodic table','Trends, groups and blocks, with notes on every element.'],['ranks','Ranks','Your place after each test, and overall.'],['tracker','Study tracker','A weekly plan with targets and your day streak.'],['lib','Library','Notes, question bank, flash cards and study material.'],['tools','Tools','Focus timer, marks calculator and rank estimator.'],['gen','Test generator','Pick chapters and time, and make your own test.']]};
+let LP3S=null,LP3P=null,LP3NO=false;
+// ?lp3=1 forces it, ?lp3=still draws it without motion (for checking), ?lp3=0 switches it off
+const lp3Q=(()=>{try{return new URLSearchParams(location.search).get('lp3')}catch(e){return null}})();
+function lp3Can(){
+  if(lp3Q==='1'||lp3Q==='still')return true;
+  if(LP3NO||lp3Q==='0'||lpRM()||(navigator.connection&&navigator.connection.saveData)||(navigator.deviceMemory&&navigator.deviceMemory<=2))return false;
+  try{const g=document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(!g)return false;
+    const x=g.getExtension('WEBGL_debug_renderer_info'),n=x?String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)):'';
+    const e=g.getExtension('WEBGL_lose_context');if(e)e.loseContext();
+    return !/swiftshader|llvmpipe|software|basic render/i.test(n)}catch(e){return false}
+}
+function lp3Flat(){   // still pictures instead of the 3D stage
+  LP3NO=true;document.documentElement.classList.remove('lp3on','lp3want');document.documentElement.classList.add('lp3flat');lpShots();
+}
+function lpShots(){
+  if(!document.documentElement.classList.contains('lp3flat'))return;
+  const t=document.documentElement.dataset.theme==='dark'?'dark':'light';
+  document.querySelectorAll('#lp .lp-shot img').forEach(i=>{let n=i.dataset.n;if(n==='exam'&&LP3.pick>=0)n+=LP3.pick;if(n==='all')n=LP3.F[((LP3.g%10)+10)%10][0];const u=LP3.img+t+'-'+n+'.webp?v='+LP3V;if(i.getAttribute('src')!==u)i.src=u});
+}
+function lp3Mode(isLogin){
+  LP3.login=!!isLogin;LP3.digits=0;LP3.paused=false;
+  if(LP3NO){lp3Flat();return}
+  if(LP3S){LP3S.bind();return}
+  if(LP3P)return;
+  if(!lp3Can()){lp3Flat();return}
+  LP3.still=lp3Q==='still'||lpRM();LP3.force=lp3Q==='1';
+  document.documentElement.classList.add('lp3want');
+  const h=document.createElement('div');h.id='lp3h';h.setAttribute('aria-hidden','true');document.body.appendChild(h);
+  LP3.lost=()=>{lp3Stop();lp3Flat()};
+  LP3P=new Promise(r=>requestAnimationFrame(()=>setTimeout(r,60))).then(()=>h.isConnected?import('./landing/scene.min.js?v='+LP3V):null).then(m=>m&&h.isConnected?m.start(h,LP3):null).then(s=>{
+    if(!s)return;
+    if(!h.isConnected){s.stop();return}
+    LP3S=s;s.bind();document.documentElement.classList.add('lp3on');
+  }).catch(e=>{lp3Stop();lp3Flat()});
+  // signed in (or another page): the stage is taken away and its memory given back
+  const mo=new MutationObserver(()=>{if(!$('#app #lp')&&!$('#app .au3'))lp3Stop()});mo.observe($('#app'),{childList:true});LP3.mo=mo;
+}
+function lp3Stop(){
+  const s=LP3S;LP3S=null;LP3P=null;if(LP3.mo){LP3.mo.disconnect();LP3.mo=null}
+  if(s)try{s.stop()}catch(e){}
+  const h=document.getElementById('lp3h');if(h)h.remove();document.documentElement.classList.remove('lp3on','lp3want');LP3.change=()=>{};
+}
+const lp3Pause=on=>{LP3.paused=!!on;LP3.change()};
+// ten lights behind the sign-in: one for each digit of the mobile number
+document.addEventListener('input',e=>{if(LP3.login&&e.target.id==='ph'){LP3.digits=Math.min(10,e.target.value.replace(/\D/g,'').replace(/^(0|91)(?=\d{10})/,'').length);LP3.change()}});
+
 /* ---------- the page ---------- */
 function lpShow(){
   INTEST=false;document.body.classList.remove('intest','v3on','v3old');
   if(typeof updateHeader==='function')updateHeader();
+  LP3.pick=-1;LP3.g=0;LP3.model=0;LP3.marks=460;
   setApp(lpHtml());
   if(typeof webSync==='function')webSync();
   const sc=$('#lp');
-  if(sc){sc.addEventListener('scroll',lpScroll,{passive:true});lpScroll()}
+  if(sc){sc.addEventListener('scroll',lpScroll,{passive:true});lpScroll();lpWire();try{sc.focus({preventScroll:true})}catch(e){}}
   if(!$('#v3font')){const f=document.createElement('link');f.id='v3font';f.rel='stylesheet';f.href='https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap';document.head.appendChild(f)}
-  lpBanners();lpStore().then(lpReviews);
-  if(typeof socialLoad==='function')socialLoad();
+  lp3Mode(false);
   lpAppMaybe();
 }
 function lpHtml(){
   const year=new Date().getFullYear();
-  const stat=(i,b,s)=>`<div class="lp-stat"><span class="lp-si">${ic(i,22)}</span><b>${b}</b><span>${s}</span></div>`;
-  const exam=(k,t,s,chips,href)=>`<a class="lp-exam ${k}" href="${href}"><div><h3>${t}</h3><p>${s}</p><div class="lp-chips">${chips.map(c=>`<span>${c}</span>`).join('')}</div><span class="lp-go">Explore ${ic('right',16)}</span></div><i class="lp-ex-ic" aria-hidden="true">${k==='neet'?'🩺':k==='jee'?'⚙️':'📘'}</i></a>`;
-  const step=(n,t,s)=>`<li><i>${n}</i><div><b>${t}</b><span>${s}</span></div></li>`;
-  const feat=(i,t,s)=>`<div class="lp-feat"><span class="lp-fi">${ic(i,20)}</span><b>${t}</b><span>${s}</span></div>`;
+  const exam=(t,s,chips,href)=>`<a class="lp-exam" href="${href}"><h3>${t}</h3><p>${s}</p><span class="lp-chips">${chips.join(' · ')}</span><span class="lp-go">Explore ${ic('right',16)}</span></a>`;
+  const step=(t,s)=>`<li><b>${t}</b>${s}</li>`;
   const fl=(t,list)=>`<div class="lp-fcol"><h4>${t}</h4>${list.map(([a,h])=>`<a href="${h}">${a}</a>`).join('')}</div>`;
-  return `<div class="lp" id="lp">
+  const shot=n=>`<figure class="lp-shot" aria-hidden="true"><img data-n="${n}" alt="" width="390" height="888" decoding="async"></figure>`;
+  const sec=(id,cls,body,n)=>`<section class="lp-s ${cls}" id="${id}"><div class="lp-t">${body}${n?shot(n):''}</div></section>`;
+  const soc=typeof socialLinksHTML==='function'?socialLinksHTML():'';
+  return `<div class="lp" id="lp" tabindex="-1">
   <header class="lp-top"><div class="lp-top-in">
     <button class="lp-ib" onclick="lpMenu(true)" aria-label="Open menu">${ic('menu',24)}</button>
-    <button class="lp-home" onclick="lpTop()">${lpLogo()}</button>
-    <nav class="lp-nav" aria-label="Main"><a href="store">Test Store</a><a href="neet">NEET</a><a href="jee">JEE</a><button onclick="lpGo('lp-how')">How it works</button><button onclick="lpGo('lp-app')">Get the App</button></nav>
-    <button class="lp-login" onclick="lpLogin()">Login / Register</button>
+    <button class="lp-home" onclick="lpTop()" aria-label="Aspiron Education, back to the top">${lpLogo()}</button>
+    <nav class="lp-nav" aria-label="Main"><a href="store">Test Store</a><a href="neet">NEET</a><a href="jee">JEE</a><a href="cbse">CBSE</a><button onclick="lpGo('lp-all')">Features</button><button onclick="lpGo('lp-how')">How it works</button></nav>
+    <button class="lp-ib lp-th" onclick="lpTheme()" aria-label="Switch light or dark">${ic(document.documentElement.dataset.theme==='dark'?'sun':'moon',20)}</button>
+    <button class="lp-login" onclick="lpLogin()">Login<span> / Register</span></button>
   </div><i class="lp-prog" id="lpProg"></i></header>
-
-  <section class="lp-ban" aria-label="Offers"><div class="lp-bt" id="lpBt">${lpSlides()}</div><div class="lp-dots" id="lpDots"></div></section>
-
-  <section class="lp-hero">
-    <i class="lp-orb o1"></i><i class="lp-orb o2"></i>
-    <p class="lp-kick">${ic('shield',15)} NEET · JEE · CBSE</p>
-    <h1>India's <span class="lp-gold">trusted &amp; affordable</span> CBT Test Series</h1>
-    <p class="lp-sub">Practise on a real exam screen, get your All-India rank after every test and see exactly where you lose marks.</p>
-    <div class="lp-cta"><button class="lp-btn pri" onclick="lpLogin()">Get Started ${ic('right',18)}</button><a class="lp-btn sec" href="store">${ic('bag',18)} Buy a Test Series</a></div>
-    <div class="lp-talk" aria-hidden="true">
-      <div class="lp-av s">${lpMark()}</div>
-      <div class="lp-bub q">What is Aspiron?</div>
-      <div class="lp-bub a">Real exam practice for NEET &amp; JEE, with your rank and a full analysis after every test.</div>
-    </div>
-  </section>
-
-  <section class="lp-stats">${stat('play','Live CBT tests','Real exam-style screen')}${stat('trophy','All-India rank','After every test')}${stat('chart','Deep analysis','Subject &amp; chapter wise')}${stat('lang','English + हिंदी','Both mediums')}</section>
-
-  <section class="lp-sec"><h2 class="lp-h">Exam categories</h2><p class="lp-p">Choose the exam you are preparing for.</p>
-    <div class="lp-exams">
-      ${exam('neet','NEET','Full syllabus, part tests and PYQ for medical aspirants.',['Physics','Chemistry','Biology'],'neet')}
-      ${exam('jee','JEE','JEE Main pattern tests with real marking and rank.',['Physics','Chemistry','Maths'],'jee')}
-      ${exam('cbse','CBSE Boards','Board-style practice for Class 11 &amp; 12.',['Class 11','Class 12'],'cbse')}
-    </div>
-    <a class="lp-more" href="test-series">View all test series ${ic('right',16)}</a>
-  </section>
-
-  <section class="lp-sec lp-store" id="lp-store"><div class="lp-shd"><div><h2 class="lp-h l">Test Store</h2><p class="lp-p l">Buy a test series to get your access code.</p></div><a class="lp-link" href="store">See all ${ic('right',16)}</a></div>
-    <div class="lp-items" id="lpItems">${lpItemsSkel()}</div>
-  </section>
-
-  <section class="lp-sec" id="lp-how"><h2 class="lp-h">How to start</h2><p class="lp-p">Sign-in works with a personal access code. Here is how you get it.</p>
-    <ol class="lp-steps">
-      ${step(1,'Buy a test series','Pick your series in the Test Store and pay by UPI.')}
-      ${step(2,'Verify your payment','Send the payment screenshot on Telegram or WhatsApp. The Store shows you how.')}
-      ${step(3,'Get your access code','Our team checks the payment and sends your personal code.')}
-      ${step(4,'Sign in','Enter your mobile number and the access code. That is it.')}
-    </ol>
-    <div class="lp-cta c"><a class="lp-btn pri" href="store">${ic('bag',18)} Go to Test Store</a><button class="lp-btn sec" onclick="lpLogin('code')">${ic('key',18)} I have my code</button></div>
-  </section>
-
-  <section class="lp-sec"><h2 class="lp-h">Everything you need to score more</h2>
-    <div class="lp-feats">
-      ${feat('play','Real exam screen','The same CBT layout, timer and marking as the real exam.')}
-      ${feat('trophy','Results &amp; ranks','All-India rank and percentile after every test.')}
-      ${feat('note','Mistake Notebook','Every wrong answer saved for revision.')}
-      ${feat('target','PYQ Analysis','Chapter-wise previous year questions.')}
-      ${feat('book','Question Bank','Practise by subject and chapter.')}
-      ${feat('wand','Test Generator','Make your own test in seconds.')}
-      ${feat('pulse','Study Tracker','Track your daily progress.')}
-      ${feat('bookmark','Saved Questions','Keep the questions you want to see again.')}
-    </div>
-  </section>
-
-  <section class="lp-sec lp-appsec" id="lp-app">
-    <div class="lp-appcard">
-      <div class="lp-apptx"><h2>Get the Aspiron App</h2><p>Opens in one tap from your home screen, works on Android, iPhone and computer. Installs straight from this website, no Play Store needed.</p>
-        <div class="lp-cta l">${lpStd()?`<span class="lp-okline">${ic('check',18)} You are using the app</span>`:`<button class="lp-btn gold" onclick="lpInstall(this)">${ic('install',18)} Install App</button>`}<button class="lp-btn ghost" onclick="lpLogin()">Continue on Web</button></div>
-        <p class="lp-ih" id="lpIH" hidden></p></div>
-      ${lpPhones()}
-    </div>
-  </section>
-
-  <section class="lp-sec lp-rev" id="lp-rev" hidden><h2 class="lp-h">What students say</h2><p class="lp-p">Reviews from students who took our test series.</p>
-    <div class="lp-rsum" id="lpRsum"></div><div class="lp-revs" id="lpRevs"></div>
-    <a class="lp-more" href="store#/reviews">Read all reviews ${ic('right',16)}</a>
-  </section>
-
-  <section class="lp-sec lp-fd" id="lp-founder"><div class="lp-fdc">
-    <span class="lp-fda" aria-hidden="true">SJ</span>
-    <div><p class="lp-fdk">Founder</p><h2>Sanjay Joshi</h2><p class="lp-fdt">Founder, Aspiron Education</p></div>
-  </div></section>
-
-  <section class="lp-sec lp-join"><h2 class="lp-h">Join the Aspiron family today</h2><p class="lp-p">Follow us for free tips, test alerts and updates.</p>
-    <div class="lp-soc" data-lpsoc>${typeof socialLinksHTML==='function'?socialLinksHTML():''}</div>
-    <button class="lp-btn pri" onclick="lpLogin()">Get Started ${ic('right',18)}</button>
-  </section>
-
-  <footer class="lp-foot">
-    <div class="lp-fb">${lpLogo()}<p>Online CBT test series for NEET, JEE and CBSE students: real exam practice, instant results, All-India rank and a full analysis, in English and Hindi medium.</p></div>
-    <div class="lp-fcols">
-      ${fl('Company',[['About Us','about'],['Contact Us','contact'],['FAQ','faq'],['Blog','blog/']])}
-      ${fl('Popular exams',[['NEET','neet'],['JEE','jee'],['CBSE','cbse'],['CBT Test Series','cbt']])}
-      ${fl('Quick links',[['Test Store','store'],['All Test Series','test-series'],['हिंदी: NEET','hi/neet'],['CBT Test Store','cbt-test-store']])}
-      ${fl('Policies',[['Terms &amp; Conditions','terms'],['Privacy Policy','privacy'],['Refund Policy','refund']])}
-    </div>
-    <div class="lp-copy">© ${year} Aspiron Education · Founded by Sanjay Joshi. All rights reserved.</div>
-  </footer>
-  <button class="lp-fab" onclick="lpHelp()" aria-label="Chat with support">${ic('headset',26)}</button>
+  ${sec('lp-hero','',`<h1>The exam, before the exam</h1><p>Real CBT test series for NEET, JEE and CBSE, in English and Hindi, with your All-India rank after every test.</p><div class="lp-cta"><a class="lp-btn pri" href="store">See test series</a><button class="lp-btn sec" onclick="lpGo('lp-in')">Look inside the app</button></div><div class="lp-poster" aria-hidden="true">${lpMark()}</div>`)}
+  ${sec('lp-in','',`<h2>Your whole preparation, on one screen</h2><p>Your streak, your test series, doubts, results and the days left to your exam. Open the app and you know what to do next.</p>`,'home')}
+  ${sec('lp-exam','r',`<h2>Answer one right here</h2><p>This is the app's own test screen. <span class="lp-3d">Tap an option on the phone, or use these buttons.</span></p><div class="lp-pick" id="lpAbcd" role="group" aria-label="Your answer">${['A','B','C','D'].map((x,i)=>`<button data-o="${i}" aria-pressed="false">${x}</button>`).join('')}</div><p class="lp-res" id="lpRes" role="status">A ball is thrown straight up at 20 m/s. How high does it go? Take g as 10 m/s².</p>`,'exam')}
+  ${sec('lp-stats','',`<h2>See where your marks go</h2><p>Accuracy, best score and time per question, worked out from your own tests. Every wrong answer waits in your Mistake Notebook until you master it.</p>`,'stats')}
+  ${sec('lp-lab','r',`<h2>Chapters that stand up off the page</h2><p>Open the 3D Lab and turn, zoom and explore models from Physics, Chemistry and Biology.</p><div class="lp-pick lp-3d" id="lpMod" role="group" aria-label="Choose a model"><button data-m="0" aria-pressed="true">DNA</button><button data-m="1" aria-pressed="false">Atom</button></div>`,'lab3d')}
+  ${sec('lp-rank','',`<h2>Know where you stand</h2><span class="lp-pc" id="lpPc">84%</span><p class="lp-pt" id="lpPt"></p><label for="lpMk">Your marks: <span id="lpMv">460</span> of 720</label><input type="range" id="lpMk" min="60" max="700" step="10" value="460"><small>Example curve, not a real result.</small>`,'ranks')}
+  ${sec('lp-all','mid',`<h2>Everything inside</h2><div class="lp-car"><button class="lp-rb" id="lpPv" aria-label="Previous feature">${ic('left',22)}</button><div aria-live="polite"><b id="lpGn"></b><p id="lpGd"></p></div><button class="lp-rb" id="lpNx" aria-label="Next feature">${ic('right',22)}</button></div>`,'all')}
+  ${sec('lp-how','last',`<h2>Start in four steps</h2><ol class="lp-steps">${step('Choose a test series','Pick yours in the Test Store and pay by UPI.')}${step('Verify the payment','Send the screenshot on Telegram or WhatsApp.')}${step('Get your access code','Our team checks the payment and sends it to you.')}${step('Sign in and start','Your mobile number and the code are all you need.')}</ol><div class="lp-cta"><a class="lp-btn pri" href="store">Open Test Store</a><button class="lp-btn sec" onclick="lpLogin('code')">I have my code</button></div>`)}
+  <div class="lp-tail">
+    <section class="lp-sec" id="lp-exams"><h2>Choose your exam</h2>
+      <div class="lp-exams">
+        ${exam('NEET','Full syllabus, part tests and PYQ for medical aspirants.',['Physics','Chemistry','Biology'],'neet')}
+        ${exam('JEE','JEE Main pattern tests with real marking and rank.',['Physics','Chemistry','Maths'],'jee')}
+        ${exam('CBSE Boards','Board-style practice for Class 11 and 12.',['Class 11','Class 12'],'cbse')}
+      </div>
+      <a class="lp-more" href="test-series">View all test series ${ic('right',16)}</a>
+    </section>
+    <section class="lp-sec lp-app" id="lp-app"><div><h2>Keep it on your home screen</h2><p>Opens in one tap on Android, iPhone and computer. It installs straight from this website, no Play Store needed.</p>
+      <div class="lp-cta">${lpStd()?`<span class="lp-okline">${ic('check',18)} You are using the app</span>`:`<button class="lp-btn pri" onclick="lpInstall(this)">${ic('install',18)} Install App</button>`}<button class="lp-btn sec" onclick="lpLogin()">Continue on Web</button></div>
+      <p class="lp-ih" id="lpIH" hidden></p></div>
+    </section>
+    <footer class="lp-foot">
+      <div class="lp-fb"><div>${lpLogo()}<p>Online CBT test series for NEET, JEE and CBSE students: real exam practice, instant results, All-India rank and a full analysis, in English and Hindi medium.</p></div>${soc?`<div class="lp-soc" data-lpsoc>${soc}</div>`:''}</div>
+      <div class="lp-fcols">
+        ${fl('Exams',[['NEET','neet'],['JEE','jee'],['CBSE','cbse'],['CBT Test Series','cbt'],['हिंदी: NEET','hi/neet']])}
+        ${fl('Tests',[['Test Store','store'],['All Test Series','test-series'],['CBT Test Store','cbt-test-store']])}
+        ${fl('Company',[['About Us','about'],['Contact Us','contact'],['FAQ','faq'],['Blog','blog/']])}
+        ${fl('Policies',[['Privacy Policy','privacy'],['Terms &amp; Conditions','terms'],['Refund Policy','refund']])}
+      </div>
+      <div class="lp-copy"><span>© ${year} Aspiron Education. All rights reserved.</span><span>App screens on this page show sample data.</span></div>
+    </footer>
+  </div>
+  <button class="lp-fab" onclick="lpHelp()" aria-label="Chat with support">${ic('headset',24)}</button>
   </div>`;
 }
+// the parts you can touch: a real question, two models, the marks slider, ten features
+const lpErf=x=>{const t=1/(1+.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-(x*x));return x<0?-y:y};
+LP3.answer=o=>{LP3.pick=o;const r=$('#lpRes');if(!r)return;document.querySelectorAll('#lpAbcd button').forEach((b,i)=>b.setAttribute('aria-pressed',i===o));
+  r.textContent=(o===1?'Correct, +4. ':'Not this one, −1. The answer is B. ')+'At the top the speed is zero, so h = u² ÷ 2g = 400 ÷ 20 = 20 m.';lpShots();LP3.change()};
+LP3.label=i=>{const n=LP3.F.length,f=LP3.F[((i%n)+n)%n],a=$('#lpGn');if(a&&a.textContent!==f[1]){a.textContent=f[1];$('#lpGd').textContent=f[2]}};
+function lpRank(){
+  const p=50*(1+lpErf((LP3.marks-360)/100/Math.SQRT2)),a=$('#lpPc');if(!a)return;
+  a.textContent=(p>99.9?'99.9':p>99?p.toFixed(1):Math.round(p))+'%';$('#lpMv').textContent=LP3.marks;
+  $('#lpPt').textContent=`Ahead of about ${Math.round(p*10).toLocaleString('en-IN')} of every 1,000 students.`;LP3.change();
+}
+function lpWire(){
+  const pick=(id,k,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)f(+b.dataset[k])});
+  pick('#lpAbcd','o',LP3.answer);
+  pick('#lpMod','m',m=>{LP3.model=m;document.querySelectorAll('#lpMod button').forEach((x,i)=>x.setAttribute('aria-pressed',i===m));LP3.change()});
+  $('#lpMk').addEventListener('input',e=>{LP3.marks=+e.target.value;lpRank()});lpRank();
+  const go=d=>{LP3.g=Math.round(LP3.g)+d;if(!LP3S)LP3.label(LP3.g);lpShots();LP3.change()};
+  $('#lpPv').addEventListener('click',()=>go(-1));$('#lpNx').addEventListener('click',()=>go(1));LP3.label(0);
+}
 function lpTop(){const s=$('#lp');if(s)s.scrollTo({top:0,behavior:lpRM()?'auto':'smooth'})}
-function lpGo(id){lpMenu(false);const s=$('#lp'),e=document.getElementById(id);if(s&&e)s.scrollTo({top:e.offsetTop-70,behavior:lpRM()?'auto':'smooth'})}
-function lpScroll(){
-  const s=$('#lp'),p=$('#lpProg');if(!s||!p)return;
-  const m=s.scrollHeight-s.clientHeight;p.style.transform=`scaleX(${m>0?Math.min(1,s.scrollTop/m):0})`;
-  s.classList.toggle('scrolled',s.scrollTop>4);
+function lpGo(id){lpMenu(false);const s=$('#lp'),e=document.getElementById(id);if(s&&e)s.scrollTo({top:e.offsetTop-(e.classList.contains('lp-s')?0:70)+(e.id==='lp-in'?e.offsetHeight*.12:0),behavior:lpRM()?'auto':'smooth'})}
+let LPSM=0,LPSB=null;
+function lpScroll(){   // the page height is read only when it changes, so scrolling never waits for the layout
+  const s=$('#lp');if(!s)return;
+  if(LPSB!==s||s._w!==innerWidth*1e5+innerHeight){LPSB=s;s._w=innerWidth*1e5+innerHeight;s._p=$('#lpProg');const f=s.querySelector('.lp-tail');LPSM=s.scrollHeight-s.clientHeight;s._t=f.offsetTop-s.clientHeight*.4}
+  const y=s.scrollTop;s._p.style.transform=`scaleX(${LPSM>0?Math.min(1,y/LPSM):0})`;
+  if((y>4)!==s._sc){s._sc=y>4;s.classList.toggle('scrolled',s._sc)}
+  if((y>s._t)!==s._en){s._en=y>s._t;s.classList.toggle('end',s._en)}
+  if(y>innerHeight*2.2&&!s._ap){s._ap=1;lpAppAsk()}
 }
 function lpHelp(){
   if(typeof supportSheet==='function')return supportSheet('Hi, I want to know about the test series.');
@@ -197,7 +220,7 @@ function lpHelp(){
 /* ---------- menu (slides in from the left, ✕ to close) ---------- */
 function lpMenu(on){
   const old=$('#lpMenu');
-  if(!on){if(old){old.classList.add('out');setTimeout(()=>old.remove(),lpRM()?0:220)}return}
+  if(!on){if(old){lp3Pause(false);old.classList.add('out');setTimeout(()=>old.remove(),lpRM()?0:220)}return}
   if(old)return;
   const it=(i,t,a)=>`<${a.href?`a href="${a.href}"`:`button onclick="${a.f}"`} class="lp-mi">${ic(i,20)}<span>${t}</span>${ic('right',16)}</${a.href?'a':'button'}>`;
   const dark=document.documentElement.dataset.theme==='dark';
@@ -210,16 +233,18 @@ function lpMenu(on){
       ${it('target','NEET',{href:'neet'})}
       ${it('flag','JEE',{href:'jee'})}
       ${it('book','CBSE Boards',{href:'cbse'})}
+      ${it('star','Features',{f:"lpGo('lp-all')"})}
       ${it('key','How to get access',{f:"lpGo('lp-how')"})}
       ${lpStd()?'':it('install','Get the App',{f:'lpMenu(false);lpAppShow(1)'})}
+      ${it('note','Blog',{href:'blog/'})}
       ${it('qa','FAQ',{href:'faq'})}
       ${it('info','About Us',{href:'about'})}
       ${it('msg','Contact Us',{f:'lpMenu(false);lpHelp()'})}
       ${it(dark?'sun':'moon',dark?'Light mode':'Dark mode',{f:'lpTheme()'})}
     </nav>
-    <div class="lp-mf"><button class="lp-btn pri" onclick="lpLogin()">Login / Register</button></div>
+    <div class="lp-mf"><button class="lp-btn pri" onclick="lpLogin()">Login / Register</button><p><a href="privacy">Privacy</a><a href="terms">Terms</a><a href="refund">Refunds</a></p></div>
   </div>`;
-  ($('#app .lp')||document.body).appendChild(d);
+  ($('#app .lp')||document.body).appendChild(d);setTimeout(()=>{if($('#lpMenu'))lp3Pause(true)},320);
   const k=e=>{if(e.key==='Escape'){lpMenu(false);removeEventListener('keydown',k)}};addEventListener('keydown',k);
 }
 function lpTheme(){
@@ -227,81 +252,24 @@ function lpTheme(){
   h.dataset.theme=t;delete h.dataset.oled;LS.set('cbt_theme',t);
   if(typeof syncTheme==='function')syncTheme();
   lpMenu(false);
-}
-
-/* ---------- banners (Admin → Banners) ---------- */
-function lpDefSlides(){return [
-  {title:'All-India CBT Test Series',text:'Real NEET & JEE pattern · All-India rank · Detailed analysis',label:'Explore tests',link:'store',c:'a'},
-  {title:'English + हिंदी medium',text:'Every test in the language you study in',label:'See test series',link:'test-series',c:'b'},
-  {title:'Need help choosing?',text:'Chat with our team on Telegram or WhatsApp',label:'Chat with us',link:'#help',c:'c'}]}
-function lpSlides(){
-  const L=LPBAN&&LPBAN.length?LPBAN:(LS.get('cbt_promo',null)||[]).length?LS.get('cbt_promo',[]):lpDefSlides();
-  return L.map((x,i)=>{
-    const raw=String(x.link||'');let on='';
-    if(/^https?:\/\//i.test(raw))on=`href="${esc(raw)}" target="_blank" rel="noopener noreferrer"`;
-    else if(raw==='#help')on=`role="button" tabindex="0" onclick="lpHelp()"`;
-    else if(/^#\//.test(raw))on=`role="button" tabindex="0" onclick="lpLogin()"`;   // a page of the app: sign in first
-    else if(/^[a-z0-9][a-z0-9/_-]*$/i.test(raw))on=`href="${esc(raw)}"`;
-    const inner=x.img&&/^data:image\/|^https:\/\//.test(x.img)?`<img src="${esc(x.img)}" alt="${esc(x.title||'')}" loading="${i?'lazy':'eager'}" draggable="false">`
-      :`<div class="lp-bx ${x.c||'abc'[i%3]}"><div><b>${esc(x.title||'')}</b>${x.text?`<span>${esc(x.text)}</span>`:''}${on?`<em>${esc(x.label||'Open')} →</em>`:''}</div>${lpMark('lp-bm')}</div>`;
-    return on?`<a class="lp-bs" ${on}>${inner}</a>`:`<div class="lp-bs">${inner}</div>`;
-  }).join('');
-}
-async function lpBanners(){
-  lpBanWire();
-  if(LPBAN)return;
-  try{const r=await (window.cbtLite?cbtLite.banners(rpc):rpc('cbt_banners',{},true));if(r&&r.ok){LPBAN=r.items||[];LS.set('cbt_promo',LPBAN);const t=$('#lpBt');if(t&&LPBAN.length){t.innerHTML=lpSlides();t.scrollLeft=0;LPI=0;lpBanWire()}}}catch(e){}
-}
-function lpBanWire(){
-  const t=$('#lpBt'),d=$('#lpDots');if(!t||!d)return;
-  const n=t.children.length;
-  d.innerHTML=n>1?Array.from({length:n},(_,i)=>`<button class="${i===LPI?'on':''}" aria-label="Slide ${i+1}" onclick="lpBanGo(${i})"></button>`).join(''):'';
-  if(!t.dataset.w){t.dataset.w=1;let s;
-    t.addEventListener('scroll',()=>{clearTimeout(s);s=setTimeout(()=>{LPI=Math.round(t.scrollLeft/Math.max(1,t.clientWidth));lpDots()},80)},{passive:true});
-    ['touchstart','mouseenter'].forEach(e=>t.addEventListener(e,()=>LPHOLD=1,{passive:true}));
-    ['touchend','mouseleave'].forEach(e=>t.addEventListener(e,()=>LPHOLD=0,{passive:true}));}
-  clearInterval(LPT);
-  LPT=setInterval(()=>{const t=$('#lpBt');if(!t){clearInterval(LPT);return}if(LPHOLD||document.hidden||t.children.length<2||$('#lpApp'))return;lpBanGo(LPI+1)},4000);
-}
-function lpBanGo(i){const t=$('#lpBt');if(!t)return;const n=t.children.length;LPI=(i+n)%n;t.scrollTo({left:LPI*t.clientWidth,behavior:lpRM()?'auto':'smooth'});lpDots()}
-function lpDots(){document.querySelectorAll('#lpDots button').forEach((b,j)=>b.classList.toggle('on',j===LPI))}
-
-/* ---------- Test Store (public list) ---------- */
-function lpItemsSkel(){return Array.from({length:2},()=>`<div class="lp-item sk"><i></i><b></b><span></span></div>`).join('')}
-async function lpStore(){
-  if(!LPST){
-    try{const r=await (window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true));LPST=r&&r.ok?(r.items||[]).filter(x=>x&&x.kind!=='book'):[]}catch(e){LPST=[]}
-  }
-  const box=$('#lpItems');if(!box)return;
-  const L=LPST.slice(0,6);
-  if(!L.length){box.innerHTML=`<div class="lp-empty">${ic('bag',26)}<b>New test series are coming soon</b><span>Open the Test Store to see what is available.</span><a class="lp-btn sec" href="store">Open Test Store</a></div>`;return}
-  box.innerHTML=L.map(x=>{
-    const img=x.image&&/^https:\/\/|^data:image\//.test(x.image)?`<img src="${esc(x.image)}" alt="" loading="lazy">`:`<div class="lp-ph">${lpMark()}<span>${esc(String(x.course||'').toUpperCase()||'TEST SERIES')}</span></div>`;
-    const off=x.mrp&&x.price&&+x.mrp>+x.price?Math.round((1-x.price/x.mrp)*100):0;
-    const cta=x.buy_on?(+x.price===0?'Enrol free':'Buy now'):x.prebook?'Pre-book':'Coming soon';
-    const feats=(Array.isArray(x.features)?x.features:[]).slice(0,3);
-    return `<a class="lp-item" href="store#x=${encodeURIComponent(x.id)}">
-      <div class="lp-im">${img}${x.badge?`<em>${esc(x.badge)}</em>`:''}</div>
-      <div class="lp-ib2"><b>${esc(x.title||'Test series')}</b>${x.subtitle?`<span class="lp-isub">${esc(x.subtitle)}</span>`:''}
-      ${feats.length?`<ul>${feats.map(f=>`<li>${ic('check',14)}${esc(typeof f==='string'?f:(f&&f.t)||'')}</li>`).join('')}</ul>`:''}
-      <div class="lp-pr">${x.price!=null?`<strong>${x.price>0?lpMoney(x.price):'Free'}</strong>`:''}${off?`<s>${lpMoney(x.mrp)}</s><i>${off}% off</i>`:''}</div>
-      <span class="lp-buy${x.buy_on||x.prebook?'':' soon'}">${cta} ${ic('right',15)}</span></div></a>`;
-  }).join('');
+  const b=$('.lp-th');if(b)b.innerHTML=ic(t==='dark'?'sun':'moon',20);
+  lpShots();LP3.change();
 }
 
 /* ---------- Get the app ---------- */
 function lpPhones(){
-  return `<div class="lp-phones" aria-hidden="true">
-    <div class="lp-ph1 l"><div class="lp-scr"><i class="t"></i><div class="lp-rk"><span>🥇</span><span>🥈</span><span>🥉</span></div><i class="r"></i><i class="r s"></i><i class="r"></i></div></div>
-    <div class="lp-ph1 c"><div class="lp-scr"><div class="lp-mh2">${lpMark()}<b>ASPIRON</b></div><div class="lp-card2"><b>NEET 2027</b><span>Full syllabus test · Live</span><em>Start test</em></div><i class="r"></i><i class="r s"></i><div class="lp-bars"><i style="height:40%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i></div></div></div>
-    <div class="lp-ph1 r"><div class="lp-scr"><i class="t"></i><div class="lp-ring"><b>82%</b></div><i class="r"></i><i class="r s"></i></div></div>
-  </div>`;
+  const t=document.documentElement.dataset.theme==='dark'?'dark':'light',i=(n,c)=>`<div class="lp-ph1 ${c}"><img src="${LP3.img}${t}-${n}.webp?v=${LP3V}" alt="" width="390" height="888" decoding="async"></div>`;
+  return `<div class="lp-phones" aria-hidden="true">${i('stats','l')}${i('home','c')}${i('test','r')}</div>`;
 }
-function lpAppMaybe(){
+// once per visit, after the visitor has looked at the page a little (2 screens down, or 15 seconds), never over the opening
+let LPAT=0;
+function lpAppMaybe(){clearTimeout(LPAT);LPAT=setTimeout(lpAppAsk,15000)}
+function lpAppAsk(){
+  clearTimeout(LPAT);
   if(lpStd())return;
   let seen=false;try{seen=sessionStorage.getItem('cbt_lpapp')==='1'}catch(e){}
   if(seen)return;
-  setTimeout(()=>{if($('#app .lp')&&!AUTH&&!$('#lpApp')&&!$('#lpMenu')&&!document.querySelector('#layer .modal'))lpAppShow()},1200);
+  if($('#app .lp')&&!AUTH&&!$('#lpApp')&&!$('#lpMenu')&&!document.querySelector('#layer .modal'))lpAppShow();
 }
 function lpAppShow(force){
   if(lpStd()||$('#lpApp'))return;
@@ -315,10 +283,10 @@ function lpAppShow(force){
     <p class="lp-ih" id="lpIH2" hidden></p>
     <button class="lp-btn txt" onclick="lpAppClose()">Continue on Web</button></div>
   </div>`;
-  ($('#app .lp')||document.body).appendChild(d);
+  ($('#app .lp')||document.body).appendChild(d);setTimeout(()=>{if($('#lpApp'))lp3Pause(true)},420);
   const k=e=>{if(e.key==='Escape'){lpAppClose();removeEventListener('keydown',k)}};addEventListener('keydown',k);
 }
-function lpAppClose(){const d=$('#lpApp');if(!d)return;d.classList.add('out');setTimeout(()=>d.remove(),lpRM()?0:240)}
+function lpAppClose(){const d=$('#lpApp');if(!d)return;lp3Pause(false);d.classList.add('out');setTimeout(()=>d.remove(),lpRM()?0:240)}
 async function lpInstall(btn){
   const hint=(btn&&btn.closest('.lp-ps')?$('#lpIH2'):$('#lpIH'));
   if(typeof DIP!=='undefined'&&DIP){
@@ -330,36 +298,6 @@ async function lpInstall(btn){
   hint.innerHTML=lpIOS()
     ?`On iPhone: tap <b>Share</b> ${ic('download',15)} at the bottom of Safari, then <b>Add to Home Screen</b>.`
     :`Open your browser menu <b>⋮</b>, then tap <b>Install app</b> or <b>Add to Home screen</b>.`;
-}
-
-/* ---------- reviews (public cbt_store_reviews): shown on the page and given to Google as structured data ---------- */
-async function lpReviews(){
-  let r;try{r=await (window.cbtLite?cbtLite.reviews(rpc):rpc('cbt_store_reviews',{},true))}catch(e){return}
-  if(!r||!r.ok||!Array.isArray(r.items))return;
-  const byId={};(LPST||[]).forEach(x=>byId[x.id]=x);
-  const items=r.items.filter(x=>x&&x.count>0&&byId[x.id]);
-  let n=0,sum=0;const all=[];
-  items.forEach(x=>{n+=+x.count;sum+=(+x.avg||0)*x.count;(x.list||[]).forEach(v=>all.push(Object.assign({series:byId[x.id].title},v)))});
-  const sec=$('#lp-rev');if(!sec||!n||!all.length)return;
-  const avg=Math.round(sum/n*10)/10;
-  const star=k=>`<span class="lp-stars" aria-label="${k} out of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=Math.round(k)?'on':''}">★</i>`).join('')}</span>`;
-  $('#lpRsum').innerHTML=`<b>${avg.toFixed(1)}</b><div>${star(avg)}<span>Based on ${n} review${n>1?'s':''}</span></div>`;
-  const pick=all.filter(v=>String(v.body||'').trim()).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||b.rating-a.rating||b.at-a.at).slice(0,6);
-  $('#lpRevs').innerHTML=pick.map(v=>{const nm=String(v.name||'Student').trim()||'Student',b=String(v.body||'').trim();
-    return `<article class="lp-rv"><div class="lp-rvh"><span class="lp-rva">${/^data:image\//.test(v.photo||'')?`<img src="${esc(v.photo)}" alt="">`:esc(nm[0].toUpperCase())}</span><div><b>${esc(nm)}</b><span>${esc(v.series||'')}</span></div>${star(+v.rating||0)}</div>
-     <p>${esc(b.length>260?b.slice(0,257)+'…':b)}</p></article>`}).join('');
-  sec.hidden=false;
-  // structured data: each series with reviews as a Course with its rating
-  try{
-    const ld={'@context':'https://schema.org','@graph':items.map(x=>{const it=byId[x.id];return {'@type':'Course',name:String(it.title||'Test series'),
-      description:String(it.subtitle||it.title||'Online CBT test series'),url:location.origin+'/store#x='+x.id,
-      provider:{'@type':'EducationalOrganization',name:'Aspiron Education',url:location.origin+'/',founder:{'@type':'Person',name:'Sanjay Joshi'}},
-      aggregateRating:{'@type':'AggregateRating',ratingValue:+x.avg,reviewCount:+x.count,bestRating:5,worstRating:1},
-      review:(x.list||[]).filter(v=>String(v.body||'').trim()).slice(0,3).map(v=>({'@type':'Review',reviewRating:{'@type':'Rating',ratingValue:+v.rating,bestRating:5},
-        author:{'@type':'Person',name:String(v.name||'Student').slice(0,60)},reviewBody:String(v.body).slice(0,500)}))}})};
-    let el=document.getElementById('lpLd');if(!el){el=document.createElement('script');el.type='application/ld+json';el.id='lpLd';document.head.appendChild(el)}
-    el.textContent=JSON.stringify(ld).replace(/</g,'\\u003c');
-  }catch(e){}
 }
 
 ;(window.__p=window.__p||{})['app29']=2;

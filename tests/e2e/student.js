@@ -165,9 +165,15 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(true, 'buy screen: "I have my access code" opens the code sign-in');
   await c.close();
   // landing page: before sign-in, with the menu and the app pop-up; ✕ on the sign-in screen comes back
+  const lpCalls = calls.length;
   ({ c, p, errs } = await mk());
   await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp'); await p.waitForTimeout(2000);
-  ok(!!(await p.$('#lpApp')), 'landing: "Get the app" pop-up shows in a browser tab');
+  ok(await p.$('#lpApp') === null, 'landing: no pop-up over the opening');
+  ok(calls.length === lpCalls, 'landing: no server call (' + (calls.length - lpCalls) + ')');
+  ok(!(await p.$('#lp-founder')) && !/founded by/i.test(await p.textContent('#lp .lp-foot')) && (await p.$$('#lp .lp-foot a[href="privacy"], #lp .lp-foot a[href="terms"], #lp .lp-foot a[href="refund"]')).length === 3, 'landing: footer with privacy, terms and refund, no founder card');
+  await p.click('#lpAbcd [data-o="1"]'); ok(/^Correct/.test(await p.textContent('#lpRes')), 'landing: the sample question answers');
+  await p.evaluate(() => { const l = document.querySelector('#lp'); l.scrollTop = innerHeight * 3; }); await p.waitForSelector('#lpApp', { timeout: 5000 }).catch(() => {});
+  ok(!!(await p.$('#lpApp')), 'landing: "Get the app" pop-up shows after a look around, in a browser tab');
   await p.click('#lpApp .lp-btn.txt'); await p.waitForTimeout(400);
   ok(await p.$('#lpApp') === null, 'landing: Continue on Web closes the pop-up');
   await p.click('.lp-top .lp-ib'); await p.waitForSelector('#lpMenu');
