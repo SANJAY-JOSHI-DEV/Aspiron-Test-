@@ -122,8 +122,9 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **No server calls** (owner's rule, saves egress): nothing on this page or the sign-in screen asks Supabase. So Admin → Banners,
   the live store list and the reviews are **not** on the landing page (they are in the Store and the app). Social links are the
   ones kept on the device, or those in `config.js`. `tests/e2e/student.js` and `media_cache.js` check this.
-- The 3D tests the phone's graphics chip and picks its own quality; it runs at the screen's own rate (60 to 180 Hz). Without 3D,
-  on a very slow phone, with data saver or "reduce motion" the same page shows still pictures.
+- The 3D is drawn straight to the screen at the screen's own sharpness (up to 2.6x on phones, never below 1.5x) with no softening
+  effects, and runs at the screen's own rate (60 to 180 Hz). A phone too slow for that, data saver or "reduce motion" gets the
+  same page with still pictures. Every 3D object is measured and fitted into the free space, so it never covers the words or the bar.
 - The menu slides in from the left and closes with ✕. Login / Register opens the usual sign-in; the ✕ on the sign-in screen and the
   phone's Back button come back to the landing page.
 - **Get the app pop-up**: once per visit in a browser tab, after 2 screens of scrolling or 15 seconds (never in the installed app): *Install App* (Chrome's install prompt; on
