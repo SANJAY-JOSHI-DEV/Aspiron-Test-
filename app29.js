@@ -70,7 +70,7 @@ addEventListener('popstate',()=>{
 });
 
 /* ---------- 3D picture (landing/scene.min.js) ---------- */
-const LP3V=1;
+const LP3V=2;
 const LP3=window.LP3={img:'landing/img/',v:LP3V,pick:-1,marks:460,digits:0,login:false,model:0,g:0,paused:false,still:false,change(){},
  F:[['test','Test series','Full syllabus, part and chapter tests, live or whenever you are ready.'],['pyq','PYQ Analyzer','Previous year questions by chapter, and which chapters come most.'],['mistakes','Mistake Notebook','Every wrong or skipped question, saved until you master it.'],['lab3d','3D Lab','Models you can turn and zoom, sorted by subject and chapter.'],['ptable','Periodic table','Trends, groups and blocks, with notes on every element.'],['ranks','Ranks','Your place after each test, and overall.'],['tracker','Study tracker','A weekly plan with targets and your day streak.'],['lib','Library','Notes, question bank, flash cards and study material.'],['tools','Tools','Focus timer, marks calculator and rank estimator.'],['gen','Test generator','Pick chapters and time, and make your own test.']]};
 let LP3S=null,LP3P=null,LP3NO=false;
@@ -142,10 +142,10 @@ function lpHtml(){
   const soc=typeof socialLinksHTML==='function'?socialLinksHTML():'';
   return `<div class="lp" id="lp" tabindex="-1">
   <header class="lp-top"><div class="lp-top-in">
-    <button class="lp-ib" onclick="lpMenu(true)" aria-label="Open menu">${ic('menu',24)}</button>
+    <button class="lp-ib" onclick="lpMenu(true)" aria-label="Open menu">${ic('menu',20)}</button>
     <button class="lp-home" onclick="lpTop()" aria-label="Aspiron Education, back to the top">${lpLogo()}</button>
     <nav class="lp-nav" aria-label="Main"><a href="store">Test Store</a><a href="neet">NEET</a><a href="jee">JEE</a><a href="cbse">CBSE</a><button onclick="lpGo('lp-all')">Features</button><button onclick="lpGo('lp-how')">How it works</button></nav>
-    <button class="lp-ib lp-th" onclick="lpTheme()" aria-label="Switch light or dark">${ic(document.documentElement.dataset.theme==='dark'?'sun':'moon',20)}</button>
+    <button class="lp-ib lp-th" onclick="lpTheme()" aria-label="Switch light or dark">${ic(document.documentElement.dataset.theme==='dark'?'sun':'moon',18)}</button>
     <button class="lp-login" onclick="lpLogin()">Login<span> / Register</span></button>
   </div><i class="lp-prog" id="lpProg"></i></header>
   ${sec('lp-hero','',`<h1>The exam, before the exam</h1><p>Real CBT test series for NEET, JEE and CBSE, in English and Hindi, with your All-India rank after every test.</p><div class="lp-cta"><a class="lp-btn pri" href="store">See test series</a><button class="lp-btn sec" onclick="lpGo('lp-in')">Look inside the app</button></div><div class="lp-poster" aria-hidden="true">${lpMark()}</div>`)}
@@ -177,7 +177,7 @@ function lpHtml(){
         ${fl('Company',[['About Us','about'],['Contact Us','contact'],['FAQ','faq'],['Blog','blog/']])}
         ${fl('Policies',[['Privacy Policy','privacy'],['Terms &amp; Conditions','terms'],['Refund Policy','refund']])}
       </div>
-      <div class="lp-copy"><span>© ${year} Aspiron Education. All rights reserved.</span><span>App screens on this page show sample data.</span></div>
+      <div class="lp-copy"><span>© ${year} Aspiron Education. All rights reserved.</span></div>
     </footer>
   </div>
   <button class="lp-fab" onclick="lpHelp()" aria-label="Chat with support">${ic('headset',24)}</button>
@@ -203,14 +203,14 @@ function lpWire(){
 }
 function lpTop(){const s=$('#lp');if(s)s.scrollTo({top:0,behavior:lpRM()?'auto':'smooth'})}
 function lpGo(id){lpMenu(false);const s=$('#lp'),e=document.getElementById(id);if(s&&e)s.scrollTo({top:e.offsetTop-(e.classList.contains('lp-s')?0:70)+(e.id==='lp-in'?e.offsetHeight*.12:0),behavior:lpRM()?'auto':'smooth'})}
-let LPSM=0,LPSB=null;
+let LPSM=0,LPSB=null;const lpKey=()=>innerWidth+'x'+innerHeight+(LP3NO?'f':'');   // the page is shorter without 3D
 function lpScroll(){   // the page height is read only when it changes, so scrolling never waits for the layout
   const s=$('#lp');if(!s)return;
-  if(LPSB!==s||s._w!==innerWidth*1e5+innerHeight){LPSB=s;s._w=innerWidth*1e5+innerHeight;s._p=$('#lpProg');const f=s.querySelector('.lp-tail');LPSM=s.scrollHeight-s.clientHeight;s._t=f.offsetTop-s.clientHeight*.4}
+  if(LPSB!==s||s._w!==lpKey()){LPSB=s;s._w=lpKey();s._p=$('#lpProg');const f=s.querySelector('.lp-tail');LPSM=s.scrollHeight-s.clientHeight;s._t=f.offsetTop-s.clientHeight*.4;const x=$('#lp-exam');s._a=x.offsetTop+x.offsetHeight}
   const y=s.scrollTop;s._p.style.transform=`scaleX(${LPSM>0?Math.min(1,y/LPSM):0})`;
   if((y>4)!==s._sc){s._sc=y>4;s.classList.toggle('scrolled',s._sc)}
   if((y>s._t)!==s._en){s._en=y>s._t;s.classList.toggle('end',s._en)}
-  if(y>innerHeight*2.2&&!s._ap){s._ap=1;lpAppAsk()}
+  if(y>s._a&&!s._ap){s._ap=1;lpAppAsk()}
 }
 function lpHelp(){
   if(typeof supportSheet==='function')return supportSheet('Hi, I want to know about the test series.');
@@ -222,24 +222,24 @@ function lpMenu(on){
   const old=$('#lpMenu');
   if(!on){if(old){lp3Pause(false);old.classList.add('out');setTimeout(()=>old.remove(),lpRM()?0:220)}return}
   if(old)return;
-  const it=(i,t,a)=>`<${a.href?`a href="${a.href}"`:`button onclick="${a.f}"`} class="lp-mi">${ic(i,20)}<span>${t}</span>${ic('right',16)}</${a.href?'a':'button'}>`;
+  const it=(i,t,a)=>`<${a.href?`a href="${a.href}"`:`button onclick="${a.f}"`} class="lp-mi">${ic(i,18)}<span>${t}</span></${a.href?'a':'button'}>`;
   const dark=document.documentElement.dataset.theme==='dark';
   const d=document.createElement('div');d.id='lpMenu';d.className='lp-menu';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Menu');
   d.innerHTML=`<div class="lp-mbg" onclick="lpMenu(false)"></div><div class="lp-mp">
-    <div class="lp-mh">${lpLogo()}<button class="lp-ib" onclick="lpMenu(false)" aria-label="Close menu">${ic('x',24)}</button></div>
+    <div class="lp-mh">${lpLogo()}<button class="lp-ib" onclick="lpMenu(false)" aria-label="Close menu">${ic('x',20)}</button></div>
     <nav class="lp-ml">
       ${it('bag','Test Store',{href:'store'})}
       ${it('file','All Test Series',{href:'test-series'})}
-      ${it('target','NEET',{href:'neet'})}
-      ${it('flag','JEE',{href:'jee'})}
-      ${it('book','CBSE Boards',{href:'cbse'})}
+      <h4>Exams</h4><div class="lp-mx"><a href="neet">NEET</a><a href="jee">JEE</a><a href="cbse">CBSE</a></div>
+      <h4>Explore</h4>
       ${it('star','Features',{f:"lpGo('lp-all')"})}
       ${it('key','How to get access',{f:"lpGo('lp-how')"})}
       ${lpStd()?'':it('install','Get the App',{f:'lpMenu(false);lpAppShow(1)'})}
       ${it('note','Blog',{href:'blog/'})}
+      <h4>Help</h4>
       ${it('qa','FAQ',{href:'faq'})}
-      ${it('info','About Us',{href:'about'})}
       ${it('msg','Contact Us',{f:'lpMenu(false);lpHelp()'})}
+      ${it('info','About Us',{href:'about'})}
       ${it(dark?'sun':'moon',dark?'Light mode':'Dark mode',{f:'lpTheme()'})}
     </nav>
     <div class="lp-mf"><button class="lp-btn pri" onclick="lpLogin()">Login / Register</button><p><a href="privacy">Privacy</a><a href="terms">Terms</a><a href="refund">Refunds</a></p></div>
@@ -252,7 +252,7 @@ function lpTheme(){
   h.dataset.theme=t;delete h.dataset.oled;LS.set('cbt_theme',t);
   if(typeof syncTheme==='function')syncTheme();
   lpMenu(false);
-  const b=$('.lp-th');if(b)b.innerHTML=ic(t==='dark'?'sun':'moon',20);
+  const b=$('.lp-th');if(b)b.innerHTML=ic(t==='dark'?'sun':'moon',18);
   lpShots();LP3.change();
 }
 
@@ -261,7 +261,7 @@ function lpPhones(){
   const t=document.documentElement.dataset.theme==='dark'?'dark':'light',i=(n,c)=>`<div class="lp-ph1 ${c}"><img src="${LP3.img}${t}-${n}.webp?v=${LP3V}" alt="" width="390" height="888" decoding="async"></div>`;
   return `<div class="lp-phones" aria-hidden="true">${i('stats','l')}${i('home','c')}${i('test','r')}</div>`;
 }
-// once per visit, after the visitor has looked at the page a little (2 screens down, or 15 seconds), never over the opening
+// once per visit, after the visitor has looked at the page a little (past the sample question, or 15 seconds), never over the opening or while answering
 let LPAT=0;
 function lpAppMaybe(){clearTimeout(LPAT);LPAT=setTimeout(lpAppAsk,15000)}
 function lpAppAsk(){
