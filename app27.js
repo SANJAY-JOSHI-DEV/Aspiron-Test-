@@ -85,5 +85,8 @@ WEB_BIG.addEventListener&&WEB_BIG.addEventListener('change',webSync);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',webSync,{once:true});else webSync();
 /* social links: fetched once per visit; when they change, the footer, side menu and an open phone menu follow */
 document.addEventListener('social:change',()=>{webSync();const l=document.querySelector('#layer .drl');if(l)l.innerHTML=webItems('dri',true)});
-if(typeof socialLoad==='function')socialLoad();
+// the links are asked for only after sign-in (config.js: once a page, at most every 30 minutes): the landing page and the
+// sign-in screen make no server call and show the links kept on the device, or the ones in config.js
+{const _ws=webSync;webSync=function(){if(AUTH&&typeof socialLoad==='function')socialLoad();return _ws.apply(this,arguments)}}
+if(AUTH&&typeof socialLoad==='function')socialLoad();
 ;(window.__p=window.__p||{})['app27']=1;

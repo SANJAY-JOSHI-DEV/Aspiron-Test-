@@ -103,20 +103,11 @@ const n = fn => calls.filter(c => c === fn).length;
   ok(kept2 === 1, `store: the old version of that picture is removed from the phone (${kept2} kept for the item)`);
   await p.close();
 
-  // ---- landing page (logged out): light lists, pictures once
+  // ---- landing page (logged out): no server calls (owner's rule)
   p = await page(); calls = [];
   await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp');
   await p.waitForTimeout(2500);
-  // the store visit above already kept the light store list in this phone (media.js): the landing may use it (0 or 1 call)
-  ok(n('cbt_banners_lite') === 1 && n('cbt_banners') === 0 && n('cbt_store_lite') <= 1 && n('cbt_store') === 0,
-     `landing: light banners and store list (banners lite ${n('cbt_banners_lite')} full ${n('cbt_banners')}, store lite ${n('cbt_store_lite')} full ${n('cbt_store')})`);
-  const lpMedia1 = n('cbt_media');
-  ok(n('cbt_store_reviews_lite') <= 1 && n('cbt_store_reviews') === 0 && n('media:review') === 0,
-     `landing: the light review list is used and the review photo is already on the phone (lite ${n('cbt_store_reviews_lite')}, full ${n('cbt_store_reviews')}, photo downloads ${n('media:review')})`);
-  await p.close();
-  p = await page(); calls = [];
-  await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp'); await p.waitForTimeout(2500);
-  ok(lpMedia1 >= 1 && n('cbt_media') === 0, `landing again: pictures come from the phone (first visit ${lpMedia1} downloads, now ${n('cbt_media')})`);
+  ok(calls.length === 0, `landing: no server call at all (${calls.length}: ${calls.join(',')})`);
   await p.close();
 
   // ---- v133: the student app's Home keeps its five lists for 10 minutes; review photos from the phone

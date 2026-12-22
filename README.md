@@ -114,28 +114,29 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   exam tiles switch the store's series. Admin → Store → Edit → *Show for*: Everyone / NEET / JEE / CBSE / CUET only.
 - **Setup:** PENDING.md → 1.18. Test by hand: `PGDATABASE=e2e node tests/e2e/onboarding.js` (not in CI).
 
-## Landing page before sign-in (`app29.js`, `landing.css`)
-- Anyone not signed in first sees the landing page (not the sign-in form): top bar (☰ menu · logo · **Login / Register**), banners
-  (Admin → Banners; built-in slides when there are none), hero with Get Started / Buy a Test Series, why Aspiron, exam categories
-  (NEET, JEE, CBSE pages), **Test Store** (the live list from `cbt_store`, each card opens that series in the store), *How to start*,
-  features, **Get the App**, social links (Admin → Social media), footer links and a support button. Same graphite + gold theme as the
-  sign-in (light / dark, a Light / Dark mode switch in the menu).
+## Landing page before sign-in (`app29.js`, `landing.css`, `landing/`)
+- Anyone not signed in first sees the landing page (not the sign-in form): top bar (☰ menu · logo · links · light / dark ·
+  **Login / Register**), eight full-screen parts told by one 3D picture that follows the scroll (logo, home screen, a question you
+  can answer, analytics, 3D Lab, rank slider, ten features, four steps), then NEET / JEE / CBSE, **Get the App**, social links and
+  a footer with Privacy, Terms and Refund. How to rebuild the 3D file: `landing/README.md`.
+- **No server calls** (owner's rule, saves egress): nothing on this page or the sign-in screen asks Supabase. So Admin → Banners,
+  the live store list and the reviews are **not** on the landing page (they are in the Store and the app). Social links are the
+  ones kept on the device, or those in `config.js`. `tests/e2e/student.js` and `media_cache.js` check this.
+- The 3D tests the phone's graphics chip and picks its own quality; it runs at the screen's own rate (60 to 180 Hz). Without 3D,
+  on a very slow phone, with data saver or "reduce motion" the same page shows still pictures.
 - The menu slides in from the left and closes with ✕. Login / Register opens the usual sign-in; the ✕ on the sign-in screen and the
   phone's Back button come back to the landing page.
-- **Get the app pop-up**: once per visit in a browser tab (never in the installed app): *Install App* (Chrome's install prompt; on
+- **Get the app pop-up**: once per visit in a browser tab, after 2 screens of scrolling or 15 seconds (never in the installed app): *Install App* (Chrome's install prompt; on
   iPhone or when the browser offers none, short steps: Share → Add to Home Screen / menu ⋮ → Install app) or *Continue on Web*.
 - Skipped (sign-in shows at once) when the student comes back from Google / an email link, has a link to open after sign-in, or
   after a "please sign in again" message.
 - **No access requests any more**: "New student?" and every old "Request access" link open *New here? Get your access code*:
   1 buy a test series in the Store → 2 verify the payment on Telegram / WhatsApp → 3 get the access code → 4 sign in with mobile + code.
-- **Reviews**: *What students say* shows the average rating and up to 6 reviews from `cbt_store_reviews` (Admin → Reviews), and
-  adds them to the page as structured data (each reviewed series as a `Course` with its `aggregateRating`) so Google can read them.
-  The section stays hidden while there are no reviews.
-- **Founder**: Sanjay Joshi — on the landing page, in the footer, on `/about` (and its FAQ) and as `founder` in the Organization
+- **Founder**: Sanjay Joshi — on `/about` (and its FAQ) and as `founder` in the Organization
   JSON-LD of every page (`index.html`, `scripts/build_seo_pages.py`).
-- Colours: indigo / violet accent (`--acc`, `--grad` in `landing.css` and `login.css`); the logo keeps its own gold. Banners are 16:9.
-  The store list and reviews are vertical cards (no sideways scrolling except the banners).
-- On a computer (or "Desktop site" on a phone) the sign-in is one column: logo on top, the form below (no split screen).
+- Colours: graphite + gold (`--acc`, `--grad` in `landing.css`, which also colours the sign-in).
+- On a computer (or "Desktop site" on a phone) the sign-in has the 3D logo on the left (one light for each digit of the mobile number) and the form
+  on the right; without 3D it is one column.
 - **Continue with Google** is shown. While `EMAIL_LOGIN` is `false` it opens the same steps with "Google sign-in is coming soon";
   once it is `true` (PENDING.md 4.3) it signs in with Google as before. Email + password stays locked ("Coming soon").
 
