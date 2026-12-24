@@ -1,0 +1,484 @@
+-- =====================================================================
+--  v140: store and admin money fixes (audit 24 Dec 2026)
+--
+--   1. "Money this month": the month ran from 11:00 IST on the 1st to 11:00 IST on the next 1st (the database clock is
+--      UTC), so orders of the first morning were counted in the month before. Now 00:00 IST to 00:00 IST.
+--      An order whose amount was corrected (Correct the amount) also counts with the corrected amount, as the panel says.
+--   2. Wallet: a REJECTED order that is put back straight to approved could use wallet money already spent on another
+--      order. Two "take money out" at the same moment could also take more than the student had.
+--   3. Orders list: only the latest 300 orders were sent, and free enrolments fill those places, so a payment still
+--      waiting to be checked could disappear from Admin -> Orders. Waiting payments are now always in the list (also the
+--      older order with the same UTR or the same student + series, so the "already used" warnings always show).
+--      Approving / rejecting an order that no longer exists now says so (it answered "done").
+--   4. Correct the amount: "499.50" was saved as Rs 49950 and "-50" as Rs 50. Now only whole rupees. A % commission
+--      follows the corrected amount (a fixed Rs commission and later rate changes: as before).
+--   5. Refer & earn list: only the newest 1000 codes were looked at, so older referrers would disappear from it.
+--   6. Security alerts: the owner is also told when a team member adds wallet money, corrects an order amount, gives a
+--      series to many students, grants a plan, changes a coupon, or records a promoter payout.
+--      The activity log now says approved / rejected and the amounts, not only the order code.
+--
+--  Nothing is deleted and no price or rule changes.
+--  Run in Supabase -> SQL Editor after v138, then run supabase_v35_admin_team.sql again (it gives the re-created admin
+--  functions back to the team). Safe to run again. Run it again (then v35) after re-running v44, v52, v53, v58, v59, v62,
+--  v96, v132 or v138.
+-- =====================================================================
+do $$ begin
+  if to_regprocedure('cbt_private.sec_event(text,text,text,text)') is null or to_regprocedure('cbt_private.wallet_balance(text)') is null
+     or to_regprocedure('cbt_private.media_link(text)') is null then
+    raise exception 'Run the earlier files first (v47, v53, v116, v138), then this file';
+  end if;
+end $$;
+
+-- ---------- 1. money of one month (v59) ----------
+create or replace function public.cbt_admin_money(p_pw text, p_action text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare a jsonb; d jsonb := coalesce(p_data, '{}'::jsonb); v_from timestamptz; v_to timestamptz;
+        r record; w record; v_ret int := 0;
+begin
+  a := (public.cbt_admin(p_pw, 'ping', '{}'))::text::jsonb;
+  if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
+  if p_action <> 'month' then return jsonb_build_object('ok', false, 'error', 'action'); end if;
+  if coalesce(d->>'month', '') !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' then return jsonb_build_object('ok', false, 'error', 'date'); end if;
+  -- v140: 00:00 IST on the 1st to 00:00 IST on the next 1st (the date is a plain date first, then read as Indian time)
+  v_from := (d->>'month' || '-01')::timestamp at time zone 'Asia/Kolkata';
+  v_to   := ((d->>'month' || '-01')::timestamp + interval '1 month') at time zone 'Asia/Kolkata';
+
+  -- store orders approved in the month (by the day they were paid; older orders by the day they were made)
+  -- v140: full price = paid + coupon + wallet (the same as list_price, and right after "Correct the amount")
+  select count(*) filter (where true) as n,
+         coalesce(sum((o.amount + coalesce(o.coupon_off, 0) + coalesce(o.wallet_used, 0))), 0) as list_total,
+         coalesce(sum(coalesce(o.coupon_off, 0)), 0) as discount,
+         coalesce(sum(o.amount), 0) as upi,
+         coalesce(sum(coalesce(o.wallet_used, 0)), 0) as wallet_used,
+         count(*) filter (where o.refer_code is not null) as refer_n,
+         coalesce(sum((o.amount + coalesce(o.coupon_off, 0) + coalesce(o.wallet_used, 0)))
+           filter (where o.refer_code is not null), 0) as refer_sales,
+         coalesce(sum(coalesce(o.promo_rate, 0)) filter (where o.promo_valid), 0) as promo
+    into r
+    from public.cbt_store_orders o
+   where o.status = 'paid'
+     and coalesce(o.paid_at, o.created_at) >= v_from and coalesce(o.paid_at, o.created_at) < v_to;
+
+  -- wallet movements in the month
+  select coalesce(sum(amount) filter (where kind = 'admin' and amount > 0), 0) as put,
+         coalesce(sum(-amount) filter (where kind = 'admin' and amount < 0), 0) as taken,
+         coalesce(sum(amount) filter (where kind = 'refer'), 0) as rewards,
+         count(*) filter (where kind = 'refer') as reward_n
+    into w
+    from cbt_private.wallet_txn
+   where at >= v_from and at < v_to;
+
+  return jsonb_build_object('ok', true, 'month', d->>'month',
+    'orders', r.n,
+    'sales', r.list_total,
+    'discount', r.discount,
+    'net_sales', r.list_total - r.discount,
+    'upi', r.upi,
+    'wallet_used', r.wallet_used,
+    'returned', w.put - w.taken,
+    'returned_in', w.put,
+    'returned_out', w.taken,
+    'rewards', w.rewards,
+    'reward_n', w.reward_n,
+    'refer_orders', r.refer_n,
+    'refer_sales', r.refer_sales,
+    'promo', r.promo,
+    'after_returns', (r.list_total - r.discount) - (w.put - w.taken),
+    'profit', (r.list_total - r.discount) - (w.put - w.taken) - w.rewards - r.promo,
+    'entries', coalesce((select jsonb_agg(x order by x.at desc) from (
+        select t.kind, t.amount, t.order_code, t.note, t.public_note,
+               coalesce(s.name, 'Student') as name, t.mobile,
+               floor(extract(epoch from t.at) * 1000)::bigint as at
+          from cbt_private.wallet_txn t
+          left join cbt_private.students s on s.mobile = t.mobile
+         where t.at >= v_from and t.at < v_to
+         order by t.at desc limit 200) x), '[]'::jsonb));
+end $$;
+grant execute on function public.cbt_admin_money(text, text, jsonb) to anon, authenticated;
+
+-- ---------- 2. wallet ----------
+create or replace function cbt_private.wallet_guard() returns trigger
+language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+begin
+  if new.status = 'paid' and old.status <> 'paid' and coalesce(new.wallet_used, 0) > 0 then
+    perform pg_advisory_xact_lock(hashtext('cbt-wallet|' || new.mobile));
+    -- v140: a rejected order is not in the balance yet (its wallet money went back), so it is taken off here
+    if cbt_private.wallet_balance(new.mobile) - (case when old.status = 'pending' then 0 else new.wallet_used end) < 0 then
+      raise exception 'wallet_overdrawn: this order uses wallet money that was already used by another order (%). Reject it, or ask for the rest by UPI.', new.code;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function cbt_private.wallet_guard() from public, anon, authenticated;
+
+create or replace function public.cbt_store_paid(p_code text, p_mobile text, p_payer text, p_utr text default '')
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare o public.cbt_store_orders; v_m text := right(regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g'), 10);
+        v_p text := left(btrim(regexp_replace(coalesce(p_payer, ''), '[<>"`\r\n\t]', '', 'g')), 60);
+        v_u text := upper(left(regexp_replace(coalesce(p_utr, ''), '[^A-Za-z0-9]', '', 'g'), 30));
+begin
+  if length(v_p) < 2 then return jsonb_build_object('ok', false, 'error', 'payer'); end if;
+  if v_u <> '' and length(v_u) < 6 then return jsonb_build_object('ok', false, 'error', 'utr'); end if;
+  if public.cbt_store_too_many() then return jsonb_build_object('ok', false, 'error', 'busy'); end if;
+  perform cbt_private.wallet_release(v_m);
+  select * into o from public.cbt_store_orders where code = upper(btrim(coalesce(p_code, ''))) and mobile = v_m for update;   -- v140: a coupon / wallet change sent at the same moment waits
+  if not found then perform public.cbt_store_wrong(); return jsonb_build_object('ok', false, 'error', 'order'); end if;
+  if o.status <> 'pending' then return jsonb_build_object('ok', true, 'status', o.status); end if;
+  -- v53: a ₹0 "wallet" confirmation only while the wallet really covers it
+  if v_p = 'Wallet balance' and coalesce(o.amount, 0) > 0 then return jsonb_build_object('ok', false, 'error', 'wallet', 'amount', o.amount); end if;
+  if coalesce(o.wallet_used, 0) > 0 then
+    perform pg_advisory_xact_lock(hashtext('cbt-wallet|' || v_m));
+    if cbt_private.wallet_balance(v_m) < 0 then return jsonb_build_object('ok', false, 'error', 'wallet'); end if;
+  end if;
+  update public.cbt_store_orders set payer = v_p, utr = v_u, paid_at = now() where code = o.code;
+  return jsonb_build_object('ok', true, 'status', 'pending',
+    'utr_seen', v_u <> '' and exists (select 1 from public.cbt_store_orders where utr = v_u and code <> o.code));
+end; $$;
+grant execute on function public.cbt_store_paid(text, text, text, text) to anon, authenticated;
+
+-- the refer & earn list, and "take money out"
+create or replace function public.cbt_admin_refer(p_pw text, p_action text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare a jsonb; d jsonb := coalesce(p_data, '{}'::jsonb); v_m text; v_amt int; v_note text;
+begin
+  a := (public.cbt_admin(p_pw, 'ping', '{}'))::text::jsonb;
+  if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
+
+  if p_action = 'get' then
+    return jsonb_build_object('ok', true,
+      'settings', (select jsonb_build_object('reward', reward, 'active', active) from cbt_private.refer_settings where id = 1),
+      'people', coalesce((select jsonb_agg(to_jsonb(x) order by x.earned desc, x.joined desc, x.created_at desc) from (
+          select k.mobile, k.code, k.name, floor(extract(epoch from k.created_at) * 1000)::bigint as created_at,
+                 (select count(*) from cbt_private.refer_links l where l.referrer = k.mobile) as joined,
+                 (select count(*) from cbt_private.wallet_txn t where t.mobile = k.mobile and t.kind = 'refer') as bought,
+                 (select coalesce(sum(amount), 0) from cbt_private.wallet_txn t where t.mobile = k.mobile and t.kind = 'refer') as earned,
+                 (select coalesce(sum(amount), 0) from cbt_private.wallet_txn t where t.mobile = k.mobile and t.kind = 'admin') as adjusted,
+                 (select coalesce(sum(wallet_used), 0) from public.cbt_store_orders o where o.mobile = k.mobile and o.status = 'paid') as spent,
+                 cbt_private.wallet_balance(k.mobile) as balance
+            from cbt_private.refer_codes k
+           -- v140: only numbers with something to show, so the limit never hides an older referrer
+           where k.mobile in (select l.referrer from cbt_private.refer_links l union select t.mobile from cbt_private.wallet_txn t
+                              union select o.mobile from public.cbt_store_orders o where o.wallet_used > 0)
+           order by k.created_at desc limit 5000) x
+          where x.joined > 0 or x.earned <> 0 or x.adjusted <> 0 or x.spent > 0 or x.balance <> 0), '[]'::jsonb),
+      'codes', (select count(*) from cbt_private.refer_codes),
+      'joined', (select count(*) from cbt_private.refer_links),
+      'bought', (select count(*) from cbt_private.wallet_txn where kind = 'refer'),
+      'earned', (select coalesce(sum(amount), 0) from cbt_private.wallet_txn where kind = 'refer'),
+      'spent', (select coalesce(sum(wallet_used), 0) from public.cbt_store_orders where status = 'paid'));
+  end if;
+
+  if p_action = 'detail' then
+    v_m := cbt_private.m10(d->>'mobile');
+    return jsonb_build_object('ok', true, 'mobile', v_m, 'balance', cbt_private.wallet_balance(v_m),
+      'code', (select code from cbt_private.refer_codes where mobile = v_m),
+      'links', coalesce((select jsonb_agg(jsonb_build_object('mobile', l.mobile, 'name', l.name, 'at', floor(extract(epoch from l.at) * 1000)::bigint,
+          'bought', exists (select 1 from cbt_private.wallet_txn t where t.kind = 'refer' and t.ref_mobile = l.mobile)) order by l.at desc)
+        from (select * from cbt_private.refer_links where referrer = v_m order by at desc limit 300) l), '[]'::jsonb),
+      'txns', coalesce((select jsonb_agg(jsonb_build_object('amount', t.amount, 'kind', t.kind, 'order', t.order_code, 'note', t.note, 'who', t.who,
+          'at', floor(extract(epoch from t.at) * 1000)::bigint) order by t.at desc)
+        from (select * from cbt_private.wallet_txn where mobile = v_m order by at desc limit 300) t), '[]'::jsonb),
+      'orders', coalesce((select jsonb_agg(jsonb_build_object('code', o.code, 'item_title', o.item_title, 'wallet_used', o.wallet_used, 'amount', o.amount,
+          'status', o.status, 'at', o.created_at) order by o.created_at desc)
+        from (select * from public.cbt_store_orders where mobile = v_m and wallet_used > 0 order by created_at desc limit 100) o), '[]'::jsonb));
+  end if;
+
+  if p_action = 'settings' then
+    if coalesce(d->>'reward', '') !~ '^[0-9]{1,5}$' or (d->>'reward')::int > 10000 then return jsonb_build_object('ok', false, 'error', 'reward'); end if;
+    update cbt_private.refer_settings set reward = (d->>'reward')::int, active = coalesce((d->>'active')::boolean, active), updated_at = now() where id = 1;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_action = 'adjust' then
+    v_m := cbt_private.m10(d->>'mobile');
+    if v_m !~ '^[6-9][0-9]{9}$' then return jsonb_build_object('ok', false, 'error', 'mobile'); end if;
+    if coalesce(d->>'amount', '') !~ '^-?[0-9]{1,6}$' or (d->>'amount')::int = 0 or abs((d->>'amount')::int) > 100000 then
+      return jsonb_build_object('ok', false, 'error', 'amount');
+    end if;
+    v_amt := (d->>'amount')::int;
+    v_note := left(btrim(regexp_replace(coalesce(d->>'note', ''), '[<>\r\t]', '', 'g')), 300);
+    perform pg_advisory_xact_lock(hashtext('cbt-wallet|' || v_m));   -- v140: one wallet change at a time
+    perform set_config('cbt.detail', v_m || ' ' || v_amt, true);
+    if v_amt < 0 and cbt_private.wallet_balance(v_m) + v_amt < 0 then return jsonb_build_object('ok', false, 'error', 'too_much'); end if;
+    insert into cbt_private.wallet_txn (mobile, amount, kind, note, who)
+    values (v_m, v_amt, 'admin', v_note, coalesce(nullif(current_setting('cbt.who', true), ''), 'Owner'));
+    return jsonb_build_object('ok', true, 'balance', cbt_private.wallet_balance(v_m));
+  end if;
+  return jsonb_build_object('ok', false, 'error', 'action');
+end $$;
+grant execute on function public.cbt_admin_refer(text, text, jsonb) to anon, authenticated;
+
+create or replace function public.cbt_admin_refer_put(p_pw text, p_action text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare a jsonb; d jsonb := coalesce(p_data, '{}'::jsonb); v_m text; v_amt int; v_note text; v_pub text; v_ord text;
+begin
+  a := (public.cbt_admin(p_pw, 'ping', '{}'))::text::jsonb;
+  if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
+  if p_action <> 'add' then return jsonb_build_object('ok', false, 'error', 'action'); end if;
+  v_m := cbt_private.m10(d->>'mobile');
+  if v_m !~ '^[6-9][0-9]{9}$' then return jsonb_build_object('ok', false, 'error', 'mobile'); end if;
+  if coalesce(d->>'amount', '') !~ '^[0-9]{1,6}$' or (d->>'amount')::int < 1 or (d->>'amount')::int > 100000 then
+    return jsonb_build_object('ok', false, 'error', 'amount');
+  end if;
+  v_amt  := (d->>'amount')::int;
+  v_note := left(btrim(regexp_replace(coalesce(d->>'note', ''), '[<>\r\t]', '', 'g')), 300);
+  v_pub  := left(btrim(regexp_replace(coalesce(d->>'public_note', ''), '[<>"`\r\n\t]', '', 'g')), 120);
+  v_ord  := nullif(upper(btrim(coalesce(d->>'order', ''))), '');
+  if v_ord is not null and not exists (select 1 from public.cbt_store_orders where code = v_ord and mobile = v_m) then
+    return jsonb_build_object('ok', false, 'error', 'order');
+  end if;
+  perform set_config('cbt.detail', v_m || ' +' || v_amt, true);   -- v140
+  insert into cbt_private.wallet_txn (mobile, amount, kind, order_code, note, public_note, who)
+  values (v_m, v_amt, 'admin', v_ord, v_note, v_pub, coalesce(nullif(current_setting('cbt.who', true), ''), 'Owner'));
+  return jsonb_build_object('ok', true, 'balance', cbt_private.wallet_balance(v_m));
+end $$;
+grant execute on function public.cbt_admin_refer_put(text, text, jsonb) to anon, authenticated;
+
+-- ---------- 3. orders list and order status (from v138) ----------
+create or replace function public.cbt_admin_store(p_pw text, p_action text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a jsonb; v_id uuid; t record; v_img text; v_price int; v_wait text[];
+begin
+  a := (public.cbt_admin(p_pw, 'ping', '{}'))::text::jsonb;
+  if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
+
+  if p_action = 'image' then   -- v138: one store photo (the admin keeps it in the phone per version)
+    select image into v_img from public.cbt_store_items where id = nullif(p_data->>'id', '')::uuid;
+    return jsonb_build_object('ok', true, 'image', coalesce(v_img, ''));
+  end if;
+
+  if p_action = 'get' then
+    -- v140: payments still waiting to be checked are always sent, however old (at most 200), not only the latest 300 orders
+    select coalesce(array_agg(code), '{}') into v_wait from (select code from public.cbt_store_orders
+      where status = 'pending' and (payer <> '' or utr <> '') order by created_at desc limit 200) z;
+    -- with them: the older order with the same UTR, and an approved one of the same student and item (for the panel's warnings)
+    select v_wait || coalesce((select array_agg(code) from (
+        select o.code from public.cbt_store_orders w join public.cbt_store_orders o on o.utr = w.utr where w.code = any (v_wait) and w.utr <> ''
+        union
+        select o.code from public.cbt_store_orders w join public.cbt_store_orders o on o.mobile = w.mobile and o.item_id = w.item_id and o.status = 'paid'
+         where w.code = any (v_wait) limit 300) z), '{}') into v_wait;
+    return jsonb_build_object('ok', true,
+      'settings', (select to_jsonb(s) - 'id' from public.cbt_store_settings s where id = 1),
+      -- v138: the photo is a version code (img_v) instead of the picture; the admin asks for one photo with 'image' and keeps it
+      'items', coalesce((select jsonb_agg((to_jsonb(i) - 'image') || jsonb_build_object(
+                 'image', case when coalesce(i.image, '') like 'data:image/%' then '__keep' else coalesce(i.image, '') end,
+                 'img_v', case when coalesce(i.image, '') like 'data:image/%' then left(md5(i.image), 12) end)
+               order by sort_order, created_at) from public.cbt_store_items i), '[]'::jsonb),
+      'orders', coalesce((select jsonb_agg(to_jsonb(o) order by created_at desc) from public.cbt_store_orders o
+                where o.code in (select code from (select code from public.cbt_store_orders order by created_at desc limit 300) z)
+                   or o.code in (select unnest(v_wait))), '[]'::jsonb));
+
+  elsif p_action = 'save_item' then
+    v_id := nullif(p_data->>'id', '')::uuid;
+    -- v132: 0 is allowed (free enrolment); only whole numbers from 0 to 200000
+    v_price := case when coalesce(p_data->>'price', '') ~ '^[0-9]{1,6}$' then (p_data->>'price')::int end;
+    if coalesce(btrim(p_data->>'title'), '') = '' or v_price is null or v_price > 200000 then return jsonb_build_object('ok', false, 'error', 'fields'); end if;
+    if v_id is null then
+      insert into public.cbt_store_items (title, subtitle, price, mrp, badge, features, color, series_id, active, sort_order, image)
+      values (left(p_data->>'title', 80), left(coalesce(p_data->>'subtitle', ''), 200), v_price, nullif(p_data->>'mrp', '')::int,
+              left(coalesce(p_data->>'badge', ''), 24), coalesce(p_data->'features', '[]'::jsonb), left(coalesce(p_data->>'color', 'blue'), 12),
+              left(coalesce(p_data->>'series_id', ''), 60), coalesce((p_data->>'active')::boolean, true), coalesce((p_data->>'sort_order')::int, 0),
+              case when p_data->>'image' = '__keep' then '' when length(coalesce(p_data->>'image', '')) <= 1500000 then coalesce(p_data->>'image', '') else '' end)
+      returning id into v_id;
+    else
+      update public.cbt_store_items set title = left(p_data->>'title', 80), subtitle = left(coalesce(p_data->>'subtitle', ''), 200), price = v_price,
+        mrp = nullif(p_data->>'mrp', '')::int, badge = left(coalesce(p_data->>'badge', ''), 24), features = coalesce(p_data->'features', '[]'::jsonb),
+        color = left(coalesce(p_data->>'color', 'blue'), 12), series_id = left(coalesce(p_data->>'series_id', ''), 60),
+        active = coalesce((p_data->>'active')::boolean, true), sort_order = coalesce((p_data->>'sort_order')::int, 0),
+        image = case when p_data->>'image' = '__keep' then image   -- v138: '__keep' = the admin did not change the photo
+                     when length(coalesce(p_data->>'image', '')) <= 1500000 then coalesce(p_data->>'image', '') else image end
+      where id = v_id;
+    end if;
+    return jsonb_build_object('ok', true, 'id', v_id);
+
+  elsif p_action = 'delete_item' then
+    delete from public.cbt_store_items where id = (p_data->>'id')::uuid;
+    return jsonb_build_object('ok', true);
+
+  elsif p_action = 'save_settings' then
+    if coalesce(p_data->>'upi', '') !~ '^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$' then return jsonb_build_object('ok', false, 'error', 'upi'); end if;
+    update public.cbt_store_settings set upi = p_data->>'upi', payee = left(coalesce(p_data->>'payee', ''), 60),
+      telegram = left(regexp_replace(coalesce(p_data->>'telegram', ''), '^(https?://)?(t\.me/)?@?', ''), 40),
+      note = left(coalesce(p_data->>'note', ''), 300), updated_at = now() where id = 1;
+    return jsonb_build_object('ok', true);
+
+  elsif p_action = 'series_cover' then
+    -- find the series' cover photo wherever the base setup keeps it (any cbt_ table with id + a cover column)
+    for t in select c.table_name, c.column_name, k.column_name as key_col from information_schema.columns c
+             join information_schema.columns k on k.table_schema = 'public' and k.table_name = c.table_name and k.column_name in ('id', 'series_id')
+             where c.table_schema = 'public' and c.table_name like 'cbt%' and c.table_name not like 'cbt_store%'
+               and c.column_name in ('cover', 'cover_img', 'cover_image', 'cover_url', 'image')
+             order by (k.column_name = 'series_id') desc loop
+      begin
+        execute format('select %I::text from public.%I where %I::text = $1 limit 1', t.column_name, t.table_name, t.key_col) into v_img using p_data->>'id';
+        if coalesce(v_img, '') ~ '^(data:image/|https://)' then return jsonb_build_object('ok', true, 'cover', v_img); end if;
+      exception when others then null;
+      end;
+    end loop;
+    return jsonb_build_object('ok', false, 'error', 'no_cover');
+
+  elsif p_action = 'order_status' then
+    if coalesce(p_data->>'status', '') not in ('pending', 'paid', 'rejected') then return jsonb_build_object('ok', false, 'error', 'status'); end if;
+    perform set_config('cbt.detail', left(coalesce(p_data->>'code', ''), 20) || ' ' || (p_data->>'status'), true);   -- v140: the log says what was done
+    update public.cbt_store_orders set status = p_data->>'status' where code = p_data->>'code';
+    if not found then return jsonb_build_object('ok', false, 'error', 'order'); end if;
+    return jsonb_build_object('ok', true);
+  end if;
+  return jsonb_build_object('ok', false, 'error', 'action');
+end; $$;
+grant execute on function public.cbt_admin_store(text, text, jsonb) to anon, authenticated;
+
+-- ---------- 4. correct the amount (v44) and the % commission of that order (v96) ----------
+create or replace function public.cbt_admin_edit(p_pw text, p_action text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare a jsonb; d jsonb := coalesce(p_data, '{}'::jsonb); s record; v_sid uuid; v_e text; v_nm text; v_em text;
+        v_amt int; v_code text; o record; v_old text;
+begin
+  a := (public.cbt_admin(p_pw, 'ping', '{}'))::text::jsonb;
+  if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
+
+  if p_action = 'info' then
+    v_sid := nullif(d->>'id', '')::uuid;
+    select id, mobile, email into s from cbt_private.students where id = v_sid;
+    if not found then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
+    return jsonb_build_object('ok', true, 'email', s.email,
+      'changes', coalesce((select jsonb_agg(jsonb_build_object('old', c.old_mobile, 'new', c.new_mobile, 'by', c.by_who,
+                    'at', (extract(epoch from c.at) * 1000)::bigint) order by c.at desc)
+                  from cbt_private.mobile_changes c where c.student_id = s.id), '[]'::jsonb),
+      'orders', coalesce((select jsonb_agg(jsonb_build_object('code', o2.code, 'amount_was', o2.amount_was, 'amount_note', o2.amount_note))
+                  from public.cbt_store_orders o2 where o2.mobile = s.mobile and o2.amount_was is not null), '[]'::jsonb));
+  end if;
+
+  if p_action = 'student_save' then
+    v_sid := nullif(d->>'id', '')::uuid;
+    select id, mobile into s from cbt_private.students where id = v_sid;
+    if not found then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
+    v_nm := left(btrim(regexp_replace(regexp_replace(coalesce(d->>'name', ''), '[<>"`]', '', 'g'), '\s+', ' ', 'g')), 60);
+    if length(v_nm) < 2 then return jsonb_build_object('ok', false, 'error', 'name'); end if;
+    v_em := cbt_private.clean_email(d->>'email');
+    if v_em <> '' and v_em !~ '^[^@]+@[^@]+\.[^@]+$' then return jsonb_build_object('ok', false, 'error', 'email'); end if;
+    v_old := s.mobile;
+    if coalesce(d->>'mobile', '') <> '' then
+      v_e := cbt_private.move_mobile(s.id, d->>'mobile', 'admin', true);
+      if v_e is not null then return jsonb_build_object('ok', false, 'error', v_e); end if;
+    end if;
+    update cbt_private.students set name = v_nm, email = case when d ? 'email' then v_em else email end where id = s.id;
+    return jsonb_build_object('ok', true, 'name', v_nm, 'email', (select email from cbt_private.students where id = s.id), 'old_mobile', v_old,
+      'mobile', (select mobile from cbt_private.students where id = s.id));
+  end if;
+
+  if p_action = 'req_reject' then
+    v_sid := nullif(d->>'id', '')::uuid;
+    select id, name, mobile, status into s from cbt_private.students where id = v_sid;
+    if not found then return jsonb_build_object('ok', true); end if;
+    if s.status <> 'pending' then return jsonb_build_object('ok', false, 'error', 'not_pending'); end if;
+    insert into cbt_private.request_blocks (mobile, name, note) values (s.mobile, coalesce(s.name, ''), left(btrim(coalesce(d->>'note', '')), 200))
+      on conflict (mobile) do update set name = excluded.name, note = excluded.note, at = now();
+    delete from cbt_private.students where id = s.id;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_action = 'req_blocked' then
+    return jsonb_build_object('ok', true, 'blocked', coalesce((select jsonb_agg(jsonb_build_object('mobile', b.mobile, 'name', b.name, 'note', b.note,
+               'at', (extract(epoch from b.at) * 1000)::bigint) order by b.at desc) from cbt_private.request_blocks b), '[]'::jsonb));
+  end if;
+
+  if p_action = 'req_allow' then
+    delete from cbt_private.request_blocks where mobile = right(regexp_replace(coalesce(d->>'mobile', ''), '\D', '', 'g'), 10);
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_action = 'order_edit' then
+    v_code := upper(btrim(coalesce(d->>'code', '')));
+    -- v140: whole rupees only ("1,499" is fine); "499.50" or "-50" is refused, not read as 49950 or 50
+    v_amt := case when regexp_replace(coalesce(d->>'amount', ''), '[,\s]', '', 'g') ~ '^[0-9]{1,7}$'
+                  then regexp_replace(d->>'amount', '[,\s]', '', 'g')::int end;
+    if v_amt is null or v_amt > 1000000 then return jsonb_build_object('ok', false, 'error', 'amount'); end if;
+    select * into o from public.cbt_store_orders where code = v_code for update;
+    if not found then return jsonb_build_object('ok', false, 'error', 'order'); end if;
+    perform set_config('cbt.detail', v_code || ' ' || o.amount || ' -> ' || v_amt, true);   -- v140
+    update public.cbt_store_orders
+       set amount_was = case when coalesce(amount_was, amount) = v_amt then null else coalesce(amount_was, amount) end,
+           amount = v_amt,
+           amount_note = left(btrim(regexp_replace(coalesce(d->>'note', ''), '[<>\r\t]', '', 'g')), 200)
+     where code = v_code;
+    return jsonb_build_object('ok', true, 'amount', v_amt);
+  end if;
+
+  if p_action = 'order_delete' then
+    v_code := upper(btrim(coalesce(d->>'code', '')));
+    delete from public.cbt_store_orders where code = v_code;
+    if not found then return jsonb_build_object('ok', false, 'error', 'order'); end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  return jsonb_build_object('ok', false, 'error', 'action');
+end $$;
+grant execute on function public.cbt_admin_edit(text, text, jsonb) to anon, authenticated;
+
+-- the commission saved on a paid order (v96). v140: "Correct the amount" on it moves a % commission to the new amount
+-- (only when the saved commission is that % of the old amount, so a rate changed later never changes past orders)
+create or replace function public.cbt_promo_snapshot() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_c int; v_p boolean;
+begin
+  if new.promo_code is null or not (new.status = 'paid' and new.promo_rate is null
+      or tg_op = 'UPDATE' and new.promo_rate is not null and new.amount is distinct from old.amount) then return new; end if;
+  select r.commission, r.pct into v_c, v_p from public.cbt_promo_rates r join public.cbt_promo_links l on l.id = r.link_id
+   where l.code = new.promo_code and r.item_id = new.item_id;
+  if v_c is null then
+    select l.commission, l.commission_pct into v_c, v_p from public.cbt_promo_links l where l.code = new.promo_code;
+  end if;
+  if new.promo_rate is not null then
+    if v_p and new.promo_rate = round(greatest(coalesce(old.amount, 0), 0) * least(v_c, 100) / 100.0)::int then
+      new.promo_rate := round(greatest(coalesce(new.amount, 0), 0) * least(v_c, 100) / 100.0)::int;
+    end if;
+    return new;
+  end if;
+  new.promo_rate := case when v_c is null then 0
+                         when v_p then round(greatest(coalesce(new.amount, 0), 0) * least(v_c, 100) / 100.0)::int
+                         else v_c end;
+  return new;
+end; $$;
+revoke all on function public.cbt_promo_snapshot() from public, anon, authenticated;
+
+-- ---------- 5. alerts when a team member gives access or changes money (v62) ----------
+create or replace function cbt_private.sec_t_audit() returns trigger
+language plpgsql security definer set search_path = cbt_private, pg_temp as $$
+declare k text := new.fn || ':' || new.act;
+begin
+  if new.result = 'refused' then
+    perform sec_event('refused', 'low', new.who, k);
+  elsif new.result = '' then
+    if k in ('cbt_admin_team:user_save', 'cbt_admin_team:user_delete', 'cbt_admin_team:team_2fa', 'cbt_admin_team:team_login',
+             'cbt_admin_security:block', 'cbt_admin_security:unblock') then
+      perform sec_event('team_changed', 'high', new.who, k || case when new.detail <> '' then ' · ' || new.detail else '' end);
+    elsif k in ('cbt_admin_team:owner_password', 'cbt_admin:set_password') then
+      perform sec_event('owner_password_changed', 'high', new.who, 'The owner password was changed');
+    elsif k = 'session:sign_in' then
+      if new.detail like '%recovery code used%' then
+        perform sec_event('recovery_code_used', 'high', new.who, 'Signed in with a recovery code');
+      end if;
+      if new.ip <> '' and not exists (select 1 from admin_audit a where a.fn = 'session' and a.act = 'sign_in' and a.id <> new.id
+                                         and a.uid is not distinct from new.uid and a.ip = new.ip and a.at > now() - interval '90 days') then
+        perform sec_event('new_place_sign_in', case when new.uid is null then 'warn' else 'info' end, new.who, left(new.detail, 80));   -- v62: the owner → bell
+      end if;
+    elsif new.uid is not null and (k in ('cbt_admin:grant', 'cbt_admin_store:order_status', 'cbt_admin_store_order:approve',
+                                          'cbt_admin_payments:add', 'cbt_admin_payments:update', 'cbt_admin_payments:delete',
+                                          'cbt_admin_edit:order_delete', 'cbt_admin:student_delete',
+                                          -- v53: wallet money, referral reward and coupons changed by a member
+                                          'cbt_admin_refer:adjust', 'cbt_admin_refer:settings', 'cbt_admin_coupons:set',
+                                          'cbt_admin_coupons:bulk', 'cbt_admin_coupons:switch',
+                                          -- v140: the ways added since then
+                                          'cbt_admin_refer_put:add', 'cbt_admin_refer_min:set', 'cbt_admin_coupons:update_code',
+                                          'cbt_admin_edit:order_edit', 'cbt_admin_access_bulk:give', 'cbt_admin_access_bulk:remove',
+                                          'cbt_admin_plan_access:grant', 'cbt_admin_delreq:delete',
+                                          'cbt_admin_promos:payout_add', 'cbt_admin_promos:payout_delete')) then
+      perform sec_event('member_access_or_money', 'warn', new.who, k || case when new.detail <> '' then ' · ' || new.detail else '' end);
+    end if;
+  end if;
+  return null;
+end $$;
+revoke all on function cbt_private.sec_t_audit() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';
+select 'v140 installed: now run supabase_v35_admin_team.sql again' as status;

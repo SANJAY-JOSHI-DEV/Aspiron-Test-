@@ -3659,6 +3659,175 @@ select pg_temp.chk('133c the light review list is open to the website only (anon
 delete from public.cbt_reviews where id in ('13313313-0000-0000-0000-000000000001','13313313-0000-0000-0000-000000000002');
 delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000133','bbbbbbbb-0000-0000-0000-000000000134');
 
+-- ===== 140. store and admin money (supabase_v140) =====
+select set_config('request.headers', '{"x-real-ip":"198.51.100.140"}', false);
+select public.cbt_admin_login('', 'OwnerPass2026x')->>'token' as ow140 \gset
+\set it140 cccccccc-0000-0000-0000-000000000001
+-- 140a month window: 00:00 IST on the 1st .. 00:00 IST on the next 1st (database clock = UTC), both from February to March
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, payer, paid_at, created_at) values
+  ('ASP-M0001', :'it140', 'x', 101, 'M', '9140000001', 'paid', 'M', '2031-03-01 02:00+05:30', '2031-02-28 20:00+05:30'),
+  ('ASP-M0002', :'it140', 'x', 202, 'M', '9140000001', 'paid', 'M', '2031-03-31 23:30+05:30', '2031-03-31 20:00+05:30'),
+  ('ASP-M0003', :'it140', 'x', 404, 'M', '9140000001', 'paid', 'M', '2031-02-28 23:30+05:30', '2031-02-28 20:00+05:30'),
+  ('ASP-M0004', :'it140', 'x', 808, 'M', '9140000001', 'paid', 'M', '2031-04-01 02:00+05:30', '2031-03-31 20:00+05:30');
+insert into cbt_private.wallet_txn (mobile, amount, kind, who, at) values ('9140000001', 7, 'admin', 'T', '2031-03-01 00:00+05:30'), ('9140000001', 9, 'admin', 'T', '2031-04-01 00:00+05:30');
+select public.cbt_admin_money(:'ow140', 'month', '{"month":"2031-03"}')::text as mm140 \gset
+select pg_temp.chk('140a money of one month: an order at 02:00 IST on the 1st and one at 23:30 IST on the last day count; the evening before and 02:00 on the next 1st do not',
+  (:'mm140'::jsonb->>'upi')::int = 303 and (:'mm140'::jsonb->>'orders')::int = 2 and (:'mm140'::jsonb->>'returned_in')::int = 7, left(:'mm140', 120));
+select pg_temp.chk('140b the months next to it get the other two (nothing lost, nothing counted twice)',
+  (public.cbt_admin_money(:'ow140', 'month', '{"month":"2031-02"}')->>'upi')::int = 404
+  and (public.cbt_admin_money(:'ow140', 'month', '{"month":"2031-04"}')->>'upi')::int = 808);
+-- 140c corrected amount: exact rupees only, and the month's sales follow it
+update public.cbt_store_orders set list_price = 101 where code = 'ASP-M0001';
+select pg_temp.chk('140c correct the amount: "499.50", "-50", text and a too big number are refused; "1,499" is 1499',
+  public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-M0001","amount":"499.50"}')->>'error' = 'amount'
+  and public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-M0001","amount":"-50"}')->>'error' = 'amount'
+  and public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-M0001","amount":"abc"}')->>'error' = 'amount'
+  and public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-M0001"}')->>'error' = 'amount'
+  and public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-M0001","amount":"99999999999999"}')->>'error' = 'amount'
+  and (select amount from public.cbt_store_orders where code = 'ASP-M0001') = 101
+  and (public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-M0001","amount":"1,499"}')->>'amount')::int = 1499);
+select public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-M0001","amount":50}')->>'ok';
+select pg_temp.chk('140d the month''s net sales follow a corrected amount (not the old full price)',
+  (public.cbt_admin_money(:'ow140', 'month', '{"month":"2031-03"}')->>'net_sales')::int = 252);
+delete from public.cbt_store_orders where code like 'ASP-M000_';
+delete from cbt_private.wallet_txn where mobile = '9140000001';
+
+-- 140e wallet money of a rejected order cannot be used twice (rejected -> approved straight)
+insert into cbt_private.wallet_txn (mobile, amount, kind, who) values ('9140000002', 100, 'admin', 'T');
+insert into public.cbt_store_orders (code, item_id, item_title, amount, wallet_used, list_price, name, mobile, status, payer, paid_at) values
+  ('ASP-W0001', :'it140', 'x', 399, 100, 499, 'W', '9140000002', 'pending', 'W', now());
+select public.cbt_admin_store(:'ow140', 'order_status', '{"code":"ASP-W0001","status":"rejected"}')->>'ok';
+insert into public.cbt_store_orders (code, item_id, item_title, amount, wallet_used, list_price, name, mobile, status, payer, paid_at) values
+  ('ASP-W0002', :'it140', 'x', 399, 100, 499, 'W', '9140000002', 'pending', 'W', now());
+select public.cbt_admin_store(:'ow140', 'order_status', '{"code":"ASP-W0002","status":"paid"}')->>'ok';
+do $$ declare v text := ''; tok text := (select id::text from cbt_private.admin_sessions limit 1); begin
+  begin update public.cbt_store_orders set status = 'paid' where code = 'ASP-W0001'; exception when others then v := sqlerrm; end;
+  perform pg_temp.chk('140e a rejected order that used wallet money already spent on another order cannot be approved',
+    v like 'wallet_overdrawn%' and cbt_private.wallet_balance('9140000002') = 0, v);
+end $$;
+select public.cbt_admin_store(:'ow140', 'order_status', '{"code":"ASP-W0002","status":"rejected"}')->>'ok';
+select public.cbt_admin_store(:'ow140', 'order_status', '{"code":"ASP-W0001","status":"paid"}')->>'ok';
+select pg_temp.chk('140f ... but it can when the money is there again', cbt_private.wallet_balance('9140000002') = 0
+  and (select status from public.cbt_store_orders where code = 'ASP-W0001') = 'paid');
+delete from public.cbt_store_orders where code like 'ASP-W000_';
+delete from cbt_private.wallet_txn where mobile = '9140000002';
+
+-- 140g order status: an unknown order or status is not "done"
+select pg_temp.chk('140g approving an order that does not exist, or a made-up status, is an error',
+  public.cbt_admin_store(:'ow140', 'order_status', '{"code":"ASP-NOPE9","status":"paid"}')->>'error' = 'order'
+  and public.cbt_admin_store(:'ow140', 'order_status', '{"code":"ASP-NOPE9","status":"free"}')->>'error' = 'status'
+  and public.cbt_admin_store(:'ow140', 'order_status', '{}')->>'error' = 'status');
+
+-- 140h a payment waiting to be checked stays in the admin list behind 320 newer free enrolments, with the order that has the same UTR
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, payer, utr, paid_at, created_at) values
+  ('ASP-L0001', :'it140', 'x', 499, 'Waits', '9140000003', 'pending', 'Waits', 'UTR140140', now() - interval '3 days', now() - interval '3 days'),
+  ('ASP-L0002', :'it140', 'x', 499, 'Older', '9140000004', 'paid', 'Older', 'UTR140140', now() - interval '90 days', now() - interval '90 days');
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, payer, paid_at, created_at)
+  select 'ASP-X' || lpad(g::text, 5, '0'), :'it140', 'free', 0, 'F', '9140000005', 'paid', 'Free enrolment', now(), now() from generate_series(1, 320) g;
+select pg_temp.chk('140h a waiting payment and the older order with the same UTR are in the admin list behind 320 newer orders; no order twice',
+  (select count(*) filter (where o->>'code' in ('ASP-L0001', 'ASP-L0002')) = 2 and count(*) = count(distinct o->>'code') and count(*) < 520
+     from jsonb_array_elements(public.cbt_admin_store(:'ow140', 'get', '{}')->'orders') o));
+delete from public.cbt_store_orders where code like 'ASP-X%' and mobile = '9140000005';
+delete from public.cbt_store_orders where code in ('ASP-L0001', 'ASP-L0002');
+
+-- 140i refer & earn: an old referrer is not hidden by 1000+ newer codes
+insert into cbt_private.refer_codes (mobile, code, name, created_at) values ('9140000006', 'aspx9140006', 'Old Referrer', now() - interval '1 year');
+insert into cbt_private.wallet_txn (mobile, amount, kind, ref_mobile, who) values ('9140000006', 50, 'refer', '9140000007', 'T');
+insert into cbt_private.refer_codes (mobile, code, name) select (9150000000 + g)::text, 'aspy' || lpad(g::text, 6, '0'), 'New' from generate_series(1, 1100) g;
+select pg_temp.chk('140i an old referrer with money stays in the Refer & earn list behind 1100 newer codes',
+  exists (select 1 from jsonb_array_elements(public.cbt_admin_refer(:'ow140', 'get', '{}')->'people') p where p->>'mobile' = '9140000006' and (p->>'balance')::int = 50));
+delete from cbt_private.refer_codes where code like 'aspy%' or mobile = '9140000006';
+delete from cbt_private.wallet_txn where mobile = '9140000006';
+
+-- 140j a % commission follows the corrected amount; a later rate change does not touch it; a fixed one stays
+insert into public.cbt_promo_links (code, name, active, commission, commission_pct) values ('pct140', 'Pct', true, 10, true), ('flat140', 'Flat', true, 30, false);
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, promo_code) values
+  ('ASP-P0001', :'it140', 'x', 500, 'P', '9140000008', 'pct140'), ('ASP-P0002', :'it140', 'x', 500, 'P', '9140000009', 'flat140');
+update public.cbt_store_orders set status = 'paid' where code like 'ASP-P000_';
+select public.cbt_admin_edit(:'ow140', 'order_edit', jsonb_build_object('code', c, 'amount', 300))->>'ok' from unnest(array['ASP-P0001', 'ASP-P0002']) c;
+select pg_temp.chk('140j 10% of a sale corrected from 500 to 300 is 30, a fixed 30 stays 30',
+  (select promo_rate from public.cbt_store_orders where code = 'ASP-P0001') = 30 and (select promo_rate from public.cbt_store_orders where code = 'ASP-P0002') = 30);
+update public.cbt_promo_links set commission = 50 where code = 'pct140';
+select public.cbt_admin_edit(:'ow140', 'order_edit', '{"code":"ASP-P0001","amount":200}')->>'ok';
+select pg_temp.chk('140k ... and when the influencer''s rate was changed since, the saved commission is left alone',
+  (select promo_rate from public.cbt_store_orders where code = 'ASP-P0001') = 30);
+delete from public.cbt_store_orders where code like 'ASP-P000_';
+delete from public.cbt_promo_links where code in ('pct140', 'flat140');
+
+-- 140l the owner is told when a member moves money or gives access in the newer ways, and the log says what was done
+update cbt_private.settings set value = 'on' where key = 'team_login';
+update cbt_private.settings set value = '0' where key = 'team_2fa_required';
+select public.cbt_admin_team(:'ow140', 'user_save', '{"name":"Money M","username":"m140","password":"Str0ngPass140x","perms":{"store":"manage","students":"manage"}}')->>'ok';
+select pg_temp.chk('140l saving a member logs their permissions', exists (select 1 from cbt_private.admin_audit where act = 'user_save' and detail = 'Money M (m140) store:full students:full, new password'));
+select public.cbt_admin_login('m140', 'Str0ngPass140x')->>'token' as m140 \gset
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile) values ('ASP-A0001', :'it140', 'x', 499, 'A', '9000000001');
+select public.cbt_admin_refer_put(:'m140', 'add', '{"mobile":"9000000001","amount":"5"}')->>'ok';
+select public.cbt_admin_edit(:'m140', 'order_edit', '{"code":"ASP-A0001","amount":1}')->>'ok';
+select public.cbt_admin_access_bulk(:'m140', 'give', '{"series_id":"11111111-1111-1111-1111-111111111111","student_ids":["bbbbbbbb-0000-0000-0000-00000000000b"]}')->>'ok';
+select public.cbt_admin_store(:'m140', 'order_status', '{"code":"ASP-A0001","status":"rejected"}')->>'ok';
+select pg_temp.chk('140m a member adding wallet money, correcting an amount or giving a series to many: the owner gets an alert for each',
+  (select count(distinct split_part(detail, ' ', 1)) from cbt_private.security_events where kind = 'member_access_or_money' and who = 'Money M'
+     and split_part(detail, ' ', 1) in ('cbt_admin_refer_put:add', 'cbt_admin_edit:order_edit', 'cbt_admin_access_bulk:give', 'cbt_admin_store:order_status')) = 4);
+select pg_temp.chk('140n the activity log says the status and the amounts, not only the code',
+  exists (select 1 from cbt_private.admin_audit where who = 'Money M' and act = 'order_status' and detail = 'ASP-A0001 rejected')
+  and exists (select 1 from cbt_private.admin_audit where who = 'Money M' and act = 'order_edit' and detail = 'ASP-A0001 499 -> 1')
+  and exists (select 1 from cbt_private.admin_audit where who = 'Money M' and act = 'add' and detail = '9000000001 +5'));
+update cbt_private.admin_sessions set created_at = now() - interval '13 hours' where user_id = (select id from cbt_private.admin_users where username = 'm140');
+select pg_temp.chk('140o wallet money and deleting an account need a sign-in of the last 12 hours, like other money actions',
+  public.cbt_admin_refer_put(:'m140', 'add', '{"mobile":"9000000001","amount":"5"}')->>'error' = 'reauth'
+  and public.cbt_admin_refer(:'m140', 'adjust', '{"mobile":"9000000001","amount":"5"}')->>'error' = 'reauth'
+  and public.cbt_admin_delreq(:'m140', 'delete', '{}')->>'error' = 'reauth'
+  and (public.cbt_admin_refer(:'m140', 'get', '{}')->>'ok')::boolean);
+
+-- 140p every action of every admin function: a member who may only VIEW everything can change nothing, one with no permission reads only the shared basics
+select public.cbt_admin_team(:'ow140', 'user_save', '{"name":"View V","username":"v140","password":"Str0ngPass140x","perms":{"students":"view","payments":"view","content":"view","results":"view","integrity":"view","store":"view","promotions":"view","messaging":"view","reviews":"view"}}')->>'ok';
+select public.cbt_admin_team(:'ow140', 'user_save', '{"name":"None N","username":"n140","password":"Str0ngPass140x","perms":{}}')->>'ok';
+select public.cbt_admin_login('v140', 'Str0ngPass140x')->>'token' as v140 \gset
+select public.cbt_admin_login('n140', 'Str0ngPass140x')->>'token' as n140 \gset
+create temp table acts140 as
+  select distinct replace(p.proname, '__core', '') fn, x.a[1] act, p.proargnames args
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+         lateral (select regexp_matches(l.t[1], '''([a-z0-9_]+)''', 'g') a from regexp_matches(p.prosrc, 'p_action\s*(?:=|in|<>|not in)\s*(\([^)]*\)|''[^'']*'')', 'g') l(t)) x
+   where n.nspname = 'cbt_private' and p.proname like 'cbt\_admin%\_\_core' and 'p_action' = any (p.proargnames);
+do $$ declare f record; r jsonb; n int := 0; bad_v text := ''; bad_n text := ''; unmapped text := '';
+  v_ok text[] := array['get','list','orders','overview','catalog','usage','students','results','reports','test_get','bookmark_stats','info','req_blocked','image','series_cover',
+    'detail','month','papers','dups','audit','free_get','stats','series','test','preview','readers','count','student_get','ping'];
+  tokv text := (select 'as1.' || id from cbt_private.admin_sessions where user_id = (select id from cbt_private.admin_users where username = 'v140'));
+begin
+  for f in select * from acts140 order by 1, 2 loop
+    n := n + 1;
+    if cbt_private.admin_need(f.fn, f.act) is null then unmapped := unmapped || f.fn || ':' || f.act || ' '; end if;
+    if cbt_private.admin_need(f.fn, f.act) !~ ':manage$|^owner|^password_only$' and not (f.act = any (v_ok)) then bad_v := bad_v || f.fn || ':' || f.act || ' '; end if;
+    if (cbt_private.admin_need(f.fn, f.act) = 'any') and f.fn || ':' || f.act not in ('cbt_admin:catalog', 'cbt_admin:usage', 'cbt_admin_series_msg:get', 'cbt_admin_lang:overview') then
+      bad_n := bad_n || f.fn || ':' || f.act || ' '; end if;
+  end loop;
+  perform pg_temp.chk('140p every action in the admin functions has a permission, and only plain reads need no more than "view"',
+    n > 150 and unmapped = '' and bad_v = '' and bad_n = '', n || ' actions; no permission: ' || unmapped || '; view may: ' || bad_v || '; anybody may: ' || bad_n);
+end $$;
+create function pg_temp.call140(p_tok text, p_fn text, p_act text, p_args text[]) returns jsonb language plpgsql as $$
+declare r jsonb; begin
+  execute format('select (public.%I(%s))::jsonb', p_fn, (select string_agg(a || ' => ' || case a when 'p_pw' then quote_literal(p_tok) when 'p_action' then quote_literal(p_act)
+    when 'p_data' then '''{}''::jsonb' else 'null' end, ', ') from unnest(p_args) a)) into r;
+  return r;
+exception when others then return jsonb_build_object('ok', false, 'error', 'exception', 'detail', sqlerrm); end $$;
+select pg_temp.chk('140q really called: the view-only member is refused every change, the member without permissions everything but the shared basics',
+  bool_and(case when need ~ ':view$|^any$' then vr->>'error' is distinct from 'forbidden' else vr->>'error' = 'forbidden' end)
+  and bool_and(case when need = 'any' then nr->>'error' is distinct from 'forbidden' else nr->>'error' = 'forbidden' end),
+  count(*) || ' actions; wrong: ' || coalesce(string_agg(fn || ':' || act, ' ') filter (where
+    (case when need ~ ':view$|^any$' then vr->>'error' = 'forbidden' else vr->>'error' is distinct from 'forbidden' end)
+    or (case when need = 'any' then nr->>'error' = 'forbidden' else nr->>'error' is distinct from 'forbidden' end)), ''))
+  from (select fn, act, cbt_private.admin_need(fn, act) need, pg_temp.call140(:'v140', fn, act, args) vr, pg_temp.call140(:'n140', fn, act, args) nr from acts140) z;
+select pg_temp.chk('140r no answer to a member without "Contacts" has a full phone number of a student or buyer',
+  not exists (select 1 from acts140 a, cbt_private.students s where length(s.mobile) = 10 and cbt_private.admin_need(a.fn, a.act) ~ ':view$'
+               and pg_temp.call140(:'v140', a.fn, a.act, a.args)::text like '%' || s.mobile || '%'),
+  coalesce((select string_agg(distinct a.fn || ':' || a.act, ' ') from acts140 a, cbt_private.students s where length(s.mobile) = 10 and cbt_private.admin_need(a.fn, a.act) ~ ':view$'
+               and pg_temp.call140(:'v140', a.fn, a.act, a.args)::text like '%' || s.mobile || '%'), ''));
+drop table acts140;
+delete from cbt_private.admin_users where username in ('m140', 'v140', 'n140');
+update cbt_private.settings set value = 'off' where key = 'team_login';
+delete from public.cbt_store_orders where code = 'ASP-A0001';
+delete from cbt_private.wallet_txn where mobile = '9000000001' and amount = 5 and kind = 'admin';
+
 -- ===== report =====
 \t off
 \a

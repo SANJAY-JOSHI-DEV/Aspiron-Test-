@@ -425,6 +425,9 @@ language sql immutable set search_path = cbt_private, pg_temp as $$
       or (p_fn = 'cbt_admin_edit' and p_act in ('order_delete', 'order_edit', 'student_save'))
       or (p_fn = 'cbt_admin_plan_access' and p_act = 'grant')
       or (p_fn = 'cbt_admin_access_bulk' and p_act in ('give', 'remove'))   -- v132
+      or (p_fn = 'cbt_admin_refer' and p_act = 'adjust')      -- v140: wallet money, deleting an account
+      or (p_fn = 'cbt_admin_refer_put' and p_act = 'add')
+      or (p_fn = 'cbt_admin_delreq' and p_act = 'delete')
       or (p_fn = 'cbt_admin_team' and p_act = 'self_password')
 $$;
 revoke all on function cbt_private.admin_high_risk(text, text, text) from public, anon, authenticated;
@@ -817,6 +820,10 @@ begin
     for k, v in select * from jsonb_each_text(coalesce(d->'perms', '{}'::jsonb)) loop
       if k = any(v_mods) and v in ('view', 'manage') then v_perms := v_perms || jsonb_build_object(k, v); end if;
     end loop;
+    -- v140: the log (and the alert) also says what the member may do now
+    perform set_config('cbt.detail', left(v_nm || ' (' || v_un || ') ' || coalesce((select string_agg(key || case when value = 'manage' then ':full' else ':view' end, ' ' order by key)
+      from jsonb_each_text(v_perms)), 'no access') || case when v_pw <> '' then ', new password' else '' end
+      || case when d->>'active' = 'false' then ', paused' else '' end, 120), true);
     if exists (select 1 from admin_users where username = v_un and id is distinct from v_id) then
       return jsonb_build_object('ok', false, 'error', 'taken');
     end if;

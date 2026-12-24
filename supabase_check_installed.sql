@@ -257,5 +257,16 @@ union all
 select 62, 'supabase_v138_admin_light_store.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
     pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%img_v%'
   then 'ok' else 'MISSING — run this file (after v137), then v35 again (run it again after re-running v132)' end
+union all
+-- v140: 'ok' when the money month is 00:00 to 00:00 Indian time, waiting payments always show, and the wallet / amount fixes are in
+select 64, 'supabase_v140_store_admin_fixes.sql', case when not exists (select 1 from (values
+      ('cbt_admin_money'), ('cbt_admin_store'), ('cbt_admin_edit'), ('cbt_admin_refer'), ('cbt_admin_refer_put')) f(n)
+     where coalesce(pg_get_functiondef(to_regprocedure('cbt_private.' || f.n || '__core(text,text,jsonb)')),
+                    pg_get_functiondef(to_regprocedure('public.' || f.n || '(text,text,jsonb)')), '') not like '%v140%')
+  and pg_get_functiondef(to_regprocedure('cbt_private.wallet_guard()')) like '%v140%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.sec_t_audit()')) like '%v140%'
+  and pg_get_functiondef(to_regprocedure('public.cbt_store_paid(text,text,text,text)')) like '%v140%'
+  and pg_get_functiondef(to_regprocedure('public.cbt_promo_snapshot()')) like '%tg_op = ''UPDATE''%'
+  then 'ok' else 'MISSING — run this file (after v138), then v35 again (run it again after re-running v44, v52, v53, v58, v59, v62, v96, v132 or v138)' end
 ) x
 order by n;
