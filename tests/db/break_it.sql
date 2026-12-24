@@ -3750,6 +3750,46 @@ select public.cbt_qb_next('9139000001',:'t139','dev-13900001','{"c":["v139"]}'):
 select pg_temp.chk('139p question bank: a held question is neither shown nor counted, also not in an own test',
   :'q139'::jsonb->>'total' = '1' and :'q139'::jsonb#>>'{items,0,q}' = 'Open 139'
   and public.cbt_gen_create('9139000001',:'t139','dev-13900001','{"n":5,"dur":10,"f":{"c":["v139"]}}')->>'n' = '1');
+-- bad input
+select pg_temp.chk('139q tracker days that do not exist are left out, the real ones stay (no database error)',
+  public.cbt_keep('9139000001',:'t139','dev-13900001','save','{"trkd":{"2026-13-45":5,"2026-6-31":1,"2026-02-30":1,"2026-0-1":1,"2026-1-31":4,"2026-12-24":3}}')->>'ok' = 'true'
+  and public.cbt_keep('9139000001',:'t139','dev-13900001','get')->'trkd' = '{"2026-1-31":4,"2026-12-24":3}'::jsonb);
+select pg_temp.chk('139r PYQ practice: a wrong number, year or switch counts as not given',
+  public.cbt_pyq_practice('9139000001',:'t139','dev-13900001','{"n":"zz","y0":"x","y1":99999999999,"rep":"maybe"}')->>'ok' = 'true'
+  and jsonb_array_length(public.cbt_pyq_practice('9139000001',:'t139','dev-13900001','{"n":"-5"}')->'items') <= 1);
+-- a hidden test sends no "live" alert; shown again it does
+delete from public.cbt_test_alerts;
+insert into public.cbt_test_alerts (mobile, test_id, title, opens_at) values ('9139000001', 'aaaaaaaa-0000-0000-0139-0000000000a1', 'V139', now() - interval '1 minute');
+update cbt_private.tests set active = false where id = 'aaaaaaaa-0000-0000-0139-0000000000a1';
+select (select count(*) from public.cbt_alerts_claim(100)) as c1, cbt_private.alerts_tick() as k1 \gset
+update cbt_private.tests set active = true where id = 'aaaaaaaa-0000-0000-0139-0000000000a1';
+update cbt_private.series set active = false where id = 'aaaaaaaa-0000-0000-0139-000000000001';
+select count(*) as c2 from public.cbt_alerts_claim(100) \gset
+update cbt_private.series set active = true where id = 'aaaaaaaa-0000-0000-0139-000000000001';
+select cbt_private.alerts_tick() as k3 \gset
+select count(*) as c3 from public.cbt_alerts_claim(100) \gset
+select pg_temp.chk('139s a hidden test (or series) sends no "live" alert and does not wake send-push; shown again it is sent once',
+  :c1 = 0 and :k1 = 0 and :c2 = 0 and :k3 = 1 and :c3 = 1 and (select count(*) from public.cbt_alerts_claim(100)) = 0);
+-- a result alert older than 14 days waits for its result
+delete from public.cbt_result_alerts;
+insert into public.cbt_result_alerts (mobile, test_id, created_at) values
+  ('9139000001', 'aaaaaaaa-0000-0000-0139-0000000000a1', now() - interval '20 days'), ('9139000001', 'aaaaaaaa-0000-0000-0139-0000000000ff', now() - interval '20 days');
+select count(*) as r1 from public.cbt_result_alerts_claim(100) \gset
+select string_agg(right(test_id, 2), ',') as left1 from public.cbt_result_alerts \gset
+update cbt_private.tests set result_at = cbt_private.now_ms() - 1000 where id = 'aaaaaaaa-0000-0000-0139-0000000000a1';
+select count(*) as r2 from public.cbt_result_alerts_claim(100) \gset
+select pg_temp.chk('139t a result alert older than 14 days is kept until its result is out, then sent; one without a test is cleaned',
+  :r1 = 0 and :'left1' = 'a1' and :r2 = 1);
+delete from public.cbt_result_alerts;
+-- a new number: the deletion request follows, the old review does not (v112)
+insert into cbt_private.delete_requests (student_id, mobile, name, status) values ('bbbbbbbb-0000-0000-0139-000000000001', '9139000001', 'Stud One', 'pending');
+insert into cbt_private.test_reviews (test_id, student_id, rating) values ('aaaaaaaa-0000-0000-0139-0000000000a1', 'bbbbbbbb-0000-0000-0139-000000000001', 5);
+select coalesce(cbt_private.move_mobile('bbbbbbbb-0000-0000-0139-000000000001', '9139000003', 'test', true), 'moved') as mv \gset
+select pg_temp.chk('139u a new number: the deletion request shows it, the old review keeps its own (v112)', :'mv' = 'moved'
+  and (select mobile = '9139000003' from cbt_private.delete_requests where student_id = 'bbbbbbbb-0000-0000-0139-000000000001')
+  and (select mobile = '9139000001' from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0139-000000000001'));
+delete from cbt_private.delete_requests where student_id = 'bbbbbbbb-0000-0000-0139-000000000001';
+delete from cbt_private.test_reviews where student_id = 'bbbbbbbb-0000-0000-0139-000000000001';
 delete from cbt_private.qbank where chapter = 'v139';
 delete from cbt_private.gen_tests where student_id::text like 'bbbbbbbb-0000-0000-0139-%';
 delete from cbt_private.ann_audience where ann_id in (select id::text from cbt_private.announcements where title like 'V139%');

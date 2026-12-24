@@ -18,9 +18,14 @@
 --   8. At most 10 notification addresses per student (there was no limit).
 --   9. Speed: Mistakes, Analytics, the leaderboard of a big test and the question bank took seconds with a year of data
 --      (Supabase stops a website request after a few seconds). Same answers, much less work.
+--  10. A tracker day that does not exist, or a wrong number in PYQ practice, no longer gives a database error.
+--  11. No "test is live" alert for a hidden test (shown again in time, it is sent). A "result is out" alert is no longer
+--      thrown away after 14 days when the result comes later than that.
+--  12. An account deletion request follows the student's new number.
+--  13. Indexes for six links between tables.
 --
 --  Run ONCE in Supabase -> SQL Editor -> New query -> paste -> Run, after v138. Safe to run again. v35 not needed after it.
---  (If v36, v48, v69, v76, v86, v119 or another file that makes these functions is ever run again, run this one after it.)
+--  (If v36, v48, v69, v66, v76, v79, v86, v93, v116, v119 or another file that makes these functions is ever run again, run this one after it.)
 -- =====================================================================
 do $$ begin
   if to_regclass('cbt_private.sessions_one_open') is null or to_regprocedure('cbt_private.cbt_notice__base(text,text,text)') is null
@@ -720,6 +725,176 @@ begin
 end $function$;
 revoke all on function public.cbt_gen_create(text, text, text, jsonb) from public, authenticated;
 grant execute on function public.cbt_gen_create(text, text, text, jsonb) to anon;
+
+-- ---------- 10) bad input gets a safe answer: tracker days (from v66) and PYQ practice (from v93) ----------
+-- tasks ticked per day: 'yyyy-m-d' -> 0..999, the newest 400 days; a day that does not exist (month 13, 31 June) is left out
+create or replace function cbt_private.keep_trkd(t jsonb) returns jsonb
+language sql immutable set search_path = cbt_private, public, pg_temp as $$
+  select coalesce(jsonb_object_agg(key, val), '{}'::jsonb) from (
+    select d.key, least(999, greatest(0, (d.value #>> '{}')::int)) as val
+      from jsonb_each(case when jsonb_typeof(t) = 'object' then t else '{}'::jsonb end) d
+     where d.key ~ '^\d{4}-((0?[1-9]|1[0-2])-(0?[1-9]|1\d|2\d)|(0?[13-9]|1[0-2])-30|(0?[13578]|1[02])-31)$'
+       and jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^\d{1,3}$'
+     order by string_to_array(d.key, '-')::int[] desc limit 400) x
+$$;
+revoke all on function cbt_private.keep_trkd(jsonb) from public, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.cbt_pyq_practice(p_mobile text, p_code text, p_device text, p_f jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'cbt_private', 'pg_temp'
+AS $function$
+declare a jsonb; sid uuid; f jsonb := case when jsonb_typeof(p_f) = 'object' then p_f else '{}'::jsonb end;
+        v_exam text := coalesce(nullif(f->>'exam', ''), 'NEET'); v_n int; v_open boolean; v_ch text[]; v_tp text[]; v_mode text := coalesce(f->>'mode', 'all');
+        v_y0 int; v_y1 int; v_items jsonb;
+begin
+  a := auth(p_mobile, p_code, p_device);
+  if not (a->>'ok')::boolean then return a; end if;
+  sid := (a->>'id')::uuid;
+  if not rate_ok(sid, 'pyqp', 60) then return jsonb_build_object('ok', false, 'error', 'busy'); end if;
+  -- v139: a value that is not a whole number counts as not given (it was a database error)
+  v_n := least(greatest(coalesce(case when f->>'n' ~ '^-?\d{1,9}$' then (f->>'n')::int end, 20), 1), 90);
+  v_y0 := case when f->>'y0' ~ '^-?\d{1,9}$' then (f->>'y0')::int end; v_y1 := case when f->>'y1' ~ '^-?\d{1,9}$' then (f->>'y1')::int end;
+  select array_agg(x) into v_ch from jsonb_array_elements_text(case when jsonb_typeof(f->'chapters') = 'array' then f->'chapters' else '[]'::jsonb end) x;
+  select array_agg(x) into v_tp from jsonb_array_elements_text(case when jsonb_typeof(f->'topics') = 'array' then f->'topics' else '[]'::jsonb end) x;
+  if v_mode not in ('all', 'new', 'wrong', 'weak', 'bm') then v_mode := 'all'; end if;
+  v_open := plan_use(sid, 'pyq', false) is null;
+  if v_open then perform plan_use(sid, 'pyq', true); end if;   -- one practice set = one use (counted, never refused here)
+  select coalesce(jsonb_agg(pyq_item(p)), '[]'::jsonb) into v_items from public.cbt_pyq p where p.id in (
+    select p.id from public.cbt_pyq p
+      left join pyq_progress g on g.student_id = sid and g.qid = p.id
+     where p.exam = v_exam
+       and (coalesce(f->>'subject', '') = '' or p.subject = f->>'subject')
+       and (v_ch is null or p.chapter = any(v_ch))
+       and (v_tp is null or p.topic = any(v_tp))
+       and (v_y0 is null or p.year >= v_y0) and (v_y1 is null or p.year <= v_y1)
+       and (coalesce(f->>'diff', '') = '' or p.difficulty = f->>'diff')
+       and (coalesce(f->>'qtype', '') = '' or p.qtype = f->>'qtype')
+       and (lower(coalesce(f->>'rep', '')) not in ('true', 't', '1', 'yes', 'y', 'on') or (p.rkey <> '' and exists (select 1 from public.cbt_pyq r where r.exam = p.exam and r.rkey = p.rkey and r.paper <> p.paper)))
+       and p.answer between 0 and 3 and jsonb_array_length(p.options) >= 2
+       and (v_open or exists (select 1 from pyq_free fr where fr.exam = p.exam and fr.chapter = p.chapter))
+       and case v_mode when 'new' then g.choice is null
+                       when 'wrong' then g.ok is false
+                       when 'bm' then coalesce(g.bm, false) or coalesce(g.rev, false)
+                       when 'weak' then p.chapter in (select chapter from pyq_progress w where w.student_id = sid and w.exam = v_exam and w.choice is not null
+                                                       group by chapter having count(*) >= 3 and avg(case when w.ok then 1.0 else 0 end) < 0.6)
+                       else true end
+     order by random() limit v_n);
+  return jsonb_build_object('ok', true, 'items', v_items, 'limited', not v_open);
+end $function$;
+revoke all on function public.cbt_pyq_practice(text, text, text, jsonb) from public, authenticated;
+grant execute on function public.cbt_pyq_practice(text, text, text, jsonb) to anon;
+
+-- ---------- 11) alerts: not for a hidden test; a result alert waits as long as the result does ----------
+-- hidden = the test, its series or its folder is switched off (as in cbt_catalog). The alert stays: shown again in time, it is sent.
+create or replace function cbt_private.test_hidden(p_test text) returns boolean
+language sql stable security definer set search_path = cbt_private, pg_temp as $$
+  select exists (select 1 from tests t left join series s on s.id = t.series_id left join folders f on f.id = t.folder_id
+                  where t.id::text = p_test and (t.active is not true or s.active is false or f.active is false))
+$$;
+revoke all on function cbt_private.test_hidden(text) from public, anon, authenticated;
+
+create or replace function public.cbt_alerts_claim(p_limit int default 100)   -- from v36
+returns table (mobile text, test_id text, title text, opens_at timestamptz)
+language sql volatile security definer set search_path = public, pg_temp as $$
+  update public.cbt_test_alerts a set sent_at = now()
+   where (a.mobile, a.test_id) in (
+           select b.mobile, b.test_id from public.cbt_test_alerts b
+            where b.sent_at is null and b.opens_at <= now() and b.opens_at >= now() - interval '6 hours'
+              and not cbt_private.test_hidden(b.test_id)   -- v139
+            order by b.opens_at
+            limit least(greatest(coalesce(p_limit, 100), 1), 300)
+            for update skip locked)
+  returning a.mobile, a.test_id, a.title, a.opens_at
+$$;
+revoke all on function public.cbt_alerts_claim(int) from public, anon, authenticated;
+grant execute on function public.cbt_alerts_claim(int) to service_role;
+
+-- old result alerts: sent ones go after 7 days; unsent ones only when their result is not (or no longer) waiting to be sent
+create or replace function cbt_private.result_alerts_clean() returns void
+language sql volatile security definer set search_path = cbt_private, pg_temp as $$
+  delete from public.cbt_result_alerts a
+   where (a.sent_at is not null and a.sent_at < now() - interval '7 days')
+      or (a.sent_at is null and a.created_at < now() - interval '14 days'
+          and not exists (select 1 from tests t where t.id::text = a.test_id and coalesce(t.result_at, t.closes_at) >= now_ms() - 21600000))
+$$;
+revoke all on function cbt_private.result_alerts_clean() from public, anon, authenticated;
+
+create or replace function public.cbt_result_alerts_claim(p_limit int default 100)   -- from v79
+returns table (mobile text, test_id text, title text)
+language sql volatile security definer set search_path = public, pg_temp as $$
+  select cbt_private.result_alerts_clean();   -- v139
+  update public.cbt_result_alerts a set sent_at = now()
+   where (a.mobile, a.test_id) in (
+           select b.mobile, b.test_id from public.cbt_result_alerts b
+             join cbt_private.tests t on t.id::text = b.test_id
+            where b.sent_at is null and not t.practice
+              and coalesce(t.result_at, t.closes_at) <= cbt_private.now_ms()
+              and coalesce(t.result_at, t.closes_at) >= cbt_private.now_ms() - 21600000
+            order by coalesce(t.result_at, t.closes_at)
+            limit least(greatest(coalesce(p_limit, 100), 1), 300)
+            for update of b skip locked)
+  returning a.mobile, a.test_id, (select left(tt.title, 120) from cbt_private.tests tt where tt.id::text = a.test_id)
+$$;
+revoke all on function public.cbt_result_alerts_claim(int) from public, anon, authenticated;
+grant execute on function public.cbt_result_alerts_claim(int) to service_role;
+
+-- the minute timer (from v116)
+create or replace function cbt_private.alerts_tick() returns int language plpgsql security definer
+set search_path = cbt_private, public, pg_temp as $$
+declare n_live int; n_res int; w int; i int;
+begin
+  -- the same conditions as cbt_alerts_claim and cbt_result_alerts_claim (above)
+  select count(*) into n_live from public.cbt_test_alerts b
+   where b.sent_at is null and b.opens_at <= now() and b.opens_at >= now() - interval '6 hours'
+     and not cbt_private.test_hidden(b.test_id);   -- v139
+  select count(*) into n_res from public.cbt_result_alerts b join cbt_private.tests t on t.id::text = b.test_id
+   where b.sent_at is null and not t.practice
+     and coalesce(t.result_at, t.closes_at) <= cbt_private.now_ms()
+     and coalesce(t.result_at, t.closes_at) >= cbt_private.now_ms() - 21600000;
+  -- clean-up that send-push did every minute: now once an hour
+  if extract(minute from now()) = 7 then
+    delete from public.cbt_test_alerts where opens_at < now() - interval '7 days';
+    perform cbt_private.result_alerts_clean();   -- v139
+  end if;
+  if n_live + n_res = 0 then return 0; end if;
+  -- send-push takes up to 100 alerts per worker per minute
+  w := least(4, greatest(1, ceil(greatest(n_live, n_res) / 100.0)::int));
+  for i in 1 .. w loop
+    perform net.http_post(
+      url     := 'https://klvvhbqkhbdzysgpykpr.supabase.co/functions/v1/Send-push',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_pt-b8kuOOsxyyAz277qsNA_q6e8D2G3',
+                                    'x-cron-key', coalesce((select value from cbt_private.settings where key = 'cron_key'), '')),
+      body    := jsonb_build_object('mode', 'due', 'w', i));
+  end loop;
+  return w;
+end $$;
+revoke all on function cbt_private.alerts_tick() from public, anon, authenticated;
+
+-- ---------- 12) a deletion request follows the student's new number ----------
+-- (The number on old REVIEWS stays as it was: v112 keeps a review as it was written.)
+create or replace function cbt_private.delreq_mobile() returns trigger
+language plpgsql security definer set search_path = cbt_private, pg_temp as $$
+begin
+  update delete_requests set mobile = new.mobile where student_id = new.id and mobile = old.mobile;
+  return null;
+end $$;
+revoke all on function cbt_private.delreq_mobile() from public, anon, authenticated;
+drop trigger if exists delreq_mobile on cbt_private.students;
+create trigger delreq_mobile after update of mobile on cbt_private.students
+  for each row when (new.mobile is distinct from old.mobile) execute function cbt_private.delreq_mobile();
+-- open requests of students whose number changed before
+update cbt_private.delete_requests d set mobile = s.mobile from cbt_private.students s
+ where s.id = d.student_id and d.status = 'pending' and d.mobile is distinct from s.mobile;
+
+-- ---------- 13) indexes for links between tables (deleting a student, test, series or question looked through the whole table) ----------
+create index if not exists delete_requests_student on cbt_private.delete_requests (student_id);
+create index if not exists pyq_reports_qid on cbt_private.pyq_reports (qid);
+create index if not exists pyq_reports_student on cbt_private.pyq_reports (student_id);
+create index if not exists qotd_ans_qotd on cbt_private.qotd_ans (qotd_id);
+create index if not exists doubts_test on cbt_private.doubts (test_id);
+create index if not exists doubts_series on cbt_private.doubts (series_id);
 
 notify pgrst, 'reload schema';
 select 'v139 installed: student side fixes' as status;
