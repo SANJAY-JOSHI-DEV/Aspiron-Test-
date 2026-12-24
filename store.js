@@ -25,7 +25,8 @@ const prT=x=>+x.price===0?'Free':inr(x.price);
 const isFreeEnrol=x=>!!x&&+x.price===0&&x.buy_on!==false&&x.kind!=='book';
 const plural=(n,w)=>{n=Number(n)||0;return `${n} ${w}${n>1?'s':''}`};
 let ST={settings:{},items:[]},ORD=null,IT=null,LOADED=0,LANGS=new Set();   // LANGS: items sold in English + हिंदी (v41)   // LOADED: 0 = loading, 1 = ready, -1 = could not load
-const LSg=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(_){return d}};
+// a saved value of another kind than the default (null, a word in place of a list …) counts as nothing saved
+const LSg=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null||(d&&(typeof v!=='object'||Array.isArray(v)!==Array.isArray(d)))?d:v}catch(_){return d}};
 const LSs=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
 const LSd=k=>{try{localStorage.removeItem(k)}catch(_){}};
 
@@ -106,7 +107,7 @@ function themeUi(){const s=themeSaved();$$('[data-theme-set]').forEach(b=>{const
 /* ---------- the student: name + mobile, asked once on the welcome screen, used for every order ---------- */
 let MEM=null;   // if the phone does not allow saving, keep the details for this visit
 const meOk=m=>!!m&&String(m.name||'').trim().length>=2&&/^[6-9]\d{9}$/.test(m.mobile||'');
-const ME=()=>{const m=LSg('store_me',null);return meOk(m)?m:meOk(MEM)?MEM:null};
+const ME=()=>{const m=LSg('store_me',null);return meOk(m)&&typeof m.name==='string'?m:meOk(MEM)?MEM:null};
 const meCheck=(n,m)=>n.length<2?'Please enter your name.':!/^[6-9]\d{9}$/.test(m)?'Please enter a valid 10-digit mobile number.':'';
 const meRead=(ni,mi)=>[$(ni).value.trim().replace(/\s+/g,' ').slice(0,60),$(mi).value.replace(/\D/g,'').slice(-10)];
 // x = more details: class (cls) and city; kept from before when not given
@@ -253,7 +254,7 @@ function meSaveGo(){
 const VIEWS={home:'Home',books:'Books & PDFs',orders:'My orders',search:'Search',reviews:'Reviews',help:'Help',me:'Profile & settings',refer:'Refer & earn'},VK=Object.keys(VIEWS);
 const DK=()=>[...$$('.dock a[data-go]')].filter(a=>!a.hidden).map(a=>a.dataset.go);   // the phone's menu bar, in order (Books goes when it is off)
 let VW='',VH=false;const VS={};   // the page shown; VH = it has its own history entry; VS = where each page was scrolled to
-const vHash=()=>{const m=location.hash.match(/^#\/(\w+)/);return m&&VIEWS[m[1]]?m[1]:'home'};
+const vHash=()=>{const m=location.hash.match(/^#\/(\w+)/);return m&&VK.includes(m[1])?m[1]:'home'};
 function go(v,focus){
   if(!VIEWS[v])return;if(v==='books'&&!bkReach())v='home';
   if(v===VW){if(v==='search'&&focus)qFocus();else scrollTo({top:0,behavior:RM?'auto':'smooth'});return}
@@ -313,7 +314,7 @@ async function load(){
   if(!r.ok){
     LOADED=-1;$('#stage').hidden=true;
     $('#list').innerHTML=emptyHtml(r.error==='network'?'alert':'rocket',r.error==='network'?'No internet':'Store is opening soon',r.error==='network'?'Check your connection and refresh.':'Please check back in a little while.',r.error==='network'?'bad':'gold');
-    sDraw();rvAllDraw();bkDraw();return;
+    supportUi();sDraw();rvAllDraw();bkDraw();return;
   }
   ST=r;ST.items=ST.items||[];ST.settings=ST.settings||{};LOADED=1;
   bkOpts(r);supportUi();
@@ -330,7 +331,7 @@ function jump(){
   const b=location.hash.match(/(?:^#|&)b=([0-9a-f-]{36})/);
   if(b&&ST.items.some(i=>i.id===b[1])){history.replaceState(history.state,'',location.pathname+location.search);return buy(b[1])}
   const x=location.hash.match(/x=([0-9a-f-]{36})/);
-  if(x&&ST.items.some(i=>i.id===x[1])){if(!history.state)under({xp:1},'#x='+x[1]);return explore(x[1])}
+  if(x&&ST.items.some(i=>i.id===x[1])){if(!history.state)under({xp:1},'#x='+x[1]);else if(history.state.xp)XH=true;return explore(x[1])}
   const h=location.hash.match(/p=([0-9a-f-]{36})/);if(!h||!ST.items.some(i=>i.id===h[1]))return;
   const c=document.getElementById('p_'+h[1]);if(!c)return explore(h[1]);
   c.classList.add('hl');setTimeout(()=>c.scrollIntoView({behavior:RM?'auto':'smooth',block:'center',inline:'center'}),250);
@@ -764,7 +765,7 @@ function xpDesc(x){
    ${CN[x.course]||s?`<div class="xcat">${CN[x.course]?`<span class="pill pri">${CN[x.course]}</span>`:''}${s?`<span class="pill">${esc(s)}</span>`:''}</div>`:''}<h2 class="xt">${esc(x.title)}</h2>${x.subtitle?`<p class="xsub">${esc(x.subtitle)}</p>`:''}
    ${LANGS.has(x.id)?`<div class="lgx">${I('globe')}<div><b>Available in English and हिंदी</b><span>Choose your medium when you buy — every test comes in that language. · खरीदते समय माध्यम चुनें, हर टेस्ट उसी भाषा में मिलेगा।</span></div></div>`:''}
    <div data-rvmini="${esc(x.id)}">${rvMini(x.id)}</div>
-   <div class="xprice">${priceHtml(x)}<p>${I('shield')}Pay with any UPI app · every order has its own code</p></div>
+   <div class="xprice">${priceHtml(x)}${+x.price===0?'':`<p>${I('shield')}Pay with any UPI app · every order has its own code</p>`}</div>
    ${B?bkSpecs(x,b):''}
    ${d?`<h4 class="xh">About this ${B?'book':'test series'}</h4><div class="xdesc">${esc(d)}</div>`:''}
    ${F.length?`<h4 class="xh">What you get</h4><ul class="feat">${F.map(f=>`<li>${I('check')}<span>${esc(f)}</span></li>`).join('')}</ul>`:''}`;
@@ -851,7 +852,7 @@ function sheet(step,body,foot,o){
    dir=!was?'in':step>CKS?'fwd':step<CKS?'back':was.dataset.k!==k?'fwd':'same';
   if(was&&step===CKS+1&&step>1){try{history.pushState(Object.assign({},history.state,{ov:1,ck:step}),'')}catch(_){}}
   CKS=step;
-  const t=(IT&&IT.title)||(ORD&&ORD.title)||'Checkout',pre=!!IT&&IT.buy_on===false,paid=ORD&&+ORD.amount===0?'Paid from your wallet':`Paid ${ORD?inr(ORD.amount):''}`;
+  const t=(IT&&IT.title)||(ORD&&ORD.title)||'Checkout',pre=!!IT&&IT.buy_on===false,paid=ORD&&+ORD.amount===0?zeroT():`Paid ${ORD?inr(ORD.amount):''}`;
   const hero=o.hero||`<small>${pre?'Pre-booking · ':''}Step ${step} of 3</small><div class="ck-t">${esc(t)}</div>`;
   const done=i=>i===0?[paid,ORD&&ORD.code?`Order code <span class="code">${esc(ORD.code)}</span>`:'',step===2?'<button type="button" class="ck-chg" data-step="back1">Change</button>':'']
    :['Payment details',ORD&&ORD.payer?`From ${esc(ORD.payer)}${ORD.utr?` · UTR <span class="code">${esc(ORD.utr)}</span>`:''}`:'Saved',''];
@@ -950,18 +951,22 @@ async function enrolFree(id,btn){
   if(r&&r.ok){toast(r.already?`You are already enrolled in ${x.title}`:`You are enrolled in ${x.title}`,'ok');
     ovSet(modal({t:'You are enrolled',s:esc(x.title),cls:'narrow',body:`<div class="center">${bigI('ok','ok')}<p class="lg b">It is in your app now.</p><p class="sm mut mt4">Open the app, then Tests → My tests.</p></div>`,
      foot:`<a class="btn pri lg block" href="./">${I('next')}Open the app</a>`}));return}
-  toast(r&&r.error==='not_for_you'?`This series is for ${String(r.course||'other').trim()} students.`:(r&&ENRERR[r.error])||(r&&r.status===404?'Free enrolment is not switched on yet. Please try again later.':'Could not enrol. Please try again.'),'alert','bad');
+  toast(r&&r.error==='not_for_you'?`This series is for ${String(r.course||'other').trim()} students.`:(r&&ENRERR[r.error])||(r&&r.error==='missing'?'Free enrolment is not switched on yet. Please try again later.':'Could not enrol. Please try again.'),'alert','bad');
 }
 async function buy(id,lang){
   IT=ST.items.find(i=>i.id===id);if(!IT)return;
   if(IT.buy_on===false&&IT.prebook!==true)return soonSheet(id);
+  if(isFreeEnrol(IT))return enrolFree(id);
   const me=ME();if(!me)return meSheet(()=>buy(id,lang));
   const bi=LANGS.has(id);
   if(bi&&!lang)return langSheet(id);
-  const last=LSg('store_ord',null);
+  const last=LSg('store_ord',null),n=++BUYN,sent=last&&(SENT()[last.code]||{}).st;
   // same series + same number (+ same medium) ordered in the last 24 h → continue that order instead of making a new code
-  if(last&&CODE_OK(last.code)&&last.item===id&&last.mobile===me.mobile&&Date.now()-last.at<864e5&&(!bi||last.lang===lang)&&+last.amount>=0){attachRef(last.code,last.mobile);ORD=last;bkAdd(ORD);return payStep()}
-  const n=++BUYN;
+  if(last&&CODE_OK(last.code)&&last.item===id&&last.mobile===me.mobile&&Date.now()-last.at<864e5&&(!bi||last.lang===lang)&&+last.amount>=0&&(!sent||sent==='pending')){
+    attachRef(last.code,last.mobile);ORD=last;bkAdd(ORD);
+    if(sent)return vStep();   // already paid and sent on chat: show "Waiting for verification", not the QR again
+    payStep();return ordCheck(n,id,lang);
+  }
   sheet(1,`<div class="ld"><span class="spin"></span><span>Getting your payment details…</span></div><div class="skel qrsk"></div>`,'',
    {k:'load',hero:`<small>${IT.buy_on===false?'Pre-booking · ':''}Amount to pay</small><div class="ck-amt"><span class="ck-sk"></span></div><p class="ck-it">${esc(IT.title)}</p>`});
   let r=bi?await rpc('cbt_store_order_lang',{p_item:IT.id,p_name:me.name,p_mobile:me.mobile,p_lang:lang}):null;
@@ -973,15 +978,23 @@ async function buy(id,lang){
     return sheet(1,`${bigI('alert','bad')}<p class="center lg b">${t}</p>
      <p class="for">For ${esc(me.name)} · ${esc(me.mobile)} · <a href="#" data-redo>change</a></p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`,{k:'err'});
   }
-  if(!CODE_OK(r.code)||!(+r.amount>=0))return sheet(1,`${bigI('alert','bad')}<p class="center lg b">Something went wrong. Please try again.</p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`,{k:'err'});
+  if(!CODE_OK(r.code)||r.amount==null||!(+r.amount>=0))return sheet(1,`${bigI('alert','bad')}<p class="center lg b">Something went wrong. Please try again.</p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`,{k:'err'});
   ORD={item:IT.id,code:r.code,amount:r.amount,title:r.title,name:me.name,mobile:me.mobile,at:Date.now(),lang:bi?lang:''};LSs('store_ord',ORD);attachRef(r.code,me.mobile);bkAdd(ORD,IT);
   scratchOr(payStep);
+}
+// an order continued later: the admin may have closed or deleted it meanwhile, so nobody pays for a dead order code
+async function ordCheck(n,id,lang){
+  const o=ORD,r=await rpc('cbt_store_order_status',{p_code:o.code,p_mobile:o.mobile});
+  if(n!==BUYN||ORD!==o||CKS>1||!$('.cko'))return;
+  if(r.ok&&r.status!=='pending'){sentDone(r.status);vStep()}
+  else if(r.error==='order'){LSd('store_ord');buy(id,lang)}
 }
 /* ---------- scratch card (v60): a live code of the series, under a silver layer. The student scratches it, copies it,
    and pastes it in the coupon box on the next step. Scratching it all away (or most of it) bursts confetti. ---------- */
 async function scratchOr(next){
   if(!CPN||OFFER===false||ORD.payer||ORD.coupon_code)return next();
-  const r=await rpc('cbt_store_reveal',{p_item:IT.id});
+  const n=BUYN,r=await rpc('cbt_store_reveal',{p_item:IT.id});
+  if(n!==BUYN||!$('.ov'))return;   // closed or another series tapped meanwhile
   if(!r||!r.ok||!r.code)return next();
   scratchSheet(r,next);
 }
@@ -1128,10 +1141,11 @@ const OFERR={coupon:'This coupon code does not work for this test series.',coupo
   network:'No internet. Please try again.',item:'This series is not available right now.',
   signin:'To use your wallet, sign in to the student app on this phone with this number first.'};
 async function offerGo(coupon,wallet,btn){
-  const er=$('#cper');if(er)er.textContent='';
+  if(btn&&btn.disabled)return;const o=ORD,er=$('#cper');if(er)er.textContent='';
   if(btn){btn.disabled=true;btn.dataset.t=btn.innerHTML;btn.innerHTML='<span class="spin"></span>'}
   const r=await rpc('cbt_store_order_apply',Object.assign({p_code:ORD.code,p_mobile:ORD.mobile,p_coupon:coupon||'',p_wallet:!!wallet},wallet?appAuth(ORD.mobile)||{}:{}));
   if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=btn.dataset.t}
+  if(ORD!==o)return;   // another order was opened meanwhile
   if(!r.ok){
     if(coupon&&PCN&&['coupon','coupon_off','missing'].includes(r.error)){
       if(r.error==='coupon_off')CPN=false;
@@ -1146,7 +1160,7 @@ async function offerGo(coupon,wallet,btn){
   }
   Object.assign(ORD,{amount:r.amount,list_price:r.list_price,coupon_code:r.coupon_code||'',coupon_off:r.coupon_off||0,wallet_used:r.wallet_used||0});
   if(WAL)WAL.balance=r.wallet_left;
-  LSs('store_ord',ORD);
+  LSs('store_ord',ORD);if(!$('.cko'))return;   // closed meanwhile: do not open it again
   if(coupon&&r.coupon_off)confetti();
   if(coupon&&PCN&&r.coupon_code)promoGo(r.coupon_code,true);   // a coupon with the same name as an influencer code counts for them too
   if(!(coupon&&r.coupon_off))toast(wallet?`Wallet used · ${inr(r.wallet_used)}`:'Updated',coupon?'gift':'card');   // a coupon shows as the green ticket
@@ -1157,35 +1171,41 @@ function cpGo(btn){const i=$('#cpi'),v=i?i.value.trim().toUpperCase():'';if(!v){
   offerGo(v,+ORD.wallet_used>0,btn)}
 // v95: an influencer's code (Admin → Promotions) ties this order to them. No discount by itself.
 async function promoGo(code,quiet){
-  const r=await rpc('cbt_promo_use',{p_order:ORD.code,p_mobile:ORD.mobile,p_code:code});
+  const o=ORD,r=await rpc('cbt_promo_use',{p_order:o.code,p_mobile:o.mobile,p_code:code});
   if(!r.ok||!r.applied)return false;
+  if(ORD!==o)return true;
   ORD.promo_uc=code;LSs('store_ord',ORD);
-  if(!quiet){toast(`Code ${code} added`,'check');payStep()}
+  if(!quiet&&$('.cko')){toast(`Code ${code} added`,'check');payStep()}
   return true;
 }
 async function promoBtn(v,btn){
+  if(btn&&btn.disabled)return;
   const er=$('#cper');if(er)er.textContent='';
   if(btn){btn.disabled=true;btn.dataset.t=btn.innerHTML;btn.innerHTML='<span class="spin"></span>'}
   const ok=await promoGo(v);
   if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=btn.dataset.t}
   if(!ok){const e=$('#cper');if(e)e.textContent=OFERR.coupon.replace('coupon code','code');shake($('#cpi'))}
 }
-/* the wallet pays the whole price: no UPI — the order goes to the admin for approval as it is */
+/* the wallet (or a 100% coupon) pays the whole price: no UPI — the order goes to the admin for approval as it is */
+const zeroT=()=>+ORD.wallet_used>0?'Paid from your wallet':+ORD.coupon_off>0?'Free with your coupon':'Nothing to pay';
 function walletPaidStep(){
-  sheet(1,`<div class="offer"><button type="button" class="walb on" role="switch" aria-checked="true" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${inr(ORD.wallet_used)} used · tap to pay by UPI instead</small></span><span class="tgl" aria-hidden="true"></span></button><div class="err" id="cper" role="alert"></div></div>
+  const w=+ORD.wallet_used>0;
+  sheet(1,`${w?`<div class="offer"><button type="button" class="walb on" role="switch" aria-checked="true" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${inr(ORD.wallet_used)} used · tap to pay by UPI instead</small></span><span class="tgl" aria-hidden="true"></span></button><div class="err" id="cper" role="alert"></div></div>`:`<div id="offer">${offerHtml()}</div>`}
    <div class="ck-perf" aria-hidden="true"></div>
    <div class="ck-kv"><div><span>Price</span><b>${inr(listP())}</b></div><div><span>Order code</span><b><span class="code">${esc(ORD.code)}</span><button type="button" class="ck-cp" data-copy="${esc(ORD.code)}" data-what="Code copied" aria-label="Copy the order code">${I('copy')}</button></b></div></div>
-   <p class="ck-safe">${I('ok')}<span>${inr(listP())} ${ORD.coupon_off?`− coupon ${inr(ORD.coupon_off)} `:''}− wallet ${inr(ORD.wallet_used)} = <b>₹0 to pay</b></span></p>`,
+   <p class="ck-safe">${I('ok')}<span>${inr(listP())} ${ORD.coupon_off?`− coupon ${inr(ORD.coupon_off)} `:''}${w?`− wallet ${inr(ORD.wallet_used)} `:''}= <b>₹0 to pay</b></span></p>`,
    `<button class="btn pri lg block" id="wgo" data-walgo>${I('check')}Confirm order ${I('next')}</button>`,
-   {k:'wal',head:['Paid from your wallet','Nothing to pay by UPI',''],hero:ckHero('Amount to pay')});
+   {k:'wal',head:[zeroT(),'Nothing to pay by UPI',''],hero:ckHero('Amount to pay')});
 }
 async function walGo(){
-  const b=$('#wgo');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…'}
-  const r=await rpc('cbt_store_paid',{p_code:ORD.code,p_mobile:ORD.mobile,p_payer:'Wallet balance',p_utr:''});
+  const o=ORD,b=$('#wgo'),who=+o.wallet_used>0?'Wallet balance':'Free with coupon';if(b){b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…'}
+  const r=await rpc('cbt_store_paid',{p_code:o.code,p_mobile:o.mobile,p_payer:who,p_utr:''});
+  if(ORD!==o)return;
   if(!r.ok&&r.error==='network'){if(b){b.disabled=false;b.innerHTML=`${I('check')}Confirm order ${I('next')}`}return toast('No internet. Please try again.','alert','bad')}
   // v53: the wallet no longer covers this order (used elsewhere, or the order is older than 2 days): pay the rest by UPI
-  if(!r.ok&&r.error==='wallet'){if(r.amount)ORD.amount=r.amount;ORD.wallet_used=r.amount?0:ORD.wallet_used;WAL=null;LSs('store_ord',ORD);toast('Your wallet does not cover this order any more. Please pay the amount shown.','alert','bad');return payStep()}
-  ORD.payer='Wallet balance';ORD.utr='';LSs('store_ord',ORD);vStep();
+  if(!r.ok&&r.error==='wallet'){if(r.amount)ORD.amount=r.amount;ORD.wallet_used=r.amount?0:ORD.wallet_used;WAL=null;LSs('store_ord',ORD);toast('Your wallet does not cover this order any more. Please pay the amount shown.','alert','bad');return $('.cko')&&payStep()}
+  if(!r.ok&&r.error==='order'){LSd('store_ord');closeSheet();return toast('This order was not found. Please tap Buy now again.','alert','bad')}
+  ORD.payer=who;ORD.utr='';LSs('store_ord',ORD);if(r.ok&&r.status&&r.status!=='pending')sentDone(r.status);if($('.cko'))vStep();
 }
 
 /* ---------- Refer & earn: store?r=<code>. The link opens the store; a new student who buys gives the sharer the
@@ -1260,7 +1280,7 @@ async function saveQr(){
 const preOrd=()=>{const x=ORD&&ST.items.find(i=>i.id===ORD.item);return !!x&&x.buy_on===false}
 const ordItem=()=>ORD&&ST.items.find(i=>i.id===ORD.item);
 const shipTxt=a=>a?[a.name,a.phone,a.line1,a.line2,`${a.city}, ${a.state} - ${a.pin}`].filter(Boolean).join(', '):'';
-function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
+function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}${+ORD.amount>0?'\n📎 Payment screenshot attached':''}`}
 /* step 2: who paid (account holder name) + UTR, saved with the order */
 function paidStep(){
   sheet(2,`<div class="fld"><label for="py">Name on the account you paid from <span class="req">*</span></label><div class="inp-wrap">${I('user')}<input class="inp" id="py" maxlength="60" autocomplete="off" value="${esc(ORD.payer||'')}" placeholder="As shown in your UPI app, e.g. Ramesh Kumar"></div><span class="hint">If a parent or friend paid, write their name.</span></div>
@@ -1288,26 +1308,28 @@ function shipRead(){
   return {a,bad};
 }
 async function paidGo(){
+  const b=$('#pgo');if(!b||b.disabled)return;   // Enter pressed twice
   const py=$('#py').value.trim(),pu=$('#pu').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase(),er=$('#er');
   if(py.length<2){er.textContent='Please write the name on the account you paid from.';shake($('#py'));return}
   if(pu&&pu.length<6){er.textContent='This UTR looks too short. Check it, or leave it empty.';shake($('#pu'));return}
   const pr=bkPrint(ordItem()),sh=pr?shipRead():null;
   if(sh&&sh.bad){const f=SHIPF.find(z=>z[1]===sh.bad[0]);er.textContent=sh.bad[1];shake($('#'+f[0]));return}
-  const b=$('#pgo');b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…';er.textContent='';
+  const o=ORD;b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…';er.textContent='';
   if(sh){
     const s2=await rpc('cbt_store_ship',{p_code:ORD.code,p_mobile:ORD.mobile,p_ship:sh.a});
     if(!s2.ok&&!['missing','server','locked'].includes(s2.error)){b.disabled=false;b.innerHTML=`Save &amp; continue ${I('next')}`;
       return er.textContent=s2.error==='address'?'Please check the delivery address.':s2.error==='print_off'?'Printed books are not sent right now. Please message support about this order.':s2.error==='network'?'No internet. Please try again.':s2.error==='busy'?'Too many tries. Please wait a while and try again.':'Could not save the address. Please try again.'}
     ORD.ship=sh.a;LSs('store_ship',sh.a);
   }
-  const r=await rpc('cbt_store_paid',{p_code:ORD.code,p_mobile:ORD.mobile,p_payer:py,p_utr:pu});
+  const r=await rpc('cbt_store_paid',{p_code:o.code,p_mobile:o.mobile,p_payer:py,p_utr:pu});
+  if(ORD!==o)return;
   b.disabled=false;b.innerHTML=`Save &amp; continue ${I('next')}`;
   // if the server is not updated yet, the details still go in the chat message
   if(!r.ok&&r.error!=='missing'&&r.error!=='server'){
     if(r.error==='network')return er.textContent='No internet. Please try again.';
     if(r.error==='order'){LSd('store_ord');return er.textContent='This order was not found. Please close and tap Buy again.'}
   }
-  ORD.payer=py;ORD.utr=pu;LSs('store_ord',ORD);vStep();
+  ORD.payer=py;ORD.utr=pu;LSs('store_ord',ORD);if(r.ok&&r.status&&r.status!=='pending')sentDone(r.status);if($('.cko'))vStep();   // closed meanwhile: do not open it again
 }
 const tgLink=txt=>'https://t.me/'+encodeURIComponent(tgUser())+(txt?'?text='+encodeURIComponent(txt):'');
 // WhatsApp support from config.js. With the number (SUPPORT_WA_NUMBER) the message is already written in the chat,
@@ -1415,7 +1437,7 @@ function vStep(){
   sheet(3,`<div class="ck-rc"><small>Amount</small><b>${inr(ORD.amount)}</b><span class="ck-stamp" aria-label="Sent for verification">Sent</span></div>
    <div class="ck-perf" aria-hidden="true"></div>
    ${sumHtml()}
-   <div class="callout gold mt12">${I('info')}<span>Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>
+   ${+ORD.amount>0?`<div class="callout gold mt12">${I('info')}<span>Is message ke saath apna <b>payment screenshot</b> zaroor bhejein — verification ke liye.</span></div>`:''}
    ${bk?`<div class="callout info mt12">${I('bookopen')}<span>${bkPrint(ordItem())?'After approval we post the book to your address. You can check the status in <b>Books → My books</b>.':'After approval your PDF opens in <b>Books → My books</b> on this phone (order code + this number).'}</span></div>`:''}`,
    `<div class="${two?'ck-two':'ck-fi1'}">${tg?`<a class="btn tg lg block vbtn" data-verify="tg" target="_blank" rel="noopener" href="${esc(tgLink(msg))}">${I('tg')}${two?'Telegram':'Verify on Telegram'}</a>`:''}${wa?`<a class="btn wa lg block vbtn" data-verify="wa" target="_blank" rel="noopener" href="${esc(waUrl(msg))}">${I('wa')}${two?'WhatsApp':'Verify on WhatsApp'}</a>`:''}</div>`,
    {head:['Your receipt','Check it once',`<button type="button" class="btn sm line" data-edit>${I('edit')}Edit</button>`],
@@ -1424,12 +1446,14 @@ function vStep(){
 /* v137: orders whose message was sent on chat, kept on this phone (store_sent: code → item, title, amount, mobile,
    via, at, st = pending | paid | rejected | gone, ok_at, seen). The Waiting card and the store page read it; the server
    answers with cbt_store_order_status(code, mobile) (supabase_v137_order_status.sql). */
-const SENT=()=>{const m=LSg('store_sent',{});return m&&typeof m==='object'?m:{}};
+const SENT=()=>{const m=LSg('store_sent',{});Object.keys(m).forEach(k=>{if(!m[k]||typeof m[k]!=='object')delete m[k]});return m};
 function sentSet(code,o){
   if(!CODE_OK(code))return;const m=SENT();m[code]=Object.assign(m[code]||{},o);
   Object.keys(m).sort((a,b)=>(m[b].at||0)-(m[a].at||0)).slice(12).forEach(k=>delete m[k]);
   LSs('store_sent',m);
 }
+// the server says this order is already closed (approved / not approved), though it was never sent from here
+const sentDone=st=>sentSet(ORD.code,{item:ORD.item,title:ORD.title,amount:+ORD.amount,mobile:ORD.mobile,lang:ORD.lang||'',at:Date.now(),st,ok_at:Date.now()});
 // the chat button was tapped: remember it, then (once the chat has opened) the step shows "Waiting for verification"
 function sentMark(via){
   if(!ORD||!ORD.code)return;const was=SENT()[ORD.code];
@@ -1443,8 +1467,8 @@ const thumbOf=t=>esc((String(t||'').trim().split(/\s+/)[0]||'A').slice(0,4).toUp
 function waitStep(S){
   const st=S.st==='paid'||S.st==='rejected'?S.st:'pending',via=S.via==='tg'?'Telegram':'WhatsApp',x=ordItem(),bk=isBook(x),pr=bk&&bkPrint(x);
   const msg=tgText(),link=S.via==='tg'?(tgUser()?tgLink(msg):waUrl(msg)):(waUrl(msg)||(tgUser()?tgLink(msg):'')),lg=ORD.lang?(ORD.lang==='hi'?'हिंदी':'English'):'';
-  const paidL=tkLi('ok','check',`Paid ${inr(ORD.amount)}`,[ORD.payer&&ORD.payer!=='Wallet balance'?'From '+esc(ORD.payer):ORD.payer?'Wallet balance':'',ORD.utr?'UTR '+esc(ORD.utr):''].filter(Boolean).join(' · ')),
-   sentL=tkLi('ok','check',`Sent on ${via}`,S.at?dayT(S.at):''),
+  const paidL=tkLi('ok','check',`Paid ${inr(ORD.amount)}`,[ORD.payer?(+ORD.amount>0?'From ':'')+esc(ORD.payer):'',ORD.utr?'UTR '+esc(ORD.utr):''].filter(Boolean).join(' · ')),
+   sentL=S.via?tkLi('ok','check',`Sent on ${via}`,S.at?dayT(S.at):''):'',
    last=bk?(pr?'Book sent to your address':'PDF ready in My books'):'Subscription active',
    lastS=bk?(pr?'We post it after approval':'Books → My books on this phone'):`Opens in the student app on ${esc(ORD.mobile)}`,
    hero=(t,ic,k)=>`${ic?`<span class="ck-big ${k||''}" aria-hidden="true">${I(ic)}</span>`:`<small>Sent on ${via}</small>`}<div class="ck-t">${t}</div><p>Order <span class="code">${esc(ORD.code)}</span> · ${inr(ORD.amount)}</p>`;
@@ -1511,10 +1535,11 @@ function sentOpen(code){
 // once when the store opens: ask the server about up to 3 orders that are still being checked
 async function sentCheck(){
   const m=ME();if(!m)return;const S=SENT(),now=Date.now();let ch=false;
-  for(const [c,o] of Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&o.st==='pending'&&now-(o.at||0)<7*864e5).slice(0,3)){
+  // (a "Not approved" one too: the admin may have approved it after all)
+  for(const [c,o] of Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&(o.st==='pending'||o.st==='rejected')&&now-(o.at||0)<7*864e5).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,3)){
     const r=await rpc('cbt_store_order_status',{p_code:c,p_mobile:o.mobile});
     if(!r.ok&&r.error==='missing')break;
-    if(r.ok&&r.status!=='pending'){sentSet(c,{st:r.status,ok_at:now});ch=true}else if(!r.ok&&r.error==='order'){sentSet(c,{st:'gone'});ch=true}
+    if(r.ok&&r.status!==o.st){sentSet(c,{st:r.status,ok_at:now,seen:0});ch=true}else if(!r.ok&&r.error==='order'){sentSet(c,{st:'gone'});ch=true}
   }
   OWNS=ownSet();banDraw();if(ch&&LOADED===1)draw(false);
 }
@@ -1536,7 +1561,7 @@ async function editSave(){
   const [n,m]=meRead('#en','#em'),py=$('#ep').value.trim(),pu=$('#eu').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase(),er=$('#eer');
   const bad=meCheck(n,m)||(py.length<2?'Please write the name on the account you paid from.':pu&&pu.length<6?'This UTR looks too short. Check it, or leave it empty.':'');
   if(bad){er.textContent=bad;shake($('.ebox .modal'));return}
-  const b=$('#esave');b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…';er.textContent='';
+  const b=$('#esave');if(b.disabled)return;b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…';er.textContent='';
   const fail=t=>{if($('#esave')){b.disabled=false;b.innerHTML=`${I('check')}Save`;er.textContent=t}};
   if(n!==ORD.name||m!==ORD.mobile){
     let r=ORD.lang?await rpc('cbt_store_order_lang',{p_item:ORD.item,p_name:n,p_mobile:m,p_lang:ORD.lang}):null;
@@ -1613,12 +1638,13 @@ function acctSheet(del){
     <p>Paid orders and payment records stay with ${esc(CFG.SITE_NAME||'us')} — they are needed to unlock your test series. To have your data removed from our server too, message support.</p>
     ${tgUser()?`<a class="btn line block mt12" target="_blank" rel="noopener" href="${esc(tgLink(`Please delete my data. Name: ${m.name}, mobile: ${m.mobile}`))}">${I('tg')}Ask support to delete my data</a>`:''}</div>`
      :`<div class="soonbox">${bigI('logout','info')}<b>Sign out of the store on this phone</b>
-    <p>Your name and mobile number are removed from this phone. Your orders and unlocked tests stay safe on your mobile number — enter it again any time to come back.</p>${warn}</div>`,
+    <p>Your name, mobile number and delivery address are removed from this phone. Your orders and unlocked tests stay safe on your mobile number — enter it again any time to come back.</p>${warn}</div>`,
    foot:`<button class="btn ${del?'dng':'pri'} lg block" ${del?'data-delgo':'data-signoutgo'}>${I(del?'trash':'logout')}${del?'Delete account':'Sign out'}</button><button class="btn line lg block" data-close>Cancel</button>`}));
 }
 function accountWipe(del){
-  ['store_me','store_ord','store_sent','store_ckok'].forEach(k=>LSd(k));
-  if(del){['store_notify','store_ref','store_rc','store_bk','store_ship'].forEach(k=>LSd(k));try{Object.keys(sessionStorage).filter(k=>k.indexOf('ref_')===0).forEach(k=>sessionStorage.removeItem(k))}catch(_){}}
+  ['store_me','store_ord','store_sent','store_ckok','store_ck3','store_ship'].forEach(k=>LSd(k));
+  if(del)['store_notify','store_ref','store_rc','store_bk'].forEach(k=>LSd(k));
+  try{Object.keys(sessionStorage).filter(k=>k.indexOf('lead_')===0||(del&&k.indexOf('ref_')===0)).forEach(k=>sessionStorage.removeItem(k))}catch(_){}
   MEM=null;CRS='';ORD=null;IT=null;AFTER=null;WAL=null;OFFER=null;BUYN++;
   document.documentElement.classList.remove('has-me');document.body.classList.remove('boot');
   $$('.app,.dock').forEach(e=>e.inert=true);
@@ -1673,7 +1699,7 @@ const rvDate=ms=>new Date(ms).toLocaleDateString('en-IN',{day:'numeric',month:'s
 const rvWhen=ms=>{const d=Math.floor((Date.now()-ms)/864e5);return d<1?'Today':d<2?'Yesterday':d<7?d+' days ago':d<28?Math.floor(d/7)+(d<14?' week ago':' weeks ago'):rvDate(ms)};
 // pinned first, then written reviews, then newest (nothing is hidden)
 const rvSort=(a,b)=>(b.pinned-a.pinned)||(!!b.body-!!a.body)||(b.at-a.at);
-const AVC=['#3b82f6','#10b981','#8b5cf6','#f59e0b','#f43f5e','#0ea5e9'];
+const AVC=['#2563eb','#047857','#7c3aed','#b45309','#be123c','#0369a1'];
 function rvAva(x){const n=String(x.name||'S').trim()||'S',h=[...n].reduce((a,c)=>a+c.charCodeAt(0),0);return `<span class="av sm round" style="--c:${AVC[h%AVC.length]}">${/^data:image\//.test(x.photo||'')?`<img src="${esc(x.photo)}" alt="">`:esc(n[0].toUpperCase())}</span>`}
 const RVNOTE=`<p class="rvnote tipbox">${I('shield')}<span class="tiph"><b>Verified reviews</b></span><span class="tip"><b>Verified</b> = written from the student's own account after their series was unlocked. One review per student.</span></p>`;
 // on each card, under the name: one thin line (stars · average · count), opens the Reviews tab
@@ -1797,9 +1823,9 @@ document.addEventListener('click',e=>{
   else if('rcv' in d){const x=$('.ck-rcx');if(x){const on=x.hidden;morph(t.closest('.ck-st'),()=>{x.hidden=!on});t.textContent=on?'Hide':'View';t.setAttribute('aria-expanded',on)}}
   else if(d.sentv)sentOpen(d.sentv);
   else if(d.banx&&!('okbooks' in d)){sentSet(d.banx,{seen:1});if(t.tagName!=='A')banDraw()}
-  else if('okbooks' in d){e.preventDefault();if(d.banx)sentSet(d.banx,{seen:1});closeSheet();go('books');banDraw()}
+  else if('okbooks' in d){e.preventDefault();if(d.banx)sentSet(d.banx,{seen:1});const w=$('.ov')||$('#xp');closeSheet();if($('#xp'))xpBack();setTimeout(()=>go('books'),w?(RM?60:300):0);banDraw()}   // after the sheet / Explore page gave its history entry back
   else if('saveqr' in d)saveQr();
-  else if('verify' in d){try{navigator.clipboard.writeText(tgText())}catch(_){}sentMark(d.verify)}
+  else if('verify' in d){try{navigator.clipboard.writeText(tgText()).catch(()=>{})}catch(_){}sentMark(d.verify)}
   else if('edit' in d)editBox();
   else if('editx' in d)closeEdit();
   else if('esave' in d)editSave();
@@ -1848,6 +1874,8 @@ addEventListener('scroll',()=>{
 // "Auto" theme: follow the phone when its setting changes
 {const mq=matchMedia('(prefers-color-scheme: light)'),f=()=>{if(!themeSaved())themeSet('')};try{mq.addEventListener('change',f)}catch(_){try{mq.addListener(f)}catch(e){}}}
 
+// reloaded with a sheet open: the sheet is gone, so its history entries go too (else Back needs extra empty taps)
+if(history.state&&history.state.ov){IGNPOP=true;setTimeout(()=>{IGNPOP=false},1500);history.go(-(+history.state.ck||1))}
 themeMeta();themeUi();courseUi();meUi();
 captureRef();captureRc();
 {const v=vHash();if(v!=='home'){if(!history.state)under({v:1},'#/'+v);else VH=!!history.state.v}show(v)}   // the page from the link, else Home
