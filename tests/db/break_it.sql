@@ -3659,6 +3659,108 @@ select pg_temp.chk('133c the light review list is open to the website only (anon
 delete from public.cbt_reviews where id in ('13313313-0000-0000-0000-000000000001','13313313-0000-0000-0000-000000000002');
 delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000133','bbbbbbbb-0000-0000-0000-000000000134');
 
+-- ===== 139. student side fixes (supabase_v139) =====
+insert into cbt_private.students(id,name,mobile,status,salt,code_hash,max_devices) values
+  ('bbbbbbbb-0000-0000-0139-000000000001','Stud One','9139000001','approved','s139',cbt_private.hash_code('s139','AUDT1391'),2),
+  ('bbbbbbbb-0000-0000-0139-000000000002','Stud Two','9139000002','approved','s139',cbt_private.hash_code('s139','AUDT1392'),2);
+insert into cbt_private.series(id,title,is_free,active) values
+  ('aaaaaaaa-0000-0000-0139-000000000001','V139 free',true,true), ('aaaaaaaa-0000-0000-0139-000000000002','V139 paid',false,true);
+insert into cbt_private.tests(id,series_id,title,duration,data,question_count,active,practice,opens_at,closes_at) values
+  ('aaaaaaaa-0000-0000-0139-0000000000a1','aaaaaaaa-0000-0000-0139-000000000001','V139 later',30,'[{"q":"Q","options":["a","b","c","d"],"answer":1,"sec":"Physics"},{"q":"R","options":["a","b","c","d"],"answer":2,"sec":"Biology"}]',2,true,false,cbt_private.now_ms()+600000,null),
+  ('aaaaaaaa-0000-0000-0139-0000000000a2','aaaaaaaa-0000-0000-0139-000000000001','V139 practice',30,'[{"q":"Q","options":["a","b","c","d"],"answer":1}]',1,true,true,null,cbt_private.now_ms()+3600000);
+select public.cbt_login('9139000001','AUDT1391','dev-13900001')->>'token' as t139 \gset
+-- a read-only request (GET): the right and the wrong code look the same, and nothing is answered
+update cbt_private.students set last_seen = now() - interval '1 hour' where mobile = '9139000001';
+begin read only;
+select public.cbt_login('9139000001','WRONG999','x')::text as g1, public.cbt_login('9139000001','AUDT1391','x')::text as g2,
+       public.cbt_devices('9139000001','WRONG999',null)::text as g3, public.cbt_devices('9139000001','AUDT1391',null)::text as g4,
+       public.cbt_catalog('9139000001',:'t139','dev-13900001')::text as g5 \gset
+rollback;
+select pg_temp.chk('139a a read-only (GET) request cannot be used to guess codes: right and wrong code give the same refusal',
+  :'g1' = :'g2' and :'g3' = :'g4' and :'g1'::jsonb->>'ok' = 'false' and :'g3'::jsonb->>'ok' = 'false' and :'g5'::jsonb->>'ok' = 'false', :'g2');
+select pg_temp.chk('139b no student function is run read only by the API although it signs the student in',
+  not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'cbt\_%' and p.provolatile <> 'v'
+               and p.proargnames[1:2] = array['p_mobile','p_code'])
+  and public.cbt_test_chapters('9139000001',:'t139','dev-13900001')->>'ok' = 'true');
+-- alerts follow the start time
+select public.cbt_alert_set('9139000001',:'t139','dev-13900001','aaaaaaaa-0000-0000-0139-0000000000a1')->>'ok';
+update cbt_private.tests set opens_at = opens_at + 86400000 where id = 'aaaaaaaa-0000-0000-0139-0000000000a1';
+select pg_temp.chk('139c a test moved to another time moves its reminders',
+  (select a.opens_at = to_timestamp(t.opens_at / 1000.0) and a.sent_at is null from public.cbt_test_alerts a join cbt_private.tests t on t.id::text = a.test_id where a.mobile = '9139000001'));
+update public.cbt_test_alerts set sent_at = now() where mobile = '9139000001';
+update cbt_private.tests set opens_at = opens_at + 3600000 where id = 'aaaaaaaa-0000-0000-0139-0000000000a1';
+select pg_temp.chk('139d a reminder already sent is sent again when the test moves to a later time',
+  (select sent_at is null from public.cbt_test_alerts where mobile = '9139000001'));
+update cbt_private.tests set opens_at = null where id = 'aaaaaaaa-0000-0000-0139-0000000000a1';
+select pg_temp.chk('139e no start time any more: no reminder', not exists (select 1 from public.cbt_test_alerts where mobile = '9139000001'));
+-- answer-key PDF of a practice test with a live end time
+insert into cbt_private.test_pdfs(test_id,url,label) values ('aaaaaaaa-0000-0000-0139-0000000000a2','https://drive.google.com/file/d/key139/view','Key 139');
+select pg_temp.chk('139f practice test with "Live ends": its answer-key PDF is hidden until then (PDF list and series feed)',
+  position('key139' in public.cbt_test_pdfs('9139000001',:'t139','dev-13900001')::text) = 0
+  and position('Key 139' in public.cbt_series_feed('9139000001',:'t139','dev-13900001','aaaaaaaa-0000-0000-0139-000000000001')::text) = 0);
+update cbt_private.tests set closes_at = cbt_private.now_ms() - 1000 where id = 'aaaaaaaa-0000-0000-0139-0000000000a2';
+select pg_temp.chk('139g ...and shown after it',
+  position('key139' in public.cbt_test_pdfs('9139000001',:'t139','dev-13900001')::text) > 0
+  and position('Key 139' in public.cbt_series_feed('9139000001',:'t139','dev-13900001','aaaaaaaa-0000-0000-0139-000000000001')::text) > 0);
+-- notices of another series
+insert into cbt_private.announcements(id,title,body,image,created_at) values ('aaaaaaaa-0000-0000-0139-0000000000f0','V139 for all','Everyone 139',null,now() + interval '1 minute');
+with n as (insert into cbt_private.announcements(title,body,image,created_at) select 'V139 paid','Secret 139','data:image/png;base64,QUJD', now() + interval '2 minutes' from generate_series(1,31) returning id)
+insert into cbt_private.ann_audience(ann_id,series) select id::text, array['aaaaaaaa-0000-0000-0139-000000000002'::uuid] from n;
+select public.cbt_notice('9139000001',:'t139','dev-13900001')::text as n139 \gset
+select pg_temp.chk('139h 31 notices for another series: this student still sees the notice for everyone, and nothing of the others',
+  :'n139'::jsonb->'items'->0->>'title' = 'V139 for all' and :'n139'::jsonb->>'text' = 'Everyone 139' and position('Secret 139' in :'n139') = 0);
+select pg_temp.chk('139i ...nor the picture of such a notice',
+  public.cbt_notice_img('9139000001',:'t139','dev-13900001',(select id from cbt_private.announcements where title = 'V139 paid' limit 1))->>'image' is null);
+-- notification addresses
+do $$ declare i int; begin for i in 1..25 loop
+  perform public.cbt_push_save('9139000001','AUDT1391','dev-13900001',jsonb_build_object('endpoint','https://fcm.googleapis.com/fcm/send/v139-'||i,'keys',jsonb_build_object('p256dh','P','auth','A'||i)),true);
+  update public.cbt_push_subs set seen_at = now() - make_interval(mins => 100 - i) where endpoint = 'https://fcm.googleapis.com/fcm/send/v139-'||i;
+end loop; end $$;
+select pg_temp.chk('139j at most 10 notification addresses per student: the newest stay',
+  (select count(*) = 10 and bool_and(split_part(endpoint, 'v139-', 2)::int > 15) from public.cbt_push_subs where mobile = '9139000001'));
+-- the access code wins over a login that only asked for the number
+insert into auth.users(id,email,email_confirmed_at) values ('a0000000-0000-0000-0139-000000000001','asked139@example.com',now()), ('a0000000-0000-0000-0139-000000000002','real139@example.com',now());
+update cbt_private.students set auth_uid = 'a0000000-0000-0000-0139-000000000001', auth_ok = false where mobile = '9139000002';
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0139-000000000002"}', false);
+select public.student_link('9139000002','AUDT1392','dev-13900002')->>'token' as l139 \gset
+select pg_temp.chk('139k a login that only asked for the number does not block the one with the access code',
+  left(:'l139', 4) = 'st1.'
+  and (select auth_uid = 'a0000000-0000-0000-0139-000000000002' and auth_ok from cbt_private.students where mobile = '9139000002'));
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0139-000000000001"}', false);
+select pg_temp.chk('139l ...and once the code was shown nobody else can take it',
+  public.student_link('9139000002','AUDT1392','dev-13900003')->>'error' = 'taken' and public.student_signin('dev-13900003')->>'error' = 'not_linked');
+select set_config('request.jwt.claims', '', false);
+-- the faster rank and mistakes give the same answers
+insert into cbt_private.results(student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,late,created_at) values
+  ('bbbbbbbb-0000-0000-0139-000000000001','aaaaaaaa-0000-0000-0139-0000000000a1','V139 later',3,8,1,1,0,60,'{"0":1,"1":0}',false,now()),
+  ('bbbbbbbb-0000-0000-0139-000000000002','aaaaaaaa-0000-0000-0139-0000000000a1','V139 later',3,8,1,1,0,90,'{"0":0,"1":2}',false,now());
+select pg_temp.chk('139m same marks: more marks in Biology ranks first (v50 order)',
+  (select array_agg(o_student::text order by o_rank) from cbt_private.test_ranks('aaaaaaaa-0000-0000-0139-0000000000a1'))
+   = array['bbbbbbbb-0000-0000-0139-000000000002','bbbbbbbb-0000-0000-0139-000000000001']);
+select public.cbt_mistakes('9139000001',:'t139','dev-13900001',0,15,'wrong','Biology')::text as m139 \gset
+select pg_temp.chk('139n mistakes: counts, filter and the question',
+  :'m139'::jsonb#>>'{counts,wrong}' = '1' and jsonb_array_length(:'m139'::jsonb->'items') = 1 and :'m139'::jsonb#>>'{items,0,q}' = 'R' and :'m139'::jsonb->>'more' = 'false');
+update cbt_private.tests set result_at = cbt_private.now_ms() + 3600000 where id = 'aaaaaaaa-0000-0000-0139-0000000000a1';
+select pg_temp.chk('139o a held result: no mistakes, no answers',
+  public.cbt_mistakes('9139000001',:'t139','dev-13900001',0,15,'all','')->'items' = '[]'::jsonb
+  and public.cbt_insights('9139000001',:'t139','dev-13900001')->>'mistakes' = '0');
+insert into cbt_private.qbank(q,options,answer,subject,chapter,src) values
+  ('Held 139','["a","b","c","d"]',1,'phy','v139','test:aaaaaaaa-0000-0000-0139-0000000000a1:0'), ('Open 139','["a","b","c","d"]',1,'phy','v139','v139:1');
+select public.cbt_qb_next('9139000001',:'t139','dev-13900001','{"c":["v139"]}')::text as q139 \gset
+select pg_temp.chk('139p question bank: a held question is neither shown nor counted, also not in an own test',
+  :'q139'::jsonb->>'total' = '1' and :'q139'::jsonb#>>'{items,0,q}' = 'Open 139'
+  and public.cbt_gen_create('9139000001',:'t139','dev-13900001','{"n":5,"dur":10,"f":{"c":["v139"]}}')->>'n' = '1');
+delete from cbt_private.qbank where chapter = 'v139';
+delete from cbt_private.gen_tests where student_id::text like 'bbbbbbbb-0000-0000-0139-%';
+delete from cbt_private.ann_audience where ann_id in (select id::text from cbt_private.announcements where title like 'V139%');
+delete from cbt_private.announcements where title like 'V139%';
+delete from cbt_private.test_pdfs where test_id like 'aaaaaaaa-0000-0000-0139-%';
+delete from cbt_private.results where test_id::text like 'aaaaaaaa-0000-0000-0139-%';
+delete from cbt_private.tests where id::text like 'aaaaaaaa-0000-0000-0139-%';
+delete from cbt_private.series where id::text like 'aaaaaaaa-0000-0000-0139-%';
+delete from cbt_private.students where mobile like '91390000%';
+delete from auth.users where id::text like 'a0000000-0000-0000-0139-%';
+
 -- ===== report =====
 \t off
 \a
