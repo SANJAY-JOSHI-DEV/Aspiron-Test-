@@ -267,6 +267,10 @@ select 64, 'supabase_v140_store_admin_fixes.sql', case when not exists (select 1
   and pg_get_functiondef(to_regprocedure('cbt_private.sec_t_audit()')) like '%v140%'
   and pg_get_functiondef(to_regprocedure('public.cbt_store_paid(text,text,text,text)')) like '%v140%'
   and pg_get_functiondef(to_regprocedure('public.cbt_promo_snapshot()')) like '%tg_op = ''UPDATE''%'
-  then 'ok' else 'MISSING — run this file (after v138), then v35 again (run it again after re-running v44, v52, v53, v58, v59, v62, v96, v132 or v138)' end
+  and not exists (select 1 from (values ('public.cbt_store_too_many()'), ('public.cbt_store_order_status(text,text)'), ('public.cbt_store_book_get(text,text)'),
+      ('public.cbt_store_ship(text,text,jsonb)'), ('public.cbt_refer_order(text,text,text)'), ('public.cbt_promo_click(text)'), ('public.cbt_promo_lead(text,text,text,text)'),
+      ('public.cbt_refer_me(text,text)'), ('public.cbt_store_notify(uuid,text,text)'), ('public.cbt_store_order(uuid,text,text)'), ('cbt_private.admin_ok(text)')) g(f)
+     where coalesce(pg_get_functiondef(to_regprocedure(g.f)), '') not like '%transaction_read_only%')
+  then 'ok' else 'MISSING — run this file (after v138), then v35 again (run it again after re-running v42, v44, v52, v53, v58, v59, v62, v96, v115, v131, v132, v137 or v138)' end
 ) x
 order by n;

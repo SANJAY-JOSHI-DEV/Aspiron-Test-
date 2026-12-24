@@ -273,6 +273,7 @@ language plpgsql security definer set search_path = cbt_private, pg_temp as $$
 declare r admin_totp%rowtype; t bigint := cbt_private.now_ms(); st bigint := floor(extract(epoch from clock_timestamp()) / 30)::bigint;
   c text := lower(regexp_replace(coalesce(p_code, ''), '[\s-]', '', 'g')); k int; sec text; h text;
 begin
+  if current_setting('transaction_read_only') = 'on' then return 'otp_locked'; end if;   -- v140: read-only calls are refused first (every try must be countable)
   select * into r from admin_totp where acct = p_acct for update;
   if not found then return 'otp_invalid'; end if;
   if r.locked_until > t or adm_locked('otp') then return 'otp_locked'; end if;
@@ -440,6 +441,7 @@ declare
   v_act text := coalesce(current_setting('cbt.act', true), '');
   v_role text := coalesce(nullif(current_setting('request.jwt.claims', true), '')::json->>'role', '');
 begin
+  if current_setting('transaction_read_only') = 'on' then return 'locked'; end if;   -- v140: read-only calls are refused first (every try must be countable)
   if p_tok !~ '^as1\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$' then return 'invalid'; end if;
   v_id := split_part(p_tok, '.', 2)::uuid; v_sec := split_part(p_tok, '.', 3);
   select s.*, u.name as uname, u.perms, u.active into r
@@ -538,6 +540,7 @@ declare
   h text; sl text; lk bigint; f cbt_private.admin_fails%rowtype;
   v_ip text := md5('cbt-admin|' || cbt_private.adm_raw_ip());
 begin
+  if current_setting('transaction_read_only') = 'on' then return 'locked'; end if;   -- v140: read-only calls are refused first (every try must be countable)
   if coalesce(p_pw, '') like 'as1.%' then return cbt_private.admin_session_ok(p_pw); end if;
   -- two-step sign-in is on for the owner: the password alone opens nothing; only a sign-in (password + code) does
   if coalesce(current_setting('cbt.pwlogin', true), '') <> '1' and exists (select 1 from admin_totp where acct = 'owner' and enabled) then
@@ -657,6 +660,7 @@ declare
   v_name text := lower(btrim(coalesce(p_user, '')));
   hd json := adm_hd(); v_acct text;
 begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', false, 'error', 'locked'); end if;   -- v140: read-only calls are refused first (every try must be countable)
   perform cbt_private.adm_ctx_clear();
   perform set_config('cbt.fn', 'cbt_admin_login', true);
   if coalesce(p_pw, '') = '' or p_pw like 'as1.%' then return jsonb_build_object('ok', false, 'error', 'invalid'); end if;
@@ -761,6 +765,7 @@ create or replace function public.cbt_admin_logout(p_pw text)
 returns jsonb language plpgsql security definer set search_path = cbt_private, pg_temp as $$
 declare v_id uuid;
 begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', true); end if;   -- v140: read-only calls are refused first (every try must be countable)
   if coalesce(p_pw, '') !~ '^as1\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$' then return jsonb_build_object('ok', true); end if;
   v_id := split_part(p_pw, '.', 2)::uuid;
   update admin_sessions set revoked_at = now(), revoked_by = 'self'

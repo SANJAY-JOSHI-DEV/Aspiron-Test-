@@ -17,10 +17,13 @@
 --      series to many students, grants a plan, changes a coupon, or records a promoter payout.
 --      The activity log now says approved / rejected and the amounts, not only the order code.
 --
+--   7. Order, book, offer and referral look-ups refuse read-only calls: every try must be countable. The website and the
+--      panel always send normal (POST) calls. v35 does the same for the admin sign-in.
+--
 --  Nothing is deleted and no price or rule changes.
 --  Run in Supabase -> SQL Editor after v138, then run supabase_v35_admin_team.sql again (it gives the re-created admin
---  functions back to the team). Safe to run again. Run it again (then v35) after re-running v44, v52, v53, v58, v59, v62,
---  v96, v132 or v138.
+--  functions back to the team). Safe to run again. Run it again (then v35) after re-running v42, v44, v52, v53, v58, v59, v62,
+--  v96, v115, v131, v132, v137 or v138.
 -- =====================================================================
 do $$ begin
   if to_regprocedure('cbt_private.sec_event(text,text,text,text)') is null or to_regprocedure('cbt_private.wallet_balance(text)') is null
@@ -479,6 +482,272 @@ begin
   return null;
 end $$;
 revoke all on function cbt_private.sec_t_audit() from public, anon, authenticated;
+
+-- ---------- 6. read-only calls are refused before anything is looked up ----------
+-- used by cbt_store_paid, cbt_store_order_apply, cbt_promo_attach, cbt_promo_use, cbt_store_enrol_free
+create or replace function public.cbt_store_too_many() returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select current_setting('transaction_read_only') = 'on'   -- v140
+      or (select count(*) >= 20 from public.cbt_store_tries where ip = public.cbt_store_ip() and at > now() - interval '1 hour')
+$$;
+revoke all on function public.cbt_store_too_many() from public, anon, authenticated;
+
+create or replace function public.cbt_store_order_status(p_code text, p_mobile text)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare v_code text := upper(btrim(coalesce(p_code, '')));
+        v_m text := right(regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g'), 10);
+        v_ip text := cbt_private.book_ip(); o record;
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', false, 'error', 'busy'); end if;   -- v140
+  if (select count(*) from store_book_tries where ip = v_ip and at > now() - interval '1 hour') >= 12
+     or (select count(*) from store_book_tries where at > now() - interval '1 hour') >= 3000 then
+    return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+  if v_code !~ '^ASP-[A-Z0-9]{4,12}$' or v_m !~ '^[6-9][0-9]{9}$' then
+    insert into store_book_tries (ip) values (v_ip);
+    return jsonb_build_object('ok', false, 'error', 'order');
+  end if;
+  select so.status, so.item_title, so.item_id, coalesce(i.kind, 'series') as kind into o
+    from public.cbt_store_orders so left join public.cbt_store_items i on i.id = so.item_id
+   where so.code = v_code and so.mobile = v_m;
+  if not found then
+    insert into store_book_tries (ip) values (v_ip);
+    if random() < 0.02 then delete from store_book_tries where at < now() - interval '1 day'; end if;
+    return jsonb_build_object('ok', false, 'error', 'order');
+  end if;
+  return jsonb_build_object('ok', true,
+    'status', case when o.status in ('paid', 'rejected') then o.status else 'pending' end,
+    'title', o.item_title, 'item', o.item_id, 'kind', o.kind);
+end $$;
+grant execute on function public.cbt_store_order_status(text, text) to anon;
+
+create or replace function public.cbt_store_book_get(p_code text, p_mobile text)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare v_code text := upper(btrim(coalesce(p_code, '')));
+        v_m text := right(regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g'), 10);
+        v_ip text := cbt_private.book_ip(); o record; v_url text;
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', false, 'error', 'busy'); end if;   -- v140
+  if (select count(*) from store_book_tries where ip = v_ip and at > now() - interval '1 hour') >= 12
+     or (select count(*) from store_book_tries where at > now() - interval '1 hour') >= 3000 then
+    return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+  if v_code !~ '^ASP-[A-Z0-9]{4,12}$' or v_m !~ '^[6-9][0-9]{9}$' then
+    insert into store_book_tries (ip) values (v_ip);
+    return jsonb_build_object('ok', false, 'error', 'order');
+  end if;
+  select so.code, so.status, so.item_title, i.kind, i.book, i.id as item_id into o
+    from public.cbt_store_orders so left join public.cbt_store_items i on i.id = so.item_id
+   where so.code = v_code and so.mobile = v_m;
+  if not found then
+    insert into store_book_tries (ip) values (v_ip);
+    if random() < 0.02 then delete from store_book_tries where at < now() - interval '1 day'; end if;
+    return jsonb_build_object('ok', false, 'error', 'order');
+  end if;
+  if coalesce(o.kind, '') <> 'book' then return jsonb_build_object('ok', false, 'error', 'not_book'); end if;
+  if o.status = 'rejected' then return jsonb_build_object('ok', false, 'error', 'rejected', 'title', o.item_title); end if;
+  if o.status <> 'paid' then return jsonb_build_object('ok', false, 'error', 'pending', 'title', o.item_title); end if;
+  if coalesce(o.book->>'format', 'pdf') = 'print' then
+    return jsonb_build_object('ok', true, 'title', o.item_title, 'format', 'print',
+      'shipped', exists (select 1 from store_ship where code = o.code));
+  end if;
+  select url into v_url from store_book_files where item_id = o.item_id;
+  if v_url is null then return jsonb_build_object('ok', false, 'error', 'file_soon', 'title', o.item_title); end if;
+  return jsonb_build_object('ok', true, 'title', o.item_title, 'format', 'pdf', 'url', v_url);
+end $$;
+grant execute on function public.cbt_store_book_get(text, text) to anon;
+
+create or replace function public.cbt_store_ship(p_code text, p_mobile text, p_ship jsonb)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare v_code text := upper(btrim(coalesce(p_code, '')));
+        v_m text := right(regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g'), 10);
+        v_ip text := cbt_private.book_ip(); o record;
+        s jsonb := case when jsonb_typeof(p_ship) = 'object' then p_ship else '{}'::jsonb end;
+        v_name text := meta_txt(regexp_replace(s->>'name', '[\r\n\t"`]', ' ', 'g'), 60);
+        v_ph text := right(regexp_replace(coalesce(s->>'phone', ''), '\D', '', 'g'), 10);
+        v_l1 text := meta_txt(regexp_replace(s->>'line1', '[\r\n\t"`]', ' ', 'g'), 120);
+        v_l2 text := meta_txt(regexp_replace(s->>'line2', '[\r\n\t"`]', ' ', 'g'), 120);
+        v_city text := meta_txt(regexp_replace(s->>'city', '[\r\n\t"`]', ' ', 'g'), 40);
+        v_st text := meta_txt(regexp_replace(s->>'state', '[\r\n\t"`]', ' ', 'g'), 40);
+        v_pin text := regexp_replace(coalesce(s->>'pin', ''), '\D', '', 'g');
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', false, 'error', 'busy'); end if;   -- v140
+  if (select count(*) from store_book_tries where ip = v_ip and at > now() - interval '1 hour') >= 12 then
+    return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+  if length(v_name) < 2 or v_ph !~ '^[6-9][0-9]{9}$' or length(v_l1) < 5 or length(v_city) < 2 or length(v_st) < 2
+     or v_pin !~ '^[1-9][0-9]{5}$' then
+    return jsonb_build_object('ok', false, 'error', 'address');
+  end if;
+  select so.code, so.status, i.kind, i.book into o
+    from public.cbt_store_orders so left join public.cbt_store_items i on i.id = so.item_id
+   where so.code = v_code and so.mobile = v_m and v_m ~ '^[6-9][0-9]{9}$';
+  if not found then
+    insert into store_book_tries (ip) values (v_ip);
+    return jsonb_build_object('ok', false, 'error', 'order');
+  end if;
+  if coalesce(o.kind, '') <> 'book' or coalesce(o.book->>'format', 'pdf') <> 'print' then
+    return jsonb_build_object('ok', false, 'error', 'not_print');
+  end if;
+  if o.status <> 'pending' then return jsonb_build_object('ok', false, 'error', 'locked'); end if;
+  if not (book_opts()->>'print')::boolean then return jsonb_build_object('ok', false, 'error', 'print_off'); end if;
+  insert into store_ship (code, name, phone, line1, line2, city, state, pin)
+  values (o.code, v_name, v_ph, v_l1, v_l2, v_city, v_st, v_pin)
+  on conflict (code) do update set name = excluded.name, phone = excluded.phone, line1 = excluded.line1, line2 = excluded.line2,
+    city = excluded.city, state = excluded.state, pin = excluded.pin, at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function public.cbt_store_ship(text, text, jsonb) to anon;
+
+create or replace function public.cbt_store_order(p_item uuid, p_name text, p_mobile text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare it public.cbt_store_items; v_code text; i int := 0;
+        v_m text := right(regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g'), 10);
+        v_n text := left(btrim(regexp_replace(coalesce(p_name, ''), '[<>"`\r\n\t]', '', 'g')), 60);
+        v_ip text := public.cbt_store_ip();
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', false, 'error', 'busy'); end if;   -- v140
+  if length(v_n) < 2 then return jsonb_build_object('ok', false, 'error', 'name'); end if;
+  if v_m !~ '^[6-9][0-9]{9}$' then return jsonb_build_object('ok', false, 'error', 'mobile'); end if;
+  select * into it from public.cbt_store_items where id = p_item and active;
+  if not found then return jsonb_build_object('ok', false, 'error', 'item'); end if;
+  if (v_ip <> '' and (select count(*) from public.cbt_store_orders where ip = v_ip and created_at > now() - interval '1 hour') >= 8)
+     -- v115 (P-03): 5 an hour per number FROM ONE ADDRESS (so a stranger cannot block a buyer), 30 an hour per number in all
+     or (select count(*) from public.cbt_store_orders where mobile = v_m and ip = v_ip and created_at > now() - interval '1 hour') >= 5
+     or (select count(*) from public.cbt_store_orders where mobile = v_m and created_at > now() - interval '1 hour') >= 30
+     or (select count(*) from public.cbt_store_orders where created_at > now() - interval '1 hour') >= 20000 then
+    return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+  loop
+    v_code := 'ASP-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 5));
+    exit when not exists (select 1 from public.cbt_store_orders where code = v_code) or i > 5; i := i + 1;
+  end loop;
+  insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, ip) values (v_code, it.id, it.title, it.price, v_n, v_m, v_ip);
+  return jsonb_build_object('ok', true, 'code', v_code, 'amount', it.price, 'title', it.title);
+end; $function$;
+grant execute on function public.cbt_store_order(uuid, text, text) to anon;
+
+create or replace function public.cbt_store_notify(p_item uuid, p_name text, p_mobile text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare it public.cbt_store_items;
+        v_m text := right(regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g'), 10);
+        v_n text := left(btrim(regexp_replace(coalesce(p_name, ''), '[<>"`\r\n\t]', '', 'g')), 60);
+        v_ip text := public.cbt_store_ip();
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', false, 'error', 'busy'); end if;   -- v140
+  if length(v_n) < 2 then return jsonb_build_object('ok', false, 'error', 'name'); end if;
+  if v_m !~ '^[6-9][0-9]{9}$' then return jsonb_build_object('ok', false, 'error', 'mobile'); end if;
+  select * into it from public.cbt_store_items where id = p_item and active;
+  if not found then return jsonb_build_object('ok', false, 'error', 'item'); end if;
+  if it.buy_on then return jsonb_build_object('ok', false, 'error', 'open'); end if;
+  if exists (select 1 from public.cbt_store_notify where item_id = it.id and mobile = v_m) then
+    update public.cbt_store_notify set name = v_n where item_id = it.id and mobile = v_m;
+    return jsonb_build_object('ok', true, 'already', true);
+  end if;
+  if (v_ip <> '' and (select count(*) from public.cbt_store_notify where ip = v_ip and created_at > now() - interval '1 hour') >= 10)
+     or (select count(*) from public.cbt_store_notify where created_at > now() - interval '1 hour') >= 20000 then
+    return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+  insert into public.cbt_store_notify (item_id, mobile, name, ip) values (it.id, v_m, v_n, v_ip);
+  return jsonb_build_object('ok', true);
+end; $$;
+grant execute on function public.cbt_store_notify(uuid, text, text) to anon;
+
+create or replace function public.cbt_refer_me(p_mobile text, p_name text)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare v_m text := cbt_private.m10(p_mobile); v_ip text := public.cbt_store_ip();
+        v_n text := left(btrim(regexp_replace(coalesce(p_name, ''), '[<>"`\r\n\t]', '', 'g')), 60);
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', false, 'error', 'busy'); end if;   -- v140
+  if v_m !~ '^[6-9][0-9]{9}$' then return jsonb_build_object('ok', false, 'error', 'mobile'); end if;
+  if p_name is not null and not exists (select 1 from cbt_private.refer_codes where mobile = v_m) then
+    if length(v_n) < 2 then return jsonb_build_object('ok', false, 'error', 'name'); end if;
+    if v_ip <> '' and (select count(*) from cbt_private.refer_codes where ip = v_ip and created_at > now() - interval '1 hour') >= 30 then
+      return jsonb_build_object('ok', false, 'error', 'busy');
+    end if;
+    if cbt_private.refer_code_for(v_m, v_n, v_ip) is null then return jsonb_build_object('ok', false, 'error', 'busy'); end if;
+  end if;
+  return (select jsonb_build_object('ok', true, 'signin', true, 'code', (select code from cbt_private.refer_codes where mobile = v_m),
+                                    'reward', s.reward, 'active', s.active, 'min_paid', s.min_paid)
+            from cbt_private.refer_settings s where s.id = 1);
+end $$;
+grant execute on function public.cbt_refer_me(text, text) to anon;
+
+create or replace function public.cbt_refer_order(p_order text, p_mobile text, p_ref text)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare v_m text := cbt_private.m10(p_mobile); r record; o public.cbt_store_orders;
+        v_c text := lower(left(regexp_replace(coalesce(p_ref, ''), '[^A-Za-z0-9]', '', 'g'), 20));
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', true); end if;   -- v140
+  if v_m !~ '^[6-9][0-9]{9}$' or v_c = '' then return jsonb_build_object('ok', true); end if;
+  select * into r from cbt_private.refer_codes where code = v_c;
+  if not found or r.mobile = v_m then return jsonb_build_object('ok', true); end if;
+  select * into o from public.cbt_store_orders where code = upper(btrim(coalesce(p_order, ''))) and mobile = v_m
+     and status = 'pending' and refer_code is null and created_at > now() - interval '2 hours' for update;
+  if not found then return jsonb_build_object('ok', true); end if;
+  -- only new students: no paid order before and no student account
+  if exists (select 1 from public.cbt_store_orders where mobile = v_m and status = 'paid')
+     or exists (select 1 from cbt_private.students where mobile = v_m) then
+    return jsonb_build_object('ok', true);
+  end if;
+  update public.cbt_store_orders set refer_code = v_c where code = o.code;
+  insert into cbt_private.refer_links (mobile, referrer, code, name, ip)
+  values (v_m, r.mobile, v_c, left(coalesce(o.name, ''), 60), public.cbt_store_ip()) on conflict (mobile) do nothing;
+  return jsonb_build_object('ok', true);
+end $$;
+grant execute on function public.cbt_refer_order(text, text, text) to anon;
+
+create or replace function public.cbt_promo_click(p_code text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_c text := lower(btrim(coalesce(p_code, ''))); v_ip text := public.cbt_store_ip();
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', true); end if;   -- v140
+  if v_ip = '' or not exists (select 1 from public.cbt_promo_links where code = v_c and active)
+     or exists (select 1 from public.cbt_promo_clicks where code = v_c and ip = v_ip and at > now() - interval '1 hour') then
+    return jsonb_build_object('ok', true);
+  end if;
+  insert into public.cbt_promo_clicks (code, ip) values (v_c, v_ip);
+  update public.cbt_promo_links set clicks = clicks + 1 where code = v_c and active;
+  if random() < 0.02 then delete from public.cbt_promo_clicks where at < now() - interval '2 hours'; end if;
+  return jsonb_build_object('ok', true);
+end; $$;
+grant execute on function public.cbt_promo_click(text) to anon;
+
+create or replace function public.cbt_promo_lead(p_code text, p_name text, p_mobile text, p_course text DEFAULT ''::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_c text := lower(btrim(coalesce(p_code, '')));
+        v_m text := right(regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g'), 10);
+        v_n text := left(btrim(regexp_replace(coalesce(p_name, ''), '[<>"`\r\n\t]', '', 'g')), 60);
+        v_k text := left(lower(regexp_replace(coalesce(p_course, ''), '[^a-zA-Z]', '', 'g')), 10);
+        v_ip text := public.cbt_store_ip();
+begin
+  if current_setting('transaction_read_only') = 'on' then return jsonb_build_object('ok', true); end if;   -- v140
+  if v_m !~ '^[6-9][0-9]{9}$' or length(v_n) < 2
+     or not exists (select 1 from public.cbt_promo_links where code = v_c and active) then
+    return jsonb_build_object('ok', true);
+  end if;
+  if exists (select 1 from public.cbt_promo_leads where code = v_c and mobile = v_m) then
+    -- v115 (P-06): a repeat visit only refreshes the time (and fills an empty course); the first name stays
+    update public.cbt_promo_leads set last_at = now(), course = case when course = '' then v_k else course end
+     where code = v_c and mobile = v_m and last_at < now() - interval '1 minute';
+    return jsonb_build_object('ok', true);
+  end if;
+  if (select count(*) from public.cbt_promo_leads where ip = v_ip and at > now() - interval '1 hour') >= 10 then
+    return jsonb_build_object('ok', true);
+  end if;
+  insert into public.cbt_promo_leads (code, mobile, name, course, ip) values (v_c, v_m, v_n, v_k, v_ip)
+  on conflict (code, mobile) do nothing;
+  return jsonb_build_object('ok', true);
+end; $function$;
+grant execute on function public.cbt_promo_lead(text, text, text, text) to anon;
+
 
 notify pgrst, 'reload schema';
 select 'v140 installed: now run supabase_v35_admin_team.sql again' as status;

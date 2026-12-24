@@ -3828,6 +3828,71 @@ update cbt_private.settings set value = 'off' where key = 'team_login';
 delete from public.cbt_store_orders where code = 'ASP-A0001';
 delete from cbt_private.wallet_txn where mobile = '9000000001' and amount = 5 and kind = 'admin';
 
+-- 140s-140v read-only calls: the same refusal for a right and a wrong try, in every admin sign-in check and every order / offer look-up
+select set_config('request.headers', '{"x-real-ip":"198.51.100.141"}', false);
+insert into public.cbt_store_items (id, title, price, active, buy_on, kind, book) values ('dddddddd-0000-0000-0000-000000000140', 'Book 140', 99, true, true, 'book', '{"format":"pdf"}'),
+  ('dddddddd-0000-0000-0000-000000000141', 'Print 140', 99, true, true, 'book', '{"format":"print"}'), ('dddddddd-0000-0000-0000-000000000142', 'Soon 140', 99, true, false, 'series', '{}');
+insert into cbt_private.store_book_files (item_id, url) values ('dddddddd-0000-0000-0000-000000000140', 'https://example.com/b140.pdf');
+insert into cbt_private.store_book_opts (id, books_on, print_on) values (1, true, true) on conflict (id) do update set books_on = true, print_on = true;
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, payer, paid_at) values
+  ('ASP-RO001', 'dddddddd-0000-0000-0000-000000000140', 'Book 140', 99, 'R', '9140000010', 'paid', 'R', now()),
+  ('ASP-RO002', 'cccccccc-0000-0000-0000-000000000001', 'NEET Series', 499, 'R', '9140000010', 'pending', '', null),
+  ('ASP-RO003', 'dddddddd-0000-0000-0000-000000000141', 'Print 140', 99, 'R', '9140000010', 'pending', '', null);
+insert into public.cbt_store_notify (item_id, mobile, name) values ('dddddddd-0000-0000-0000-000000000142', '9140000010', 'R');
+insert into cbt_private.store_coupons (item_id, code, kind, value, starts_at, ends_at) values ('cccccccc-0000-0000-0000-000000000001', 'RO140', 'flat', 10, now() - interval '1 day', now() + interval '1 day');
+insert into cbt_private.refer_codes (mobile, code, name) values ('9140000011', 'asp91409', 'Ref');
+insert into public.cbt_promo_links (code, name, active, commission, ucode, ucode_on) values ('ro140', 'RO', true, 5, 'ROCODE140', true);
+insert into cbt_private.admin_totp (acct, secret, enabled) values ('ro140', 'JBSWY3DPEHPK3PXP', true);
+select cbt_private.adm_totp('JBSWY3DPEHPK3PXP', floor(extract(epoch from now()) / 30)::bigint) as otp140 \gset
+begin transaction read only;
+select pg_temp.chk('140s read only: a right and a wrong order, offer or referral look-up get the same answer (' || w || ')', a is not distinct from b and (a->>'error' = 'busy' or a = '{"ok": true}'), a::text || ' / ' || b::text)
+  from (values
+    ('order status', public.cbt_store_order_status('ASP-RO002', '9140000010'), public.cbt_store_order_status('ASP-RO999', '9140000010')),
+    ('book', public.cbt_store_book_get('ASP-RO001', '9140000010'), public.cbt_store_book_get('ASP-RO999', '9140000010')),
+    ('address', public.cbt_store_ship('ASP-RO003', '9140000010', '{"name":"Ab Cd","phone":"9140000010","line1":"12 Some road","city":"Kota","state":"RJ","pin":"324001"}'),
+                public.cbt_store_ship('ASP-RO999', '9140000010', '{"name":"Ab Cd","phone":"9140000010","line1":"12 Some road","city":"Kota","state":"RJ","pin":"324001"}')),
+    ('paid', public.cbt_store_paid('ASP-RO002', '9140000010', 'Payer', '123456789'), public.cbt_store_paid('ASP-RO999', '9140000010', 'Payer', '123456789')),
+    ('coupon', public.cbt_store_order_apply('ASP-RO002', '9140000010', 'RO140', false), public.cbt_store_order_apply('ASP-RO002', '9140000010', 'NOPE140', false)),
+    ('coupon order', public.cbt_store_order_apply('ASP-RO002', '9140000010', '', false), public.cbt_store_order_apply('ASP-RO999', '9140000010', '', false)),
+    ('influencer code', public.cbt_promo_use('ASP-RO002', '9140000010', 'ROCODE140'), public.cbt_promo_use('ASP-RO002', '9140000010', 'NOCODE140')),
+    ('promotion link', public.cbt_promo_attach('ASP-RO002', 'ro140', '9140000010'), public.cbt_promo_attach('ASP-RO999', 'ro140', '9140000010')),
+    ('promotion click', public.cbt_promo_click('ro140'), public.cbt_promo_click('no140')),
+    ('promotion lead', public.cbt_promo_lead('ro140', 'Some One', '9140000012'), public.cbt_promo_lead('no140', 'Some One', '9140000012')),
+    ('referral on an order', public.cbt_refer_order('ASP-RO002', '9140000010', 'asp91409'), public.cbt_refer_order('ASP-RO999', '9140000010', 'asp00000')),
+    ('referral code of a number', public.cbt_refer_me('9140000011', null), public.cbt_refer_me('9140000013', null)),
+    ('waiting list', public.cbt_store_notify('dddddddd-0000-0000-0000-000000000142', 'R R', '9140000010'), public.cbt_store_notify('dddddddd-0000-0000-0000-000000000142', 'R R', '9140000013')),
+    ('new order', public.cbt_store_order('cccccccc-0000-0000-0000-000000000001', 'R R', '9140000010'), public.cbt_store_order_lang('cccccccc-0000-0000-0000-000000000001', 'R R', '9140000013', 'hi'))) x(w, a, b);
+select pg_temp.chk('140t read only: the admin sign-in answers the right and a wrong password, and a right and a wrong code, the same',
+  public.cbt_admin_login('', 'OwnerPass2026x') = '{"ok": false, "error": "locked"}' and public.cbt_admin_login('', 'wrong') = public.cbt_admin_login('', 'OwnerPass2026x')
+  and public.cbt_admin_login('nobody', 'x') = public.cbt_admin_login('', 'OwnerPass2026x')
+  and cbt_private.admin_ok('OwnerPass2026x') = 'locked' and cbt_private.admin_ok('wrong') = 'locked'
+  and cbt_private.admin_session_ok(:'ow140') = 'locked' and cbt_private.admin_session_ok('as1.x') = 'locked'
+  and cbt_private.adm_otp_check('ro140', :'otp140') = 'otp_locked' and cbt_private.adm_otp_check('ro140', '000000') = 'otp_locked' and cbt_private.adm_otp_check('nobody', '000000') = 'otp_locked'
+  and public.cbt_admin_logout(:'ow140') = public.cbt_admin_logout('x'));
+do $$ declare f record; q text; a jsonb; b jsonb; n int := 0; bad text := ''; tok text := (select set_config('chk.x', '', true)); begin
+  for f in select p.proname, p.proargnames from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+            where ns.nspname = 'public' and p.proname like 'cbt\_admin%' and p.proargnames[1] = 'p_pw' and has_function_privilege('anon', p.oid, 'execute') loop
+    q := format('select (public.%I(%s))::jsonb', f.proname, (select string_agg(x || ' => ' || case x when 'p_pw' then '$1' when 'p_action' then '''get''' when 'p_data' then
+           case when f.proname = 'cbt_admin_store_schedule' then '''''' else '''{}''::jsonb' end else 'null' end, ', ') from unnest(f.proargnames) x));
+    begin execute q into a using 'OwnerPass2026x'::text; exception when others then a := to_jsonb(sqlerrm); end;
+    begin execute q into b using 'wrong'::text; exception when others then b := to_jsonb(sqlerrm); end;
+    n := n + 1;
+    if a is distinct from b or (f.proname <> 'cbt_admin_logout' and a->>'error' is distinct from 'locked') then bad := bad || f.proname || ' '; end if;
+  end loop;
+  perform pg_temp.chk('140u read only: every admin function refuses, whatever is sent', n > 45 and bad = '', n || ' functions; differ: ' || bad);
+end $$;
+commit;
+select pg_temp.chk('140v normal calls work as before (status, book, order, admin), and every look-up that counts tries has the read-only refusal',
+  public.cbt_store_order_status('ASP-RO002', '9140000010')->>'status' = 'pending' and public.cbt_store_book_get('ASP-RO001', '9140000010')->>'url' = 'https://example.com/b140.pdf'
+  and public.cbt_store_order_apply('ASP-RO002', '9140000010', 'RO140', false)->>'amount' = '489' and (public.cbt_admin_me(:'ow140')->>'ok')::boolean
+  and cbt_private.adm_otp_check('ro140', :'otp140') is null
+  and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.provolatile = 'v' and has_function_privilege('anon', p.oid, 'execute')
+                   and p.prosrc ~ '(store_book_tries|cbt_store_tries|cbt_store_wrong|cbt_store_ip\(\))' and p.prosrc !~ '(transaction_read_only|cbt_store_too_many\(\)|[^_a-z]auth\()'));
+delete from cbt_private.admin_totp where acct = 'ro140';
+delete from public.cbt_store_orders where code like 'ASP-RO00_';
+delete from public.cbt_store_items where id::text like 'dddddddd-0000-0000-0000-00000000014_';
+delete from cbt_private.store_coupons where code = 'RO140'; delete from cbt_private.refer_codes where code = 'asp91409'; delete from public.cbt_promo_links where code = 'ro140';
+
 -- ===== report =====
 \t off
 \a
