@@ -264,5 +264,24 @@ select 63, 'supabase_v139_student_fixes.sql', case when to_regprocedure('cbt_pri
   and pg_get_functiondef(to_regprocedure('cbt_private.check_code(text,text,text)')) like '%transaction_read_only%'
   and pg_get_functiondef(to_regprocedure('cbt_private.alerts_tick()')) like '%test_hidden%' then 'ok'
   else 'MISSING — run this file (after v138; run it again after re-running v66, v76, v79, v93, v116 or v119)' end
+union all
+-- v140: 'ok' when the money month is 00:00 to 00:00 Indian time, waiting payments always show, and the wallet / amount fixes are in
+select 64, 'supabase_v140_store_admin_fixes.sql', case when not exists (select 1 from (values
+      ('cbt_admin_money'), ('cbt_admin_store'), ('cbt_admin_edit'), ('cbt_admin_refer'), ('cbt_admin_refer_put')) f(n)
+     where coalesce(pg_get_functiondef(to_regprocedure('cbt_private.' || f.n || '__core(text,text,jsonb)')),
+                    pg_get_functiondef(to_regprocedure('public.' || f.n || '(text,text,jsonb)')), '') not like '%v140%')
+  and pg_get_functiondef(to_regprocedure('cbt_private.wallet_guard()')) like '%v140%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.sec_t_audit()')) like '%v140%'
+  and pg_get_functiondef(to_regprocedure('public.cbt_store_paid(text,text,text,text)')) like '%v140%'
+  and pg_get_functiondef(to_regprocedure('public.cbt_promo_snapshot()')) like '%tg_op = ''UPDATE''%'
+  and pg_get_functiondef(to_regprocedure('public.cbt_promo_snapshot()')) like '%coalesce(new.amount, 0) <= 0%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_promos__core(text,text,jsonb)')) like '%free_was%'
+  and coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store_book__core(text,text,jsonb)')),
+               pg_get_functiondef(to_regprocedure('public.cbt_admin_store_book(text,text,jsonb)')), '') like '%v_hide%'
+  and not exists (select 1 from (values ('public.cbt_store_too_many()'), ('public.cbt_store_order_status(text,text)'), ('public.cbt_store_book_get(text,text)'),
+      ('public.cbt_store_ship(text,text,jsonb)'), ('public.cbt_refer_order(text,text,text)'), ('public.cbt_promo_click(text)'), ('public.cbt_promo_lead(text,text,text,text)'),
+      ('public.cbt_refer_me(text,text)'), ('public.cbt_store_notify(uuid,text,text)'), ('public.cbt_store_order(uuid,text,text)'), ('cbt_private.admin_ok(text)')) g(f)
+     where coalesce(pg_get_functiondef(to_regprocedure(g.f)), '') not like '%transaction_read_only%')
+  then 'ok' else 'MISSING — run this file (after v138), then v35 again (run it again after re-running v42, v44, v52, v53, v58, v59, v62, v96, v115, v131, v132, v137 or v138)' end
 ) x
 order by n;
