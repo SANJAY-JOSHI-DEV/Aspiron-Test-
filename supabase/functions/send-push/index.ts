@@ -55,7 +55,8 @@ async function handle(req: Request): Promise<Response> {
   try { b = await req.json(); } catch { return json({ ok: false, error: "body" }, 400); }
 
   const pub = Deno.env.get("VAPID_PUBLIC") || "", priv = Deno.env.get("VAPID_PRIVATE") || "";
-  if (b.mode === "info") return json({ ok: true, v: 2, result_alerts: true, vapid: !!(pub && priv),   // v stays 2: the admin panel refuses any other value key_ok: typeof b.vapid === "string" ? b.vapid === pub : null,
+  if (b.mode === "info") return json({ ok: true, v: 2, result_alerts: true, vapid: !!(pub && priv),   // v stays 2: the admin panel refuses any other value
+    key_ok: typeof b.vapid === "string" ? b.vapid === pub : null,
     secrets: { VAPID_PUBLIC: !!pub, VAPID_PRIVATE: !!priv, VAPID_SUBJECT: !!Deno.env.get("VAPID_SUBJECT"), CRON_KEY: !!Deno.env.get("CRON_KEY") },
     secret_key: (Deno.env.get("SB_SECRET_KEY") || "").startsWith("sb_secret_") });
 
@@ -104,8 +105,9 @@ async function handle(req: Request): Promise<Response> {
     const list = page.rows.filter((s) => PUSH_HOST.test(s.endpoint));
     total += list.length;
     await sendMany(list.map((s) => ({ s, payload, ttl: 86400 })), st);
-    if (list.length) after = list[list.length - 1].endpoint;
-    done = list.length < limit;
+    // the page as the database sent it, not the filtered list: one skipped address must not end the sending early
+    if (page.rows.length) after = page.rows[page.rows.length - 1].endpoint;
+    done = page.rows.length < limit;
     if (done || paged) break;          // the panel asks for the next page itself
   }
   await removeDead(db, st);

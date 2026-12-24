@@ -24,7 +24,7 @@ WA_CH = "https://whatsapp.com/channel/0029VbE8vNvBvvsddM1RDV0u"
 # Add YouTube / Facebook / X profile links here once they exist; they go into Organization "sameAs" and the footer.
 SAME_AS = [IG, WA_CH, TG]
 OG_IMG = SITE + "/og-image.jpg"
-CSS = '<link rel="stylesheet" href="/legal.css?v=2">\n<link rel="stylesheet" href="/seo.css?v=1">'
+CSS = '<link rel="stylesheet" href="/legal.css?v=3">\n<link rel="stylesheet" href="/seo.css?v=1">'
 
 e = html.escape
 
