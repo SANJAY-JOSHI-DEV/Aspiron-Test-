@@ -474,8 +474,10 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 
 - A **live-window attempt** (not practice, and its result time, or "Live ends" when there is no result time, has not come
   yet) is a closed-book screen. Practice tests and re-attempts after the result time are not restricted.
-- Leaving the page (another app, home, a call, the screen locking, a reload) **submits the test at once**; a window that loses
-  focus for 3 s (floating or split-screen app) submits it too, after a "come back" countdown. Back asks "Leave test?" first.
+- The student may leave the page **3 times** (another app, home, a call, the screen locking, a reload, or a floating / split-screen
+  app for more than 3 s). Each time a warning covers the questions, says how many chances are left and waits for *Resume test*, however
+  long they were away (the test's own time keeps running). **The 4th time submits the test.** The number is `CHANCES` in `xguard.js`;
+  the count is kept with the attempt on the phone. Back asks "Leave test?" first.
 - Copy, cut, paste, select, drag, long-press, print and the usual copy / save / print keys are blocked, and links do not open.
   The screen is kept awake (Wake Lock) so it does not lock by itself. A faint watermark (name and masked number) is drawn over
   the screen. **A web page or installed web app cannot block screenshots or screen recording**; the watermark makes a leaked one traceable.

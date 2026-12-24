@@ -1,4 +1,4 @@
-// Live-test guard (xguard.js): leaving the screen submits a live test once; practice and re-attempts are free; Back asks first; copy is blocked.
+// Live-test guard (xguard.js): leaving a live test gives 3 warnings, the 4th time submits it once; practice and re-attempts are free; Back asks first; copy is blocked.
 // The REAL pages in Chromium and the real SQL in the throw-away test database (tests/db/build.sh). Prints PASS/FAIL, exits 1 on a failure.
 //  + store: sign-in token, frame blocking, PDF reading, store orders, banner links, file viewing, access request.
 // The REAL pages in Chromium; every Supabase call is answered by the real SQL functions in the throw-away test
@@ -74,12 +74,31 @@ async function rpcRoute(route) {
   const goHidden = async (p) => p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
   const goVisible = async (p) => p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
 
-  // 1. live test: leaving the screen submits it, exactly once
+  // 1. live test: three warnings (no time limit, no submit), the 4th leaving submits it, exactly once
+  const warnTx = () => p.evaluate(() => { const o = document.getElementById('xgWarn'); return o ? o.innerText : ''; });
+  const resume = async () => { await p.click('#xgWarn button'); await p.waitForTimeout(200); };
   await setT(true, false); await clean(); let { c, p } = await boot(); await start(p);
   ok(await p.evaluate(() => INTEST && XG.on), 'live test: guard is on');
   ok(await p.evaluate(() => document.body.classList.contains('xg-on')) && !(await p.$('#xgWm')), 'live test: no watermark (removed by the owner) and no-select class');
-  await goHidden(p); await p.waitForTimeout(2500);
-  ok((await rows()) === 1, 'live test: going to the background submitted it once (results rows ' + (await rows()) + ')');
+  await p.evaluate(() => { sel(1); });
+  await goHidden(p); await p.waitForTimeout(6000); await goVisible(p); await p.waitForTimeout(400);
+  ok((await rows()) === 0 && await p.evaluate(() => INTEST), 'live test: 1st leaving (6 s away) does not submit');
+  ok(/Warning 1 of 3/.test(await warnTx()) && /2 more chances/.test(await warnTx()), 'live test: warning 1, 2 more chances');
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/warn1.png' });
+  await goHidden(p); await goVisible(p); await p.waitForTimeout(200);
+  ok(/Warning 1 of 3/.test(await warnTx()), 'live test: leaving again while the warning is open uses no chance');
+  await resume();
+  ok(!(await p.$('#xgWarn')) && await p.evaluate(() => INTEST && XG.on && P.ans[P.cur] === 1), 'live test: Resume test goes on, the answer is kept');
+  await goHidden(p); await p.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await goVisible(p); await p.waitForTimeout(200);
+  ok(/Warning 2 of 3/.test(await warnTx()) && /1 more chance\./.test(await warnTx()), 'live test: warning 2 (hidden and pagehide together count once)');
+  // a reload keeps the count and the open warning
+  p.on('dialog', d => d.accept()); await p.reload(); await p.waitForTimeout(3000); await start(p);
+  ok(/Warning 2 of 3/.test(await warnTx()), 'live test: after a reload the open warning and the count are still there');
+  await resume(); await goHidden(p); await goVisible(p); await p.waitForTimeout(200);
+  ok(/Warning 3 of 3/.test(await warnTx()) && /last warning/.test(await warnTx()) && (await rows()) === 0, 'live test: warning 3 is the last one, still not submitted');
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/warn3.png' });
+  await resume(); await goHidden(p); await p.waitForTimeout(2500);
+  ok((await rows()) === 1, 'live test: the 4th leaving submitted it once (results rows ' + (await rows()) + ')');
   ok(await p.evaluate(() => !INTEST && !Object.keys(localStorage).some(k => k.startsWith('cbt_prog_'))), 'live test: progress removed, test is over');
   await goVisible(p); await p.waitForTimeout(2500);
   ok((await rows()) === 1, 'live test: coming back does not submit a second result');
@@ -116,14 +135,16 @@ async function rpcRoute(route) {
   await setT(false, true); await clean(); ({ c, p } = await boot()); await start(p);
   const r2 = await cp(); ok(!r2[0] && !r2[1], 'practice test: copy is not blocked');
   await c.close();
-  // 6. a floating / split-screen app: the window loses focus; coming back in time keeps the test, staying away submits it
+  // 6. a floating / split-screen app: back within 3 s is free, longer uses one chance; the test time over still submits
   await setT(true, false); await clean(); ({ c, p } = await boot()); await start(p);
   await p.evaluate(() => window.dispatchEvent(new Event('blur'))); await p.waitForTimeout(600);
-  ok(!!(await p.$('#xgBlur')), 'blur: a "come back" countdown shows');
+  ok(!!(await p.$('#xgBlur')) && !(await p.$('#xgN')), 'blur: the questions are covered, no countdown');
   await p.evaluate(() => window.dispatchEvent(new Event('focus'))); await p.waitForTimeout(300);
-  ok(!(await p.$('#xgBlur')) && await p.evaluate(() => INTEST) && (await rows()) === 0, 'blur: coming back in time keeps the test');
-  await p.evaluate(() => window.dispatchEvent(new Event('blur'))); await p.waitForTimeout(4800);
-  ok((await rows()) === 1, 'blur: staying away more than the countdown submits the test');
+  ok(!(await p.$('#xgBlur')) && await p.evaluate(() => INTEST && !P.xo) && (await rows()) === 0, 'blur: coming back in time uses no chance');
+  await p.evaluate(() => window.dispatchEvent(new Event('blur'))); await p.waitForTimeout(3800);
+  ok(/Warning 1 of 3/.test(await warnTx()) && !(await p.$('#xgBlur')) && (await rows()) === 0, 'blur: staying away longer gives warning 1, no submit');
+  await p.evaluate(() => { P.ends = Date.now() + P.off - 1000; }); await p.waitForTimeout(8500);
+  ok((await rows()) === 1 && !(await p.$('#xgWarn')), 'time over while the warning is open: submitted, the warning is gone');
   await c.close();
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await q(`delete from cbt_private.results where test_id=$1`, [TID]); await q(`delete from cbt_private.sessions where test_id=$1`, [TID]);
