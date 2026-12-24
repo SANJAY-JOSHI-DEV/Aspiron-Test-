@@ -63,7 +63,7 @@ const bkOpt = () => (T.bk && T.bk.opts) || { on: true, print: false };
 const bkOf = x => (x && x.id && T.bk && T.bk.items && T.bk.items[x.id]) || null;
 const isBk = x => (bkOf(x) || {}).kind === 'book';
 const BCLS = [{ value: '', label: '—' }, { value: '9', label: 'Class 9' }, { value: '10', label: 'Class 10' }, { value: '11', label: 'Class 11' }, { value: '12', label: 'Class 12' }];
-const BLANG = [{ value: '', label: '—' }, { value: 'en', label: 'English' }, { value: 'hi', label: 'हिंदी' }, { value: 'both', label: 'English + हिंदी' }];
+const BLANG = [{ value: '', label: '—' }, { value: 'en', label: 'English' }, { value: 'hi', label: 'Hindi' }, { value: 'both', label: 'English + Hindi' }];
 const bkLine = x => { const b = bkOf(x), k = (b && b.book) || {}, pr = k.format === 'print';
   return h`${icon('book', 13)} Book · <b class="tx2">${pr ? 'Printed' : 'PDF'}${k.cls ? ' · Class ' + k.cls : ''}</b>${!pr && !b.file ? h` · <span style="color:var(--warn)">${icon('alert', 13)} PDF link not added</span>` : ''}`; };
 const nextOrd = () => Math.max(0, ...D().items.map(x => x.sort_order || 0)) + 10;
@@ -199,18 +199,17 @@ function overview(el) {
   const DPL = { 1: 'Today', 7: '7 days', 30: '30 days', all: 'All time' };
   const funnel = [['Tapped Buy now', O.length, 'cart'], ['Paid + sent UTR', paidStep.length, 'wallet'], ['Approved & unlocked', done.length, 'checkCircle']];
   // Commerce overview (P08): real counts; each opens the page where it is managed
-  const pubN = d.items.filter(x => x.active !== false).length, coup = O.filter(o => +o.coupon_off > 0), prodRev = done.reduce((s, o) => s + (Number(o.amount) || 0), 0);
-  const cov = h`<div class="ov-strip">${join([['Published Products', fmt.num(pubN), 'layers', '#/store/items', 'of ' + d.items.length + ' on the store'],
-      ['Active Plans', T.plans === 'l' ? '…' : T.plans == null ? '—' : fmt.num(T.plans), 'crown', '#/plans', T.plans === 'l' ? 'loading' : T.plans == null ? 'plans not set up' : 'subscription plans'],
-      ['Orders', fmt.num(O.length), 'cart', '#/orders/all', DPL[T.dp]], ['Coupon Usage', fmt.num(coup.length), 'percent', '#/offers', coup.length ? fmt.inr(coup.reduce((s, o) => s + (+o.coupon_off || 0), 0)) + ' off' : DPL[T.dp]],
-      ['Product Revenue', fmt.inr(prodRev), 'rupee', '#/payments', 'approved orders · ' + DPL[T.dp]]],
+  const pubN = d.items.filter(x => x.active !== false).length, coup = O.filter(o => +o.coupon_off > 0);
+  const cov = h`<div class="ov-strip">${join([['Published items', fmt.num(pubN), 'layers', '#/store/items', 'of ' + d.items.length + ' on the store'],
+      ['Active plans', T.plans === 'l' ? '…' : T.plans == null ? '—' : fmt.num(T.plans), 'crown', '#/plans', T.plans === 'l' ? 'loading' : T.plans == null ? 'plans not set up' : 'subscription plans'],
+      ['Coupons used', fmt.num(coup.length), 'percent', '#/offers', coup.length ? fmt.inr(coup.reduce((s, o) => s + (+o.coupon_off || 0), 0)) + ' off' : DPL[T.dp]]],
     ([l, v, ic, go, f]) => h`<a class="ov-c" href="${go}"><span class="si">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small><em>${f}</em></span></a>`)}</div>`;
   if (T.plans === undefined) { T.plans = 'l'; AX.api.call('cbt_admin_plans', 'get', {}).then(r => { T.plans = r && r.ok ? (r.plans || []).filter(p => p.active).length : null; if (T.view && T.view.alive() && T.tab === 'overview') T.view.paint(); }); }
-  AX.set(el, h`${cov}${req ? h`<a class="card st-banner" href="#/orders/req"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
+  AX.set(el, h`${cov}${req ? h`<a class="card st-banner" href="#/students/requests"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
     <div class="row wrap between" style="margin-bottom:14px"><div class="chips">${join(['1', '7', '30', 'all'], k => h`<button class="chip ${T.dp === k ? 'on' : ''}" data-act="dp" data-v="${k}">${DPL[k]}</button>`)}</div></div>
     <div class="kpis">
       ${UI.kpi({ label: 'Money received · ' + (pick ? new Date(pick.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : DPL[T.dp]), value: fmt.inr(rev), icon: 'rupee', hero: true, foot: fmt.plural(revN, 'payment') + ' · all time ' + fmt.inr(money.reduce((a, x) => a + (x.amount || 0), 0)) })}
-      ${UI.kpi({ label: 'To verify', value: ver.length, icon: 'wallet', tone: ver.length ? 'gold' : '', go: '#/orders/verify', foot: ver.length ? 'Payment done · tap to check' : 'All checked' })}
+      ${UI.kpi({ label: 'To verify', value: ver.length, icon: 'wallet', tone: ver.length ? 'gold' : '', go: '#/orders/verify', foot: ver.length ? 'tap to check' : 'All checked' })}
       ${UI.kpi({ label: 'Not paid yet', value: un.length, icon: 'clock', tone: 'info', go: '#/orders/unpaid', foot: 'Follow up · counselling' })}
       ${UI.kpi({ label: 'Orders', value: d.orders.length >= 300 && T.dp === 'all' ? '300+' : O.length, icon: 'cart', tone: 'vio', foot: d.orders.length >= 300 ? 'latest 300 orders counted' : pct(done.length, O.length) + '% became paid' })}
     </div>

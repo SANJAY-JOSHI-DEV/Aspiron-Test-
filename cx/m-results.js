@@ -216,7 +216,7 @@ async function openSheet(id, onRegrade) {
   let F = 'all';
   const diag = () => h`${changed ? h`<div class="callout warn">${icon('alert')}<div class="sm"><b>The answer key or marks changed after this attempt.</b> Saved: ${R.score}/${R.max} (✓ ${R.correct} ✗ ${R.wrong}). With today's key: <b>${N.score}/${N.max}</b> (✓ ${N.correct} ✗ ${N.wrong}).${canDel() ? ' Press Re-grade to save the new score.' : ''}</div></div>`
       : h`<div class="callout ok">${icon('checkCircle')}<div class="sm"><b>The saved score matches today's answer key.</b> The options below are exactly what the student's phone sent at the submit. If the student says an answer was right, compare it with the correct option — the answer key itself may be wrong.</div></div>`}
-    ${hi ? h`<div class="callout info mt8">${icon('info')}<div class="sm">Written in <b>हिंदी</b>. The answer key is shared with English: if the Hindi options are in another order than the English ones, a right Hindi answer counts as wrong. The Hindi text is shown with each question.</div></div>` : ''}
+    ${hi ? h`<div class="callout info mt8">${icon('info')}<div class="sm">Written in <b>Hindi</b>. The answer key is shared with English: if the Hindi options are in another order than the English ones, a right Hindi answer counts as wrong. The Hindi text is shown with each question.</div></div>` : ''}
     ${(r.edits || []).length ? h`<div class="callout info mt8">${icon('history')}<div class="sm">The test was saved again after this attempt: ${join(r.edits, (e, i) => h`${i ? ', ' : ''}<span class="nowrap">${fmt.dt(e.at)} (${e.who})</span>`)}.</div></div>` : ''}`;
   const opt = (q, j, txt) => { const k = j === q.key, m = j === q.mine; return h`<div class="as-o ${k ? 'k' : ''} ${m && !k ? 'm' : ''}"><b>${LT[j]}</b><span class="grow">${txt || '—'}</span>${m ? UI.pill('Student', k ? 'ok' : 'bad') : ''}${k ? UI.pill('Correct', 'ok') : ''}</div>`; };
   const list = () => { const L = Q.map((q, i) => [q, i]).filter(([q]) => F === 'all' || st(q) === F); return L.length ? join(L, ([q, i]) => { const s = st(q); return h`<div class="as-q ${s}">
@@ -225,7 +225,7 @@ async function openSheet(id, onRegrade) {
       <div class="mt8">${join([0, 1, 2, 3], j => opt(q, j, hi && q.hoptions && q.hoptions[j] ? q.hoptions[j] + ' · ' + (q.options[j] || '') : q.options[j]))}</div></div>`; }) : h`<div class="xs mut">Nothing here.</div>`; };
   const cnt = k => Q.filter(q => st(q) === k).length;
   UI.modal({
-    title: 'Answer sheet', sub: r.student.name + ' · ' + fmt.mobile(r.student.mobile) + ' · ' + r.test.title + ' · ' + fmt.dt(R.at) + (hi ? ' · हिंदी' : ' · English'), size: 'wide',
+    title: 'Answer sheet', sub: r.student.name + ' · ' + fmt.mobile(r.student.mobile) + ' · ' + r.test.title + ' · ' + fmt.dt(R.at) + (hi ? ' · Hindi' : ' · English'), size: 'wide',
     body: h`<div id="as-d">${diag()}</div>
       ${(r.attempts || []).length > 1 ? h`<div class="xs mut mt8">${fmt.plural(r.attempts.length, 'attempt')} of this test: ${join(r.attempts, (a, i) => h`${i ? ' · ' : ''}<span class="nowrap ${a.id === R.id ? 'b6' : ''}">${fmt.dt(a.at)} ${a.score}/${a.max}</span>`)}</div>` : ''}
       <div class="row wrap gap6 mt12" id="as-f">${join([['all', 'All', Q.length], ['bad', 'Wrong', cnt('bad')], ['ok', 'Right', cnt('ok')], ['skip', 'Skipped', cnt('skip')]], ([k, l, n]) => h`<button type="button" class="btn xs ${k === F ? 'pri' : 'ghost'}" data-act="asf" data-k="${k}">${l} ${n}</button>`)}</div>

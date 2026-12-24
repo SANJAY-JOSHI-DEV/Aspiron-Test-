@@ -244,7 +244,7 @@ function card(s) {
     ${cover(s)}
     <div class="ts-sb"><div class="ts-t">${s.title}</div>${s.description ? h`<div class="xs mut ell">${s.description}</div>` : ''}
       <div class="ts-cnt">${fmt.plural(F.length, 'folder')} · ${fmt.plural(T.length, 'test')} · ${fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0))} questions</div>
-      <div class="row gap6 wrap">${live ? h`<span class="pill ok"><span class="live-dot"></span> ${live} live</span>` : ''}${sch ? UI.pill(sch + ' scheduled', 'info') : ''}${dr ? UI.pill(dr + ' draft' + (dr > 1 ? 's' : '')) : ''}${pr ? UI.pill(pr + ' to fix', 'warn') : ''}${(s.files || []).length ? UI.pill(fmt.plural(s.files.length, 'file'), '') : ''}${AX.lang.mode(s.id) === 'bi' ? UI.pill('English + हिंदी', 'vio') : ''}</div></div>
+      <div class="row gap6 wrap">${live ? h`<span class="pill ok"><span class="live-dot"></span> ${live} live</span>` : ''}${sch ? UI.pill(sch + ' scheduled', 'info') : ''}${dr ? UI.pill(dr + ' draft' + (dr > 1 ? 's' : '')) : ''}${pr ? UI.pill(pr + ' to fix', 'warn') : ''}${(s.files || []).length ? UI.pill(fmt.plural(s.files.length, 'file'), '') : ''}${AX.lang.mode(s.id) === 'bi' ? UI.pill('English + Hindi', 'vio') : ''}</div></div>
     <div class="ts-sf">${canM() ? h`<button class="btn xs soft" data-act="newTestIn" data-sid="${s.id}">${icon('plus', 13)} Test</button>` : ''}<span class="grow"></span><span class="xs mut">Open ${icon('chevR', 13)}</span>
       <button class="ibtn sm" data-act="sMenu" data-id="${s.id}" aria-label="More for ${s.title}">${icon('moreV', 16)}</button></div></article>`;
 }
@@ -286,7 +286,7 @@ function sActs(s) {
   return [
     m && { g: 'settings', act: 'editS', icon: 'edit', label: 'Name, price & visibility', val: [s.is_free ? 'Free for every student' : 'Students need access · ' + (s.price_label || 'unlock per student'), s.active === false ? 'hidden from students' : 'visible to students', 'order ' + (s.sort_order || 0)].join(' · ') },
     m && { g: 'settings', act: 'media', icon: 'image', label: 'Cover photo & files', val: (s.has_cover ? 'Cover photo set' : 'No cover photo') + ' · ' + (nf ? fmt.plural(nf, 'file') + ' (' + s.files.map(f => f.title).slice(0, 3).join(', ') + (nf > 3 ? '…' : '') + ')' : 'no schedule / syllabus files') },
-    m && { g: 'settings', act: 'sMedium', icon: 'globe', label: 'Medium (English / हिंदी)', val: !L.ok ? (L.error === 'missing' ? 'Run supabase_v41_medium.sql in Supabase to turn it on' : 'Could not load') : (bi ? 'English + हिंदी' : 'English only') + ' · ' + ready + ' of ' + fmt.plural(T.length, 'test') + ' ready in Hindi' + (bi && todo ? ' · ' + todo + ' still English only (Hindi students get them in English)' : ''), off: !L.ok },
+    m && { g: 'settings', act: 'sMedium', icon: 'globe', label: 'Medium (English / Hindi)', val: !L.ok ? (L.error === 'missing' ? 'Run supabase_v41_medium.sql in Supabase to turn it on' : 'Could not load') : (bi ? 'English + Hindi' : 'English only') + ' · ' + ready + ' of ' + fmt.plural(T.length, 'test') + ' ready in Hindi' + (bi && todo ? ' · ' + todo + ' still English only (Hindi students get them in English)' : ''), off: !L.ok },
     m && { g: 'settings', act: 'arrangeRes', icon: 'sort', label: 'Order of Resources folders', val: 'Schedule, syllabus, notes and answer keys in the student app' },
     { g: 'messages', act: 'amsg', icon: 'msg', label: 'Approval message & Telegram link', val: 'Sent to the student when you approve an order for this series' },
     { g: 'messages', act: 'ann', icon: 'bell', label: 'Announcements (buyers only)', val: 'Inside the series, seen only by students who have it' },
@@ -409,7 +409,7 @@ async function mediumModal(s) {
   UI.modal({
     title: 'Medium · ' + s.title, sub: 'Which languages this series is sold and given in.', size: 'narrow',
     body: h`<div class="col gap6">${opt('en', 'English only', 'Every student gets the tests in English. The store does not ask for a medium.')}
-      ${opt('bi', 'English + हिंदी (one series, two mediums)', 'The store asks “English or हिंदी” at Buy. Each student gets the tests in their medium; add the Hindi text of each test in the test builder (Questions → हिंदी).')}</div>
+      ${opt('bi', 'English + Hindi (one series, two mediums)', 'The store asks “English or Hindi” at Buy. Each student gets the tests in their medium; add the Hindi text of each test in the test builder (Questions → Hindi).')}</div>
       <div class="callout info mt12">${icon('info')}<div class="xs">A test without complete Hindi is given in English to everyone. The medium of a running test never changes.</div></div>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="mdSave">${icon('check', 16)} Save</button>`,
     onOpen(el, close) {

@@ -106,7 +106,6 @@ AX.css('students', `
 .sx-k{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .sx-k .kpi .k-l span,.sx-k .kpi .k-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sx-k .kpi{padding:14px 14px 12px}
-.sx-k .kpi .k-v{font-size:27px}
 .sx-k .kpi{border:0;text-align:left}
 .sx-k>:nth-child(1){background:var(--p-lav)}.sx-k>:nth-child(2){background:var(--p-blue)}.sx-k>:nth-child(3){background:var(--p-vio)}.sx-k>:nth-child(4){background:var(--p-yel)}.sx-k>:nth-child(5){background:var(--p-pink)}
 .sx-k .kpi .k-l .ax-ic{background:#fff;box-shadow:var(--shadow-tile)}
@@ -118,7 +117,6 @@ html[data-theme="dark"] .sx-k .kpi .k-l .ax-ic{background:rgba(255,255,255,.08)}
 .sx-k .kpi.btnk.on .k-l,.sx-k .kpi.btnk.on .k-f{color:color-mix(in srgb,var(--on-ink) 70%,transparent)}
 .sx-k .kpi.btnk.on .k-l .ax-ic{background:color-mix(in srgb,var(--on-ink) 14%,transparent);color:var(--on-ink);box-shadow:none}
 @media (max-width:1100px){.sx-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:759px){.sx-k{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sx-k .kpi.hero{grid-column:1/-1}.sx-k .kpi .k-v{font-size:24px}.sx-k .kpi .k-f{display:none}.sx-k .kpi.hero .k-f{display:flex}}
 .sx-req{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 16px;border-radius:var(--r-lg);border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);background:var(--gold-soft);color:var(--tx);text-decoration:none!important}
 .sx-req:hover{border-color:var(--gold)}
 .sx-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 12px}
@@ -330,6 +328,8 @@ AX.mod({
   async render(ctx) {
     V.ctx = ctx; V.more = 0;
     const sub = ctx.parts[0] || '';
+    // checking payments is one page: Orders → To verify (this list stays for people without Store access)
+    if (sub === 'verify' && AX.can('store')) { history.replaceState(null, '', '#/orders/verify'); return AX.route(); }
     if (sub && !PTABS.includes(sub)) return profilePage(ctx, sub);
     DR = null;
     V.tab = PTABS.includes(sub) ? sub : 'all';
@@ -353,8 +353,9 @@ AX.mod({
   },
   async attention() {
     const r = await AX.data.students(); if (!r.ok) return [];
-    const n = (r.students || []).filter(s => s.status === 'pending').length;
-    return n ? [{ title: fmt.plural(n, 'access request'), sub: 'Students waiting to join', count: n, go: '#/students/requests', icon: 'userPlus', tone: 'gold', badge: true }] : [];
+    const P = (r.students || []).filter(s => s.status === 'pending'), n = P.length;
+    return n ? [{ title: fmt.plural(n, 'access request'), name: 'Access requests', sub: 'Students waiting to join', count: n, go: '#/students/requests', icon: 'userPlus', tone: 'gold', badge: true,
+      rows: P.sort((a, b) => fmt.ms(b.created) - fmt.ms(a.created)).slice(0, 5).map(s => ({ t: nameOf(s), s: fmt.mobile(s.mobile) + ' · asked ' + fmt.ago(s.created), mobile: s.mobile, run: () => AX.go('students/requests') })) }] : [];
   }
 });
 AX.creates.push({ label: 'Student', icon: 'userPlus', perm: ['students', 'manage'], run() { addStudent(); } });
@@ -379,9 +380,9 @@ const PTABS = ['verify', 'requests', 'enrol', 'segments'];
 function drawTab(keep) { if (V.tab === 'requests') drawRequests(); else if (V.tab === 'verify') drawVerify(); else if (V.tab === 'enrol') drawEnrol(); else if (V.tab === 'segments') drawSegments(); else drawDirectory(keep); }
 function head(ctx) {
   const can = AX.can('students', 'manage'), D = V.D;
-  const req = D ? pending().length : 0, ver = D ? verifyList().length : 0;
+  const req = D ? pending().length : 0;
   ctx.head({ title: 'Students', sub: 'Manage student records, enrolments, access and engagement.',
-    tabs: [{ id: 'all', title: 'Directory', icon: 'users', href: '#/students' }, { id: 'verify', title: 'Verification', icon: 'checkCircle', count: ver, href: '#/students/verify' },
+    tabs: [{ id: 'all', title: 'Directory', icon: 'users', href: '#/students' },
       { id: 'requests', title: 'Access requests', icon: 'userPlus', count: req, href: '#/students/requests' }, { id: 'enrol', title: 'Enrolments', icon: 'layers', href: '#/students/enrol' },
       { id: 'segments', title: 'Segments', icon: 'filter', href: '#/students/segments' }], tab: V.tab,
     actions: h`${V.tab === 'all' ? h`<button class="btn sx-fb" data-act="filters">${icon('filter', 16)} Filters</button>` : ''}<button class="btn" data-act="exp">${icon('download', 16)} Export</button>${can ? h`<button class="btn pri" data-act="add">${icon('userPlus', 16)} Add Student</button>` : ''}` });
@@ -465,11 +466,11 @@ function drawDirectory(keepTools) {
     if (q && !UI.isPhone() && !UI.top()) setTimeout(() => { if (document.activeElement === document.body) q.focus({ preventScroll: true }); }, 30);
   }
   const ver = verifyList().length;
-  AX.set('#sx-k', h`${kbtn({ label: 'Total Students', value: fmt.num(c.all), icon: 'users', v: 'all', on: V.s === 'all', foot: c.new ? '+' + c.new + ' this week' : 'none new this week' })}
-    ${kbtn({ label: 'Active Students', value: fmt.num(c.active), icon: 'activity', tone: 'info', v: 'active', on: V.s === 'active', foot: 'seen in 7 days · ' + AX.fmt.pct(c.active, c.all) })}
-    ${kbtn({ label: 'New This Month', value: fmt.num(c.month), icon: 'userPlus', v: 'month', on: V.s === 'month', foot: 'joined since the 1st' })}
-    <a class="kpi glass ${ver ? 'gold' : ''}" href="#/students/verify"><div class="k-l">${icon('checkCircle', 16)}<span>Pending Verification</span></div><div class="k-v">${fmt.num(ver)}</div><div class="k-f"><span>${ver ? 'payments to check →' : D.storeOk ? 'all checked' : 'needs Store access'}</span></div></a>
-    ${kbtn({ label: 'Inactive Students', value: fmt.num(c.inactive), icon: 'clock', tone: 'warn', v: 'inactive', on: V.s === 'inactive', foot: 'not seen for 7+ days' })}`);
+  AX.set('#sx-k', h`${kbtn({ label: 'All', value: fmt.num(c.all), icon: 'users', v: 'all', on: V.s === 'all', foot: c.new ? '+' + c.new + ' this week' : 'none new this week' })}
+    ${kbtn({ label: 'Active', value: fmt.num(c.active), icon: 'activity', tone: 'info', v: 'active', on: V.s === 'active', foot: 'seen in 7 days · ' + AX.fmt.pct(c.active, c.all) })}
+    ${kbtn({ label: 'New this month', value: fmt.num(c.month), icon: 'userPlus', v: 'month', on: V.s === 'month', foot: 'joined since the 1st' })}
+    <a class="kpi glass ${ver ? 'gold' : ''}" href="#/orders/verify"><div class="k-l">${icon('checkCircle', 16)}<span>To verify</span></div><div class="k-v">${fmt.num(ver)}</div><div class="k-f"><span>${ver ? 'payments to check →' : D.storeOk ? 'all checked' : 'needs Store access'}</span></div></a>
+    ${kbtn({ label: 'Inactive', value: fmt.num(c.inactive), icon: 'clock', tone: 'warn', v: 'inactive', on: V.s === 'inactive', foot: 'not seen for 7+ days' })}`);
   AX.set('#sx-rq', req ? h`<a class="sx-req" href="#/students/requests"><span class="av sm" style="--c:#c9a45c">${icon('userPlus', 15)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="xs mut">${join(pending().slice(0, 3), (s, i) => h`${i ? ', ' : ''}${nameOf(s)}`)}${req > 3 ? ' and ' + (req - 3) + ' more' : ''}</div></div><span class="btn sm gold">Review</span></a>` : '');
   drawSegs(); drawList();
 }
@@ -1040,7 +1041,7 @@ function resRow(x, full) {
   return h`<div class="s3-li"><span class="pill ${tone(p)}" style="min-width:52px;justify-content:center">${p}%</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${fmt.dt(x.at)} · ${x.score}/${x.max}${rk ? ' · rank #' + rk.r + ' of ' + rk.n : ''}${full ? ' · ✓' + x.correct + ' ✗' + x.wrong + ' –' + x.skipped + ' · ' + Math.round((x.used || 0) / 60) + ' min' : ''}</div></div>
     ${x.late ? UI.pill('Late', 'warn') : ''}${full && AX.openAnalytics && x.test_id ? h`<button class="ibtn sm" data-act="dAna" data-id="${x.test_id}" aria-label="Test analytics" title="Test analytics">${icon('chart', 16)}</button>` : ''}${full && AX.can('results', 'manage') ? h`<button class="ibtn sm" data-act="dResDel" data-id="${x.id}" aria-label="Delete result" title="Delete result">${icon('trash', 16)}</button>` : ''}</div>`;
 }
-// v41: the student's medium (English / हिंदी) per series; a test already running keeps its language
+// v41: the student's medium (English / Hindi) per series; a test already running keeps its language
 function mediumHtml(s, can) {
   if (!DR) return '';
   if (DR.media === undefined) {
@@ -1049,13 +1050,13 @@ function mediumHtml(s, can) {
   }
   const M = DR.media;
   const ser = V.D.series.filter(x => AX.lang.mode(x.id) === 'bi' || (M && M[x.id]));
-  const head = h`<div class="section-t">${icon('globe', 15)} Medium · English / हिंदी</div>`;
+  const head = h`<div class="section-t">${icon('globe', 15)} Medium · English / Hindi</div>`;
   if (!M) return h`${head}<div class="card flat tight sm mut">Loading…</div>`;
   if (M._err) return h`${head}<div class="card flat tight sm mut">${M._err === 'missing' ? 'Run supabase_v41_medium.sql in Supabase to use Hindi medium.' : 'Could not load the medium.'}</div>`;
-  const sel = (k, v, label) => h`<select class="inp sm" style="max-width:150px" data-md="${k}" ${can ? '' : raw('disabled')} aria-label="Medium for ${label}"><option value="" ${!v ? raw('selected') : ''}>Not chosen</option><option value="en" ${v === 'en' ? raw('selected') : ''}>English</option><option value="hi" ${v === 'hi' ? raw('selected') : ''}>हिंदी</option></select>`;
+  const sel = (k, v, label) => h`<select class="inp sm" style="max-width:150px" data-md="${k}" ${can ? '' : raw('disabled')} aria-label="Medium for ${label}"><option value="" ${!v ? raw('selected') : ''}>Not chosen</option><option value="en" ${v === 'en' ? raw('selected') : ''}>English</option><option value="hi" ${v === 'hi' ? raw('selected') : ''}>Hindi</option></select>`;
   return h`${head}<p class="xs mut" style="margin:0 0 8px">Chosen by the student on the store or in the app. A test is given in Hindi only when all its questions have Hindi; a running test never changes language.</p>
     <div class="card flat" style="padding:4px 16px">
-      ${join(ser, x => h`<div class="s3-li"><span class="av sm" style="--c:${AX.u.hue(x.id)}">${icon('layers', 15)}</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${AX.lang.mode(x.id) === 'bi' ? 'English + हिंदी series' : 'English series'}</div></div>${sel(x.id, M[x.id], x.title)}</div>`)}
+      ${join(ser, x => h`<div class="s3-li"><span class="av sm" style="--c:${AX.u.hue(x.id)}">${icon('layers', 15)}</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${AX.lang.mode(x.id) === 'bi' ? 'English + Hindi series' : 'English series'}</div></div>${sel(x.id, M[x.id], x.title)}</div>`)}
       <div class="s3-li"><span class="av sm" style="--c:#0ea5e9">${icon('globe', 15)}</span><div class="grow"><b style="display:block">Default</b><div class="xs mut">For a series without its own choice</div></div>${sel('default', M.default, 'default')}</div></div>`;
 }
 function wireDrawer(el) {

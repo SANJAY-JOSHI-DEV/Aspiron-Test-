@@ -1,5 +1,5 @@
 /* =====================================================================
-   Command centre — the first 30 seconds: is everything healthy, are students learning,
+   Dashboard — the first 30 seconds: is everything healthy, are students learning,
    is the business doing well, what needs action now. Each block shows only what the user may see.
    ===================================================================== */
 (function () {
@@ -23,25 +23,19 @@ function buckets(g, days) {
 const fill = (B, rows, val) => B.map(k => ({ label: k.label, value: rows.reduce((s, r) => s + (r.at >= k.a && r.at < k.b ? val(r) : 0), 0) }));
 const pctCh = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
 const delta = d => d == null ? '' : h`<span class="hm-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
-// Pending actions: fixed rows (link prefix → counts from the attention centre), then anything else that waits
-const PEND = [['Pending Student Verification', 'Payments sent — check the UTR and approve', '#/orders/verify', 'checkCircle', 'orders'], ['Unresolved Doubts', 'Students waiting for an answer', '#/doubts', 'msg', 'doubts'],
-  ['Question Reports', 'Problems students found in questions', '#/reports', 'flag', 'reports'],
-  ['Access Requests', 'New students waiting for an access code', '#/students/requests', 'userPlus', 'students'], ['Pending Test Reviews', 'Reviews to show or hide on the store', '#/reviews', 'star', 'reviews']];
-const goPath = g => String(g || '').split('?')[0];
 let PH = null;
 
 AX.mod({
-  id: 'home', title: 'Command centre', short: 'Home', icon: 'home', group: '', order: 1, perm: 'any',
+  id: 'home', title: 'Dashboard', short: 'Home', icon: 'home', group: '', order: 1, perm: 'any',
   async render(ctx) {
     const me = AX.session.me || {};
     const first = String(me.name || 'Owner').split(' ')[0];
     const V = { r: RANGES.some(x => x[0] === AX.ls.get('hm_rng', '30')) ? AX.ls.get('hm_rng', '30') : '30', g: null, gm: 'new' };
     V.g = autoGran(V.r);
     const head = () => ctx.head({ title: greet() + ', ' + first,
-      lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Here’s what’s happening across Aspiron Education today.',
+      lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '',
       actions: h`<div class="seg hm-rng" role="radiogroup" aria-label="Date range">${join(RANGES, ([v, l]) => h`<button type="button" data-act="rng" data-v="${v}" class="${V.r === v ? 'on' : ''}" role="radio" aria-checked="${V.r === v ? 'true' : 'false'}">${l}</button>`)}</div>
-        <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>
-        <span class="hm-qa">${AX.can('content', 'manage') ? h`<button class="btn" data-act="newTest">${icon('plus', 16)} New test</button>` : ''}${AX.can('store') ? h`<a class="btn pri" href="#/orders/verify">${icon('checkCircle', 16)} Verify payments</a>` : ''}</span>` });
+        <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>` });
     head();
     AX.set(ctx.el, h`<div id="hm-live"></div>${UI.skeleton(6, 'kpi')}<div class="hm-g mt16"><div class="card">${UI.skeleton(5)}</div><div class="card">${UI.skeleton(5)}</div></div>`);
 
@@ -90,12 +84,12 @@ AX.mod({
       // B — six KPIs (only those this user may see; no made-up numbers)
       const K = [];
       if (canStu || o) { const tot = students ? students.length : o ? o.students : null, nw = students ? regs.filter(r => r.at >= from).length : null, nwP = students ? regs.filter(r => r.at >= prevFrom && r.at < from).length : null;
-        K.push(UI.kpi({ hero: true, label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
-      if (o) K.push(UI.kpi({ label: 'Active Students', value: fmt.num(o.active7), icon: 'activity', tone: 'info', go: canStu ? '#/students' : null, foot: 'last 7 days · ' + AX.fmt.pct(o.active7, o.students) + ' of all' }));
-      if (canStore || canPay) K.push(UI.kpi({ label: 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
-      if (canStore) K.push(UI.kpi({ label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
-      if (cat && cat.ok) K.push(UI.kpi({ label: 'Active Test Series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/tests' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
-      if (doubts != null) K.push(UI.kpi({ label: 'Pending Doubts', value: fmt.num(doubts), icon: 'msg', tone: doubts ? 'warn' : '', go: '#/doubts?f=open', foot: doubts ? 'waiting for an answer' : 'all answered' }));
+        K.push(UI.kpi({ hero: true, label: 'Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
+      if (o) K.push(UI.kpi({ label: 'Active students', value: fmt.num(o.active7), icon: 'activity', tone: 'info', go: canStu ? '#/students' : null, foot: 'last 7 days · ' + AX.fmt.pct(o.active7, o.students) + ' of all' }));
+      if (canStore || canPay) K.push(UI.kpi({ label: 'Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
+      if (canStore) K.push(UI.kpi({ label: 'Orders today', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
+      if (cat && cat.ok) K.push(UI.kpi({ label: 'Active series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/tests' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
+      if (doubts != null) K.push(UI.kpi({ label: 'Doubts to answer', value: fmt.num(doubts), icon: 'msg', tone: doubts ? 'warn' : '', go: '#/doubts?f=open', foot: doubts ? 'waiting for an answer' : 'all answered' }));
 
       // C — revenue
       const revCard = () => { const B = buckets(V.g, R), D = fill(B, money, r => r.amount || 0);
@@ -139,8 +133,8 @@ AX.mod({
 
       AX.set(ctx.el, h`
         ${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
-        ${liveBox}
         ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
+        ${liveBox}
         <div class="hm-g mt16">
           <div class="hm-col">
           ${canStore || canPay ? card('hm-rev', 'Revenue', 'chart', revCard(), h`<div class="seg sm" role="radiogroup" aria-label="Group by">${join(GRAN, ([v, l]) => h`<button type="button" data-act="gran" data-v="${v}" class="${V.g === v ? 'on' : ''}" role="radio" aria-checked="${V.g === v ? 'true' : 'false'}">${l}</button>`)}</div>`, 'hm-revc') : ''}
@@ -153,7 +147,7 @@ AX.mod({
           ${o ? card('hm-att7', 'Test attempts · last 7 days', 'bars', h`<div class="day-read" id="hm-ar"><span class="mut sm">${(o.days || []).length ? o.days[o.days.length - 1].d : ''}</span><b>${fmt.num(((o.days || [])[(o.days || []).length - 1] || {}).n || 0)}</b><span class="mut sm">attempts · tap a day</span></div>${UI.chart.bars((o.days || []).map(d => ({ label: d.d, value: d.n })), { pick: true, sel: (o.days || []).length - 1, label: 'Attempts per day' })}`, h`<b class="num">${fmt.num((o.days || []).reduce((s, d) => s + (d.n || 0), 0))}</b>`) : ''}
           </div>
           <div class="hm-col">
-          ${card('hm-pend', 'Pending actions', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [])}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`)}
+          ${card('hm-pend', 'Needs you', 'inbox', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [])}</div>`, h`<a class="btn xs ghost" href="#/inbox">Inbox ${icon('chevR', 13)}</a>`)}
           ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : '') : ''}
           </div>
         </div>
@@ -175,9 +169,7 @@ AX.mod({
       gran(b) { V.g = b.dataset.v; paint(); },
       gm(b) { V.gm = b.dataset.v; paint(); },
       async refresh(b) { await UI.busy(b, async () => { await load(true); if (ctx.alive()) { paint(); AX.refreshAttention && AX.refreshAttention(); UI.toast('Updated'); } }); },
-      newTest() { if (AX.openTest) AX.openTest(null); else AX.go('tests'); },
       lvref() { loadLive(true); },
-      async ref(b) { await UI.busy(b, () => AX.refreshAttention()); },
       ord(b) { if (AX.openOrder) AX.openOrder(b.dataset.code); else AX.go('orders/all'); },
       // tap a bar: show that day's number above the chart
       pick(el) {
@@ -194,25 +186,17 @@ AX.mod({
     const off = AX.on('attention', list => { if (!ctx.alive()) return off(); const box = document.getElementById('hm-att'); if (box) AX.set(box, pendHtml(list)); });
   }
 });
+// what waits now, biggest first; the Inbox has the details
 function pendHtml(att) {
-  att = att || []; const used = new Set();
-  const rows = PEND.filter(p => !p[4] || (AX.mods[p[4]] && AX.allowed(AX.mods[p[4]]))).map(([t, sub, go, ic]) => {
-    const M = att.filter(a => goPath(a.go) === go || goPath(a.go).startsWith(go + '/') || (go === '#/orders/verify' && goPath(a.go) === '#/orders/verify')); M.forEach(a => used.add(a));
-    const n = M.reduce((s, a) => s + (a.count || 0), 0);
-    return h`<a class="li click hm-pr" href="${go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${n ? '#d97706' : '#10b981'}">${icon(ic, 15)}</span><div class="grow"><div class="t">${t}</div><div class="s">${n ? sub : 'All clear'}</div></div>${n ? h`<span class="pill gold">${n}</span>` : ''}${icon('chevR', 16)}</a>`;
-  });
-  const other = att.filter(a => !used.has(a) && a.count);
-  return h`${rows}${other.length ? h`<div class="md-g" style="padding:10px 14px 2px">Also waiting</div>${attHtml(other)}` : ''}`;
-}
-function attHtml(att) {
-  return att && att.length ? join(att, x => h`<a class="li click" href="${x.go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${x.tone === 'bad' ? '#ef4444' : x.tone === 'gold' ? '#c9a45c' : '#14b8a6'}">${icon(x.icon || 'bell', 15)}</span><div class="grow"><div class="t">${x.title}</div>${x.sub ? h`<div class="s">${x.sub}</div>` : ''}</div><span class="pill ${x.tone || 'pri'}">${x.count}</span>${icon('chevR', 16)}</a>`)
-    : UI.empty({ icon: 'checkCircle', title: 'All clear', text: 'Payments to verify, access requests and reports will appear here.' });
+  const L = (att || []).filter(a => a.count).sort((a, b) => (b.tone === 'bad') - (a.tone === 'bad') || b.count - a.count).slice(0, 7);
+  return L.length ? join(L, x => h`<a class="li click hm-pr" href="${x.go}"><span class="hm-pi ${x.tone === 'bad' ? 'bad' : ''}">${icon(x.icon || 'bell', 17)}</span><div class="grow"><div class="t">${x.name || x.title}</div></div><em class="nb">${x.count}</em>${icon('chevR', 16)}</a>`)
+    : UI.empty({ icon: 'checkCircle', tone: 'ok', title: 'All caught up' });
 }
 
 AX.css('home-live', `
 .ph-lead{margin-top:4px;font-size:13.5px;color:var(--mut);font-weight:450}
 .hm-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px;font-size:13px}
-.hm-sc{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-brd);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-sm)}
+.hm-sc{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-brd);box-shadow:var(--shadow-sm)}
 .hm-sc b{font-variant-numeric:tabular-nums}
 /* KPI row: the first card is the black hero, the rest are soft pastels */
 .hm-k .kpi{border:0}
@@ -232,9 +216,9 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .hm-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .hm-pair>.hm-c{height:100%}
 .hm-pair>:only-child{grid-column:1/-1}
-@media (max-width:1100px){.hm-g,.hm-pair{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:759px){.hm-qa{display:none}}
+@media (max-width:1100px){.hm-g,.hm-pair{grid-template-columns:minmax(0,1fr)}.hm-col{display:contents}#hm-pend{order:-1}}
 .hm-c{min-width:0}
+.hm-pr{color:var(--tx);text-decoration:none!important}.hm-pi{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--pri-soft);color:var(--pri)}.hm-pi.bad{background:var(--bad-soft);color:var(--bad)}.hm-pr>.ax-ic{color:var(--faint)}
 .hm-c .list .li{padding-left:0;padding-right:0}
 .hm-big{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:2px 0 10px}
 .hm-big b{font-size:32px;font-weight:600;letter-spacing:-.04em}
@@ -252,7 +236,7 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .lchart{height:auto}
 
-.hm-livebox{margin-bottom:16px}
+.hm-livebox{margin:18px 0 16px}
 .hm-lhead{display:flex;align-items:center;gap:10px;margin-bottom:10px;white-space:nowrap}
 .hm-lhead .btn{flex:none}
 @media (max-width:759px){.hm-lsr{display:none}}

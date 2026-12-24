@@ -5,7 +5,7 @@
    Libraries load only when an import needs them: lib/pdfjs-3.11.174, lib/jszip-3.10.1, lib/tesseract-5.1.1.
    API (used by m-builder.js):
      AX.importQuestions({source:'paste'|'pdf'|'docx'|'image'|'json', existing:n, lang:'hi', en:[English texts], noKey}) → Promise<{questions, mode:'append'|'replace', meta, json} | null>
-       lang:'hi' = the हिंदी paper of a test: its own pasted text, Hindi OCR, Hindi numbering read, each question shown
+       lang:'hi' = the Hindi paper of a test: its own pasted text, Hindi OCR, Hindi numbering read, each question shown
        next to the English one of the same number (en); mode 'append' then means "fill only the empty Hindi". noKey: the builder has its own key step; the key box stays (optional).
      AX.cropFromPdf({title, maxW}) → Promise<dataURL | null>     (crop a diagram from the last paper PDF, or a PDF picked now)
      AX.textEditor({title, hint, value, kind:'raw'|'key'}) → Promise<string | null>   (full-screen text editor; Esc = done)
@@ -19,7 +19,7 @@ const LIB = { pdf: 'lib/pdfjs-3.11.174/pdf.min.js', worker: 'lib/pdfjs-3.11.174/
 const L = 'ABCD';
 // kept between imports in this tab, so closing the window never loses pasted text
 const IM = { raw: '', key: '', images: [], fileName: '', pdfBuf: null, pdfDoc: null, pdfDocBuf: null, lang: AX.ls.get('cx_ocr_lang', 'eng') };
-// the हिंदी paper keeps its own text (so the English paste never shows up there) and its own OCR language
+// the Hindi paper keeps its own text (so the English paste never shows up there) and its own OCR language
 const IMH = { raw: '', key: '', images: [], fileName: '', lang: AX.ls.get('cx_ocr_lang_hi', 'eng+hin') };
 let ocrLang = null;   // set while the Hindi import is open
 AX.imp = IM;
@@ -489,7 +489,7 @@ function dupNums(P, text) {
   return dup;
 }
 const wantsPic = q => /\b(figure|diagram|shown|graph|circuit|picture|image)\b|चित्र|आकृति/i.test(q.q || '');
-const langPill = q => { const t = q.q + q.options.join(''), d = (t.match(/[ऀ-ॿ]/g) || []).length, l = (t.match(/[A-Za-z]/g) || []).length; return d ? UI.pill(l > d ? 'English + हिंदी' : 'हिंदी', 'vio') : ''; };
+const langPill = q => { const t = q.q + q.options.join(''), d = (t.match(/[ऀ-ॿ]/g) || []).length, l = (t.match(/[A-Za-z]/g) || []).length; return d ? UI.pill(l > d ? 'English + Hindi' : 'Hindi', 'vio') : ''; };
 
 AX.importQuestions = (o = {}) => new Promise(res => {
   const P = parser();
@@ -565,8 +565,8 @@ AX.importQuestions = (o = {}) => new Promise(res => {
     <div id="im-st" class="im-st hide" role="status"></div>
     <div class="im-wrap" id="im-wrap" data-tab="paste">
       <section class="im-pane im-p-in" aria-label="Paste">
-        <div class="im-fh"><label for="im-raw">${HI ? 'हिंदी paper' : 'Question paper'}</label><button type="button" class="btn xs ghost" data-act="clip" title="Paste from the clipboard">${icon('copy', 13)} Paste</button><button type="button" class="btn xs ghost" data-act="expand" data-f="raw" aria-label="Full screen" title="Full screen">${icon('external', 13)}</button><button type="button" class="btn xs ghost im-ib" data-act="clear" title="Clear" aria-label="Clear">${icon('trash', 14)}</button></div>
-        <textarea class="inp im-ta im-raw" id="im-raw" spellcheck="false" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? 'हिंदी paper यहाँ paste करें, जैसे:\n\n1. कोशिका का ऊर्जा केंद्र कौन सा है?\n(अ) केंद्रक  (ब) माइटोकॉन्ड्रिया  (स) राइबोसोम  (द) लाइसोसोम\n\n2. …' : 'Paste the paper here, for example:\n\n1. Which of these is a scalar quantity?\n(A) Force  (B) Velocity  (C) Work  (D) Momentum\n\n2. …'}">${S.raw}</textarea>
+        <div class="im-fh"><label for="im-raw">${HI ? 'Hindi paper' : 'Question paper'}</label><button type="button" class="btn xs ghost" data-act="clip" title="Paste from the clipboard">${icon('copy', 13)} Paste</button><button type="button" class="btn xs ghost" data-act="expand" data-f="raw" aria-label="Full screen" title="Full screen">${icon('external', 13)}</button><button type="button" class="btn xs ghost im-ib" data-act="clear" title="Clear" aria-label="Clear">${icon('trash', 14)}</button></div>
+        <textarea class="inp im-ta im-raw" id="im-raw" spellcheck="false" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? 'Paste the Hindi paper here, for example:\n\n1. कोशिका का ऊर्जा केंद्र कौन सा है?\n(अ) केंद्रक  (ब) माइटोकॉन्ड्रिया  (स) राइबोसोम  (द) लाइसोसोम\n\n2. …' : 'Paste the paper here, for example:\n\n1. Which of these is a scalar quantity?\n(A) Force  (B) Velocity  (C) Work  (D) Momentum\n\n2. …'}">${S.raw}</textarea>
         ${HI ? '' : h`<div class="im-fh"><label for="im-key">Answer key <span class="faint">(only if it is separate)</span></label><button type="button" class="btn xs ghost" data-act="expand" data-f="key" aria-label="Full screen">${icon('external', 13)}</button></div>
         <textarea class="inp im-ta im-key" id="im-key" spellcheck="false" placeholder="1. B  2. D  3. A …   or   1-2, 2-4 …   or   BDACB…">${S.key}</textarea>`}
       </section>
@@ -598,7 +598,7 @@ AX.importQuestions = (o = {}) => new Promise(res => {
   const headHtml = () => {
     const s = stats(), jsn = src === 'json', jm = jsonData && jsonData.meta || {};
     const pct = s.n ? Math.round(s.ans * 100 / s.n) : 0;
-    const note = HI ? (s.n ? h`<div class="callout ${s.n === EN.length ? 'ok' : 'warn'}">${icon(s.n === EN.length ? 'checkCircle' : 'alert')}<div class="sm">${s.n === EN.length ? h`<b>${s.n} हिंदी questions — same as the ${EN.length} English questions.</b> Check that each one matches the English one of the same number.` : h`<b>${s.n} हिंदी questions found, but the English paper has ${EN.length}.</b> Question numbers must match: a missing number or a question split in two moves all the next ones.`}</div></div>` : '')
+    const note = HI ? (s.n ? h`<div class="callout ${s.n === EN.length ? 'ok' : 'warn'}">${icon(s.n === EN.length ? 'checkCircle' : 'alert')}<div class="sm">${s.n === EN.length ? h`<b>${s.n} Hindi questions — same as the ${EN.length} English questions.</b> Check that each one matches the English one of the same number.` : h`<b>${s.n} Hindi questions found, but the English paper has ${EN.length}.</b> Question numbers must match: a missing number or a question split in two moves all the next ones.`}</div></div>` : '')
       : jsn ? h`<div class="callout info">${icon('info')}<div class="sm">Old test file${jm.title ? h` “<b>${jm.title}</b>”` : ''}: its name, time and marks are filled in too. <button type="button" class="btn xs ghost" data-act="unjson">Use the pasted text instead</button></div></div>`
       : !s.n ? '' : keyN ? (keyN === base.length ? h`<div class="xs" style="color:var(--ok)">${icon('checkCircle', 13)} Answer key found: ${fmt.plural(keyN, 'answer')}.</div>` : h`<div class="callout warn">${icon('alert')}<div class="sm"><b>The key has ${fmt.plural(keyN, 'answer')}, the paper ${fmt.plural(base.length, 'question')}.</b> Answers are matched by number — check the numbers.</div></div>`)
       : h`<div class="xs mut">No answer key yet. Paste it in the box on the left (like <span class="mono">1. B  2. D  3. A</span>), or tap the right option in each card.</div>`;
@@ -617,7 +617,7 @@ AX.importQuestions = (o = {}) => new Promise(res => {
   const footHtml = () => {
     const s = stats();
     const pb = h`<span class="im-c ${s.prob ? 'warn' : 'ok'}"><b>${s.prob}</b> ${s.prob === 1 ? 'problem' : 'problems'}</span>`;
-    const sum = HI ? h`<span class="im-c"><b>${s.n}</b> हिंदी</span><i class="im-x"> · </i><span class="im-c"><b>${EN.length}</b> English</span><i class="im-x"> · </i>${pb}`
+    const sum = HI ? h`<span class="im-c"><b>${s.n}</b> Hindi</span><i class="im-x"> · </i><span class="im-c"><b>${EN.length}</b> English</span><i class="im-x"> · </i>${pb}`
       : h`<span class="im-c"><b>${s.n}</b> ${s.n === 1 ? 'question' : 'questions'}</span><i class="im-x"> · </i><span class="im-c"><b>${s.ans}</b> with ${s.ans === 1 ? 'answer' : 'answers'}</span><i class="im-x"> · </i>${pb}`;
     const lab = HI ? 'Add Hindi to ' + fmt.plural(Math.min(s.n, EN.length), 'question') : (mode === 'replace' && o.existing ? 'Replace with ' : 'Add ') + fmt.plural(s.n, 'question');
     return h`<div class="im-foot"><div class="im-sum" id="im-sum" role="status">${sum}</div><span class="sp"></span>
@@ -626,7 +626,7 @@ AX.importQuestions = (o = {}) => new Promise(res => {
   };
 
   const m = UI.modal({
-    title: HI ? 'हिंदी paper' : 'Add questions', sub: HI ? 'Paste the Hindi paper. Each question is matched to the English one of the same number.' : 'Paste the paper — the questions appear on the right as you type. Nothing leaves this device.', size: 'xwide', sticky: true,
+    title: HI ? 'Hindi paper' : 'Add questions', sub: HI ? 'Paste the Hindi paper. Each question is matched to the English one of the same number.' : 'Paste the paper — the questions appear on the right as you type. Nothing leaves this device.', size: 'xwide', sticky: true,
     body: bodyHtml(), foot: h`<span class="sp"></span>`,
     onClose() { ocrLang = null; if (!done) { done = true; res(null); } },
     onOpen(el, close, api) {

@@ -20,14 +20,14 @@ const siteBase = () => /^https:\/\//.test(CFG.SHORT_URL || '') ? String(CFG.SHOR
 const storeUrl = () => siteBase() + 'store';
 const ms = t => AX.fmt.ms(t) || 0;
 const SEGS = [
-  { id: 'verify', t: 'Payment done', d: 'Verify the UTR, then approve & unlock', icon: 'wallet' },
+  { id: 'verify', t: 'To verify', d: 'Verify the UTR, then approve & unlock', icon: 'wallet' },
   { id: 'unpaid', t: 'Not paid yet', d: 'Tapped Buy now, did not finish — follow up', icon: 'clock' },
   { id: 'req', t: 'Access requests', d: 'Asked for access on the website', icon: 'userPlus' },
   { id: 'done', t: 'Approved', d: 'Paid and unlocked', icon: 'checkCircle' },
   { id: 'rej', t: 'Rejected', d: 'Payment could not be matched', icon: 'ban' },
   { id: 'all', t: 'All', d: 'Every order', icon: 'list' }
 ];
-const SEG_PILL = { verify: ['To verify', 'vio'], unpaid: ['Not paid', 'gold'], done: ['Approved', 'ok'], rej: ['Rejected', 'bad'] };
+const SEG_PILL = { verify: ['To verify', 'gold'], unpaid: ['Not paid', ''], done: ['Approved', 'ok'], rej: ['Rejected', 'bad'] };
 
 /* ---------- shared store kit (AX.sto) ---------- */
 const S = AX.sto = {};
@@ -170,7 +170,7 @@ S.approve = async (code) => {
   if (unlocked) {
     const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
     if (r.ok) { o.status = 'paid'; ok('Order marked paid'); } else warn('Could not mark the order paid — tap Approve again');
-  } else warn('Order left as “Payment done” so you can try again');
+  } else warn('Order left in “To verify” so you can try again');
   S.changed();
   S.doneSheet({ title: unlocked ? 'Approved' : 'Partly done', name: o.name, mobile: o.mobile, code: o.code, steps, acc,
     msg: S.stuMsg({ sid, name: o.name, title: o.item_title, order: o.code, mobile: o.mobile, code: acc, keep: !acc }) });
@@ -312,7 +312,7 @@ function orderCard(o, D, full) {
     : h`<button class="btn sm oc-b" data-act="undo" data-code="${o.code}">${icon('undo', 15)} Undo</button>`;
   return h`<article class="card oc s-${sg}" data-code="${o.code}">
     <header class="row top">${UI.avatar(o.name, o.mobile || o.code)}<div class="grow"><button class="oc-name ell" data-act="open" data-code="${o.code}">${o.name || 'Student'}</button><div class="xs mut ell">${fmt.mobile(m10(o.mobile))} · ${fmt.ago(o.created_at)}</div></div>${UI.pill(P[0], P[1], true)}</header>
-    <div class="oc-item"><div class="grow"><div class="oc-ih"><span class="xs mut">${bk ? h`${icon('book', 13)} Book · ${bk.book.format === 'print' ? 'Printed' : 'PDF'}${bk.book.format !== 'print' && !bk.file ? h` · <span style="color:var(--warn)">no PDF link</span>` : ''}` : h`${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}`}</span><span class="oc-code mono">${o.code}</span></div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'हिंदी medium' : 'English medium'}</span>` : ''}</div><div class="oc-pr"><div class="oc-amt">${amtTxt(o)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}</div>${man ? h`<div class="oc-ab"><button class="btn xs oc-mini" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs oc-mini" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button></div>` : ''}</div></div>
+    <div class="oc-item"><div class="grow"><div class="oc-ih"><span class="xs mut">${bk ? h`${icon('book', 13)} Book · ${bk.book.format === 'print' ? 'Printed' : 'PDF'}${bk.book.format !== 'print' && !bk.file ? h` · <span style="color:var(--warn)">no PDF link</span>` : ''}` : h`${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}`}</span><span class="oc-code mono">${o.code}</span></div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'Hindi medium' : 'English medium'}</span>` : ''}</div><div class="oc-pr"><div class="oc-amt">${amtTxt(o)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}</div>${man ? h`<div class="oc-ab"><button class="btn xs oc-mini" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs oc-mini" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button></div>` : ''}</div></div>
     ${bk && bk.book.format === 'print' ? (ship ? h`<div class="callout info sm">${icon('home', 16)}<div><b>Deliver to</b> · ${S.shipTxt(ship)}</div></div>` : h`<div class="callout warn sm">${icon('home', 16)}<div>Printed book — no delivery address yet. Ask the student for it.</div></div>`) : ''}
     ${o.payer || o.utr ? h`<div class="oc-pay"><div><div class="k">Paid from</div><div class="v">${o.payer || '—'}</div></div><div><div class="k">UTR</div><div class="v row gap4"><span class="mono ell">${o.utr || '—'}</span>${o.utr ? UI.copyBtn(o.utr) : ''}</div></div></div>` : ''}
     ${o.paid_at || full ? h`<div class="xs mut row wrap gap6">${o.paid_at ? h`<span>Details sent ${fmt.ago(o.paid_at)}</span>` : ''}${full ? h`<span>${o.paid_at ? '· ' : ''}Ordered ${fmt.dt(o.created_at)}</span>` : ''}</div>` : ''}
@@ -419,6 +419,7 @@ S.openOrder = async (code) => {
 AX.openOrder = S.openOrder;
 
 /* ---------- page ---------- */
+let ML_AT = 0;
 const V = { seg: 'verify', q: '', d: 'all', day: null, limit: 40, view: AX.ls.get('oc_view', 'table'), sort: 'date' };
 const fromTo = () => {
   if (V.d === 'day' && V.day) return [V.day, V.day + DAY];
@@ -441,50 +442,46 @@ function listOf(D) {
   return L.sort((x, y) => (V.sort === 'date-r' ? -1 : 1) * (key(y) - key(x)));
 }
 const HINT = {
-  verify: h`Match the <b>amount</b>, <b>paid-from name</b> and <b>UTR</b> with your bank / UPI app and the screenshot on Telegram, then tap <b>Approve & unlock</b> — it creates the student, makes the access code, unlocks the series and marks the order paid.`,
-  unpaid: h`These students chose a series but did not pay. Call or message them to help — the message is written for you, and every contact is counted.`,
-  req: h`New students who tapped “Request access” on the website. <b>Approve & get code</b> makes their access code; give the paid series from their order or the student’s page.`
+  verify: 'Match the amount, paid-from name and UTR with your bank / UPI app and the screenshot on Telegram, then tap Approve & unlock — it creates the student, makes the access code, unlocks the series and marks the order paid.',
+  unpaid: 'These students chose a series but did not pay. Call or message them to help — the message is written for you, and every contact is counted.',
+  req: 'New students who tapped “Request access” on the website. Approve & get code makes their access code; give the paid series from their order or the student’s page.'
 };
 
 AX.mod({
   id: 'orders', title: 'Orders', short: 'Orders', icon: 'cart', group: 'Sales & billing', order: 10, perm: 'store',
   sub: 'Verify payments, unlock series and follow up with students who did not pay.',
   async render(ctx) {
-    const sg = SEGS.find(s => s.id === ctx.parts[0]); if (sg) V.seg = sg.id;
+    // access requests have their own page under Students; this list stays for people who only have Orders
+    if (ctx.parts[0] === 'req' && AX.can('students')) { history.replaceState(null, '', '#/students/requests'); return AX.route(); }
+    const sg = SEGS.find(s => s.id === ctx.parts[0]); V.seg = sg ? sg.id : 'verify';
     if (ctx.q.q != null) V.q = ctx.q.q;
     V.limit = 40;
-    ctx.head({ title: 'Orders', sub: 'Everyone who tapped Buy now on the store. Verify payments, unlock series and follow up with students who did not pay.', tabs: AX.money ? AX.money.tabs() : [], tab: 'orders', crumbTab: false,
+    ctx.head({ title: 'Orders', sub: HINT[V.seg] || 'Everyone who tapped Buy now on the store. Verify payments, unlock series and follow up with students who did not pay.',
+      tabs: SEGS.filter(s => s.id !== 'req' || V.seg === 'req').map(s => ({ id: s.id, title: s.t, icon: s.icon, href: '#/orders' + (s.id === 'verify' ? '' : '/' + s.id), count: S.cur && S.cur.ok ? counts(S.cur)[s.id] : 0 })), tab: V.seg, crumbTab: false,
       actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Store</a><button class="btn" data-act="csv">${icon('download', 16)} CSV</button><button class="btn" data-act="refresh">${icon('refresh', 16)} Refresh</button>` });
     const ph = document.getElementById('ax-ph');
     if (ph) AX.act(ph, { refresh: b => UI.busy(b, async () => { await S.load(true); if (ctx.alive()) paint(); }), csv: () => csv() });
-    const [D0, ML] = await Promise.all([S.load(true), AX.api.call('cbt_admin_lang', 'orders')]);
-    if (ML && ML.ok) OLANG = ML.items || {};   // v41: medium chosen at Buy (English / हिंदी)
+    // another tab of this page: the orders loaded a moment ago are used again (every change drops them), so the tab opens at once
+    const [D0, ML] = await Promise.all([S.load(Date.now() - ML_AT > 20000), Date.now() - ML_AT > 20000 ? AX.api.call('cbt_admin_lang', 'orders') : null]);
+    if (ML) ML_AT = Date.now();
+    if (ML && ML.ok) OLANG = ML.items || {};   // v41: medium chosen at Buy (English / Hindi)
     if (!ctx.alive()) return;
     if (!D0.ok) { AX.set(ctx.el, UI.errorBox(D0, 'supabase_v13_store.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
-    AX.set(ctx.el, h`<div id="oc-k"></div><div class="oc-segs mt16" id="oc-s" role="tablist" aria-label="Order status"></div>
+    AX.set(ctx.el, h`<div id="oc-k"></div>
       <div class="oc-tools"><label class="inp-wrap search grow">${icon('search', 17)}<input class="inp" id="oc-q" type="search" placeholder="Search name, mobile, order code, UTR, coupon…" value="${V.q}" autocomplete="off" aria-label="Search orders"></label>
         <div class="seg oc-view" role="radiogroup" aria-label="View"><button type="button" data-act="view" data-v="table" class="${V.view === 'table' ? 'on' : ''}" aria-label="Table">${icon('list', 16)}</button><button type="button" data-act="view" data-v="cards" class="${V.view === 'cards' ? 'on' : ''}" aria-label="Cards">${icon('grid', 16)}</button></div>
         <button class="btn" data-act="when" id="oc-when">${icon('calendar', 16)} <span>${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}</span>${icon('chevD', 15)}</button></div>
-      <div id="oc-sum"></div><div id="oc-h"></div><div id="oc-l"></div>`);
+      <div id="oc-l"></div>`);
     const $ = id => ctx.el.querySelector('#' + id);
     const paint = () => {
       const D = S.cur, c = counts(D), now = Date.now(), t0 = new Date().setHours(0, 0, 0, 0);
-      const ver = D.orders.filter(o => S.seg(o) === 'verify'), paidT = D.orders.filter(o => S.seg(o) === 'done' && ms(o.paid_at || o.created_at) >= t0);
-      const paid7 = D.orders.filter(o => S.seg(o) === 'done' && ms(o.created_at) >= now - 7 * DAY);
-      const kp = (seg, label, value, foot, tone, ic, hero) => h`<button class="kpi glass ${tone} ${hero ? 'hero' : ''} ${V.seg === seg ? 'on' : ''}" data-act="seg" data-seg="${seg}"><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
-      AX.set($('oc-k'), h`<div class="kpis oc-kpis">
-        ${kp('verify', 'Waiting to verify', fmt.inr(ver.reduce((s, o) => s + (Number(o.amount) || 0), 0)), fmt.plural(ver.length, 'payment') + (ver.length ? ' · tap to check' : ' · all checked'), '', 'wallet', ver.length > 0)}
-        ${kp('req', 'Access requests', c.req, D.students ? 'new students waiting' : 'needs Students access', 'gold', 'userPlus')}
-        ${kp('unpaid', 'Not paid yet', c.unpaid, 'follow up · counselling', 'info', 'clock')}
-        ${kp('done', 'Collected today', fmt.inr(paidT.reduce((s, o) => s + (Number(o.amount) || 0), 0)), fmt.inr(paid7.reduce((s, o) => s + (Number(o.amount) || 0), 0)) + ' in 7 days', 'vio', 'rupee')}</div>`);
-      AX.set($('oc-s'), join(SEGS, s => h`<button class="chip ${V.seg === s.id ? 'on' : ''} ${(s.id === 'verify' || s.id === 'req') && c[s.id] ? 'alert' : ''}" data-act="seg" data-seg="${s.id}" role="tab" aria-selected="${V.seg === s.id ? 'true' : 'false'}">${icon(s.icon, 15)}${s.t}<em>${c[s.id]}</em></button>`));
-      $('oc-when').classList.toggle('hide', V.seg === 'req');
-      { const [a, b] = fromTo(), R = D.orders.filter(o => { const t = ms(o.created_at); return t >= a && t < b; }), n = sg => R.filter(o => S.seg(o) === sg).length;
-        const gross = R.filter(o => S.seg(o) === 'done').reduce((s, o) => s + (Number(o.amount) || 0), 0);
-        AX.set($('oc-sum'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Orders in this period"><span class="xs mut oc-sl">${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}${D.orders.length >= 300 ? ' · latest 300 orders' : ''}</span>
-          ${join([['Total Orders', fmt.num(R.length), ''], ['Paid', fmt.num(n('done')), 'ok'], ['Pending', fmt.num(n('verify') + n('unpaid')), 'warn'], ['Failed', fmt.num(n('rej')), 'bad'], ['Gross Revenue', fmt.inr(gross), '']], ([l, v, tn]) => h`<div><b class="num ${tn}">${v}</b><span>${l}</span></div>`)}
-          <div class="oc-na" data-tip="Refunds are not set up in this panel; nothing is counted here."><b class="num">—</b><span>Refunded</span></div></div>`); }
-      AX.set($('oc-h'), HINT[V.seg] ? h`<div class="callout info sm oc-hint">${icon('info', 16)}<div>${HINT[V.seg]}</div></div>` : '');
+      const sum = (sg, a) => D.orders.reduce((t, o) => t + (S.seg(o) === sg && ms(sg === 'done' ? o.paid_at || o.created_at : o.created_at) >= a ? Number(o.amount) || 0 : 0), 0);
+      const [a, b] = fromTo(), R = D.orders.filter(o => { const t = ms(o.created_at); return t >= a && t < b; }), paidN = R.filter(o => S.seg(o) === 'done');
+      const per = (V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]).toLowerCase();
+      AX.set($('oc-k'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Order totals">${join([['Waiting to verify', fmt.inr(sum('verify', 0)), 'warn'], ['Collected today', fmt.inr(sum('done', t0)), ''], ['Collected in 7 days', fmt.inr(sum('done', now - 7 * DAY)), ''],
+          ['Collected · ' + per, fmt.inr(paidN.reduce((t, o) => t + (Number(o.amount) || 0), 0)), ''], ['Orders · ' + per, fmt.num(R.length) + (D.orders.length >= 300 ? ' (latest 300)' : ''), '']], ([l, v, tn]) => h`<div><span>${l}</span><b class="num ${tn}">${v}</b></div>`)}</div>`);
+      SEGS.forEach(s => ctx.count('#/orders' + (s.id === 'verify' ? '' : '/' + s.id), c[s.id]));
+      $('oc-when').classList.toggle('hide', V.seg === 'req'); ctx.el.querySelector('.oc-view').classList.toggle('hide', V.seg === 'req' || V.seg === 'verify');
       drawList();
     };
     const drawList = () => {
@@ -501,17 +498,15 @@ AX.mod({
         ${V.view === 'table' && V.seg !== 'verify' && !UI.isPhone() ? orderTable(L.slice(0, V.limit), D) : h`<div class="oc-grid">${join(L.slice(0, V.limit), o => orderCard(o, D, false))}</div>`}${more ? h`<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-act="more">Show ${Math.min(40, L.length - V.limit)} more</button></div>` : ''}`
         : h`<div class="card">${UI.empty({ icon: empty[0], title: empty[1], text: empty[2], action: V.q || V.d !== 'all' ? h`<button class="btn sm" data-act="clear">${icon('x', 15)} Clear filters</button>` : '' })}</div>`);
     };
-    const setSeg = (s) => { V.seg = s; V.limit = 40; history.replaceState(null, '', '#/orders/' + s); paint(); };
     cardActs(ctx.el, null);
     AX.act(ctx.el, {
-      seg: el => setSeg(el.dataset.seg),
       more: () => { V.limit += 40; drawList(); },
       view: el => { V.view = el.dataset.v; AX.ls.set('oc_view', V.view); el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); drawList(); },
       osort: el => { V.sort = V.sort === el.dataset.k ? el.dataset.k + '-r' : el.dataset.k; drawList(); },
       clear: () => { V.q = ''; V.d = 'all'; V.day = null; $('oc-q').value = ''; paint(); syncWhen(); },
       when(el) {
-        UI.menu(el, [{ head: 'Ordered' }, ...['all', '1', '7', '30'].map(k => ({ label: D_LABEL[k], icon: V.d === k ? 'check' : 'calendar', fn: () => { V.d = k; V.day = null; syncWhen(); drawList(); } })),
-          { sep: true }, { label: 'Pick a day…', icon: 'calendar', fn: async () => { const v = await UI.pickDateTime({ value: V.day || Date.now(), time: false, clear: false, title: 'Orders of one day' }); if (v) { V.d = 'day'; V.day = new Date(v).setHours(0, 0, 0, 0); syncWhen(); drawList(); } } }]);
+        UI.menu(el, [{ head: 'Ordered' }, ...['all', '1', '7', '30'].map(k => ({ label: D_LABEL[k], icon: V.d === k ? 'check' : 'calendar', fn: () => { V.d = k; V.day = null; syncWhen(); paint(); } })),
+          { sep: true }, { label: 'Pick a day…', icon: 'calendar', fn: async () => { const v = await UI.pickDateTime({ value: V.day || Date.now(), time: false, clear: false, title: 'Orders of one day' }); if (v) { V.d = 'day'; V.day = new Date(v).setHours(0, 0, 0, 0); syncWhen(); paint(); } } }]);
       }
     });
     const syncWhen = () => AX.set($('oc-when'), h`${icon('calendar', 16)} <span>${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}</span>${icon('chevD', 15)}`);
@@ -534,34 +529,28 @@ AX.mod({
   async attention() {
     const r = await AX.data.store(); if (!r || !r.ok) return [];
     const ver = (r.orders || []).filter(o => S.seg(o) === 'verify');
-    const out = [{ title: 'Payments to verify', sub: fmt.inr(ver.reduce((s, o) => s + (Number(o.amount) || 0), 0)) + ' waiting · check the UTR and approve', count: ver.length, go: '#/orders/verify', icon: 'wallet', tone: 'bad', badge: true }];
+    const out = [{ title: 'Payments to verify', sub: fmt.inr(ver.reduce((s, o) => s + (Number(o.amount) || 0), 0)) + ' waiting · check the UTR and approve', count: ver.length, go: '#/orders/verify', icon: 'wallet', tone: 'bad', badge: true,
+      rows: ver.sort((a, b) => ms(b.paid_at || b.created_at) - ms(a.paid_at || a.created_at)).slice(0, 5).map(o => ({ t: o.name || 'Student', s: (o.item_title || '') + ' · ' + fmt.ago(o.paid_at || o.created_at), v: fmt.inr(o.amount), mobile: o.mobile, run: () => S.openOrder(o.code) })) }];
     // the Students module already lists access requests in the bell; only add them here when it is not loaded (no double count)
     if (AX.can('students') && !AX.mods.students) { const st = await AX.data.students(); if (st && st.ok) out.push({ title: 'Access requests', sub: 'New students waiting for an access code', count: (st.students || []).filter(s => s.status === 'pending').length, go: '#/orders/req', icon: 'userPlus', tone: 'gold', badge: true }); }
     return out;
   }
 });
 AX.actions.push({ label: 'Payments to verify', icon: 'wallet', perm: ['store'], run: () => AX.go('orders/verify') });
-AX.actions.push({ label: 'Access requests', icon: 'userPlus', perm: ['store'], run: () => AX.go('orders/req') });
+if (!AX.mods.students) AX.actions.push({ label: 'Access requests', icon: 'userPlus', perm: ['store'], run: () => AX.go(AX.can('students') ? 'students/requests' : 'orders/req') });
 
 AX.css('orders', `
-.oc-kpis .kpi{border-radius:var(--r-lg)}
-.oc-kpis .kpi.on{border-color:var(--pri-line);box-shadow:var(--shadow),0 0 0 1px var(--pri-line) inset}
-.oc-segs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin:18px -2px 0}
-.oc-segs::-webkit-scrollbar{display:none}
-.oc-segs .chip{flex:none}
-.oc-segs .chip .ax-ic{width:15px;height:15px}
 .oc-tools{display:flex;gap:10px;align-items:center;margin:12px 0 14px;min-width:0}
-.oc-sum{display:grid;grid-template-columns:auto repeat(6,minmax(0,1fr));align-items:center;gap:8px;margin:0 0 14px}
-.oc-sum>div{display:flex;flex-direction:column;gap:1px;padding:8px 12px;border-radius:10px;background:var(--solid);border:1px solid var(--line);min-width:0}
-.oc-sum b{font-size:17px;font-weight:650}.oc-sum b.ok{color:var(--ok)}.oc-sum b.warn{color:var(--warn)}.oc-sum b.bad{color:var(--bad)}
-.oc-sum span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.oc-sum .oc-na{opacity:.6}
-@media (max-width:1100px){.oc-sum{grid-template-columns:repeat(3,minmax(0,1fr))}.oc-sum .oc-sl{grid-column:1/-1}}
+.oc-sum{display:flex;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--solid);overflow-x:auto;scrollbar-width:none}
+.oc-sum::-webkit-scrollbar{display:none}
+.oc-sum>div{flex:1 0 auto;display:flex;flex-direction:column;gap:3px;padding:13px 18px;min-width:128px}
+.oc-sum>div+div{border-left:1px solid var(--line)}
+.oc-sum b{font-family:var(--font-display);font-size:19px;font-weight:600;letter-spacing:-.01em}.oc-sum b.warn{color:var(--warn)}
+.oc-sum span{font-size:12.5px;color:var(--mut);white-space:nowrap}
 .oc-th{border:0;background:none;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .oc-tbl td{vertical-align:top}
 @media (max-width:759px){.oc-view{display:none}}
 .oc-tools .search .inp{border-radius:var(--r-pill)}
-.oc-hint{margin-bottom:14px}
 .oc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:14px;align-items:start}
 .oc{container-type:inline-size;position:relative;display:flex;flex-direction:column;gap:12px;padding:16px 16px 14px;overflow:hidden}
 .oc::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--oc,var(--line-2))}

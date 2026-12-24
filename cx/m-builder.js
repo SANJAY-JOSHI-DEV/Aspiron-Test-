@@ -1,7 +1,7 @@
 /* =====================================================================
    Test builder — a full-screen workspace to create or edit one test, one simple step at a time:
-   1 Details · 2 Questions (English paper | हिंदी paper side by side) · 3 Answer key (one key for both languages)
-   · 4 Solutions (English | हिंदी) · 5 Check & edit (every question, both languages) · 6 Time & publish.
+   1 Details · 2 Questions (English paper | Hindi paper side by side) · 3 Answer key (one key for both languages)
+   · 4 Solutions (English | Hindi) · 5 Check & edit (every question, both languages) · 6 Time & publish.
    AX.openTest(testId | null, {seriesId, folderId, step:1-6 | 'details'|'questions'|'key'|'solutions'|'check'|'publish', q:questionIndex, draft:key})
    Server (same calls as the old admin2/admin3): cbt_admin test_get · test_stage (batches of ≤40 questions / ≤450,000 chars)
    · test_save (stage_token + count, or details only) · folder_save (new folder by name) · cbt_admin_practice set.
@@ -206,7 +206,7 @@ AX.css('builder', `
 .bw-chips button .ax-ic{width:14px;height:14px;vertical-align:-2px}
 .ws .pill.pri{background:var(--p-lav);color:var(--p-lav-i)}
 .bw-lh{margin-bottom:14px}
-.bw-lg{width:46px;height:46px;border-radius:16px;background:var(--p-lav);color:var(--p-lav-i);font-size:20px}
+.bw-lg{width:46px;height:46px;border-radius:14px;background:var(--p-lav);color:var(--p-lav-i);font-size:14px}
 .bw-lg.hi{background:var(--p-pink);color:var(--p-pink-i)}
 .bw-src{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:2px}
 .bw-tile{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;border-radius:18px;border:1px solid transparent;background:var(--b,var(--solid-3));color:var(--tx);font-weight:650;font-size:14px;text-align:left;cursor:pointer;transition:transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
@@ -508,9 +508,9 @@ function chrome() {
   const done = { 1: !!(m.title.trim() && m.series_id), 2: st.n > 0, 3: st.n > 0 && !st.na, 4: nsol > 0, 5: st.n > 0 && !st.nb && (!st.hiAny || st.hiAll), 6: B.published && !B.dirty };
   const warn = { 1: !(m.title.trim() && m.series_id), 3: st.n > 0 && st.na > 0, 5: st.n > 0 && (st.nb > 0 || (st.hiAny && !st.hiAll)), 6: !!liveError(m) };
   const sub = { 1: m.title.trim() ? m.title : 'Name, series, marks',
-    2: st.n ? 'English ' + st.n + (st.hiAny ? ' · हिंदी ' + st.hiDone : '') : 'English + हिंदी paper',
+    2: st.n ? 'English ' + st.n + (st.hiAny ? ' · Hindi ' + st.hiDone : '') : 'English + Hindi paper',
     3: st.n ? (st.n - st.na) + ' of ' + st.n + ' answered' : 'One key for both',
-    4: nsol || hsol ? 'English ' + nsol + (hsol ? ' · हिंदी ' + hsol : '') : 'Optional',
+    4: nsol || hsol ? 'English ' + nsol + (hsol ? ' · Hindi ' + hsol : '') : 'Optional',
     5: st.n ? (st.nb ? st.nb + ' to fix' : 'All look complete') : 'No questions yet',
     6: B.published && !B.dirty ? 'Published' : schedLine(m) };
   B.sDone = done; B.sWarn = warn;
@@ -522,7 +522,7 @@ function chrome() {
   void cur;
   AX.set(WS.querySelector('#bw-rail'), h`${mStep}${join(STEPS, (x, i) => h`<button class="step ${B.step === i + 1 ? 'on' : ''} ${done[i + 1] && B.step !== i + 1 ? 'done' : ''} ${warn[i + 1] && B.step !== i + 1 && (i !== 0 || B.id) ? 'bad' : ''}" data-act="step" data-s="${i + 1}" ${B.step === i + 1 ? raw('aria-current="step"') : ''}>
       <span class="n">${done[i + 1] && B.step !== i + 1 ? icon('check', 14) : i + 1}</span><span class="st"><span>${x.t}</span><small>${sub[i + 1]}</small></span></button>`)}
-    <div class="bw-rf rail-x"><dl class="kv"><dt>Questions</dt><dd class="num">${st.n}</dd><dt>To fix</dt><dd class="num" style="color:${st.nb ? 'var(--warn)' : 'var(--ok)'}">${st.nb || 'None'}</dd><dt>Max marks</dt><dd class="num">${fmt.num(st.max)}</dd><dt>Time</dt><dd>${+m.duration || 180} min</dd><dt>हिंदी</dt><dd class="num" style="color:${st.hiAll ? 'var(--ok)' : st.hiAny ? 'var(--warn)' : 'var(--mut)'}">${st.hiAny ? st.hiDone + ' / ' + st.n : 'Not added'}</dd></dl>
+    <div class="bw-rf rail-x"><dl class="kv"><dt>Questions</dt><dd class="num">${st.n}</dd><dt>To fix</dt><dd class="num" style="color:${st.nb ? 'var(--warn)' : 'var(--ok)'}">${st.nb || 'None'}</dd><dt>Max marks</dt><dd class="num">${fmt.num(st.max)}</dd><dt>Time</dt><dd>${+m.duration || 180} min</dd><dt>Hindi</dt><dd class="num" style="color:${st.hiAll ? 'var(--ok)' : st.hiAny ? 'var(--warn)' : 'var(--mut)'}">${st.hiAny ? st.hiDone + ' / ' + st.n : 'Not added'}</dd></dl>
       <div class="xs faint mt12">${B.ro ? 'You can look but not change this test.' : raw('<span class="kbd-hint"><span class="kbd">Alt 1–6</span> steps · <span class="kbd">Ctrl S</span> save draft · <span class="kbd">Esc</span> close</span>')}</div></div>`);
   savedText();
 }
@@ -612,7 +612,7 @@ function vQuestions() {
   if (!st.n) return h`<div class="bw-h"><h2>Check & edit</h2><p>No questions yet. Add the paper in step 2, or type the questions here one by one.</p></div>
     <div class="card">${UI.empty({ icon: 'list', title: 'No questions yet', text: 'Import the question paper in one go — the questions, options and answer key are found for you. Or type them in.',
       action: B.ro ? '' : h`<div class="row wrap" style="justify-content:center"><button class="btn pri" data-act="step" data-s="${S_Q}">${icon('upload', 16)} Add the paper</button><button class="btn" data-act="qadd">${icon('plus', 16)} Add a question</button></div>` })}</div>${navBtns(S_SOL, S_PUB, 'Next: Time & publish')}`;
-  return h`<div class="bw-h"><h2>Check & edit</h2><p>Look through every question once. Tap a question to change it; switch to हिंदी to see the Hindi. ${fmt.plural(st.n, 'question')} · ${st.nb ? h`<b style="color:var(--warn)">${st.nb} need attention</b>` : h`<b style="color:var(--ok)">all look complete</b>`}${st.na ? ' · ' + st.na + ' without an answer' : ''}. ${B.ro ? '' : 'Tap an option to mark it correct.'}</p></div>
+  return h`<div class="bw-h"><h2>Check & edit</h2><p>Look through every question once. Tap a question to change it; switch to Hindi to see the Hindi. ${fmt.plural(st.n, 'question')} · ${st.nb ? h`<b style="color:var(--warn)">${st.nb} need attention</b>` : h`<b style="color:var(--ok)">all look complete</b>`}${st.na ? ' · ' + st.na + ' without an answer' : ''}. ${B.ro ? '' : 'Tap an option to mark it correct.'}</p></div>
     <div class="card tight"><div class="bq-tb">
       <div class="inp-wrap search">${icon('search', 16)}<input class="inp sm" id="bq-find" type="search" placeholder="Find in questions…" value="${v.find}" autocomplete="off" aria-label="Find in questions"></div>
       ${B.ro ? '' : h`<button class="btn sm pri" data-act="qadd">${icon('plus', 15)} Add</button>
@@ -620,8 +620,8 @@ function vQuestions() {
       <button class="btn sm" data-act="secmodal">${icon('layers', 15)} <span>Sections</span></button>
       <button class="ibtn sm line" data-act="qtools" aria-label="More tools">${icon('more', 17)}</button>`}
     </div>
-    <div class="row wrap gap6 mt12 bq-lg"><div class="seg" role="group" aria-label="Show questions in">${join([['en', 'English'], ['hi', 'हिंदी']], x => h`<button type="button" class="${B.lang === x[0] ? 'on' : ''}" data-act="qlang" data-l="${x[0]}">${x[1]}</button>`)}</div>
-      <span class="xs mut grow">${st.hiAll ? h`<b style="color:var(--ok)">Hindi ready ✓</b> — Hindi-medium students get this test in Hindi.${st.hiSol ? ' ' + fmt.plural(st.hiSol, 'solution') + ' still only in English.' : ''}` : st.hiAny ? h`<b style="color:var(--warn)">Hindi ${st.hiDone} of ${st.n}</b> — until every question has Hindi, Hindi-medium students get the whole test in English.` : 'No Hindi yet. Switch to हिंदी to type it, or use the हिंदी button to import a Hindi paper.'}</span></div>
+    <div class="row wrap gap6 mt12 bq-lg"><div class="seg" role="group" aria-label="Show questions in">${join([['en', 'English'], ['hi', 'Hindi']], x => h`<button type="button" class="${B.lang === x[0] ? 'on' : ''}" data-act="qlang" data-l="${x[0]}">${x[1]}</button>`)}</div>
+      <span class="xs mut grow">${st.hiAll ? h`<b style="color:var(--ok)">Hindi ready ✓</b> — Hindi-medium students get this test in Hindi.${st.hiSol ? ' ' + fmt.plural(st.hiSol, 'solution') + ' still only in English.' : ''}` : st.hiAny ? h`<b style="color:var(--warn)">Hindi ${st.hiDone} of ${st.n}</b> — until every question has Hindi, Hindi-medium students get the whole test in English.` : 'No Hindi yet. Switch to Hindi to type it, or use the Hindi button to import a Hindi paper.'}</span></div>
     <div class="chips mt12">
       <button class="chip ${v.filter === 'all' && v.sec == null ? 'on' : ''}" data-act="qf" data-f="all">All<em>${st.n}</em></button>
       ${st.nb ? h`<button class="chip alert ${v.filter === 'bad' ? 'on' : ''}" data-act="qf" data-f="bad">Need attention<em>${st.nb}</em></button>` : ''}
@@ -653,12 +653,12 @@ function cardHi(i) {
     ${v.selMode ? h`<input type="checkbox" class="qck" data-act="qsel" data-i="${i}" ${v.sel.has(i) ? raw('checked') : ''} aria-label="Select question ${i + 1}">` : ''}
     <div class="qn">${i + 1}</div>
     <div class="grow">
-      <div class="bq-meta">${q.sec ? UI.pill(q.sec, 'info') : ''}${hp.length ? UI.pill(hp.length === 1 ? hp[0].replace('Hindi ', 'Hindi: ') : 'Hindi: ' + hp.length + ' missing', 'warn') : UI.pill('हिंदी ✓', 'ok')}${hiSolMissing(q) ? UI.pill('Solution only English', '') : ''}
+      <div class="bq-meta">${q.sec ? UI.pill(q.sec, 'info') : ''}${hp.length ? UI.pill(hp.length === 1 ? hp[0].replace('Hindi ', 'Hindi: ') : 'Hindi: ' + hp.length + ' missing', 'warn') : UI.pill('Hindi ✓', 'ok')}${hiSolMissing(q) ? UI.pill('Solution only English', '') : ''}
         <span class="qa">${ro ? '' : h`<button class="ibtn sm" data-act="qedit" data-i="${i}" aria-label="Edit question ${i + 1}" title="Edit">${icon('edit', 16)}</button>`}<button class="ibtn sm" data-act="qmenu" data-i="${i}" aria-label="More for question ${i + 1}">${icon('moreV', 16)}</button></span></div>
-      <div class="qt ${ro ? 'ro' : ''}" data-act="${ro ? '' : 'qedit'}" data-i="${i}">${hq.q || (q.q ? h`<span class="faint">हिंदी प्रश्न नहीं है — tap to add. English: ${q.q.slice(0, 140)}${q.q.length > 140 ? '…' : ''}</span>` : '')}</div>
+      <div class="qt ${ro ? 'ro' : ''}" data-act="${ro ? '' : 'qedit'}" data-i="${i}">${hq.q || (q.q ? h`<span class="faint">No Hindi question — tap to add. English: ${q.q.slice(0, 140)}${q.q.length > 140 ? '…' : ''}</span>` : '')}</div>
       ${q.img ? h`<img src="${q.img}" alt="Diagram for question ${i + 1}" loading="lazy">` : ''}
       <div class="opts">${join(q.options, (o, j) => h`<button type="button" class="op ${q.answer === j ? 'key' : ''}" data-act="qkey" data-i="${i}" data-j="${j}" ${ro ? raw('disabled') : ''}><b>${L[j]}</b><span class="grow">${hq.options[j] || (o ? h`<span class="faint">${o}</span>` : '')}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="Option ${L[j]} image" loading="lazy">` : ''}</span>${q.answer === j ? icon('checkCircle', 16) : ''}</button>`)}</div>
-      ${hq.explanation || q.eimg ? h`<div class="qx"><b>हल · Solution</b>${hq.explanation}${q.eimg ? h`<img src="${q.eimg}" alt="Explanation image" loading="lazy">` : ''}</div>` : ''}
+      ${hq.explanation || q.eimg ? h`<div class="qx"><b>Solution</b>${hq.explanation}${q.eimg ? h`<img src="${q.eimg}" alt="Explanation image" loading="lazy">` : ''}</div>` : ''}
     </div></div>`;
 }
 function fillList() {
@@ -716,7 +716,7 @@ async function setSection(idx) {
 }
 function qTools(el) {
   UI.menu(el, [
-    { label: 'Replace questions (EN + हिंदी + key + solution)', icon: 'refresh', fn: () => replaceModal() },
+    { label: 'Replace questions (EN + Hindi + key + solution)', icon: 'refresh', fn: () => replaceModal() },
     { label: 'Find & replace', icon: 'search', fn: findModal },
     { label: B.view.selMode ? 'Stop selecting' : 'Select several', icon: 'checkCircle', fn: () => { B.view.selMode = !B.view.selMode; B.view.sel.clear(); fillList(); } },
     { label: 'Add more questions (import)', icon: 'upload', fn: () => go(S_Q) },
@@ -738,25 +738,25 @@ function editQ(i, lang) {
   const optHtml = j => h`<div class="bq-opt ${w.answer === j ? 'key' : ''}" data-oj="${j}"><button type="button" class="bq-radio" data-act="ans" data-j="${j}" aria-label="Mark ${L[j]} correct" title="Mark ${L[j]} as the correct answer">${L[j]}</button>
     <div class="grow"><input class="inp" name="o${j}" value="${w.options[j]}" placeholder="Option ${L[j]}" aria-label="Option ${L[j]}"><div data-slotw="${j}">${imgCtl(j, 'Option image')}</div></div></div>`;
   const hiOptHtml = j => h`<div class="bq-opt ${w.answer === j ? 'key' : ''}" data-oj="${j}"><span class="bq-radio" aria-hidden="true">${L[j]}</span>
-    <div class="grow"><input class="inp" name="ho${j}" lang="hi" value="${w.hi.options[j]}" placeholder="${w.options[j] ? 'English: ' + w.options[j].slice(0, 90) : w.oimg[j] ? 'Image option — Hindi not needed' : 'विकल्प ' + L[j]}" aria-label="Hindi option ${L[j]}">${w.oimg[j] ? h`<div class="bq-img"><img src="${w.oimg[j]}" alt=""></div>` : ''}</div></div>`;
+    <div class="grow"><input class="inp" name="ho${j}" lang="hi" value="${w.hi.options[j]}" placeholder="${w.options[j] ? 'English: ' + w.options[j].slice(0, 90) : w.oimg[j] ? 'Image option — Hindi not needed' : 'Option ' + L[j] + ' in Hindi'}" aria-label="Hindi option ${L[j]}">${w.oimg[j] ? h`<div class="bq-img"><img src="${w.oimg[j]}" alt=""></div>` : ''}</div></div>`;
   const probsHtml = () => {
     const p = problems(w), hp = tab === 'hi' || !hiEmpty(w.hi) ? hiProblems(w) : [];
-    return p.length || hp.length ? h`${join(p, x => UI.pill(x, 'warn'))}${join(hp, x => UI.pill(x + ' missing', 'warn'))}` : UI.pill(hiEmpty(w.hi) ? 'Looks complete' : 'English + हिंदी complete', 'ok');
+    return p.length || hp.length ? h`${join(p, x => UI.pill(x, 'warn'))}${join(hp, x => UI.pill(x + ' missing', 'warn'))}` : UI.pill(hiEmpty(w.hi) ? 'Looks complete' : 'English + Hindi complete', 'ok');
   };
   const m = UI.modal({
     title: isNew ? 'New question ' + (i + 1) : 'Question ' + (i + 1), sub: isNew ? 'Type the question, the four options and tap the correct one.' : fmt.plural(B.Q.length, 'question') + ' in this test', size: 'wide', sticky: true,
     body: h`<div class="bq-ed col gap16">
-      <div class="row wrap gap6"><div class="seg" id="be-lg" role="tablist" aria-label="Language">${join([['en', 'English'], ['hi', 'हिंदी (Hindi)']], x => h`<button type="button" role="tab" data-v="${x[0]}" class="${tab === x[0] ? 'on' : ''}" aria-selected="${tab === x[0] ? 'true' : 'false'}">${x[1]}</button>`)}</div><span class="grow"></span></div>
+      <div class="row wrap gap6"><div class="seg" id="be-lg" role="tablist" aria-label="Language">${join([['en', 'English'], ['hi', 'Hindi']], x => h`<button type="button" role="tab" data-v="${x[0]}" class="${tab === x[0] ? 'on' : ''}" aria-selected="${tab === x[0] ? 'true' : 'false'}">${x[1]}</button>`)}</div><span class="grow"></span></div>
       <div class="bq-probs" id="be-pr">${probsHtml()}</div>
       <div id="be-hi" class="col gap16 ${tab === 'hi' ? '' : 'hide'}">
         <div class="callout info">${icon('info')}<div class="sm">Hindi-medium students see this text. The images, the section and the correct answer are the same as in English — set them on the English tab.</div></div>
-        <div><div class="lblrow"><label for="be-hq">प्रश्न · Question in Hindi</label></div>
+        <div><div class="lblrow"><label for="be-hq">Question in Hindi</label></div>
           ${w.q ? h`<div class="well xs mut" style="margin-bottom:6px;white-space:pre-wrap;max-height:110px;overflow:auto">${w.q}</div>` : ''}
-          <textarea class="inp" id="be-hq" name="hq" rows="5" lang="hi" placeholder="यहाँ हिंदी में प्रश्न लिखें या paste करें">${w.hi.q}</textarea>${w.img ? h`<div class="bq-img"><img src="${w.img}" alt=""></div>` : ''}</div>
-        <div class="col gap6"><div class="lbl">विकल्प · Options in Hindi${w.answer != null ? ' · correct: ' + L[w.answer] : ''}</div>${join([0, 1, 2, 3], hiOptHtml)}</div>
-        <div><div class="lblrow"><label for="be-hx">हल · Solution in Hindi (optional)</label></div>
+          <textarea class="inp" id="be-hq" name="hq" rows="5" lang="hi" placeholder="Type or paste the Hindi question here">${w.hi.q}</textarea>${w.img ? h`<div class="bq-img"><img src="${w.img}" alt=""></div>` : ''}</div>
+        <div class="col gap6"><div class="lbl">Options in Hindi${w.answer != null ? ' · correct: ' + L[w.answer] : ''}</div>${join([0, 1, 2, 3], hiOptHtml)}</div>
+        <div><div class="lblrow"><label for="be-hx">Solution in Hindi (optional)</label></div>
           ${w.explanation ? h`<div class="well xs mut" style="margin-bottom:6px;white-space:pre-wrap;max-height:90px;overflow:auto">${w.explanation}</div>` : ''}
-          <textarea class="inp" id="be-hx" name="hx" rows="3" lang="hi" placeholder="${w.explanation ? 'Empty = Hindi students see the English solution' : 'हल यहाँ लिखें'}">${w.hi.explanation}</textarea></div>
+          <textarea class="inp" id="be-hx" name="hx" rows="3" lang="hi" placeholder="${w.explanation ? 'Empty = Hindi students see the English solution' : 'Type the Hindi solution here'}">${w.hi.explanation}</textarea></div>
       </div>
       <div id="be-en" class="col gap16 ${tab === 'hi' ? 'hide' : ''}">
       <div><div class="lblrow"><label for="be-q">Question</label><span class="grow"></span><button type="button" class="btn xs ghost" data-act="expand" data-f="q">${icon('external', 13)} Full screen</button></div>
@@ -845,19 +845,19 @@ const keyCount = () => B.Q.filter(q => q.answer != null).length;
 // a key printed in the Hindi paper (B.hiKey, 0-based) is only compared: the answer of a question is one for both
 const hiDiff = () => B.hiKey ? B.Q.map((q, i) => i).filter(i => B.hiKey[i] != null && B.Q[i].answer != null && B.hiKey[i] !== B.Q[i].answer) : [];
 const keyRow = (q, i) => { const hk = B.hiKey && B.hiKey[i], df = hk != null && q.answer != null && hk !== q.answer;
-  return h`<div class="kr ${q.answer == null ? 'miss' : ''} ${df ? 'diff' : ''}" data-kr="${i}"><span class="num">${i + 1}</span>${join([0, 1, 2, 3], j => h`<button type="button" class="${q.answer === j ? 'on' : ''}" data-act="ka" data-i="${i}" data-j="${j}" ${B.ro ? raw('disabled') : ''} aria-label="Question ${i + 1} answer ${L[j]}">${L[j]}</button>`)}${df ? h`<span class="kh" title="The Hindi key says ${L[hk]}">हिं ${L[hk]}</span>` : ''}</div>`; };
+  return h`<div class="kr ${q.answer == null ? 'miss' : ''} ${df ? 'diff' : ''}" data-kr="${i}"><span class="num">${i + 1}</span>${join([0, 1, 2, 3], j => h`<button type="button" class="${q.answer === j ? 'on' : ''}" data-act="ka" data-i="${i}" data-j="${j}" ${B.ro ? raw('disabled') : ''} aria-label="Question ${i + 1} answer ${L[j]}">${L[j]}</button>`)}${df ? h`<span class="kh" title="The Hindi key says ${L[hk]}">HI ${L[hk]}</span>` : ''}</div>`; };
 function vKey() {
   const st = stats(); if (!st.n) return needQ('Answer key');
   const c = keyCount(), df = hiDiff(), hn = B.hiKey ? Object.keys(B.hiKey).length : 0;
-  const box = (id, act, lbl, ph, note) => h`<div class="card bw-lp"><div class="bw-lh"><span class="bw-lg ${id === 'kth' ? 'hi' : ''}">${id === 'kth' ? 'अ' : 'A'}</span><div class="grow"><b>${lbl}</b><div class="xs mut">${note}</div></div></div>
+  const box = (id, act, lbl, ph, note) => h`<div class="card bw-lp"><div class="bw-lh"><span class="bw-lg ${id === 'kth' ? 'hi' : ''}">${id === 'kth' ? 'HI' : 'EN'}</span><div class="grow"><b>${lbl}</b><div class="xs mut">${note}</div></div></div>
     ${B.ro ? '' : h`<textarea class="inp mono" id="${id}" rows="3" placeholder="${ph}"></textarea>
     <div class="row wrap gap6 mt8"><span class="hint grow" id="${id}-c">Matched by question number.</span><button class="btn sm ${id === 'kt' ? 'pri' : ''}" data-act="${act}">${icon('check', 15)} Apply</button></div>`}</div>`;
-  return h`<div class="bw-h"><h2>Answer key</h2><p>Each question has <b>one correct answer for both English and हिंदी</b> (question 1 in English and in Hindi is the same question). Paste the English key; if the Hindi paper has its own key, paste it on the right — it is checked against the English one.</p></div>
+  return h`<div class="bw-h"><h2>Answer key</h2><p>Each question has <b>one correct answer for both English and Hindi</b> (question 1 in English and in Hindi is the same question). Paste the English key; if the Hindi paper has its own key, paste it on the right — it is checked against the English one.</p></div>
   <div class="bw-two">
     ${box('kt', 'kapply', 'English answer key', '1. B  2. D  3. A  4. C …\nor  1-2, 2-4, 3-1 …', 'Sets the answers')}
-    ${box('kth', 'kapplyhi', 'हिंदी answer key', '1. B  2. D …\nor  1. (ब)  2. (द) …', hn ? fmt.plural(hn, 'answer') + ' from the Hindi paper' : 'Optional · only checks')}
+    ${box('kth', 'kapplyhi', 'Hindi answer key', '1. B  2. D …\nor  1. (ब)  2. (द) …', hn ? fmt.plural(hn, 'answer') + ' from the Hindi paper' : 'Optional · only checks')}
   </div>
-  ${df.length ? h`<div class="callout warn mt16">${icon('alert')}<div class="sm"><b>${fmt.plural(df.length, 'question')} where the Hindi key is different:</b> ${df.slice(0, 12).map(i => (i + 1) + ' (EN ' + L[B.Q[i].answer] + ' · हिं ' + L[B.hiKey[i]] + ')').join(', ')}${df.length > 12 ? ' …' : ''}. Tap the correct letter below for each (that settles it) — if many differ, the Hindi paper may have the questions in another order.</div></div>`
+  ${df.length ? h`<div class="callout warn mt16">${icon('alert')}<div class="sm"><b>${fmt.plural(df.length, 'question')} where the Hindi key is different:</b> ${df.slice(0, 12).map(i => (i + 1) + ' (EN ' + L[B.Q[i].answer] + ' · HI ' + L[B.hiKey[i]] + ')').join(', ')}${df.length > 12 ? ' …' : ''}. Tap the correct letter below for each (that settles it) — if many differ, the Hindi paper may have the questions in another order.</div></div>`
     : hn ? h`<div class="callout ok mt16">${icon('checkCircle')}<div class="sm">The Hindi key matches the English key${st.na ? ' (questions without an answer were filled from it)' : ''}.</div></div>` : ''}
   <div class="card mt16"><div class="card-h">${icon('key')}<h3>Answers</h3><span class="grow"></span><span class="pill ${c === st.n ? 'ok' : 'warn'}" id="kcount">${c} of ${st.n} answered</span></div>
     ${B.ro ? '' : h`<p class="sm mut" style="margin:-4px 0 10px">Tap the correct letter. It is saved at once; tap again to clear.</p>`}
@@ -872,16 +872,16 @@ function wireKey() {
 const hiKeyText = t => CBTParser.normHi(String(t || '').replace(/(^|[\s.:\-–)(])(अ|क)(?=[\s,;)]|$)/g, '$1A').replace(/(^|[\s.:\-–)(])(ब|ख)(?=[\s,;)]|$)/g, '$1B').replace(/(^|[\s.:\-–)(])(स|ग)(?=[\s,;)]|$)/g, '$1C').replace(/(^|[\s.:\-–)(])(द|घ)(?=[\s,;)]|$)/g, '$1D'));
 function keyCnt() { const p = WS.querySelector('#kcount'); if (!p) return; const c = keyCount(); p.textContent = c + ' of ' + B.Q.length + ' answered'; p.className = 'pill ' + (c === B.Q.length ? 'ok' : 'warn'); }
 
-/* ---------- step 4: solutions — English and हिंदी side by side (optional) ---------- */
+/* ---------- step 4: solutions — English and Hindi side by side (optional) ---------- */
 function vSol() {
   const st = stats(); if (!st.n) return needQ('Solutions');
   const ne = B.Q.filter(q => q.explanation || q.eimg).length, nh = B.Q.filter(q => q.hi && q.hi.explanation.trim()).length;
   return h`<div class="bw-h"><h2>Solutions <span class="pill">Optional</span></h2><p>Students see the solutions with the answer key after the result (and at once in practice mode). Each solution starts with its question number: <span class="mono">1.</span> <span class="mono">Sol. 1</span> …</p></div>
   <div class="bw-two">
-    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg">A</span><div class="grow"><b>English solutions</b><div class="xs mut">${ne ? ne + ' of ' + st.n + ' questions' : 'Not added'}</div></div>${UI.pill(ne + ' / ' + st.n, ne === st.n ? 'ok' : ne ? 'warn' : '')}</div>
+    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg">EN</span><div class="grow"><b>English solutions</b><div class="xs mut">${ne ? ne + ' of ' + st.n + ' questions' : 'Not added'}</div></div>${UI.pill(ne + ' / ' + st.n, ne === st.n ? 'ok' : ne ? 'warn' : '')}</div>
       <div class="bw-act"><button class="btn sm" data-act="expmodal" ${B.ro ? raw('disabled') : ''}>${icon('upload', 15)} Paste or upload solutions</button></div></div>
-    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg hi">अ</span><div class="grow"><b>हिंदी solutions</b><div class="xs mut">${st.hiAny ? (nh ? nh + ' of ' + st.n + ' questions' : 'Not added — Hindi students then see the English solution') : 'Add the Hindi paper first (step 2)'}</div></div>${st.hiAny ? UI.pill(nh + ' / ' + st.n, nh === st.n ? 'ok' : nh ? 'warn' : '') : ''}</div>
-      <div class="bw-act">${st.hiAny ? h`<button class="btn sm" data-act="expmodal" data-l="hi" ${B.ro ? raw('disabled') : ''}>${icon('upload', 15)} Paste or upload हिंदी solutions</button>` : h`<button class="btn sm ghost" data-act="step" data-s="${S_Q}">${icon('arrowL', 15)} Add the Hindi paper</button>`}</div></div>
+    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg hi">HI</span><div class="grow"><b>Hindi solutions</b><div class="xs mut">${st.hiAny ? (nh ? nh + ' of ' + st.n + ' questions' : 'Not added — Hindi students then see the English solution') : 'Add the Hindi paper first (step 2)'}</div></div>${st.hiAny ? UI.pill(nh + ' / ' + st.n, nh === st.n ? 'ok' : nh ? 'warn' : '') : ''}</div>
+      <div class="bw-act">${st.hiAny ? h`<button class="btn sm" data-act="expmodal" data-l="hi" ${B.ro ? raw('disabled') : ''}>${icon('upload', 15)} Paste or upload Hindi solutions</button>` : h`<button class="btn sm ghost" data-act="step" data-s="${S_Q}">${icon('arrowL', 15)} Add the Hindi paper</button>`}</div></div>
   </div>
   <div class="xs mut mt12">You can also type or fix one solution inside each question in step 5 (Check & edit).</div>
   ${navBtns(S_KEY, S_CHECK, 'Next: Check & edit')}`;
@@ -904,16 +904,16 @@ function explainModal(lang) {
       <div class="ex-prev mt12">${join(nums.slice(0, 4), n => h`<div><b>Q${n}</b>${r.ans[n] != null ? h` <span class="pill ok">${L[r.ans[n]]}</span>` : ''} <span class="tx2">${clean(r.map[n]).slice(0, 160) || '—'}${clean(r.map[n]).length > 160 ? '…' : ''}</span>${/⟦IMG:\d+⟧/.test(r.map[n]) ? h` <span class="pill info">picture</span>` : ''}</div>`)}${nums.length > 4 ? h`<div class="xs mut">…and ${nums.length - 4} more</div>` : ''}</div>`;
   };
   UI.modal({
-    title: HI ? 'हिंदी solutions' : 'English solutions', sub: 'Add the solution of every question at once. They are matched by question number.', size: 'wide',
+    title: HI ? 'Hindi solutions' : 'English solutions', sub: 'Add the solution of every question at once. They are matched by question number.', size: 'wide',
     body: h`<div class="row between wrap" style="margin-bottom:12px"><span class="pill ${has() === B.Q.length ? 'ok' : 'warn'}">${has()} of ${B.Q.length} have ${HI ? 'a Hindi' : 'a'} solution</span>
         <button type="button" class="btn sm" data-act="exfile">${icon('upload', 15)} From a file (PDF, Word, photo, text)</button></div>
       <div class="im-st hide" id="ex-st" style="margin-bottom:12px"></div>
-      <div class="fld"><label for="ex-t">${HI ? 'हिंदी solutions text' : 'Solutions text'}</label><textarea class="inp" id="ex-t" rows="10" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? '1. माइटोकॉन्ड्रिया ATP बनाता है, इसलिए …&#10;2. क्योंकि …&#10;3. …' : '1. (B) Mitochondria make ATP, so …&#10;2. Ans: C — Because …&#10;3. …'}"></textarea></div>
+      <div class="fld"><label for="ex-t">${HI ? 'Hindi solutions text' : 'Solutions text'}</label><textarea class="inp" id="ex-t" rows="10" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? '1. माइटोकॉन्ड्रिया ATP बनाता है, इसलिए …&#10;2. क्योंकि …&#10;3. …' : '1. (B) Mitochondria make ATP, so …&#10;2. Ans: C — Because …&#10;3. …'}"></textarea></div>
       <div class="col gap6 mt8"><label class="row gap6 sm" style="align-items:flex-start"><input type="checkbox" id="ex-over" style="margin-top:3px"><span>Replace solutions that are already there</span></label>
         <label class="row gap6 sm ${HI ? 'hide' : ''}" style="align-items:flex-start"><input type="checkbox" id="ex-ans" style="margin-top:3px"><span>Also fill a missing answer when the solution says it, e.g. 1. (B) … (the answer key is in step 3)</span></label>
         ${HI ? h`<div class="xs mut">A picture in the solution stays the English one (pictures are shared).</div>` : ''}</div>
       <div class="mt12" id="ex-sum">${sumHtml()}</div>`,
-    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="exapply">${icon('check', 16)} Add ${HI ? 'हिंदी ' : ''}solutions</button>`,
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="exapply">${icon('check', 16)} Add ${HI ? 'Hindi ' : ''}solutions</button>`,
     onOpen(el, close) {
       const ta = el.querySelector('#ex-t'), sum = () => AX.set(el.querySelector('#ex-sum'), sumHtml());
       const st = (t, tone) => { const b = el.querySelector('#ex-st'); b.className = 'im-st ' + (tone || ''); b.textContent = t; };
@@ -950,7 +950,7 @@ function explainModal(lang) {
             }
             if (HI) dirtyHi(); else dirty(true);
             close();
-            UI.toast(fmt.plural(n, HI ? 'हिंदी solution' : 'solution') + ' added' + (a ? ' · ' + fmt.plural(a, 'answer') + ' filled' : ''));
+            UI.toast(fmt.plural(n, HI ? 'Hindi solution' : 'solution') + ' added' + (a ? ' · ' + fmt.plural(a, 'answer') + ' filled' : ''));
           });
         }
       });
@@ -958,7 +958,7 @@ function explainModal(lang) {
     onClose() { refreshQ(); }
   });
 }
-/* ---------- replace questions: new English + हिंदी question, answer and solution for chosen numbers, in one go ---------- */
+/* ---------- replace questions: new English + Hindi question, answer and solution for chosen numbers, in one go ---------- */
 // "41-45, 50" → [41,42,43,44,45,50] (only numbers this test has, each once)
 function numList(s, max) {
   const out = [];
@@ -985,7 +985,7 @@ function replaceModal(preset) {
     const nums = numList(F.nums, B.Q.length), k = nums.length, R = { nums, en: [], hi: [], key: [], sol: [], hsol: [], solAns: [], warn: [] };
     if (!k) return R;
     if (F.en.trim()) { const qs = P.parse(renum(F.en, nums), '').questions; R.en = nums.map((n, i) => qs[i] && (qs[i].q || qs[i].options.some(Boolean)) ? qs[i] : null); if (qs.length !== k) R.warn.push('English: ' + qs.length + ' questions found for ' + k + ' numbers'); }
-    if (F.hi.trim()) { const qs = P.parse(renum(hiT(F.hi), nums), '').questions; R.hi = nums.map((n, i) => qs[i] && (qs[i].q || qs[i].options.some(Boolean)) ? qs[i] : null); if (qs.length !== k) R.warn.push('हिंदी: ' + qs.length + ' questions found for ' + k + ' numbers'); }
+    if (F.hi.trim()) { const qs = P.parse(renum(hiT(F.hi), nums), '').questions; R.hi = nums.map((n, i) => qs[i] && (qs[i].q || qs[i].options.some(Boolean)) ? qs[i] : null); if (qs.length !== k) R.warn.push('Hindi: ' + qs.length + ' questions found for ' + k + ' numbers'); }
     if (F.key.trim()) { const m = P.parseKey(hiKeyText(F.key)).map, real = nums.some(n => m[n] != null); R.key = nums.map((n, i) => { const v = real ? m[n] : m[i + 1]; return v == null ? null : v; }); }
     const ex = (txt, hi) => { const r = P.parseExplain(renum(hi ? hiT(txt) : txt, nums)); return { s: nums.map((n, i) => r.map[i + 1] != null ? r.map[i + 1].replace(/\s*⟦IMG:\d+⟧\s*/g, ' ').trim() : null), a: nums.map((n, i) => r.ans[i + 1] != null ? r.ans[i + 1] : null) }; };
     if (F.sol.trim()) { const r = ex(F.sol); R.sol = r.s; R.solAns = r.a; }
@@ -1000,7 +1000,7 @@ function replaceModal(preset) {
     const any = (F.en + F.hi + F.key + F.sol + F.hsol).trim();
     const yes = v => v ? h`<span class="pill ok">✓</span>` : h`<span class="mut">—</span>`;
     return h`${R.warn.length ? h`<div class="callout warn">${icon('alert')}<div class="sm">${R.warn.join(' · ')}. Check that each question starts with its number.</div></div>` : ''}
-      <div class="tbl-wrap mt8"><table class="tbl sm"><thead><tr><th>Q</th><th>English</th><th>हिंदी</th><th>Answer</th><th>Solution</th><th>हिं Sol</th></tr></thead><tbody>
+      <div class="tbl-wrap mt8"><table class="tbl sm"><thead><tr><th>Q</th><th>English</th><th>Hindi</th><th>Answer</th><th>Solution</th><th>Hindi sol.</th></tr></thead><tbody>
       ${join(R.nums.slice(0, 60), (n, i) => { const a = ansOfR(R, i), old = B.Q[n - 1];
         return h`<tr><td><b>${n}</b></td><td>${R.en[i] ? h`<span class="ell" style="max-width:180px;display:inline-block">${R.en[i].q.slice(0, 60) || '[options only]'}</span>` : yes(false)}</td><td>${yes(R.hi[i])}</td>
           <td>${a != null ? h`<b>${L[a]}</b>${old.answer != null && old.answer !== a ? h` <span class="xs mut">was ${L[old.answer]}</span>` : ''}` : R.en[i] ? h`<span style="color:var(--warn)">needed</span>` : yes(false)}</td><td>${yes(R.sol[i] != null)}</td><td>${yes(R.hsol[i] != null)}</td></tr>`; })}
@@ -1009,16 +1009,16 @@ function replaceModal(preset) {
   };
   const box = (id, lbl, ph, hi) => h`<div class="fld"><label for="rp-${id}">${lbl}</label><textarea class="inp ${id === 'key' ? 'mono' : ''}" id="rp-${id}" data-f="${id}" rows="${id === 'key' ? 2 : 5}" ${hi ? raw('lang="hi"') : ''} placeholder="${ph}"></textarea></div>`;
   UI.modal({
-    title: 'Replace questions', sub: 'New question (English + हिंदी), answer and solution for the numbers you choose — all at once.', size: 'wide',
+    title: 'Replace questions', sub: 'New question (English + Hindi), answer and solution for the numbers you choose — all at once.', size: 'wide',
     body: h`<div class="fld"><label for="rp-nums">Question numbers to replace</label><input class="inp" id="rp-nums" data-f="nums" value="${F.nums}" placeholder="e.g. 41-45, 50" autocomplete="off" inputmode="numeric"><div class="xs mut">This test has ${B.Q.length} questions. Paste the new ones in the same order, numbered 1, 2, 3 … or with their own numbers (41, 42 …).</div></div>
       <div class="grid g2 mt12" style="align-items:start">
         ${box('en', 'English questions', '1. New question …&#10;(A) …  (B) …  (C) …  (D) …&#10;2. …')}
-        ${box('hi', 'हिंदी questions', '1. नया प्रश्न …&#10;(अ) …  (ब) …  (स) …  (द) …', true)}
+        ${box('hi', 'Hindi questions', '1. नया प्रश्न …&#10;(अ) …  (ब) …  (स) …  (द) …', true)}
         ${box('sol', 'English solutions', '1. (B) Because …&#10;2. …')}
-        ${box('hsol', 'हिंदी solutions', '1. क्योंकि …&#10;2. …', true)}
+        ${box('hsol', 'Hindi solutions', '1. क्योंकि …&#10;2. …', true)}
       </div>
       ${box('key', 'Answer key', '1. B  2. D  3. A …   or   41-B, 42-D …')}
-      <div class="callout info mt8">${icon('info')}<div class="xs">An empty box keeps the old one. A new English question clears that question’s old pictures, old solution and old हिंदी (they belonged to the old question) unless you paste new ones here. Students’ old scores do not change.</div></div>
+      <div class="callout info mt8">${icon('info')}<div class="xs">An empty box keeps the old one. A new English question clears that question’s old pictures, old solution and old Hindi (they belonged to the old question) unless you paste new ones here. Students’ old scores do not change.</div></div>
       <div class="mt12" id="rp-sum">${sumHtml()}</div>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="rpgo">${icon('check', 16)} Replace</button>`,
     onOpen(el, close) {
@@ -1111,20 +1111,20 @@ function findModal() {
   });
 }
 
-/* ---------- step 2: questions — English paper | हिंदी paper ---------- */
+/* ---------- step 2: questions — English paper | Hindi paper ---------- */
 function vPaper() {
   const st = stats(), q0 = B.Q[0], dis = B.ro ? raw('disabled') : '';
   const TONE = { paste: 'lav', pdf: 'pink', docx: 'blue', image: 'grn', json: 'yel' };
   const src = (k, ic, t, act) => h`<button class="bw-tile t-${TONE[k]}" data-act="${act || 'imp'}" data-src="${k}" ${dis}><span class="bw-ti">${icon(ic, 18)}</span><span>${t}</span></button>`;
   const srcs = act => h`${src('paste', 'fileText', 'Paste text', act)}${src('pdf', 'pdf', 'PDF', act)}${src('docx', 'doc', 'Word', act)}${src('image', 'image', 'Photo', act)}${src('json', 'db', 'Old test file', act)}`;
   const h0 = B.Q.find(q => q.hi && q.hi.q);
-  return h`<div class="bw-h"><h2>Questions</h2><p>Only the questions and options here. Put the <b>English paper</b> on the left; if Hindi-medium students also take this test, put the <b>हिंदी paper</b> on the right — the same questions in the same order (1, 2, 3 …). The answer key comes in step 3 and the solutions in step 4.</p></div>
+  return h`<div class="bw-h"><h2>Questions</h2><p>Only the questions and options here. Put the <b>English paper</b> on the left; if Hindi-medium students also take this test, put the <b>Hindi paper</b> on the right — the same questions in the same order (1, 2, 3 …). The answer key comes in step 3 and the solutions in step 4.</p></div>
   <div class="bw-two">
-    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg">A</span><div class="grow"><b>English paper</b><div class="xs mut">Needed</div></div>${st.n ? UI.pill(fmt.plural(st.n, 'question'), 'ok') : UI.pill('Not added', 'warn')}</div>
+    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg">EN</span><div class="grow"><b>English paper</b><div class="xs mut">Needed</div></div>${st.n ? UI.pill(fmt.plural(st.n, 'question'), 'ok') : UI.pill('Not added', 'warn')}</div>
       ${q0 ? h`<div class="bw-prev"><b>1.</b> ${(q0.q || '[image]').slice(0, 150)}${q0.q.length > 150 ? '…' : ''}</div>` : ''}
       <div class="bw-src">${srcs()}</div>
       <div class="row wrap gap6 mt12">${B.ro ? '' : h`<button class="btn sm bw-type" data-act="qadd">${icon('plus', 15)} Type a question</button>`}${st.n ? h`<span class="xs mut">Adding again asks: after these, or replace them.</span>` : ''}</div></div>
-    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg hi">अ</span><div class="grow"><b>हिंदी paper</b><div class="xs mut">Optional · for Hindi-medium students</div></div>${st.hiAny ? UI.pill(st.hiDone + ' of ' + st.n, st.hiAll ? 'ok' : 'warn') : UI.pill('Not added')}</div>
+    <div class="card bw-lp"><div class="bw-lh"><span class="bw-lg hi">HI</span><div class="grow"><b>Hindi paper</b><div class="xs mut">Optional · for Hindi-medium students</div></div>${st.hiAny ? UI.pill(st.hiDone + ' of ' + st.n, st.hiAll ? 'ok' : 'warn') : UI.pill('Not added')}</div>
       ${!st.n ? h`<div class="callout info">${icon('info')}<div class="sm">Add the English paper first. The Hindi is matched to it by question number.</div></div>` : h`
         ${h0 ? h`<div class="bw-prev" lang="hi"><b>${B.Q.indexOf(h0) + 1}.</b> ${h0.hi.q.slice(0, 150)}${h0.hi.q.length > 150 ? '…' : ''}</div>` : ''}
         <div class="bw-src">${srcs('imphi')}</div>
@@ -1134,7 +1134,7 @@ function vPaper() {
   <div class="callout info mt16">${icon('info')}<div class="sm"><b>What works best</b><br>Each question starts with its number (<span class="mono">1.</span> or <span class="mono">Q1.</span>), options are <span class="mono">(A)…(D)</span>, <span class="mono">(1)…(4)</span> or <span class="mono">(अ)…(द)</span>, and subject headings like <i>Physics</i> start a section. A key after the words “Answer key” is picked up too.</div></div>
   ${navBtns(S_DET, S_KEY, 'Next: Answer key')}`;
 }
-// the हिंदी paper: the same importer as English (paste, PDF, Word, photo, old file); question n gets the Hindi of n
+// the Hindi paper: the same importer as English (paste, PDF, Word, photo, old file); question n gets the Hindi of n
 async function doImportHi(src) {
   if (!B.Q.length) return UI.toast('Add the English paper first — the Hindi is matched to it by question number', { tone: 'warn' });
   if (!AX.importQuestions) return UI.toast('The import tool did not load. Reload the page.', { tone: 'bad' });
@@ -1173,7 +1173,7 @@ async function doImport(src) {
   if (r.json) { if (j.duration) B.meta.duration = j.duration; if (j.correct != null) B.meta.correct = j.correct; if (j.wrong != null) B.meta.wrong = j.wrong; if (j.lockBack != null) B.meta.lock_back = !!j.lockBack; }
   B.view = Object.assign(B.view, { filter: 'all', sec: null, find: '', page: 0 });
   dirty(true);
-  UI.toast(fmt.plural(qs.length, 'question') + (r.mode === 'replace' ? ' imported (replaced the old ones)' : ' added') + '. Add the हिंदी paper too, or press Next.');
+  UI.toast(fmt.plural(qs.length, 'question') + (r.mode === 'replace' ? ' imported (replaced the old ones)' : ' added') + '. Add the Hindi paper too, or press Next.');
   go(S_Q);
 }
 
@@ -1253,7 +1253,7 @@ function vPublish() {
     <div class="col gap16"><div class="card"><div class="card-h">${icon('fileText')}<h3>Summary</h3></div>
       <dl class="kv"><dt>Questions</dt><dd>${st.n}</dd><dt>Marking</dt><dd>+${m.correct} / −${m.wrong} · max ${fmt.num(st.max)}</dd><dt>Duration</dt><dd>${+m.duration || 180} min</dd>
         <dt>Opens</dt><dd>${m.opens_at ? fmt.dt(m.opens_at) : 'When published'}</dd><dt>Live ends</dt><dd>${m.closes_at ? fmt.dt(m.closes_at) : '—'}</dd><dt>Result</dt><dd>${m.result_at ? fmt.dt(m.result_at) : 'Straight after submitting'}</dd>
-        <dt>Mode</dt><dd>${m.practice ? 'Practice (instant answers)' : 'Normal test'}</dd><dt>Medium</dt><dd>${st.hiAll ? 'English + हिंदी' : st.hiAny ? 'English (Hindi ' + st.hiDone + '/' + st.n + ')' : 'English only'}</dd><dt>Access</dt><dd>${[m.active ? 'Visible' : 'Hidden', m.free_preview ? 'Free preview' : '', m.lock_back ? 'No going back' : ''].filter(Boolean).join(' · ')}</dd>
+        <dt>Mode</dt><dd>${m.practice ? 'Practice (instant answers)' : 'Normal test'}</dd><dt>Medium</dt><dd>${st.hiAll ? 'English + Hindi' : st.hiAny ? 'English (Hindi ' + st.hiDone + '/' + st.n + ')' : 'English only'}</dd><dt>Access</dt><dd>${[m.active ? 'Visible' : 'Hidden', m.free_preview ? 'Free preview' : '', m.lock_back ? 'No going back' : ''].filter(Boolean).join(' · ')}</dd>
         ${B.id ? h`<dt>Attempts</dt><dd>${B.results}</dd>` : ''}</dl></div>
       ${B.ro ? h`<div class="callout info">${icon('lock')}<div class="sm">View access only — you cannot publish.</div></div>` : h`<div class="card glass" id="bp-box">
         ${B.id && !B.qDirty ? h`<div class="xs mut" style="margin-bottom:10px">Questions are unchanged, so only the details and schedule${B.hiDirty ? ' and the Hindi text' : ''} will be saved.</div>` : B.id && B.results ? h`<div class="callout warn" style="margin-bottom:12px">${icon('info')}<div class="xs">${fmt.plural(B.results, 'student')} already attempted it. Their scores stay. If you removed or reordered questions, old question reports may point to a different question.</div></div>` : ''}
@@ -1266,8 +1266,8 @@ function vPublish() {
 // the Hindi line of the checklist
 function hiCheck(ck, st) {
   if (st.hiAny && B.noLang) return ck('bad', 'Hindi cannot be saved yet', B.noLang === 'missing' ? 'Run supabase_v41_medium.sql in Supabase, then publish again. The English test is saved.' : 'Could not load the Hindi part (' + B.noLang + ').');
-  if (!st.hiAny) return ck('ok', 'English only', 'Hindi-medium students also get this test in English. To add Hindi: Questions → हिंदी.');
-  if (st.hiAll) return ck('ok', 'Hindi ready · हिंदी ✓', 'Hindi-medium students get every question in Hindi.' + (st.hiSol ? ' ' + fmt.plural(st.hiSol, 'solution') + ' only in English (shown in English to them).' : ''));
+  if (!st.hiAny) return ck('ok', 'English only', 'Hindi-medium students also get this test in English. To add Hindi: Questions → Hindi.');
+  if (st.hiAll) return ck('ok', 'Hindi ready', 'Hindi-medium students get every question in Hindi.' + (st.hiSol ? ' ' + fmt.plural(st.hiSol, 'solution') + ' only in English (shown in English to them).' : ''));
   return ck('warn', 'Hindi ' + st.hiDone + ' of ' + st.n, 'Incomplete Hindi is never shown: Hindi-medium students get the whole test in English until every question has Hindi.', S_CHECK);
 }
 // save the Hindi text next to the test (after the test itself, so it fits the questions just saved)
@@ -1418,7 +1418,7 @@ const ACTS = {
     render(); const d = hiDiff().length;
     UI.toast(d ? fmt.plural(d, 'question') + (d === 1 ? ' differs' : ' differ') + ' from the English key — see the list' : 'The Hindi key matches' + (f ? ' · ' + fmt.plural(f, 'answer') + ' filled' : ''), d ? { tone: 'warn' } : {});
   },
-  async hicopy() { if (await AX.u.copy(enPaper())) UI.toast('English paper copied — translate it, keep the numbers, and paste it in “हिंदी paper”'); },
+  async hicopy() { if (await AX.u.copy(enPaper())) UI.toast('English paper copied — translate it, keep the numbers, and paste it in “Hindi paper”'); },
   expmodal: el => explainModal(el.dataset.l),
   secmodal: () => secModal(),
   repmodal: () => replaceModal(),

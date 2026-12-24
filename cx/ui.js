@@ -378,7 +378,7 @@ UI.chart = {
   line(series, o = {}) {
     series = (series || []).filter(s => s && s.data && s.data.length); if (!series.length) return '';
     const fv = v => o.money ? AX.fmt.inr(v) : AX.fmt.num(v);
-    const w = 640, hh = o.height || 220, pl = 52, pr = 10, pt = 12, pb = 26, n = series[0].data.length, base = hh - pb;
+    const phone = innerWidth < 760, w = phone ? 360 : 640, hh = o.height || 220, pl = 46, pr = phone ? 14 : 10, pt = 12, pb = 26, n = series[0].data.length, base = hh - pb;
     // y axis: 4 equal steps of a round size (1, 2, 5 × 10ⁿ), never below 1, so every label is a distinct whole number
     const raw0 = Math.max(0, ...series.flatMap(s => s.data.map(d => d.value || 0))), q = Math.max(1, raw0 / 4), mag = Math.pow(10, Math.floor(Math.log10(q))), f = q / mag;
     const mx = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag * 4;
@@ -390,7 +390,7 @@ UI.chart = {
         s += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${cl(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${cl(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
       return s; };
     const COL = ['var(--pri)', 'var(--ok)', 'var(--warn)', 'var(--info)'], col = (s, i) => s.color || COL[i % COL.length];
-    const id = 'l' + AX.u.uid(), step = Math.max(1, Math.ceil(n / (o.ticks || 7)));
+    const id = 'l' + AX.u.uid(), step = Math.max(1, Math.ceil(n / (o.ticks || (phone ? 5 : 7))));
     const grid = [0, .25, .5, .75, 1].map(f => { const yy = (base - f * (base - pt)).toFixed(1); return `<line class="axis" x1="${pl}" x2="${w - pr}" y1="${yy}" y2="${yy}" stroke-dasharray="${f ? '3 4' : ''}"/><text x="${pl - 8}" y="${(+yy + 3.5).toFixed(1)}" text-anchor="end">${AX.esc(f ? (o.money ? AX.fmt.inr(Math.round(mx * f)) : AX.fmt.num(Math.round(mx * f))) : '0')}</text>`; }).join('');
     const area = o.area === false ? '' : `<path d="${path(series[0].data)} L${x(n - 1).toFixed(1)} ${base} L${x(0).toFixed(1)} ${base}Z" fill="url(#${id})"/>`;
     const lines = series.map((s, si) => `<path d="${path(s.data)}" fill="none" stroke="${col(s, si)}" stroke-width="${si ? 2 : 2.4}" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ' stroke-dasharray="5 5"' : ''}/>`).join('');

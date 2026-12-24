@@ -56,7 +56,7 @@ AX.mod({
   async attention() {
     const r = await load(); if (!r.ok) return [];
     const p = D.items.filter(x => x.status === 'pending'), n = p.length, od = p.filter(x => !left(x)).length;
-    return n ? [{ title: fmt.plural(n, 'account deletion request'), sub: od ? od + ' overdue (more than 24 hours)' : 'Students are waiting for a decision', count: n, go: '#/delreq', icon: 'trash', tone: od ? 'bad' : 'gold', badge: true }] : [];
+    return n ? [{ name: 'Deletion requests', title: fmt.plural(n, 'account deletion request'), sub: od ? od + ' overdue (more than 24 hours)' : 'Students are waiting for a decision', count: n, go: '#/delreq', icon: 'trash', tone: od ? 'bad' : 'gold', badge: true }] : [];
   }
 });
 })();
