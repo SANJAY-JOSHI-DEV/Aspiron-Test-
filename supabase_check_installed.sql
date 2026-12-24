@@ -257,5 +257,12 @@ union all
 select 62, 'supabase_v138_admin_light_store.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
     pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%img_v%'
   then 'ok' else 'MISSING — run this file (after v137), then v35 again (run it again after re-running v132)' end
+union all
+-- v139: 'ok' when a read-only request cannot check codes and hidden tests send no alert
+select 63, 'supabase_v139_student_fixes.sql', case when to_regprocedure('cbt_private.test_hidden(text)') is not null
+  and pg_get_functiondef(to_regprocedure('cbt_private.auth(text,text,text)')) like '%transaction_read_only%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.check_code(text,text,text)')) like '%transaction_read_only%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.alerts_tick()')) like '%test_hidden%' then 'ok'
+  else 'MISSING — run this file (after v138; run it again after re-running v66, v76, v79, v93, v116 or v119)' end
 ) x
 order by n;
