@@ -37,16 +37,24 @@ css.textContent=`
 body.xg-on #app,body.xg-on #app *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
 body.xg-on img{-webkit-user-drag:none;user-drag:none}
 @media print{body.xg-on{display:none!important}}
-#xgBlur,#xgWarn{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:#0c0e14;color:#fff;font-family:inherit;overflow:auto}
+#xgBlur,#xgWarn{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;background:rgba(12,14,20,.96);font-family:inherit;overflow:auto}
 #xgWarn{z-index:100000}
-#xgBlur div,#xgWarn div{max-width:340px;margin:auto}
-#xgBlur b,#xgWarn b{display:block;font-size:22px;line-height:1.35;margin-bottom:8px}
-#xgBlur p,#xgWarn p{margin:0 0 14px;font-size:15px;line-height:1.55;color:#d3d8e2}
-#xgWarn .xgd{display:flex;gap:10px;justify-content:center;margin:0 0 16px}
-#xgWarn .xgd i{width:14px;height:14px;border-radius:50%;background:#34c77b}
-#xgWarn .xgd i.u{background:none;box-shadow:inset 0 0 0 2px #ff6b76}
-#xgWarn .xgl{color:#ffd27a;font-weight:700}
-#xgWarn button{width:100%;min-height:48px;border:0;border-radius:12px;background:#fff;color:#0c0e14;font:700 16px/1.2 inherit;font-family:inherit;cursor:pointer}
+/* the test stays behind the card, blurred so strongly that a question cannot be read (no blur in this browser: dark instead) */
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){#xgBlur,#xgWarn{background:rgba(12,14,20,.45);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}}
+#xgBlur div,#xgWarn .xgc{box-sizing:border-box;width:100%;max-width:340px;margin:auto;padding:24px 20px 20px;border-radius:20px;background:#fff;color:#0c0e14;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#xgWarn .xgi{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#fff1e0;color:#b45309}
+#xgBlur b,#xgWarn b{display:block;font-size:20px;line-height:1.35;margin-bottom:6px}
+#xgBlur p,#xgWarn p{margin:0 0 12px;font-size:15px;line-height:1.5;color:#4b5563}
+#xgBlur p{margin:0}
+#xgWarn .xgd{display:flex;gap:8px;justify-content:center;margin:0 0 12px}
+#xgWarn .xgd i{width:36px;height:6px;border-radius:3px;background:#1c9c5b}
+#xgWarn .xgd i.u{background:#dc2626}
+#xgWarn .xgl{color:#b42318;font-weight:700}
+#xgWarn button{width:100%;min-height:48px;margin-top:4px;border:0;border-radius:12px;background:#0c0e14;color:#fff;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer}
+html[data-theme=dark] #xgBlur div,html[data-theme=dark] #xgWarn .xgc{background:#1b1f2a;color:#fff}
+html[data-theme=dark] #xgBlur p,html[data-theme=dark] #xgWarn p{color:#c3cad6}
+html[data-theme=dark] #xgWarn .xgl{color:#ffb4ab}
+html[data-theme=dark] #xgWarn button{background:#fff;color:#0c0e14}
 #xgWarn button:focus-visible{outline:3px solid #7db4ff;outline-offset:3px}
 .xgp h2{margin:0 0 4px}.xgp p{margin:0 0 14px}
 `;
@@ -83,7 +91,7 @@ function xgWarn(){
   if(!P||document.getElementById('xgWarn'))return;
   const hi=XG.hi,n=Math.min(CHANCES,Number(P.xo)||1),left=CHANCES-n;
   const o=document.createElement('div');o.id='xgWarn';o.setAttribute('role','alertdialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','xgWh');
-  o.innerHTML=`<div><b id="xgWh">${hi?`चेतावनी ${n} / ${CHANCES}`:`Warning ${n} of ${CHANCES}`}</b>
+  o.innerHTML=`<div class="xgc"><div class="xgi">${ic('info',26)}</div><b id="xgWh">${hi?`चेतावनी ${n} / ${CHANCES}`:`Warning ${n} of ${CHANCES}`}</b>
     <p>${hi?'आप टेस्ट स्क्रीन से बाहर गए थे।':'You left the test screen.'}</p>
     <div class="xgd" aria-hidden="true">${Array.from({length:CHANCES},(_,i)=>`<i class="${i<n?'u':''}"></i>`).join('')}</div>
     <p class="xgl">${left?(hi?`आपके पास ${left} ${left>1?'मौके':'मौका'} और ${left>1?'हैं':'है'}।`:`You have ${left} more chance${left>1?'s':''}.`):(hi?'यह आखिरी चेतावनी है। अब बाहर गए तो टेस्ट अपने आप submit हो जाएगा।':'This is the last warning. If you leave again, your test will be submitted automatically.')}</p>
