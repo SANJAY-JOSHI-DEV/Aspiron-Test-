@@ -267,6 +267,10 @@ select 64, 'supabase_v140_store_admin_fixes.sql', case when not exists (select 1
   and pg_get_functiondef(to_regprocedure('cbt_private.sec_t_audit()')) like '%v140%'
   and pg_get_functiondef(to_regprocedure('public.cbt_store_paid(text,text,text,text)')) like '%v140%'
   and pg_get_functiondef(to_regprocedure('public.cbt_promo_snapshot()')) like '%tg_op = ''UPDATE''%'
+  and pg_get_functiondef(to_regprocedure('public.cbt_promo_snapshot()')) like '%coalesce(new.amount, 0) <= 0%'
+  and pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_promos__core(text,text,jsonb)')) like '%free_was%'
+  and coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store_book__core(text,text,jsonb)')),
+               pg_get_functiondef(to_regprocedure('public.cbt_admin_store_book(text,text,jsonb)')), '') like '%v_hide%'
   and not exists (select 1 from (values ('public.cbt_store_too_many()'), ('public.cbt_store_order_status(text,text)'), ('public.cbt_store_book_get(text,text)'),
       ('public.cbt_store_ship(text,text,jsonb)'), ('public.cbt_refer_order(text,text,text)'), ('public.cbt_promo_click(text)'), ('public.cbt_promo_lead(text,text,text,text)'),
       ('public.cbt_refer_me(text,text)'), ('public.cbt_store_notify(uuid,text,text)'), ('public.cbt_store_order(uuid,text,text)'), ('cbt_private.admin_ok(text)')) g(f)

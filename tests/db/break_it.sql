@@ -3893,6 +3893,71 @@ delete from public.cbt_store_orders where code like 'ASP-RO00_';
 delete from public.cbt_store_items where id::text like 'dddddddd-0000-0000-0000-00000000014_';
 delete from cbt_private.store_coupons where code = 'RO140'; delete from cbt_private.refer_codes where code = 'asp91409'; delete from public.cbt_promo_links where code = 'ro140';
 
+-- 140w-140z nothing paid = no commission (100% coupon, free enrolment, all from the wallet), fixed or %, everywhere it is counted
+insert into public.cbt_promo_links (code, name, active, commission, commission_pct) values ('zf140', 'Zero flat', true, 40, false), ('zp140', 'Zero pct', true, 10, true);
+insert into public.cbt_store_orders (code, item_id, item_title, amount, list_price, coupon_off, wallet_used, name, mobile, promo_code, created_at) values
+  ('ASP-Z0001', :'it140', 'x', 0, 400, 400, 0, 'Z', '9140000021', 'zf140', '2031-05-10'), ('ASP-Z0002', :'it140', 'x', 0, 400, 400, 0, 'Z', '9140000022', 'zp140', '2031-05-10'),
+  ('ASP-Z0003', :'it140', 'x', 400, 400, 0, 0, 'Z', '9140000023', 'zf140', '2031-05-10'), ('ASP-Z0004', :'it140', 'x', 400, 400, 0, 0, 'Z', '9140000024', 'zp140', '2031-05-10');
+insert into public.cbt_store_orders (code, item_id, item_title, amount, list_price, name, mobile, status, payer, paid_at, promo_code) values
+  ('ASP-Z0005', :'it140', 'x', 0, 0, 'Z', '9140000025', 'paid', 'Free enrolment', '2031-05-10', 'zf140');
+update public.cbt_store_orders set status = 'paid', paid_at = '2031-05-10 06:00+00' where code like 'ASP-Z000_';
+select pg_temp.chk('140w an order paid with Rs 0 gets no commission (fixed, %, free enrolment); a paid one does', 
+  (select string_agg(promo_rate::text, ',' order by code) from public.cbt_store_orders where code like 'ASP-Z000_') = '0,0,40,40,0',
+  (select string_agg(promo_rate::text, ',' order by code) from public.cbt_store_orders where code like 'ASP-Z000_'));
+select count(public.cbt_admin_edit(:'ow140', 'order_edit', jsonb_build_object('code', c, 'amount', a))) from (values ('ASP-Z0003', 0), ('ASP-Z0004', 0), ('ASP-Z0001', 300), ('ASP-Z0002', 300)) v(c, a);
+select pg_temp.chk('140x corrected to Rs 0: the commission goes; corrected from Rs 0 to a paid amount: it comes',
+  (select string_agg(promo_rate::text, ',' order by code) from public.cbt_store_orders where code like 'ASP-Z000_') = '40,30,0,0,0',
+  (select string_agg(promo_rate::text, ',' order by code) from public.cbt_store_orders where code like 'ASP-Z000_'));
+-- an older Rs 0 order that still holds a commission (saved before this rule), already paid out to the influencer
+alter table public.cbt_store_orders disable trigger cbt_promo_snapshot_trg;
+update public.cbt_store_orders set promo_rate = 40 where code = 'ASP-Z0005';
+alter table public.cbt_store_orders enable trigger cbt_promo_snapshot_trg;
+insert into public.cbt_promo_payouts (link_id, amount, note) select id, 60, 'before the rule' from public.cbt_promo_links where code = 'zf140';
+select x::text as zf140 from jsonb_array_elements(public.cbt_admin_promos(:'ow140', 'get', '{}')->'links') x where x->>'code' = 'zf140' \gset
+select pg_temp.chk('140y an older Rs 0 order stops counting in the promotions page, its order list and the money of the month; the saved row and the payout stay',
+  :'zf140'::jsonb->>'earned' = '40' and :'zf140'::jsonb->>'paid_out' = '60' and :'zf140'::jsonb->>'free_was' = '40' and :'zf140'::jsonb->>'free_n' = '2' and :'zf140'::jsonb->>'paid_n' = '3'
+  and (select x->>'rate' from jsonb_array_elements(public.cbt_admin_promos(:'ow140', 'orders', '{"code":"zf140"}')->'orders') x where x->>'code' = 'ASP-Z0005') = '0'
+  and (select promo_rate from public.cbt_store_orders where code = 'ASP-Z0005') = 40
+  and public.cbt_admin_money(:'ow140', 'month', '{"month":"2031-05"}')::text ~ '"promo": 70[,}]', :'zf140' || public.cbt_admin_money(:'ow140', 'month', '{"month":"2031-05"}')::text);
+delete from public.cbt_store_orders where code like 'ASP-Z000_'; delete from public.cbt_promo_links where code in ('zf140', 'zp140');
+
+-- 141 delivery addresses and the link of a paid PDF: only with "Contacts"
+update cbt_private.settings set value = 'on' where key = 'team_login';
+insert into public.cbt_store_items (id, title, price, active, buy_on, kind, book) values ('dddddddd-0000-0000-0000-000000000140', 'Book 140', 99, true, true, 'book', '{"format":"pdf"}'),
+  ('dddddddd-0000-0000-0000-000000000141', 'Print 140', 99, true, true, 'book', '{"format":"print"}');
+insert into cbt_private.store_book_files (item_id, url) values ('dddddddd-0000-0000-0000-000000000140', 'https://example.com/secret-b140.pdf');
+insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile) values ('ASP-SH140', 'dddddddd-0000-0000-0000-000000000141', 'Print 140', 99, 'R', '9140000010');
+insert into cbt_private.store_ship (code, name, phone, line1, line2, city, state, pin) values ('ASP-SH140', 'Ab Cd', '9140000010', '12 Secretroad', 'Near Secretpark', 'Kota', 'Rajasthan', '324001');
+select count(public.cbt_admin_team(:'ow140', 'user_save', v::jsonb)) from (values
+  ('{"name":"View V","username":"v141","password":"Str0ngPass141x","perms":{"store":"view"}}'), ('{"name":"Full F","username":"f141","password":"Str0ngPass141x","perms":{"store":"manage"}}'),
+  ('{"name":"Cont C","username":"c141","password":"Str0ngPass141x","perms":{"store":"view","contacts":"view"}}')) x(v);
+select public.cbt_admin_login('v141', 'Str0ngPass141x')->>'token' as v141 \gset
+select public.cbt_admin_login('f141', 'Str0ngPass141x')->>'token' as f141 \gset
+select public.cbt_admin_login('c141', 'Str0ngPass141x')->>'token' as c141 \gset
+select public.cbt_admin_store_book(:'v141', 'get', '{}')::text as gv141 \gset
+select public.cbt_admin_store_book(:'f141', 'get', '{}')::text as gf141 \gset
+select pg_temp.chk('141a store view-only and store full access without "Contacts": no address, no phone number, no PDF link',
+  (:'gv141'::jsonb->>'ok')::boolean and (:'gf141'::jsonb->>'ok')::boolean and (:'gv141' || :'gf141') !~* '(secret|324001|9140000010)'
+  and :'gv141'::jsonb#>>'{ship,ASP-SH140,city}' = 'Kota' and :'gv141'::jsonb#>>'{items,dddddddd-0000-0000-0000-000000000140,file}' ~ '^https://[^\s"''<>\\]+$', :'gv141'::jsonb#>>'{ship,ASP-SH140}');
+select pg_temp.chk('141b the owner and a member with "Contacts" see them as before',
+  (select bool_and(j#>>'{ship,ASP-SH140,line1}' = '12 Secretroad' and j#>>'{ship,ASP-SH140,line2}' = 'Near Secretpark' and j#>>'{ship,ASP-SH140,pin}' = '324001' and j#>>'{ship,ASP-SH140,phone}' = '9140000010'
+      and j#>>'{items,dddddddd-0000-0000-0000-000000000140,file}' = 'https://example.com/secret-b140.pdf')
+     from (values (public.cbt_admin_store_book(:'c141', 'get', '{}')), (public.cbt_admin_store_book(:'ow140', 'get', '{}'))) v(j)));
+select public.cbt_admin_store_book(:'f141', 'save', jsonb_build_object('item', 'dddddddd-0000-0000-0000-000000000140', 'kind', 'book', 'book', '{"format":"pdf","pages":77}'::jsonb,
+  'file', :'gf141'::jsonb#>>'{items,dddddddd-0000-0000-0000-000000000140,file}'))::text as s141 \gset
+select pg_temp.chk('141c saving a book with the hidden link keeps the real one (the other details are saved)', (:'s141'::jsonb->>'ok')::boolean
+  and (select url from cbt_private.store_book_files where item_id = 'dddddddd-0000-0000-0000-000000000140') = 'https://example.com/secret-b140.pdf'
+  and (select book->>'pages' from public.cbt_store_items where id = 'dddddddd-0000-0000-0000-000000000140') = '77', :'s141');
+select public.cbt_admin_store_book(:'f141', 'save', jsonb_build_object('item', 'dddddddd-0000-0000-0000-000000000141', 'kind', 'book', 'book', '{"format":"pdf"}'::jsonb, 'file', :'gf141'::jsonb#>>'{items,dddddddd-0000-0000-0000-000000000140,file}'))->>'ok';
+select public.cbt_admin_store_book(:'f141', 'save', '{"item":"dddddddd-0000-0000-0000-000000000140","kind":"book","book":{"format":"pdf"},"file":"https://example.com/new-b140.pdf"}')->>'ok';
+select pg_temp.chk('141d the hidden link is never stored as a link; a new link typed by a member with full Store access is saved',
+  not exists (select 1 from cbt_private.store_book_files where url like '%hidden.invalid%') and (select url from cbt_private.store_book_files where item_id = 'dddddddd-0000-0000-0000-000000000140') = 'https://example.com/new-b140.pdf');
+select pg_temp.chk('141e only this admin function reads the addresses and the links of paid books (a new one must hide them too)',
+  (select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'cbt_private') and p.proname ~ 'cbt_admin' and p.prosrc ~ '(store_ship|store_book_files)') = 'cbt_admin_store_book__core');
+select count(public.cbt_admin_team(:'ow140', 'user_delete', jsonb_build_object('id', id))) from cbt_private.admin_users where username in ('v141', 'f141', 'c141');
+update cbt_private.settings set value = 'off' where key = 'team_login';
+delete from public.cbt_store_orders where code = 'ASP-SH140'; delete from public.cbt_store_items where id::text like 'dddddddd-0000-0000-0000-00000000014_';
+
 -- ===== report =====
 \t off
 \a

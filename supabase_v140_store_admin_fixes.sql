@@ -19,8 +19,12 @@
 --
 --   7. Order, book, offer and referral look-ups refuse read-only calls: every try must be countable. The website and the
 --      panel always send normal (POST) calls. v35 does the same for the admin sign-in.
+--   8. No influencer commission (fixed Rs or %) on an order where the buyer paid Rs 0 (100% coupon, free enrolment, all
+--      from the wallet). Older Rs 0 orders stop counting too; the saved rows and the payouts already made are not touched.
+--   9. The delivery address and the link of a paid book PDF are hidden from team members without the "Contacts"
+--      permission, like phone numbers. Saving an item with the hidden link keeps the real one.
 --
---  Nothing is deleted and no price or rule changes.
+--  Nothing is deleted and no price changes.
 --  Run in Supabase -> SQL Editor after v138, then run supabase_v35_admin_team.sql again (it gives the re-created admin
 --  functions back to the team). Safe to run again. Run it again (then v35) after re-running v42, v44, v52, v53, v58, v59, v62,
 --  v96, v115, v131, v132, v137 or v138.
@@ -56,7 +60,7 @@ begin
          count(*) filter (where o.refer_code is not null) as refer_n,
          coalesce(sum((o.amount + coalesce(o.coupon_off, 0) + coalesce(o.wallet_used, 0)))
            filter (where o.refer_code is not null), 0) as refer_sales,
-         coalesce(sum(coalesce(o.promo_rate, 0)) filter (where o.promo_valid), 0) as promo
+         coalesce(sum(coalesce(o.promo_rate, 0)) filter (where o.promo_valid and o.amount > 0), 0) as promo
     into r
     from public.cbt_store_orders o
    where o.status = 'paid'
@@ -420,7 +424,8 @@ end $$;
 grant execute on function public.cbt_admin_edit(text, text, jsonb) to anon, authenticated;
 
 -- the commission saved on a paid order (v96). v140: "Correct the amount" on it moves a % commission to the new amount
--- (only when the saved commission is that % of the old amount, so a rate changed later never changes past orders)
+-- (only when the saved commission is that % of the old amount, so a rate changed later never changes past orders).
+-- Rs 0 paid = no commission, fixed or %. Corrected from Rs 0 to a paid amount: the commission of today's rate.
 create or replace function public.cbt_promo_snapshot() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_c int; v_p boolean;
 begin
@@ -431,7 +436,8 @@ begin
   if v_c is null then
     select l.commission, l.commission_pct into v_c, v_p from public.cbt_promo_links l where l.code = new.promo_code;
   end if;
-  if new.promo_rate is not null then
+  if coalesce(new.amount, 0) <= 0 then new.promo_rate := 0; return new; end if;
+  if new.promo_rate is not null and not (new.promo_rate = 0 and coalesce(old.amount, 0) <= 0) then
     if v_p and new.promo_rate = round(greatest(coalesce(old.amount, 0), 0) * least(v_c, 100) / 100.0)::int then
       new.promo_rate := round(greatest(coalesce(new.amount, 0), 0) * least(v_c, 100) / 100.0)::int;
     end if;
@@ -748,6 +754,283 @@ begin
 end; $function$;
 grant execute on function public.cbt_promo_lead(text, text, text, text) to anon;
 
+
+-- ---------- 8. nothing paid = no commission: the promotions page (v96) ----------
+create or replace function cbt_private.cbt_admin_promos__core(p_pw text, p_action text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare a jsonb; v_id uuid; v_c text; v_n text; v_ct text; v_note text; v_comm int; v_cl int;
+        v_amt int; v_day date; v_ord text; v_valid boolean; v_u text; v_uon boolean; e jsonb; v_pct boolean; v_n2 int;
+begin
+  a := (public.cbt_admin(p_pw, 'ping', '{}'))::text::jsonb;
+  if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
+
+  if p_action = 'get' then
+    return jsonb_build_object('ok', true,
+      'links', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+          select l.id, l.code, l.name, l.contact, l.commission, l.claimed, l.active, l.clicks, l.note, l.created_at,
+                 l.ucode, l.ucode_on, l.commission_pct,
+                 (select count(*) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_valid and o.status <> 'rejected') as leads,
+                 (select count(*) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_valid and o.status = 'paid') as paid_n,
+                 (select count(*) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_valid and o.status = 'pending') as pending_n,
+                 (select coalesce(sum(o.amount), 0) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_valid and o.status = 'paid') as revenue,
+                 (select coalesce(sum(o.promo_rate), 0) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_valid and o.status = 'paid' and o.amount > 0) as earned,
+                 -- v140: paid orders where the buyer paid Rs 0 (no commission), and the commission older ones had
+                 (select count(*) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_valid and o.status = 'paid' and o.amount <= 0) as free_n,
+                 (select coalesce(sum(o.promo_rate), 0) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_valid and o.status = 'paid' and o.amount <= 0) as free_was,
+                 (select coalesce(sum(p.amount), 0) from public.cbt_promo_payouts p where p.link_id = l.id) as paid_out,
+                 (select count(*) from public.cbt_store_orders o where o.promo_code = l.code) as orders_all,
+                 (select count(*) from (select d.mobile from public.cbt_promo_leads d where d.code = l.code
+                                        union
+                                        select right(regexp_replace(o.mobile, '\D', '', 'g'), 10) from public.cbt_store_orders o
+                                         where o.promo_code = l.code and o.promo_valid) z) as people,
+                 (select count(*) from public.cbt_store_orders o where o.promo_code = l.code and o.promo_via = 'code') as via_code
+            from public.cbt_promo_links l) x), '[]'::jsonb),
+      'payouts', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'link_id', p.link_id, 'amount', p.amount,
+                    'paid_on', p.paid_on, 'note', p.note) order by p.paid_on desc, p.created_at desc)
+                  from public.cbt_promo_payouts p), '[]'::jsonb),
+      'rates', coalesce((select jsonb_agg(jsonb_build_object('link_id', r.link_id, 'item_id', r.item_id, 'commission', r.commission, 'pct', r.pct))
+                  from public.cbt_promo_rates r), '[]'::jsonb),
+      'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'title', i.title, 'price', i.price, 'active', i.active)
+                    order by i.active desc, i.sort_order, i.created_at)
+                  from public.cbt_store_items i), '[]'::jsonb));
+  end if;
+
+  if p_action = 'orders' then
+    v_c := lower(btrim(coalesce(p_data->>'code', '')));
+    return jsonb_build_object('ok', true,
+      'orders', coalesce((select jsonb_agg(jsonb_build_object('code', o.code, 'name', o.name, 'mobile', o.mobile,
+                    'item_id', o.item_id, 'item_title', o.item_title, 'amount', o.amount, 'status', o.status, 'valid', o.promo_valid,
+                    'rate', case when o.amount <= 0 and o.promo_rate is not null then 0 else o.promo_rate end, 'note', o.promo_note, 'via', coalesce(o.promo_via, 'link'), 'at', o.created_at, 'paid_at', o.paid_at)
+                    order by o.created_at desc)
+                  from (select * from public.cbt_store_orders where promo_code = v_c order by created_at desc limit 500) o), '[]'::jsonb),
+      'leads', coalesce((select jsonb_agg(jsonb_build_object('name', d.name, 'mobile', d.mobile, 'course', d.course,
+                    'at', d.at, 'last_at', d.last_at) order by d.at desc)
+                  from (select * from public.cbt_promo_leads where code = v_c order by at desc limit 1000) d), '[]'::jsonb));
+  end if;
+
+  if p_action in ('create', 'update') then
+    v_n    := left(btrim(regexp_replace(coalesce(p_data->>'name', ''), '[<>"`\r\t]', '', 'g')), 80);
+    v_ct   := left(btrim(regexp_replace(coalesce(p_data->>'contact', ''), '[<>"`\r\t]', '', 'g')), 120);
+    v_note := left(btrim(regexp_replace(coalesce(p_data->>'note', ''), '[<>\r\t]', '', 'g')), 500);
+    if length(v_n) < 2 then return jsonb_build_object('ok', false, 'error', 'name'); end if;
+    if coalesce(p_data->>'commission', '') !~ '^[0-9]{1,6}$' then return jsonb_build_object('ok', false, 'error', 'commission'); end if;
+    v_comm := (p_data->>'commission')::int;
+    -- v96: the commission is ₹ per paid student, or (pct = true) a % of what the student paid
+    if coalesce(p_data->>'pct', '') !~ '^(true|false)$' and p_data ? 'pct' then return jsonb_build_object('ok', false, 'error', 'commission'); end if;
+    v_pct := case when p_data ? 'pct' then (p_data->>'pct')::boolean
+                  when p_action = 'update' and coalesce(p_data->>'id', '') ~* '^[0-9a-f-]{36}$'
+                  then coalesce((select commission_pct from public.cbt_promo_links where id = (p_data->>'id')::uuid), false)
+                  else false end;
+    if v_pct and v_comm > 100 then return jsonb_build_object('ok', false, 'error', 'pct'); end if;
+    if v_comm > 100000 then return jsonb_build_object('ok', false, 'error', 'commission'); end if;
+    if coalesce(p_data->>'claimed', '') = '' then v_cl := null;
+    elsif p_data->>'claimed' ~ '^[0-9]{1,7}$' then v_cl := (p_data->>'claimed')::int;
+    else return jsonb_build_object('ok', false, 'error', 'claimed'); end if;
+    -- the influencer code: optional; empty = no code. An older panel that does not send it keeps the saved one.
+    v_u := upper(btrim(coalesce(p_data->>'ucode', '')));
+    if v_u <> '' and v_u !~ '^[A-Z0-9]{3,20}$' then return jsonb_build_object('ok', false, 'error', 'ucode'); end if;
+    if coalesce(p_data->>'ucode_on', '') !~ '^(true|false)$' and p_data ? 'ucode_on' then return jsonb_build_object('ok', false, 'error', 'ucode'); end if;
+    v_uon := coalesce((p_data->>'ucode_on')::boolean, false);
+    if v_uon and v_u = '' and p_data ? 'ucode' then return jsonb_build_object('ok', false, 'error', 'ucode_empty'); end if;
+    if v_u <> '' and exists (select 1 from public.cbt_promo_links where ucode = v_u
+                              and id is distinct from case when p_action = 'update' and coalesce(p_data->>'id', '') ~* '^[0-9a-f-]{36}$'
+                                                           then (p_data->>'id')::uuid end) then
+      return jsonb_build_object('ok', false, 'error', 'ucode_exists');
+    end if;
+  end if;
+
+  if p_action = 'create' then
+    v_c := lower(btrim(coalesce(p_data->>'code', '')));
+    if v_c !~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$' then return jsonb_build_object('ok', false, 'error', 'code'); end if;
+    if exists (select 1 from public.cbt_promo_links where code = v_c) then return jsonb_build_object('ok', false, 'error', 'exists'); end if;
+    insert into public.cbt_promo_links (code, name, contact, commission, commission_pct, claimed, note, ucode, ucode_on)
+    values (v_c, v_n, v_ct, v_comm, v_pct, v_cl, v_note, nullif(v_u, ''), v_uon and v_u <> '') returning id into v_id;
+    return jsonb_build_object('ok', true, 'id', v_id, 'code', v_c);
+  end if;
+
+  if p_action = 'update' then
+    if coalesce(p_data->>'id', '') !~* '^[0-9a-f-]{36}$' then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    v_id := (p_data->>'id')::uuid;
+    if coalesce(p_data->>'active', '') !~ '^(true|false)$' and p_data ? 'active' then return jsonb_build_object('ok', false, 'error', 'active'); end if;
+    -- the link code never changes: links already shared would stop working (the influencer code can change)
+    update public.cbt_promo_links set name = v_n, contact = v_ct, commission = v_comm, commission_pct = v_pct, claimed = v_cl, note = v_note,
+           active   = coalesce((p_data->>'active')::boolean, active),
+           ucode    = case when p_data ? 'ucode' then nullif(v_u, '') else ucode end,
+           ucode_on = case when p_data ? 'ucode' then v_uon and v_u <> ''
+                           when p_data ? 'ucode_on' then v_uon and ucode is not null else ucode_on end
+     where id = v_id;
+    if not found then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- commission per test series: the full list for one link (series left out use the link's normal commission)
+  if p_action = 'rates' then
+    if coalesce(p_data->>'id', '') !~* '^[0-9a-f-]{36}$' then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    v_id := (p_data->>'id')::uuid;
+    if not exists (select 1 from public.cbt_promo_links where id = v_id) then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    if jsonb_typeof(p_data->'rates') is distinct from 'array' or jsonb_array_length(p_data->'rates') > 300 then
+      return jsonb_build_object('ok', false, 'error', 'rates');
+    end if;
+    for e in select * from jsonb_array_elements(p_data->'rates') loop
+      if coalesce(e->>'item', '') !~* '^[0-9a-f-]{36}$' or coalesce(e->>'commission', '') !~ '^[0-9]{1,6}$'
+         or (e->>'commission')::int > 100000 or (coalesce(e->>'pct', 'false') !~ '^(true|false)$')
+         or (coalesce((e->>'pct')::boolean, false) and (e->>'commission')::int > 100) then
+        return jsonb_build_object('ok', false, 'error', 'rates');
+      end if;
+    end loop;
+    delete from public.cbt_promo_rates where link_id = v_id;
+    insert into public.cbt_promo_rates (link_id, item_id, commission, pct)
+    select distinct on ((x->>'item')::uuid) v_id, (x->>'item')::uuid, (x->>'commission')::int, coalesce((x->>'pct')::boolean, false)
+      from jsonb_array_elements(p_data->'rates') x
+     where exists (select 1 from public.cbt_store_items i where i.id = (x->>'item')::uuid);
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- v96: one commission for every influencer at once (their normal commission). clear = also remove every
+  -- per-series commission, so the one commission counts for every test series. Past paid orders never change.
+  if p_action = 'bulk' then
+    if coalesce(p_data->>'commission', '') !~ '^[0-9]{1,6}$' or (p_data->>'commission')::int > 100000
+       or coalesce(p_data->>'pct', '') !~ '^(true|false)$' then return jsonb_build_object('ok', false, 'error', 'commission'); end if;
+    v_comm := (p_data->>'commission')::int; v_pct := (p_data->>'pct')::boolean;
+    if v_pct and v_comm > 100 then return jsonb_build_object('ok', false, 'error', 'pct'); end if;
+    update public.cbt_promo_links set commission = v_comm, commission_pct = v_pct
+     where active or coalesce((p_data->>'paused')::boolean, false);
+    get diagnostics v_n2 = row_count;
+    if coalesce((p_data->>'clear')::boolean, false) then
+      delete from public.cbt_promo_rates r using public.cbt_promo_links l
+       where l.id = r.link_id and (l.active or coalesce((p_data->>'paused')::boolean, false));
+    end if;
+    return jsonb_build_object('ok', true, 'n', v_n2);
+  end if;
+
+  -- v96: the per-series commissions of one influencer, copied to every influencer
+  if p_action = 'rates_all' then
+    if coalesce(p_data->>'id', '') !~* '^[0-9a-f-]{36}$' then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    v_id := (p_data->>'id')::uuid;
+    if not exists (select 1 from public.cbt_promo_links where id = v_id) then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    delete from public.cbt_promo_rates where link_id <> v_id;
+    insert into public.cbt_promo_rates (link_id, item_id, commission, pct)
+    select l.id, r.item_id, r.commission, r.pct from public.cbt_promo_links l cross join public.cbt_promo_rates r
+     where r.link_id = v_id and l.id <> v_id;
+    if coalesce((p_data->>'normal')::boolean, false) then
+      update public.cbt_promo_links set commission = s.commission, commission_pct = s.commission_pct
+        from public.cbt_promo_links s where s.id = v_id and public.cbt_promo_links.id <> v_id;
+    end if;
+    return jsonb_build_object('ok', true, 'n', (select count(*) from public.cbt_promo_links) - 1);
+  end if;
+
+  if p_action = 'delete' then
+    if coalesce(p_data->>'id', '') !~* '^[0-9a-f-]{36}$' then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    v_id := (p_data->>'id')::uuid;
+    -- a link with orders or payouts is kept for the records: pause it instead
+    if exists (select 1 from public.cbt_store_orders o join public.cbt_promo_links l on l.code = o.promo_code where l.id = v_id)
+       or exists (select 1 from public.cbt_promo_payouts p where p.link_id = v_id) then
+      return jsonb_build_object('ok', false, 'error', 'has_data');
+    end if;
+    delete from public.cbt_promo_leads where code = (select code from public.cbt_promo_links where id = v_id);
+    delete from public.cbt_promo_links where id = v_id;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_action = 'set_valid' then
+    v_ord   := upper(btrim(coalesce(p_data->>'order', '')));
+    v_valid := coalesce((p_data->>'valid')::boolean, true);
+    v_note  := left(btrim(regexp_replace(coalesce(p_data->>'note', ''), '[<>\r\t]', '', 'g')), 500);
+    update public.cbt_store_orders set promo_valid = v_valid, promo_note = v_note
+     where code = v_ord and promo_code is not null;
+    if not found then return jsonb_build_object('ok', false, 'error', 'order'); end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_action = 'payout_add' then
+    if coalesce(p_data->>'link_id', '') !~* '^[0-9a-f-]{36}$' then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    v_id := (p_data->>'link_id')::uuid;
+    if coalesce(p_data->>'amount', '') !~ '^[0-9]{1,8}$' or (p_data->>'amount')::int < 1 or (p_data->>'amount')::int > 10000000 then
+      return jsonb_build_object('ok', false, 'error', 'amount');
+    end if;
+    v_amt  := (p_data->>'amount')::int;
+    v_note := left(btrim(regexp_replace(coalesce(p_data->>'note', ''), '[<>\r\t]', '', 'g')), 300);
+    if coalesce(p_data->>'paid_on', '') = '' then v_day := current_date;
+    elsif p_data->>'paid_on' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then v_day := (p_data->>'paid_on')::date;
+    else return jsonb_build_object('ok', false, 'error', 'date'); end if;
+    if not exists (select 1 from public.cbt_promo_links where id = v_id) then return jsonb_build_object('ok', false, 'error', 'link'); end if;
+    insert into public.cbt_promo_payouts (link_id, amount, paid_on, note) values (v_id, v_amt, v_day, v_note);
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_action = 'payout_delete' then
+    if coalesce(p_data->>'id', '') !~* '^[0-9a-f-]{36}$' then return jsonb_build_object('ok', false, 'error', 'payout'); end if;
+    delete from public.cbt_promo_payouts where id = (p_data->>'id')::uuid;
+    if not found then return jsonb_build_object('ok', false, 'error', 'payout'); end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_action = 'ping' then return a; end if;
+  return jsonb_build_object('ok', false, 'error', 'action');
+end; $$;
+revoke all on function cbt_private.cbt_admin_promos__core(text, text, jsonb) from public, anon, authenticated;
+
+-- ---------- 9. addresses and paid PDF links only with the "Contacts" permission (v131) ----------
+-- cbt.contacts is set by the sign-in check: '0' = a team member without the permission. The stand-in link is a valid
+-- https address that opens nothing; saving an item with it (any account) keeps the link that is stored.
+create or replace function public.cbt_admin_store_book(p_pw text, p_action text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = cbt_private, public, pg_temp as $$
+declare a jsonb; v_item uuid; v_kind text; v_book jsonb; v_file text; v_hide boolean; v_keep boolean;
+        c_hid constant text := 'https://hidden.invalid/pdf-link-hidden';
+begin
+  a := (public.cbt_admin(p_pw, 'ping', '{}'))::text::jsonb;
+  if coalesce((a->>'ok')::boolean, false) is not true then return a; end if;
+
+  v_hide := coalesce(current_setting('cbt.contacts', true), '') = '0';   -- v140
+
+  if p_action = 'get' then
+    return jsonb_build_object('ok', true, 'opts', book_opts(), 'hidden', v_hide,
+      'items', coalesce((select jsonb_object_agg(i.id::text, jsonb_build_object('kind', i.kind, 'book', i.book, 'file', case when f.url is null then '' when v_hide then c_hid else f.url end))
+                           from public.cbt_store_items i left join store_book_files f on f.item_id = i.id), '{}'::jsonb),
+      'ship', coalesce((select jsonb_object_agg(s.code, jsonb_build_object('name', s.name, 'phone', s.phone, 'line1', case when v_hide then '•••••' else s.line1 end,
+                          'line2', case when v_hide then '' else s.line2 end,
+                          'city', s.city, 'state', s.state, 'pin', case when v_hide then left(s.pin, 2) || '••••' else s.pin end, 'at', s.at))
+                          from (select * from store_ship order by at desc limit 1000) s), '{}'::jsonb));
+  elsif p_action = 'save' then
+    begin v_item := nullif(p_data->>'item', '')::uuid; exception when others then v_item := null; end;
+    if v_item is null or not exists (select 1 from public.cbt_store_items where id = v_item) then
+      return jsonb_build_object('ok', false, 'error', 'item');
+    end if;
+    v_kind := coalesce(nullif(p_data->>'kind', ''), 'series');
+    if v_kind not in ('series', 'book') then return jsonb_build_object('ok', false, 'error', 'kind'); end if;
+    begin v_book := case when v_kind = 'book' then book_clean(p_data->'book') else '{}'::jsonb end;
+    exception when others then return jsonb_build_object('ok', false, 'error', 'book'); end;
+    v_file := btrim(coalesce(p_data->>'file', ''));
+    v_keep := v_file = c_hid; if v_keep then v_file := ''; end if;   -- v140: the hidden link came back: the stored one stays
+    if v_file <> '' and (v_kind <> 'book' or length(v_file) > 500 or v_file !~ '^https://[^\s"''<>\\]+$') then
+      return jsonb_build_object('ok', false, 'error', 'file');
+    end if;
+    if v_kind = 'book' and v_book->>'format' = 'print' and not (book_opts()->>'print')::boolean then
+      return jsonb_build_object('ok', false, 'error', 'print_off');
+    end if;
+    perform set_config('cbt.detail', left(v_kind || ' ' || v_item::text, 120), true);
+    update public.cbt_store_items set kind = v_kind, book = v_book where id = v_item;
+    if v_keep and v_kind = 'book' then null;
+    elsif v_file = '' then delete from store_book_files where item_id = v_item;
+    else insert into store_book_files (item_id, url) values (v_item, v_file)
+         on conflict (item_id) do update set url = excluded.url, updated_at = now();
+    end if;
+    return jsonb_build_object('ok', true);
+  elsif p_action = 'opts' then
+    -- {books: true|false, print: true|false}; a missing key keeps its value
+    if (p_data ? 'books' and jsonb_typeof(p_data->'books') <> 'boolean') or (p_data ? 'print' and jsonb_typeof(p_data->'print') <> 'boolean') then
+      return jsonb_build_object('ok', false, 'error', 'opts');
+    end if;
+    perform set_config('cbt.detail', left('books ' || coalesce(p_data->>'books', '-') || ' print ' || coalesce(p_data->>'print', '-'), 120), true);
+    insert into store_book_opts (id, books_on, print_on)
+    values (1, coalesce((p_data->>'books')::boolean, (book_opts()->>'on')::boolean), coalesce((p_data->>'print')::boolean, (book_opts()->>'print')::boolean))
+    on conflict (id) do update set books_on = excluded.books_on, print_on = excluded.print_on, updated_at = now();
+    return jsonb_build_object('ok', true, 'opts', book_opts());
+  end if;
+  return jsonb_build_object('ok', false, 'error', 'action');
+end $$;
+revoke all on function public.cbt_admin_store_book(text, text, jsonb) from public;
+grant execute on function public.cbt_admin_store_book(text, text, jsonb) to anon, authenticated;
 
 notify pgrst, 'reload schema';
 select 'v140 installed: now run supabase_v35_admin_team.sql again' as status;
