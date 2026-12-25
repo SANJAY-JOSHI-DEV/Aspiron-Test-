@@ -38,7 +38,6 @@ AX.mod({
     const edit = can();
     const S = { poster: undefined, lists: { exams: r.exams || [], classes: r.classes || [], subjects: r.subjects || [] }, tags: {} };
     (r.items || []).forEach(i => { S.tags[i.id] = { e: i.e || [], c: i.c || [], s: i.s || [] }; });
-    const touched = new Set();   // "series|group" whose ticks were changed here: only these are saved over the server's newest ones
     const posterNow = () => S.poster !== undefined ? S.poster : r.poster;
     const prev = () => posterNow()
       ? h`<img src="${posterNow()}" alt="" style="width:100%;max-width:360px;height:auto;border-radius:14px;display:block">`
@@ -65,29 +64,23 @@ AX.mod({
     draw();
     // a list typed in → the chips below follow (only that part is drawn again, so a tap on Save is never lost) (names taken out of a list leave every series)
     ctx.el.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.list; if (!k) return;
-      const was = S.lists[k], now = S.lists[k] = split(e.target.value), t = LISTS.find(x => x[0] === k)[1];
-      // one name changed into another (same number of names): it is a rename, so its ticks move with it
-      const gone = was.filter(v => !now.includes(v)), add = now.filter(v => !was.includes(v));
-      if (gone.length === 1 && add.length === 1 && was.length === now.length) Object.entries(S.tags).forEach(([id, g]) => { const i = g[t].indexOf(gone[0]); if (i > -1) { g[t][i] = add[0]; touched.add(id + '|' + t); } });
+      S.lists[k] = split(e.target.value); const t = LISTS.find(x => x[0] === k)[1];
       Object.values(S.tags).forEach(g => { g[t] = g[t].filter(v => S.lists[k].includes(v)); }); AX.set(ctx.el.querySelector('#lk-items'), items()); });
     if (!edit) return;
     AX.act(ctx.el, {
       async pick() { const file = await AX.u.pickFile('image/*'); if (!file) return;
         try { S.poster = await shrink(file); const y = scrollY; draw(); scrollTo(0, y); } catch (e) { UI.toast('Could not use this image', { tone: 'bad' }); } },
       rm() { S.poster = ''; const y = scrollY; draw(); scrollTo(0, y); },
-      tag(el) { const g = S.tags[el.dataset.id][el.dataset.t], v = el.dataset.v, i = g.indexOf(v); i > -1 ? g.splice(i, 1) : g.push(v); touched.add(el.dataset.id + '|' + el.dataset.t); el.classList.toggle('on', i < 0); },
+      tag(el) { const g = S.tags[el.dataset.id][el.dataset.t], v = el.dataset.v, i = g.indexOf(v); i > -1 ? g.splice(i, 1) : g.push(v); el.classList.toggle('on', i < 0); },
       async save(btn) {
         const f = ctx.el.querySelector('#lk-f'); AX.f.clearErrors(f);
         ctx.el.querySelectorAll('[data-list]').forEach(i => { S.lists[i.dataset.list] = split(i.value); });
         const link = String(AX.f.read(f).link || '').trim();
         if (link && !LINK_RE.test(link)) return AX.f.error(f, 'link', 'Link must start with https://, #/ or store.html#');
         if (!S.lists.exams.length) return UI.toast('Add at least one exam (for example NEET)', { tone: 'bad' });
-        await UI.busy(btn, async () => {
-        // someone may have ticked other series since this page was opened (for example in New test series): keep those
-        const F = await AX.api.call('cbt_admin_store_look', 'get'); if (!F.ok) return UI.err(F);
-        (F.items || []).forEach(i => { const g = S.tags[i.id] || (S.tags[i.id] = { e: [], c: [], s: [] }); LISTS.forEach(([k, t]) => { if (!touched.has(i.id + '|' + t)) g[t] = (i[t] || []).filter(v => S.lists[k].includes(v)); }); });
         const data = { link, exams: S.lists.exams, classes: S.lists.classes, subjects: S.lists.subjects, tags: S.tags };
         if (S.poster !== undefined) data.poster = S.poster;
+        await UI.busy(btn, async () => {
           const x = await AX.api.call('cbt_admin_store_look', 'save', data);
           if (!x.ok) return x.error === 'link' ? AX.f.error(f, 'link', 'That link does not look right') : x.error === 'image' ? UI.toast('The poster is too big. Try a smaller picture.', { tone: 'bad' })
             : x.error === 'list' ? UI.toast('Check the ' + ({ exams: 'Exam', classes: 'Class', subjects: 'Subject' }[x.list] || '') + ' list', { tone: 'bad' }) : UI.err(x);

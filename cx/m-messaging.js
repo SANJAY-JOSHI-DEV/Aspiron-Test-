@@ -45,13 +45,12 @@ function audPills(id) {
   const a = audOf(id);
   return a.length ? join(a, x => UI.pill(serName(x), 'vio')) : UI.pill('Everyone', 'info');
 }
-// must = a phone send: no audience is pre-chosen, the person picks one
-function audPicker(sel, must) {
+function audPicker(sel) {
   if (!audOn()) return AUD && AUD.error === 'missing' ? h`<div class="callout info full">${icon('info')}<div class="sm">To send to one test series only (e.g. only Biology students), run <b>supabase_v36_notice_audience.sql</b> once in Supabase.</div></div>` : '';
   sel = sel || [];
   const list = AUD.series || [];
-  return h`<div class="fld full" data-aud ${must ? raw('data-must') : ''}><label>Send to</label>
-    ${AX.f.seg({ name: 'aud', value: sel.length ? 'series' : must ? '' : 'all', options: [{ value: 'all', label: 'Everyone' }, { value: 'series', label: 'Chosen test series' }] })}
+  return h`<div class="fld full" data-aud><label>Who gets it</label>
+    ${AX.f.seg({ name: 'aud', value: sel.length ? 'series' : 'all', options: [{ value: 'all', label: 'Everyone' }, { value: 'series', label: 'Chosen test series' }] })}
     <div class="col gap6 mt8" data-aud-list ${sel.length ? '' : raw('hidden')}>${list.length ? join(list, s => AX.f.check({ name: 'as_' + s.id, value: sel.includes(s.id),
         label: s.title + (s.free ? ' (free)' : ''),
         hint: fmt.plural(s.students, 'student') + ' · ' + fmt.plural(s.phones, 'phone') + ' with notifications on' + (s.free ? ' · a free series = every student' : '') + (s.active === false ? ' · hidden series' : '') }))
@@ -62,7 +61,7 @@ function audPicker(sel, must) {
 function audRead(root) {
   const w = root.querySelector('[data-aud]'); if (!w) return [];
   const d = AX.f.read(w);
-  if (d.aud !== 'series') return d.aud !== 'all' && w.hasAttribute('data-must') ? null : [];
+  if (d.aud !== 'series') return [];
   const ids = Object.keys(d).filter(k => k.indexOf('as_') === 0 && d[k]).map(k => k.slice(3));
   return ids.length ? ids : null;
 }
@@ -72,9 +71,7 @@ function audWire(root) {
   let seq = 0;
   const upd = AX.u.debounce(async () => {
     const ids = audRead(root);
-    const aud = AX.f.read(w).aud;
-    lst.hidden = aud !== 'series';
-    if (!aud) { sum.textContent = 'Choose who gets it.'; return; }
+    lst.hidden = AX.f.read(w).aud !== 'series';
     if (ids === null) { sum.textContent = 'Tick at least one test series.'; return; }
     if (!ids.length) { sum.textContent = 'Every student (' + fmt.plural(AUD.students, 'student') + ') sees it · ' + fmt.plural(AUD.push_phones, 'phone') + ' get the phone notification.'; return; }
     const my = ++seq; sum.textContent = 'Counting…';
@@ -83,13 +80,6 @@ function audWire(root) {
     sum.textContent = r.ok ? 'Only ' + fmt.plural(r.students, 'student') + ' of these series see it · ' + fmt.plural(r.phones, 'phone') + ' get the phone notification. Other students do not.' : 'Could not count the students.';
   }, 200);
   AX.f.wireSeg(w, upd); w.addEventListener('change', upd); upd();
-}
-
-const NOAUD = 'Choose who gets it (Everyone, or tick a test series).';
-// every phone send is confirmed, naming who gets it
-function confirmPush(series) {
-  return UI.confirm(series.length ? { title: 'Send to the chosen test series?', text: 'Only students of ' + series.map(serName).join(', ') + ' who turned on notifications get this now.', yes: 'Send now' }
-    : { title: 'Send to every phone?', text: 'All students who turned on notifications get this now.', yes: 'Send now' });
 }
 
 AX.mod({
@@ -192,19 +182,17 @@ function readers(n) {
 function notice(n, ctx, pre) {
   const isNew = !n; n = n || { title: '', text: '', link: '', label: '', active: true };
   let img;          // undefined = keep, '' = remove, data URL = replace
-  const phone = UI.isPhone();
-  const m = UI.modal({ title: isNew ? (phone ? 'New message' : 'New notice') : 'Edit notice', sub: phone && isNew ? 'Notice or phone notification' : 'Students see it under the bell; the newest also shows on their Home.', size: 'wide',
+  const m = UI.modal({ title: isNew ? 'New notice' : 'Edit notice', sub: 'Students see it under the bell; the newest also shows on their Home.', size: 'wide',
     body: h`<form id="nf" class="form-grid" autocomplete="off">
       ${AX.f.input({ name: 'title', label: 'Title (optional)', value: n.title, max: 80, placeholder: 'e.g. Test 5 today', full: true })}
       ${AX.f.textarea({ name: 'text', label: 'Message', value: n.text, max: 600, rows: 5, placeholder: 'Write the notice…', full: true })}
-      ${AX.f.input({ name: 'link', label: 'Link (optional)', value: n.link, inputmode: 'url', placeholder: 'https://… or #/x/test' })}
+      ${AX.f.input({ name: 'link', label: 'Link (optional)', value: n.link, inputmode: 'url', placeholder: 'https://… or #/series' })}
       ${AX.f.input({ name: 'label', label: 'Button text', value: n.label, max: 40, placeholder: 'Open link' })}
       <div class="fld full"><label>Image (optional)</label><div class="row wrap"><div id="nprev" class="well grow" style="min-height:64px;display:flex;align-items:center;justify-content:center">${n.img ? h`<span class="spin"></span>` : h`<span class="sm mut">No image</span>`}</div><div class="col gap6"><button type="button" class="btn sm" data-act="pick">${icon('image', 15)} Choose image</button><button type="button" class="btn sm ghost" data-act="rm">${icon('trash', 15)} Remove</button></div></div></div>
       ${audPicker(isNew ? (pre && pre.series) || [] : audOf(n.id))}
       <div class="full col gap10">${AX.f.switch({ name: 'active', value: n.active !== false, label: 'Show to students' })}
-      ${AX.f.switch({ name: 'push', value: isNew && !phone, label: 'Also send to students\' phones', hint: phone ? 'Off until you turn it on. You are asked once more before it goes.' : 'A phone notification, even if the app is closed — to the same students.' })}</div></form>`,
-    foot: phone ? h`<button class="btn" data-act="preview" style="flex:1">${icon('eye', 16)} Preview</button><button class="btn pri" data-act="save" style="flex:1">${isNew ? 'Continue' : 'Save'}</button>`
-      : h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('send', 16)} ${isNew ? 'Publish' : 'Save'}</button>`,
+      ${AX.f.switch({ name: 'push', value: isNew, label: 'Also send to students\' phones', hint: 'A phone notification, even if the app is closed — to the same students.' })}</div></form>`,
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('send', 16)} ${isNew ? 'Publish' : 'Save'}</button>`,
     onOpen(el, close) {
       const f = el.querySelector('#nf'), prev = el.querySelector('#nprev');
       const show = src => AX.set(prev, src ? h`<img src="${src}" alt="" style="max-height:140px;border-radius:10px">` : h`<span class="sm mut">No image</span>`);
@@ -213,7 +201,6 @@ function notice(n, ctx, pre) {
       AX.act(el, {
         async pick() { const file = await AX.u.pickFile('image/*'); if (!file) return; try { img = await squeeze(file, 900, 0.8); show(img); } catch (e) { UI.toast('Could not use this image', { tone: 'bad' }); } },
         rm() { img = ''; show(null); },
-        preview() { const d = AX.f.read(f); UI.modal({ title: 'Preview', size: 'narrow', body: h`<div class="pk-c pad"><b>${d.title.trim() || 'New notice'}</b><p class="sm tx2 mt4" style="white-space:pre-wrap">${d.text.trim() || 'Your message'}</p>${d.link.trim() ? h`<p class="xs mut mt8">${d.label || 'Open link'} → ${d.link}</p>` : ''}</div>` }); },
         async save(btn) {
           AX.f.clearErrors(f); const d = AX.f.read(f);
           const hasImg = img ? true : img === '' ? false : !!n.img;
@@ -221,8 +208,6 @@ function notice(n, ctx, pre) {
           if (d.link.trim() && !LINK_RE.test(d.link.trim())) return AX.f.error(f, 'link', 'Start with https:// (or #/ for a page in the app)');
           const series = audRead(f);
           if (series === null) return UI.toast('Tick at least one test series (or choose Everyone).', { tone: 'bad' });
-          if (d.push && d.active) { if (!(await confirmPush(series))) return; }
-          else if (phone && isNew && !(await UI.confirm({ title: d.active ? 'Publish this notice?' : 'Save as hidden?', text: !d.active ? 'Students do not see it yet. Nothing goes to phones.' : (series.length ? 'Students of ' + series.map(serName).join(', ') + ' see it.' : 'Every student sees it.') + ' No phone notification.', yes: d.active ? 'Publish' : 'Save' }))) return;
           const data = { id: isNew ? null : n.id, title: d.title, text: d.text, link: d.link.trim(), label: d.label, active: d.active };
           if (img !== undefined) data.image = img;
           // a notice for chosen series must never be live for everyone, not even for a moment:
@@ -257,22 +242,19 @@ function notice(n, ctx, pre) {
 
 /* ---------- phone notification ---------- */
 function pushForm(isTest, pre) {
-  // nothing is pre-filled; an audience is pre-chosen only when the caller already names one (a series or a notice)
-  const chosen = !!(pre && (pre.tag || (pre.series || []).length));
-  pre = pre || { title: '', body: '', url: '#/n' };
+  pre = pre || { title: isTest ? 'Test notification' : '', body: isTest ? 'Notifications are working 🎉' : '', url: '#/n' };
   const open = async () => {
     if (!AUD) await audLoad();
     UI.modal({ title: 'Send a phone notification', sub: 'Goes to the students you choose who turned on notifications.', size: 'narrow',
       body: h`<form id="pf" class="col gap16">${AX.f.input({ name: 'title', label: 'Title', value: pre.title, max: 60 })}${AX.f.textarea({ name: 'body', label: 'Message', value: pre.body, max: 180, rows: 3 })}
-        ${AX.f.select({ name: 'url', label: 'Opens', value: pre.url || '#/n', options: [{ value: '#/n', label: 'Notices' }, { value: '#/', label: 'Home' }, { value: '#/x/test', label: 'Test series' }] })}
-        ${audPicker(pre.series || [], !chosen)}</form>`,
-      foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="send">${icon('send', 16)} ${UI.isPhone() ? 'Continue' : 'Send now'}</button>`,
+        ${AX.f.select({ name: 'url', label: 'Opens', value: pre.url || '#/n', options: [{ value: '#/n', label: 'Notices' }, { value: '#/', label: 'Home' }, { value: '#/s', label: 'Test series' }] })}
+        ${audPicker(pre.series || [])}</form>`,
+      foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="send">${icon('send', 16)} Send now</button>`,
       onOpen(el, close) {
         audWire(el);
         AX.act(el, { async send(btn) {
           const f = el.querySelector('#pf'), d = AX.f.read(f); if (!d.title.trim()) return AX.f.error(f, 'title', 'Write a title');
-          const series = audRead(f); if (series === null) return UI.toast(NOAUD, { tone: 'bad' });
-          if (!(await confirmPush(series))) return;
+          const series = audRead(f); if (series === null) return UI.toast('Tick at least one test series (or choose Everyone).', { tone: 'bad' });
           await UI.busy(btn, async () => { const r = await push(Object.assign({}, pre, { title: d.title.trim(), body: d.body.trim() || 'Tap to read', url: d.url, series })); if (r.ok !== false) close(); });
         } });
       } });
@@ -284,7 +266,7 @@ async function pushPage(ctx) {
   const [pc] = await Promise.all([AX.api.rpc('cbt_admin_push_count', {}), audLoad()]);
   if (!ctx.alive()) return;
   AX.set(ctx.el, h`<div class="grid g2" style="align-items:start"><div class="col gap16">${pushCard(pc)}
-      <div class="card"><div class="card-h">${icon('send')}<h3>Write a notification</h3></div>${can() ? h`<form id="pf" class="col gap16">${AX.f.input({ name: 'title', label: 'Title', max: 60, placeholder: 'e.g. Mock Test 6 is live' })}${AX.f.textarea({ name: 'body', label: 'Message', max: 180, rows: 3, placeholder: 'e.g. Starts at 9 PM. All the best!' })}${AX.f.select({ name: 'url', label: 'Opens', value: '#/n', options: [{ value: '#/n', label: 'Notices' }, { value: '#/', label: 'Home' }, { value: '#/x/test', label: 'Test series' }] })}${audPicker([], true)}<button class="btn pri" type="button" data-act="send">${icon('send', 16)} ${UI.isPhone() ? 'Continue' : 'Send now'}</button></form>` : h`<p class="sm mut">You can view but not send.</p>`}</div></div>
+      <div class="card"><div class="card-h">${icon('send')}<h3>Write a notification</h3></div>${can() ? h`<form id="pf" class="col gap16">${AX.f.input({ name: 'title', label: 'Title', max: 60, placeholder: 'e.g. Mock Test 6 is live' })}${AX.f.textarea({ name: 'body', label: 'Message', max: 180, rows: 3, placeholder: 'e.g. Starts at 9 PM. All the best!' })}${AX.f.select({ name: 'url', label: 'Opens', value: '#/n', options: [{ value: '#/n', label: 'Notices' }, { value: '#/', label: 'Home' }, { value: '#/s', label: 'Test series' }] })}${audPicker([])}<button class="btn pri" type="button" data-act="send">${icon('send', 16)} Send now</button></form>` : h`<p class="sm mut">You can view but not send.</p>`}</div></div>
     <div class="card"><div class="card-h">${icon('smartphone')}<h3>Preview</h3></div><div class="well" style="border-radius:18px"><div class="row"><span class="av sm" style="--c:#14b8a6">${icon('shield', 14)}</span><div class="grow"><div class="b sm" id="pv-t">Title</div><div class="xs mut" id="pv-b">Message</div></div><span class="xs faint">now</span></div></div><p class="xs mut mt12">Test-live alerts (🔔 on a test) are sent by the server automatically every minute; nothing to do here.</p></div></div>`);
   const f = ctx.el.querySelector('#pf');
   if (f) {
@@ -292,8 +274,9 @@ async function pushPage(ctx) {
     f.addEventListener('input', () => { const d = AX.f.read(f); ctx.el.querySelector('#pv-t').textContent = d.title || 'Title'; ctx.el.querySelector('#pv-b').textContent = d.body || 'Message'; });
     AX.act(ctx.el, { test: () => pushForm(true), check: btn => pushCheck(btn), async send(btn) {
       const d = AX.f.read(f); if (!d.title.trim()) return AX.f.error(f, 'title', 'Write a title');
-      const series = audRead(f); if (series === null) return UI.toast(NOAUD, { tone: 'bad' });
-      if (!(await confirmPush(series))) return;
+      const series = audRead(f); if (series === null) return UI.toast('Tick at least one test series (or choose Everyone).', { tone: 'bad' });
+      if (!(await UI.confirm(series.length ? { title: 'Send to the chosen test series?', text: 'Only students of ' + series.map(serName).join(', ') + ' who turned on notifications get this now.', yes: 'Send now' }
+                                           : { title: 'Send to every phone?', text: 'All students who turned on notifications get this now.', yes: 'Send now' }))) return;
       await UI.busy(btn, async () => { const r = await push({ title: d.title.trim(), body: d.body.trim() || 'Tap to read', url: d.url, series }); if (r.ok !== false && ctx.alive()) ctx.reload(); });
     } });
   } else AX.act(ctx.el, { test: () => pushForm(true), check: btn => pushCheck(btn) });
