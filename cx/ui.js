@@ -378,7 +378,7 @@ UI.chart = {
   line(series, o = {}) {
     series = (series || []).filter(s => s && s.data && s.data.length); if (!series.length) return '';
     const fv = v => o.money ? AX.fmt.inr(v) : AX.fmt.num(v);
-    const ph = isPhone(), w = ph ? 350 : 640, hh = o.height || 220, pl = ph ? 40 : 52, pr = ph ? 14 : 10, pt = 12, pb = 26, n = series[0].data.length, base = hh - pb;
+    const ph = !!o.phone, w = ph ? 350 : 640, hh = o.height || 220, pl = ph ? 40 : 52, pr = ph ? 14 : 10, pt = 12, pb = 26, n = series[0].data.length, base = hh - pb;
     // y axis: 4 equal steps of a round size (1, 2, 5 × 10ⁿ), never below 1, so every label is a distinct whole number
     const raw0 = Math.max(0, ...series.flatMap(s => s.data.map(d => d.value || 0))), q = Math.max(1, raw0 / 4), mag = Math.pow(10, Math.floor(Math.log10(q))), f = q / mag;
     const mx = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag * 4;

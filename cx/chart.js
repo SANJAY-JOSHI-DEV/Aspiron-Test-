@@ -78,7 +78,7 @@ function view(o, st, c) {
   let D = c.D.filter(d => !d.future); if (!D.length) D = c.D.slice(0, 1);
   if (V === 'total') { let s = 0, q = 0; D = D.map(d => Object.assign({}, d, { value: (s += d.value), prev: (q += d.prev) })); }
   const S = [{ name: 'This period', data: D, color: o.color }]; if (st.cmp && c.prev.length) S.push({ name: 'Period before', data: D.map(d => ({ label: d.label, value: d.prev })), color: 'var(--faint)', dash: true });
-  return UI.chart.line(S, { money: o.money, height: H, label: o.title, tip: false });
+  return UI.chart.line(S, { money: o.money, height: H, label: o.title, tip: false, phone: UI.isPhone() });
 }
 function html(x) {
   const { o, st } = x, c = x.c = calc(o, st), noSplit = !o.rows.some(r => r.k), i = st.i != null && c.D[st.i] ? st.i : null, d = i == null ? null : c.D[i];
