@@ -28,7 +28,7 @@ const server = http.createServer((req, res) => {
 
 const calls = [];
 // the landing page (app29.js) comes first, then Login / Register opens the email / Google screen (app28.js): open the access-code screen
-const toLogin = async pg => { await pg.waitForSelector('#lp .lp-login'); await pg.evaluate(() => lpLogin()); await pg.waitForSelector('#em'); };
+const toLogin = async pg => { await pg.waitForSelector('#lp .lp-login'); await pg.evaluate(() => lpLogin()); await pg.waitForSelector('#ph'); };
 const codeScreen = async pg => { await toLogin(pg); await pg.evaluate(() => login('code')); await pg.waitForSelector('#ph'); };
 // a Supabase login (test only: an unsigned JWT; its "sub" goes to request.jwt.claims like PostgREST does)
 const fakeJwt = (sub, email) => ['e30', Buffer.from(JSON.stringify({ sub, email, role: 'authenticated' })).toString('base64url'), 'x'].join('.');

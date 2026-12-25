@@ -114,34 +114,36 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   exam tiles switch the store's series. Admin → Store → Edit → *Show for*: Everyone / NEET / JEE / CBSE / CUET only.
 - **Setup:** PENDING.md → 1.18. Test by hand: `PGDATABASE=e2e node tests/e2e/onboarding.js` (not in CI).
 
-## Landing page before sign-in (`app29.js`, `landing.css`)
-- Anyone not signed in first sees the landing page (not the sign-in form): top bar (☰ menu · logo · **Login / Register**), banners
-  (Admin → Banners; built-in slides when there are none), hero with Get Started / Buy a Test Series, why Aspiron, exam categories
-  (NEET, JEE, CBSE pages), **Test Store** (the live list from `cbt_store`, each card opens that series in the store), *How to start*,
-  features, **Get the App**, social links (Admin → Social media), footer links and a support button. Same graphite + gold theme as the
-  sign-in (light / dark, a Light / Dark mode switch in the menu).
+## Landing page before sign-in (`app29.js`, `landing.css`, `landing/`)
+- Anyone not signed in first sees the landing page (not the sign-in form): top bar (☰ menu · logo · links · light / dark ·
+  **Login / Register**), eight full-screen parts told by one 3D picture that follows the scroll (logo, home screen, a question you
+  can answer, analytics, 3D Lab, rank slider, ten features, four steps), then NEET / JEE / CBSE, **Get the App**, social links and
+  a footer with Privacy, Terms and Refund. How to rebuild the 3D file: `landing/README.md`.
+- **No server calls** (owner's rule, saves egress): nothing on this page or the sign-in screen asks Supabase. So Admin → Banners,
+  the live store list and the reviews are **not** on the landing page (they are in the Store and the app). Social links are the
+  ones kept on the device, or those in `config.js`. `tests/e2e/student.js` and `media_cache.js` check this.
+- The 3D is drawn straight to the screen at the screen's own sharpness (up to 2.6x on phones, never below 1.5x) with no softening
+  effects, and runs at the screen's own rate (60 to 180 Hz). A phone too slow for that, data saver or "reduce motion" gets the
+  same page with still pictures. Every 3D object is measured and fitted into the free space, so it never covers the words or the bar.
 - The menu slides in from the left and closes with ✕. Login / Register opens the usual sign-in; the ✕ on the sign-in screen and the
   phone's Back button come back to the landing page.
-- **Get the app pop-up**: once per visit in a browser tab (never in the installed app): *Install App* (Chrome's install prompt; on
+- **Get the app pop-up**: on every opening or refresh in a browser tab, a few seconds after the page opens or once the sample question is passed; closed, it stays closed until the page is opened again (never while the question is being answered, never in the installed app): *Install App* (Chrome's install prompt; on
   iPhone or when the browser offers none, short steps: Share → Add to Home Screen / menu ⋮ → Install app) or *Continue on Web*.
 - Skipped (sign-in shows at once) when the student comes back from Google / an email link, has a link to open after sign-in, or
   after a "please sign in again" message.
 - **No access requests any more**: "New student?" and every old "Request access" link open *New here? Get your access code*:
   1 buy a test series in the Store → 2 verify the payment on Telegram / WhatsApp → 3 get the access code → 4 sign in with mobile + code.
-- **Reviews**: *What students say* shows the average rating and up to 6 reviews from `cbt_store_reviews` (Admin → Reviews), and
-  adds them to the page as structured data (each reviewed series as a `Course` with its `aggregateRating`) so Google can read them.
-  The section stays hidden while there are no reviews.
-- **Founder**: Sanjay Joshi — on the landing page, in the footer, on `/about` (and its FAQ) and as `founder` in the Organization
+- **Founder**: Sanjay Joshi — on `/about` (and its FAQ) and as `founder` in the Organization
   JSON-LD of every page (`index.html`, `scripts/build_seo_pages.py`).
-- Colours: indigo / violet accent (`--acc`, `--grad` in `landing.css` and `login.css`); the logo keeps its own gold. Banners are 16:9.
-  The store list and reviews are vertical cards (no sideways scrolling except the banners).
-- On a computer (or "Desktop site" on a phone) the sign-in is one column: logo on top, the form below (no split screen).
+- Colours: graphite + gold (`--acc`, `--grad` in `landing.css`, which also colours the sign-in).
+- On a computer (or "Desktop site" on a phone) the sign-in has the student pass on the left and the form
+  on the right; without 3D it is one column.
 - **Continue with Google** is shown. While `EMAIL_LOGIN` is `false` it opens the same steps with "Google sign-in is coming soon";
   once it is `true` (PENDING.md 4.3) it signs in with Google as before. Email + password stays locked ("Coming soon").
 
 ## Student login: email + password or Google (`app28.js`, `supabase_v65_auth.sql`)
-- New-design look (`login.css`): graphite hero with the gold Aspiron mark (slow gold ring, drifting glow, rising sparks, shine on the name), the form on a sheet that rises; side by side on a computer. Loops stop in lite mode and with reduce motion. Every login screen (also access code and request) uses it.
-- The login screen offers **Continue with Google** and **email + password** (create account, forgot password). *Sign in with access code* stays as a second option.
+- Look (`login.css`): a graphite and gold **student pass** drawn with CSS 3D (sharp on every phone, works without WebGL). The mobile number or email is written on it while it is typed; for the access code it turns round and shows only dots. Nothing is sent while typing. The gold ribbon behind it (`landing/scene.js`) grows with each digit. *Access code* and *Email* are two tabs over one form; on a computer the pass is on the left and the form on the right. Loops stop in lite mode and with reduce motion.
+- The login screen opens on **Access code** (mobile number + code). The **Email** tab has email + password (create account, forgot password), and **Continue with Google** is below both.
 - Supabase Auth is used only to prove who the student is: the database (`student_signin`) then gives the usual sign-in token (`st1.…`), the app keeps that, and the Supabase session is ended. Every other function, the 2-device limit, block and sign-out work as before.
 - A login is joined to **one** student (`students.auth_uid`). An existing student joins it once with mobile number + access code (`student_link`, 10 wrong codes an hour per login). A new student sends a request with name + mobile (`student_request`); after approval the login alone signs in. A request never joins a number that already has an account, and the answer never says whether it has one.
 - Only a confirmed email counts (Google logins are confirmed). The three `student_*` functions are open only to the `authenticated` role; everything `cbt_*` stays closed to it (v35).
@@ -937,3 +939,16 @@ Never put the admin password or a secret / service_role key in `config.js` or an
 - The student app Home keeps its five lists (explore, reviews, schedules, languages, store map) in `localStorage` key `v3_extras` for 10 minutes (the map per mobile, no picture text). `cx/core.js` clears it with the other store copies after an admin store, banner, coupon, promo or refer change.
 - Setup: run `supabase_v133_review_photos.sql` once after v132 and v116; `supabase_check_installed.sql` shows row 60. Tests: `tests/db/break_it.sql` checks 133a-133c, `tests/e2e/media_cache.js`.
 - Not changed in this round (owner decision): question pictures inside tests (`cbt_start`) and moving pictures to files / Storage.
+
+## Less egress, part 3: the admin panel (`supabase_v138_admin_light_store.sql`, `cx/core.js`, `cx/m-store.js`, `cx/shell.js`, `cx/m-reviews.js`)
+- `cbt_admin_store('get')` sent every store item WITH its photo (base64, up to about 260 KB each) plus the last 300 orders. The panel asks for it when Home, Orders, Students or Store open, after every change, and for the bell (Payments to verify) every 2 minutes while the panel is open: several MB each time, all day.
+- Now `get` sends `image = '__keep'` and a version code `img_v` instead of the photo (a photo that is a https:// link stays). `AX.storeImg(id, v)` (`cx/core.js`) fetches ONE photo with the new action `image` and keeps it in the phone (Cache Storage `cx-media-v1`) per version; any `<img data-sti data-stv>` on the page is filled by itself. `save_item` with `image = '__keep'` keeps the saved photo, so hiding, editing or "Update from series" never removes it. `''` still removes a photo.
+- The bell (attention centre) refreshes every 10 minutes (was 2) and on return to the panel only after 5 minutes (was 1). The shared store list is kept 2 minutes (was 30 s; any change made in the panel still drops it at once) and the review list (profile photos) 5 minutes (was 30 s).
+- Before v138 is run the new panel still works with the old answer (full photos). The student app and `store.html` are not changed.
+- Setup: run `supabase_v138_admin_light_store.sql` once after v137, then `supabase_v35_admin_team.sql` again; `supabase_check_installed.sql` shows row 62. Tests: `tests/e2e/admin_light_store.js` (by hand), `tests/db/break_it.sql` all pass.
+
+## Less egress, part 4: never the heavy list by accident (`media.js`)
+- Measured on the live database (function call counts only, no student data): the OLD heavy lists were still asked far more often than the light ones: `cbt_store` (about 600 KB, all store pictures) about 42,000 times against about 5,600 for `cbt_store_lite` (4 KB); `cbt_banners` (about 300 KB) 11,600 against 800. Cause: `light()` in `media.js` fell back to the heavy list on ANY failure of the light call (weak network, timeout, busy server), not only when the light function is not installed. The admin store list (`cbt_admin_store`, about 600 KB with pictures) was asked about 6,500 times (fixed in part 3).
+- Now the heavy list is asked ONLY when the light function answers 404 (not installed). On any other failure the last kept light copy is shown (or the page's normal error).
+- The last good light answers (`cbt_store_lite` 10 minutes, banners / poster / reviews 30 minutes) are kept in `localStorage` keys `cbt_lite_<function>` (a few KB, no picture text); within that time the page does not ask the server at all. `?fresh=1` on the page address skips them; the admin panel clears them on the owner's phone after a store, banner, coupon, promo or refer change (`cx/core.js`). Pictures stay in Cache Storage once per version, as before.
+- Tests: `tests/e2e/media_cache.js` (new: server busy → no heavy list, an old kept copy is shown).

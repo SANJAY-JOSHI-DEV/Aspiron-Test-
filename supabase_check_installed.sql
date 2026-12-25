@@ -251,5 +251,11 @@ union all
 -- v137: 'ok' when the store can tell a student whether their order is approved (waiting / approved card, Bought)
 select 61, 'supabase_v137_order_status.sql', case when to_regprocedure('public.cbt_store_order_status(text,text)') is not null
   then 'ok' else 'MISSING — run this file (after v131)' end
+union all
+-- v138: 'ok' when the admin store list sends a photo version (img_v) instead of the photo; run v35 again after it
+-- (after v35 the real code is in cbt_private.cbt_admin_store__core)
+select 62, 'supabase_v138_admin_light_store.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
+    pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%img_v%'
+  then 'ok' else 'MISSING — run this file (after v137), then v35 again (run it again after re-running v132)' end
 ) x
 order by n;

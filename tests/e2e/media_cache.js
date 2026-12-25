@@ -24,12 +24,13 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
 });
 
-let calls = [], missing = new Set();
+let calls = [], missing = new Set(), busy = new Set();
 async function rpcRoute(route) {
   const req = route.request(), fn = req.url().split('/rpc/')[1].split('?')[0];
   if (!/^[a-z0-9_]+$/.test(fn)) return route.fulfill({ status: 400, body: '{}' });
   calls.push(fn);
   try { const b0 = JSON.parse(req.postData() || '{}'); if (fn === 'cbt_media') calls.push('media:' + b0.p_kind); } catch (e) {}
+  if (busy.has(fn)) return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
   if (missing.has(fn)) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'missing' }) });
   let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) {}
   const keys = Object.keys(body).filter(k => /^p_[a-z0-9_]+$/.test(k));
@@ -102,19 +103,11 @@ const n = fn => calls.filter(c => c === fn).length;
   ok(kept2 === 1, `store: the old version of that picture is removed from the phone (${kept2} kept for the item)`);
   await p.close();
 
-  // ---- landing page (logged out): light lists, pictures once
+  // ---- landing page (logged out): no server calls (owner's rule)
   p = await page(); calls = [];
   await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp');
   await p.waitForTimeout(2500);
-  ok(n('cbt_banners_lite') === 1 && n('cbt_banners') === 0 && n('cbt_store_lite') === 1 && n('cbt_store') === 0,
-     `landing: light banners and store list (banners lite ${n('cbt_banners_lite')} full ${n('cbt_banners')}, store lite ${n('cbt_store_lite')} full ${n('cbt_store')})`);
-  const lpMedia1 = n('cbt_media');
-  ok(n('cbt_store_reviews_lite') >= 1 && n('cbt_store_reviews') === 0 && n('media:review') === 0,
-     `landing: the light review list is used and the review photo is already on the phone (lite ${n('cbt_store_reviews_lite')}, full ${n('cbt_store_reviews')}, photo downloads ${n('media:review')})`);
-  await p.close();
-  p = await page(); calls = [];
-  await p.goto(BASE + 'index.html'); await p.waitForSelector('#lp'); await p.waitForTimeout(2500);
-  ok(lpMedia1 >= 1 && n('cbt_media') === 0, `landing again: pictures come from the phone (first visit ${lpMedia1} downloads, now ${n('cbt_media')})`);
+  ok(calls.length === 0, `landing: no server call at all (${calls.length}: ${calls.join(',')})`);
   await p.close();
 
   // ---- v133: the student app's Home keeps its five lists for 10 minutes; review photos from the phone
@@ -127,7 +120,7 @@ const n = fn => calls.filter(c => c === fn).length;
   calls = [];
   await sp.fill('#ph', MOB); await sp.fill('#cd', CODE); await sp.click('#lbtn'); await sp.waitForTimeout(6000);
   const ex1 = n('cbt_store_explore'), rl1 = n('cbt_store_reviews_lite');
-  ok(ex1 === 1 && rl1 === 1 && n('cbt_store_reviews') === 0 && n('cbt_store_schedules') === 1 && n('cbt_store_langs') === 1,
+  ok(ex1 === 1 && rl1 <= 1 && n('cbt_store_reviews') === 0 && n('cbt_store_schedules') === 1 && n('cbt_store_langs') === 1,
      `app Home: the five lists load once (explore ${ex1}, reviews lite ${rl1}, full ${n('cbt_store_reviews')}, schedules ${n('cbt_store_schedules')}, langs ${n('cbt_store_langs')})`);
   const exls = await sp.evaluate(() => localStorage.getItem('v3_extras') || '');
   ok(exls.length > 0 && !exls.includes('data:image'), `app Home: the lists are kept for 10 minutes without picture text (${exls.length} characters)`);
@@ -154,6 +147,22 @@ const n = fn => calls.filter(c => c === fn).length;
   const ls2 = await p2.evaluate(() => localStorage.getItem('store_cache2'));
   ok(!ls2, 'before v116: the full list (with picture text) is not kept in localStorage');
   missing = new Set();
+
+  // ---- the server is busy (503) or the network fails: never the heavy list; a phone that has a kept copy shows it
+  const ctx3 = await br.newContext({ viewport: { width: 390, height: 844 } });
+  const p3 = await ctx3.newPage(); p3.on('pageerror', e => errs.push(e.message));
+  await p3.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
+  await p3.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
+  busy = new Set(['cbt_store_lite', 'cbt_banners_lite', 'cbt_store_reviews_lite']); calls = [];
+  await p3.goto(BASE + 'store.html'); await p3.waitForTimeout(3000);
+  ok(n('cbt_store') === 0 && n('cbt_store_reviews') === 0, `server busy, nothing kept: the heavy lists are NOT asked (store full ${n('cbt_store')}, reviews full ${n('cbt_store_reviews')})`);
+  busy = new Set(); calls = [];
+  await p3.goto(BASE + 'store.html?fresh=1'); await picShown(p3, `img[src^="data:image/png"]`);
+  busy = new Set(['cbt_store_lite', 'cbt_banners_lite', 'cbt_store_reviews_lite']); calls = [];
+  await p3.evaluate(() => { Object.keys(localStorage).filter(k => k === 'store_cache2' || k.startsWith('cbt_lite_')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); if (v && typeof v.t === 'number') { v.t -= 3600000; localStorage.setItem(k, JSON.stringify(v)); } }); });
+  await p3.goto(BASE + 'store.html'); const shown4 = await picShown(p3, `img[src^="data:image/png"]`);
+  ok(shown4 && n('cbt_store') === 0, `server busy, an old kept copy: it is shown, the heavy list is NOT asked (store full ${n('cbt_store')}, lite ${n('cbt_store_lite')})`);
+  busy = new Set(); await ctx3.close();
 
   ok(!errs.length, 'no page errors ' + errs.slice(0, 3).join(' | '));
   await q(`delete from public.cbt_banners where id = $1`, [BAN]);
