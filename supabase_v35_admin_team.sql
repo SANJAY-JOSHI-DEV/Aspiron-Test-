@@ -398,6 +398,7 @@ create or replace function cbt_private.admin_need(p_fn text, p_act text) returns
     when 'cbt_admin_series_meta'    then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v64
     when 'cbt_admin_series_extra'   then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v104
     when 'cbt_admin_store_book'     then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v131: Books & PDFs
+    when 'cbt_admin_store_gift'     then case when p_act = 'get' then 'store:view' else 'store:manage' end   -- v139: free gift with a series
     when 'cbt_admin_access_bulk'    then case when p_act = 'list' then 'students:view' else 'students:manage' end   -- v132: give / remove a series for many students
     when 'cbt_admin_flash'          then case when p_act = 'list' then 'content:view' else 'content:manage' end   -- v106: Flash cards
     when 'cbt_admin_test_reviews'   then case when p_act = 'get' then 'reviews:view' else 'reviews:manage' end   -- v67

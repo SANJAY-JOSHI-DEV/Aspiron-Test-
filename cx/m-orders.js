@@ -70,9 +70,11 @@ S.changed = () => { ['store', 'payments', 'students'].forEach(k => AX.cache.drop
 // the approval message: per test series (cx/amsg.js); sid = the series that is unlocked
 S.stuMsg = o => AX.amsg.make(o);
 S.sidOf = o => (((S.cur && S.cur.items) || []).find(x => x.id === o.item_id) || {}).series_id || null;
+// the bought series, and the free gift with it (v139)
+S.titleOf = o => o.item_title + (o.gift_item && o.gift_title ? ' + ' + o.gift_title + ' (free gift)' : '');
 S.ordMsg = o => {
   const f = firstName(o.name), sg = S.seg(o);
-  if (sg === 'done') return S.stuMsg({ sid: S.sidOf(o), name: o.name, title: o.item_title, order: o.code, mobile: o.mobile });
+  if (sg === 'done') return S.stuMsg({ sid: S.sidOf(o), name: o.name, title: S.titleOf(o), order: o.code, mobile: o.mobile });
   if (sg === 'verify') return `Hi ${f} 👋\nWe have received your payment details for "${o.item_title}" (order ${o.code}).\nWe are checking it now and will send your login details shortly. 🙏`;
   if (sg === 'rej') return `Hi ${f}, we could not match your payment for "${o.item_title}" (order ${o.code}).\nPlease send the payment screenshot and the UTR number again, and we will check it at once.`;
   return `Hi ${f} 👋\nYou started buying "${o.item_title}" (${fmt.inr(o.amount)}) on ${SITE()}, but the payment is not complete yet.\nAny doubt about the series or the payment? Just reply here — we are happy to help. 😊\nComplete it here: ${storeUrl()}#p=${o.item_id || ''}\nOrder code: ${o.code}`;
@@ -162,18 +164,27 @@ S.approve = async (code) => {
     if (ch === 'keep') ok('Existing account — current code kept');
     else { const r = await AX.api.admin('student_code', { id: st.id }); if (r.ok && r.code) { acc = r.code; ok('New access code made'); } else warn('Could not make a new code — the current code still works'); }
   }
-  let unlocked = !sid;
+  let unlocked = !sid, gift = '';
   if (sid && st) {
     const r = await AX.api.admin('grant', { student_id: st.id, series_id: sid, on: true });
     if (r.ok) { unlocked = true; ok('Unlocked: ' + (ser ? ser.title : o.item_title)); } else warn('Could not unlock the series — unlock it in Students, then approve again');
   } else if (sid && !st) warn('Student not found after creating — unlock the series in Students');
+  // v139: the free gift the student chose with this order. Not unlocked → the order stays “Payment done”, so Approve can be tried again.
+  if (unlocked && o.gift_item) {
+    const g = D.items.find(x => x.id === o.gift_item), gs = g && g.series_id;
+    if (!gs) warn('Free gift “' + o.gift_title + '” is not in the store or not linked to a series — unlock it in Students');
+    else if (st) {
+      const r = await AX.api.admin('grant', { student_id: st.id, series_id: gs, on: true });
+      if (r.ok) { gift = o.gift_title; ok('Free gift unlocked: ' + o.gift_title); } else { unlocked = false; warn('Could not unlock the free gift “' + o.gift_title + '” — tap Approve again'); }
+    } else { unlocked = false; warn('Student not found — the free gift is not unlocked'); }
+  }
   if (unlocked) {
     const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
     if (r.ok) { o.status = 'paid'; ok('Order marked paid'); } else warn('Could not mark the order paid — tap Approve again');
   } else warn('Order left as “Payment done” so you can try again');
   S.changed();
   S.doneSheet({ title: unlocked ? 'Approved' : 'Partly done', name: o.name, mobile: o.mobile, code: o.code, steps, acc,
-    msg: S.stuMsg({ sid, name: o.name, title: o.item_title, order: o.code, mobile: o.mobile, code: acc, keep: !acc }) });
+    msg: S.stuMsg({ sid, name: o.name, title: o.item_title + (gift ? ' + ' + gift + ' (free gift)' : ''), order: o.code, mobile: o.mobile, code: acc, keep: !acc }) });
 };
 // v131: a book order — check the payment, mark it paid; the PDF then opens for the student in the store (My books)
 async function approveBook(o, bk, D) {
@@ -300,7 +311,7 @@ function orderTable(L, D) {
   const sh = (k, l, cls) => h`<th class="${cls || ''}"><button type="button" class="oc-th" data-act="osort" data-k="${k}">${l}${V.sort.startsWith(k) ? icon(V.sort.endsWith('-r') ? 'chevU' : 'chevD', 13) : ''}</button></th>`;
   return h`<div class="tbl-wrap"><table class="tbl oc-tbl"><thead><tr><th>Order ID</th><th>Student</th><th>Product</th>${sh('date', 'Order date')}${sh('amount', 'Amount', 'r')}<th>Method</th><th>Payment</th>${D.students ? h`<th>Access</th>` : ''}</tr></thead>
     <tbody>${join(L, o => { const P = SEG_PILL[S.seg(o)]; return h`<tr class="click" data-act="open" data-code="${o.code}"><td class="mono">${o.code}</td><td><b>${o.name || 'Student'}</b><div class="xs mut mono">${fmt.mobile(m10(o.mobile))}</div></td>
-      <td>${o.item_title || '—'}</td><td>${fmt.dt(o.created_at)}</td><td class="r num">${amtTxt(o)}${+o.coupon_off > 0 ? h`<div class="xs mut">−${fmt.inr(o.coupon_off)} coupon</div>` : ''}</td><td>${payMethod(o)}</td><td>${UI.pill(P[0], P[1])}</td>${D.students ? h`<td>${accessOf(o, D)}</td>` : ''}</tr>`; })}</tbody></table></div>`;
+      <td>${o.item_title || '—'}${o.gift_item ? h`<div class="xs" style="color:var(--ok)">+ ${o.gift_title} (free gift)</div>` : ''}</td><td>${fmt.dt(o.created_at)}</td><td class="r num">${amtTxt(o)}${+o.coupon_off > 0 ? h`<div class="xs mut">−${fmt.inr(o.coupon_off)} coupon</div>` : ''}</td><td>${payMethod(o)}</td><td>${UI.pill(P[0], P[1])}</td>${D.students ? h`<td>${accessOf(o, D)}</td>` : ''}</tr>`; })}</tbody></table></div>`;
 }
 function orderCard(o, D, full) {
   const sg = S.seg(o), P = SEG_PILL[sg], man = AX.can('store', 'manage'), apv = S.canApprove();
@@ -313,6 +324,7 @@ function orderCard(o, D, full) {
   return h`<article class="card oc s-${sg}" data-code="${o.code}">
     <header class="row top">${UI.avatar(o.name, o.mobile || o.code)}<div class="grow"><button class="oc-name ell" data-act="open" data-code="${o.code}">${o.name || 'Student'}</button><div class="xs mut ell">${fmt.mobile(m10(o.mobile))} · ${fmt.ago(o.created_at)}</div></div>${UI.pill(P[0], P[1], true)}</header>
     <div class="oc-item"><div class="grow"><div class="oc-ih"><span class="xs mut">${bk ? h`${icon('book', 13)} Book · ${bk.book.format === 'print' ? 'Printed' : 'PDF'}${bk.book.format !== 'print' && !bk.file ? h` · <span style="color:var(--warn)">no PDF link</span>` : ''}` : h`${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}`}</span><span class="oc-code mono">${o.code}</span></div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'हिंदी medium' : 'English medium'}</span>` : ''}</div><div class="oc-pr"><div class="oc-amt">${amtTxt(o)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}</div>${man ? h`<div class="oc-ab"><button class="btn xs oc-mini" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs oc-mini" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button></div>` : ''}</div></div>
+    ${o.gift_item ? h`<div class="callout ok sm">${icon('gift', 16)}<div>Free gift: <b>${o.gift_title}</b><div class="xs mut">${sg === 'done' ? 'Chosen with this order.' : 'Unlocked together with the series when you approve.'}</div></div></div>` : ''}
     ${bk && bk.book.format === 'print' ? (ship ? h`<div class="callout info sm">${icon('home', 16)}<div><b>Deliver to</b> · ${S.shipTxt(ship)}</div></div>` : h`<div class="callout warn sm">${icon('home', 16)}<div>Printed book — no delivery address yet. Ask the student for it.</div></div>`) : ''}
     ${o.payer || o.utr ? h`<div class="oc-pay"><div><div class="k">Paid from</div><div class="v">${o.payer || '—'}</div></div><div><div class="k">UTR</div><div class="v row gap4"><span class="mono ell">${o.utr || '—'}</span>${o.utr ? UI.copyBtn(o.utr) : ''}</div></div></div>` : ''}
     ${o.paid_at || full ? h`<div class="xs mut row wrap gap6">${o.paid_at ? h`<span>Details sent ${fmt.ago(o.paid_at)}</span>` : ''}${full ? h`<span>${o.paid_at ? '· ' : ''}Ordered ${fmt.dt(o.created_at)}</span>` : ''}</div>` : ''}
@@ -342,7 +354,7 @@ function cardActs(root, after) {
       const o = find(el.dataset.code); if (!o) return;
       const bk = S.bookOf(o.item_id, S.cur);
       if (!(await UI.confirm({ title: 'Approve this payment?', yes: bk ? 'Approve' : 'Approve & unlock',
-        text: h`<b>${o.name || 'Student'}</b> · <b>${fmt.inr(o.amount)}</b> for <b>${o.item_title || 'this series'}</b>${o.utr ? h` · UTR <b class="mono">${o.utr}</b>` : ''}. ${bk ? (bk.book.format === 'print' ? 'This marks the order paid; then post the printed book.' : 'This marks the order paid; the student then opens the PDF in the store → Books → My books.') : 'This creates the student if needed, makes the access code, unlocks the series and marks the order paid.'}` }))) return;
+        text: h`<b>${o.name || 'Student'}</b> · <b>${fmt.inr(o.amount)}</b> for <b>${o.item_title || 'this series'}</b>${o.gift_item ? h` + free gift <b>${o.gift_title}</b>` : ''}${o.utr ? h` · UTR <b class="mono">${o.utr}</b>` : ''}. ${bk ? (bk.book.format === 'print' ? 'This marks the order paid; then post the printed book.' : 'This marks the order paid; the student then opens the PDF in the store → Books → My books.') : 'This creates the student if needed, makes the access code, unlocks the series and marks the order paid.'}` }))) return;
       await UI.busy(el, () => S.approve(o.code)); if (after) after();
     },
     async anyway(el) {
@@ -363,7 +375,7 @@ function cardActs(root, after) {
         text: 'The payment stops counting. The series stays unlocked and the access code does not change — remove the series on the student’s page if needed.' }))) return;
       await S.setStatus(o.code, 'pending', { msg: 'Moved back to pending', undo: false }); if (after) after();
     },
-    login(el) { const o = find(el.dataset.code); if (o) AX.u.copy(S.stuMsg({ sid: S.sidOf(o), name: o.name, title: o.item_title, order: o.code, mobile: o.mobile })).then(x => UI.toast(x ? 'Login message copied — add the access code before sending' : 'Copy failed')); },
+    login(el) { const o = find(el.dataset.code); if (o) AX.u.copy(S.stuMsg({ sid: S.sidOf(o), name: o.name, title: S.titleOf(o), order: o.code, mobile: o.mobile })).then(x => UI.toast(x ? 'Login message copied — add the access code before sending' : 'Copy failed')); },
     student: el => S.openStudent(el.dataset.m),
     note: el => S.note(el.dataset.code),
     wallet: el => { const o = find(el.dataset.code); if (o && AX.walletPut) AX.walletPut({ mobile: o.mobile, order: o.code, name: o.name }); },
@@ -435,7 +447,7 @@ function listOf(D) {
   const q = V.q.trim().toLowerCase(), [a, b] = fromTo();
   let L = D.orders.filter(o => V.seg === 'all' || S.seg(o) === V.seg);
   L = L.filter(o => { const t = ms(o.created_at); return t >= a && t < b; });
-  if (q) L = L.filter(o => [o.code, o.mobile, o.name, o.payer, o.utr, o.item_title, o.coupon_code, o.note].join(' ').toLowerCase().includes(q));
+  if (q) L = L.filter(o => [o.code, o.mobile, o.name, o.payer, o.utr, o.item_title, o.gift_title, o.coupon_code, o.note].join(' ').toLowerCase().includes(q));
   const key = o => V.seg === 'verify' ? ms(o.paid_at || o.created_at) : ms(o.created_at);
   if (V.sort.startsWith('amount')) { const r = V.sort.endsWith('-r') ? -1 : 1; return L.sort((x, y) => r * ((Number(y.amount) || 0) - (Number(x.amount) || 0))); }
   return L.sort((x, y) => (V.sort === 'date-r' ? -1 : 1) * (key(y) - key(x)));
@@ -522,8 +534,8 @@ AX.mod({
     function csv() {
       const D = S.cur; if (!D) return;
       const L = V.seg === 'req' ? [] : listOf(D);
-      AX.u.csvDownload('orders-' + V.seg + '.csv', [['Ordered', 'Order', 'Name', 'Mobile', 'Series', 'Amount', 'Status', 'Paid from', 'UTR', 'Details sent', 'Contacted', 'Note'],
-        ...L.map(o => [new Date(ms(o.created_at)).toLocaleString('en-IN'), o.code, o.name, o.mobile, o.item_title, o.amount, (SEG_PILL[S.seg(o)] || [''])[0], o.payer || '', o.utr || '', o.paid_at ? new Date(ms(o.paid_at)).toLocaleString('en-IN') : '', o.contact_n || 0, o.note || ''])]);
+      AX.u.csvDownload('orders-' + V.seg + '.csv', [['Ordered', 'Order', 'Name', 'Mobile', 'Series', 'Free gift', 'Amount', 'Status', 'Paid from', 'UTR', 'Details sent', 'Contacted', 'Note'],
+        ...L.map(o => [new Date(ms(o.created_at)).toLocaleString('en-IN'), o.code, o.name, o.mobile, o.item_title, o.gift_title || '', o.amount, (SEG_PILL[S.seg(o)] || [''])[0], o.payer || '', o.utr || '', o.paid_at ? new Date(ms(o.paid_at)).toLocaleString('en-IN') : '', o.contact_n || 0, o.note || ''])]);
     }
   },
   async search(q) {

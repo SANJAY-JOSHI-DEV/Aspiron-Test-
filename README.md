@@ -624,7 +624,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   the medium and who it is for (*Change*). Below it the three steps are cards: **1 Pay** (a ticket: *Scan QR* or *Pay to
   UPI ID*, then *Pay to* and the order code; the coupon box, wallet switch and the "pay only if your UPI app shows <name>"
   line), **2 Payment details** (name on the account, UTR; the address for a printed book) and **3 Verify on chat** (a receipt
-  with a *Sent* stamp, *Edit*, then Telegram / WhatsApp). A done step folds into one green line (*Change* goes back to
+  with *Edit*, then Telegram / WhatsApp; no stamp since v138). A done step folds into one green line (*Change* goes back to
   Pay); the later steps wait with a lock. ← goes back or closes, and so does the phone's Back button (one step at a time: Verify → Payment details → Pay → closed). The green **Help** button (top right, v136) opens WhatsApp (else Telegram) with the order code, series, amount and mobile already written. The
   bottom bar keeps *Save QR* (phones) and *Payment done* (v137). Moving forward slides the next card up, going back slides down;
   reaching step 3 the first time bursts confetti. Everything stops with *reduce motion*.
@@ -647,6 +647,9 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
     while open and on screen (then every 20 s, then every minute). When the admin approves the order (Admin → Orders),
     the top turns green with confetti: **Your subscription is approved!** and *Open in student app* (books: *Open My
     books*). A rejected order says *Not approved* with *Message support*.
+  - **A changed decision (v138):** the Approved / Not approved card keeps asking (every 30 s, then every minute), and the
+    store asks again about the 3 newest orders of the last 30 days each time it opens. So if the admin approves an order
+    and rejects it later (or the other way round), the card, the banner and *Bought* follow the latest decision.
   - **Store page:** for orders sent from this phone with this number, a yellow *Payment is being checked* banner (tap: the
     status), a green *Subscription approved · Open* banner (× hides it) or a red *Payment not approved*. An approved series
     shows *Already yours* and *Bought* instead of Buy now, so no one pays twice. The phone keeps this in `store_sent`
@@ -943,6 +946,15 @@ Never put the admin password or a secret / service_role key in `config.js` or an
 - The bell (attention centre) refreshes every 10 minutes (was 2) and on return to the panel only after 5 minutes (was 1). The shared store list is kept 2 minutes (was 30 s; any change made in the panel still drops it at once) and the review list (profile photos) 5 minutes (was 30 s).
 - Before v138 is run the new panel still works with the old answer (full photos). The student app and `store.html` are not changed.
 - Setup: run `supabase_v138_admin_light_store.sql` once after v137, then `supabase_v35_admin_team.sql` again; `supabase_check_installed.sql` shows row 62. Tests: `tests/e2e/admin_light_store.js` (by hand), `tests/db/break_it.sql` all pass.
+
+## Free gift with a series (`supabase_v139_free_gift.sql`, `store.js`, `cx/m-offers.js`, `cx/m-orders.js`)
+- For a while a series brings ONE more series free (for example a Christmas gift for 2 days). Admin → *Coupons & refer* → **Free gift** → *New gift offer*: tick the series the student buys, tick the gifts they may choose from, give the gift a name and an end time (*2 days*). It starts and stops by itself; *Edit*, *Turn off* and *Remove* are on the card, with how many students chose each gift.
+- Store: the series shows *+ 1 series free*. **Buy now** opens the gift window (after the medium, before the QR): the series on top, the gifts below with *Details* and *Add* (one at a time), then *Click here to pay* → the scratch card / coupon and the payment as before. *Continue without a gift* is always there. A gift the student already bought is not offered.
+- The window does not come back: the answer is kept with the order (24 hours, `store_ord`). On the pay page a line shows the gift with *Change*, or *Add your free gift*, until the payment details are sent. The receipt, the chat message and the Waiting / Approved cards name the gift.
+- Server: the choice is saved by `cbt_store_gift(code, mobile, gift)`, which checks the offer, its time and the list again. The price never changes. A gift chosen in time stays with its order when the offer ends.
+- Admin → Orders: the order shows *Free gift: …*; **Approve & unlock** opens both series (if the gift could not be opened, the order stays *Payment done* and Approve can be tapped again). Undo does not take the series away, as before.
+- Egress: no extra call. `cbt_store_gifts()` (about 200 bytes) took the place of `cbt_store_coupons_public()`, which nobody read, and is kept 10 minutes with the store lists (`store_cache3`). So a new or changed offer can take up to 10 minutes to show on a phone that has just opened the store.
+- Setup: run `supabase_v139_free_gift.sql` once after v138, then `supabase_v35_admin_team.sql` again; `supabase_check_installed.sql` shows row 63. Without it the store works as before. Tests: `tests/db/break_it.sql` 139a-139j, `tests/e2e/gift.js` (by hand).
 
 ## Less egress, part 4: never the heavy list by accident (`media.js`)
 - Measured on the live database (function call counts only, no student data): the OLD heavy lists were still asked far more often than the light ones: `cbt_store` (about 600 KB, all store pictures) about 42,000 times against about 5,600 for `cbt_store_lite` (4 KB); `cbt_banners` (about 300 KB) 11,600 against 800. Cause: `light()` in `media.js` fell back to the heavy list on ANY failure of the light call (weak network, timeout, busy server), not only when the light function is not installed. The admin store list (`cbt_admin_store`, about 600 KB with pictures) was asked about 6,500 times (fixed in part 3).
