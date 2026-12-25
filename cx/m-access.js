@@ -56,7 +56,7 @@ AX.mod({
     const used = S.filter(s => s.access > 0), empty = S.filter(s => !s.access);
     AX.set(ctx.el, cur
       ? h`<a class="btn sm ac-back" href="#/access">${icon('chevL', 15)} All series</a><div class="ac-grid mt12">${card(cur)}</div><div id="ac-list" class="mt16"></div>`
-      : h`${UI.isPhone() ? h`<a class="btn sm" href="#/students/enrol" style="margin-bottom:12px">${icon('chevL', 15)} Enrolments</a>` : ''}<div class="callout info">${icon('info')}<div class="sm"><b>“No payment record” is not “did not pay”.</b> Students who joined before the store were paid by hand, and a hand-added payment does not say which series it was for. Look at each student before changing anything. This page only shows; nobody loses access from here.</div></div>
+      : h`<div class="callout info">${icon('info')}<div class="sm"><b>“No payment record” is not “did not pay”.</b> Students who joined before the store were paid by hand, and a hand-added payment does not say which series it was for. Look at each student before changing anything. This page only shows; nobody loses access from here.</div></div>
       <div class="ac-grid mt16">${join(used, card)}</div>${empty.length ? h`<div class="xs mut mt12 ac-empty">No students yet: ${empty.map(s => s.title).join(' · ')}</div>` : ''}<div id="ac-list" class="mt16"></div>`);
     if (cur) window.scrollTo(0, 0);
     if (!cur) return AX.set('#ac-list', h`<div class="xs mut">Tap a series, or one of its numbers, to see the students.</div>`);

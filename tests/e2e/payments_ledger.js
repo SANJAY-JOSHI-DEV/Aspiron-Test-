@@ -63,8 +63,7 @@ async function rpcRoute(route) {
 
     await page.goto(U('payments')); await page.waitForSelector('.px-row:not(.hd)'); await page.waitForTimeout(700);
     ok(!errs.length && !(await ovf()), tag + ' payments renders, no errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
-    if (phone) ok((await page.$$('#px-tabs button')).length === 3, tag + ' phone tabs Ledger | Reports | Not recorded');
-    else ok((await page.$$('#ax-tabs a')).length === 2, tag + ' header tabs Orders | Payments');
+    ok((await page.$$('#ax-tabs a')).length === 2, tag + ' header tabs Orders | Payments');
     ok((await page.$$('#px-kp .kpi')).length === 5, tag + ' five KPI cards');
     const cnt = async seg => +(await page.textContent(`#px-seg [data-v=${seg}] em`));
     ok(await cnt('verify') === 2 && await cnt('rej') === 1 && await cnt('unpaid') === 1, tag + ' status chips count orders (2 to verify, 1 rejected, 1 not paid)');
@@ -81,13 +80,10 @@ async function rpcRoute(route) {
     const csv = fs.readFileSync(await (await dl).path(), 'utf8');
     ok(/PL-VER1/.test(csv) && /PL-VER2/.test(csv) && !/PL-OK1/.test(csv), tag + ' CSV is the filtered view only');
     await page.click('#px-seg [data-v=all]'); await page.fill('#px-q', ''); await page.waitForTimeout(300);
-    if (phone) await page.click('[data-act=filters]');
     await page.click('[data-act=fmeth]'); await page.click('.pop button:has-text("Wallet")'); await page.waitForTimeout(200);
     ok((await page.$$('#px-list .px-row:not(.hd)')).length === 1, tag + ' method filter: Wallet = 1');
     await page.click('[data-act=fclear]'); await page.waitForTimeout(200);
-    if (phone) { await page.click('.modal [data-close] >> nth=-1'); await page.waitForTimeout(250); await page.click('[data-act=filters]'); await page.waitForTimeout(250); }
     await page.click('[data-act=ffrom]'); await page.waitForSelector('.modal, .dtp, [data-dtp]', { timeout: 3000 }).catch(() => {}); await shot('payments_datepick'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    if (phone) { await page.keyboard.press('Escape'); await page.waitForTimeout(250); }
 
     // order drawer from the ledger
     await page.click('#px-seg [data-v=verify]'); await page.waitForTimeout(150);
@@ -98,7 +94,7 @@ async function rpcRoute(route) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
     await page.goto(U('orders/verify')); await page.waitForSelector('.oc', { timeout: 5000 }); await page.waitForTimeout(500);
-    ok((await page.$$(phone ? '#oc-s button' : '#ax-tabs a')).length === (phone ? 3 : 2) && !errs.length && !(await ovf()), tag + ' orders: tabs, no errors, no overflow' + (errs.length ? ': ' + errs.join(' | ') : ''));
+    ok((await page.$$('#ax-tabs a')).length === 2 && !errs.length && !(await ovf()), tag + ' orders: tabs, no errors, no overflow' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await shot('orders_verify');
     // reject asks first
     await page.click('[data-act=reject] >> nth=0'); await page.waitForTimeout(300);

@@ -75,16 +75,12 @@ async function liveCheck(m) {
   if (w && !(await UI.confirm({ title: 'Keep these times?', text: w + ' Keep these times?', yes: 'Keep times', no: 'Change times' }))) return null;
   return '';
 }
-// "live till 9 PM, result after one full test length (so late starters finish)" on the day the test starts (today if no start; next day if it starts after 9 PM)
+// "live till 9 PM, result 10 PM" on the day the test starts (today if no start; next day if it starts after 9 PM)
 function liveFill(m) {
   const st = m.opens_at || Date.now(), e = new Date(st); e.setHours(21, 0, 0, 0);
   if (st >= e.getTime()) e.setDate(e.getDate() + 1);
-  m.closes_at = e.getTime(); m.result_at = e.getTime() + Math.max(60, +m.duration || 180) * 60000;
-  m.practice = false;   // a live test cannot be a practice test: it would block publishing
+  m.closes_at = e.getTime(); m.result_at = e.getTime() + 3600000;
 }
-// what a question is, to notice removed / added / moved questions (results are counted again by position)
-const qSig = q => JSON.stringify([q.q, q.options, q.img || '']);
-const moved = () => { const o = B.orig; return !!o && (o.length !== B.Q.length || B.Q.some((q, i) => { const g = qSig(q); return g !== o[i] && o.includes(g); })); };
 AX.liveRules = { liveError, liveWarn, liveFill };
 
 /* ---------- state ---------- */
@@ -385,7 +381,6 @@ AX.openTest = async (id, o = {}) => {
       lock_back: !!t.lock_back, free_preview: !!t.free_preview, active: t.active !== false, sort_order: t.sort_order || 0,
       opens_at: ms(t.opens_at), closes_at: ms(t.closes_at), result_at: ms(t.result_at), practice: st.practice0 };
     st.Q = (t.data || []).map(normQ);
-    st.orig = st.Q.map(qSig);
     st.results = row.results || 0;
     st.published = true;
     // v41: the Hindi text of the questions, kept next to the test
@@ -1023,7 +1018,7 @@ function replaceModal(preset) {
         ${box('hsol', 'हिंदी solutions', '1. क्योंकि …&#10;2. …', true)}
       </div>
       ${box('key', 'Answer key', '1. B  2. D  3. A …   or   41-B, 42-D …')}
-      <div class="callout info mt8">${icon('info')}<div class="xs">An empty box keeps the old one. A new English question clears that question’s old pictures, old solution and old हिंदी (they belonged to the old question) unless you paste new ones here. If students already attempted the test, their results are counted again.</div></div>
+      <div class="callout info mt8">${icon('info')}<div class="xs">An empty box keeps the old one. A new English question clears that question’s old pictures, old solution and old हिंदी (they belonged to the old question) unless you paste new ones here. Students’ old scores do not change.</div></div>
       <div class="mt12" id="rp-sum">${sumHtml()}</div>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="rpgo">${icon('check', 16)} Replace</button>`,
     onOpen(el, close) {
@@ -1207,7 +1202,7 @@ function vSchedule() {
     </div>
     ${live ? '' : h`<div class="form-grid mt16" id="bs-f">${UI.dtField({ name: 'opens_at', label: 'Date shown to students (optional)', value: m.opens_at, placeholder: 'Not shown', title: 'Date shown on the test card', hint: 'Shown on the test card as “Held on …”. Use a past date, e.g. yesterday when a test is uploaded again. Empty = no date.', full: true })}</div>`}</div>
   ${live ? h`<div class="card mt16"><div class="card-h">${icon('calendar')}<h3>Times</h3><span class="grow"></span>${m.opens_at || m.closes_at || m.result_at ? h`<button type="button" class="btn xs ghost" data-act="clrTimes">${icon('x', 13)} Clear all</button>` : ''}</div>
-    <div class="bw-pg bw-tq"><button type="button" class="bw-pre t-lav" data-act="fill"><b>${icon('zap', 14)} Tonight</b><small>Live till 9 PM · result after</small></button><button type="button" class="bw-pre t-grn" data-act="openNow"><b>${icon('list', 14)} Open now</b><small>No live window</small></button>${m.closes_at && !m.result_at ? h`<button type="button" class="bw-pre t-blue" data-act="res1h"><b>${icon('clock', 14)} +1 h result</b><small>1 h after live ends</small></button>` : ''}</div>
+    <div class="bw-pg bw-tq"><button type="button" class="bw-pre t-lav" data-act="fill"><b>${icon('zap', 14)} Tonight</b><small>Live till 9 PM · result 10 PM</small></button><button type="button" class="bw-pre t-grn" data-act="openNow"><b>${icon('list', 14)} Open now</b><small>No live window</small></button>${m.closes_at && !m.result_at ? h`<button type="button" class="bw-pre t-blue" data-act="res1h"><b>${icon('clock', 14)} +1 h result</b><small>1 h after live ends</small></button>` : ''}</div>
     <div id="bs-f" class="form-grid">
       ${UI.dtField({ name: 'opens_at', label: 'Opens at', value: m.opens_at, placeholder: 'Open now', title: 'When can students start?', hint: 'Empty = students can start as soon as you publish.' })}
       ${UI.dtField({ name: 'closes_at', label: 'Live ends', value: m.closes_at, placeholder: 'No end', title: 'Live ends — no new start after', hint: 'No new start after this time. Empty = never closes.', min: m.opens_at || undefined })}
@@ -1261,7 +1256,7 @@ function vPublish() {
         <dt>Mode</dt><dd>${m.practice ? 'Practice (instant answers)' : 'Normal test'}</dd><dt>Medium</dt><dd>${st.hiAll ? 'English + हिंदी' : st.hiAny ? 'English (Hindi ' + st.hiDone + '/' + st.n + ')' : 'English only'}</dd><dt>Access</dt><dd>${[m.active ? 'Visible' : 'Hidden', m.free_preview ? 'Free preview' : '', m.lock_back ? 'No going back' : ''].filter(Boolean).join(' · ')}</dd>
         ${B.id ? h`<dt>Attempts</dt><dd>${B.results}</dd>` : ''}</dl></div>
       ${B.ro ? h`<div class="callout info">${icon('lock')}<div class="sm">View access only — you cannot publish.</div></div>` : h`<div class="card glass" id="bp-box">
-        ${B.id && !B.qDirty ? h`<div class="xs mut" style="margin-bottom:10px">Questions are unchanged, so only the details and schedule${B.hiDirty ? ' and the Hindi text' : ''} will be saved.</div>` : B.id && B.results ? h`<div class="callout warn" style="margin-bottom:12px">${icon('info')}<div class="xs">${fmt.plural(B.results, 'student')} already attempted it. If you change the answer key, marks or number of questions, their results are counted again by question position. Removing, adding or moving questions can give them wrong scores.</div></div>` : ''}
+        ${B.id && !B.qDirty ? h`<div class="xs mut" style="margin-bottom:10px">Questions are unchanged, so only the details and schedule${B.hiDirty ? ' and the Hindi text' : ''} will be saved.</div>` : B.id && B.results ? h`<div class="callout warn" style="margin-bottom:12px">${icon('info')}<div class="xs">${fmt.plural(B.results, 'student')} already attempted it. Their scores stay. If you removed or reordered questions, old question reports may point to a different question.</div></div>` : ''}
         <div class="bp-row"><button class="btn ghost bp-back" data-act="step" data-s="${S_CHECK}" aria-label="Back to Check & edit">${icon('arrowL', 16)} Back</button><button class="btn pri lg bp-go" data-act="publish" ${blockers ? raw('disabled') : ''}>${icon('send', 18)} ${B.id ? 'Update test' : 'Publish test'}</button></div>
         <div id="bp-prog" class="hide mt12"><div class="progress"><i style="width:0%"></i></div><div class="xs mut mt8" id="bp-st"></div></div>
         ${blockers ? h`<div class="xs mut mt8" style="text-align:center">Fix the red items first.</div>` : ''}</div>`}
@@ -1306,8 +1301,6 @@ async function publish(btn) {
   const dur = +m.duration || 180;
   const lw = await liveCheck(Object.assign({}, m, { duration: dur }));
   if (lw === null) return; if (lw) return UI.toast(lw, { tone: 'bad' });
-  if (B.id && B.results && B.qDirty && moved() && !(await UI.confirm({ title: 'Students already attempted this test', tone: 'danger', yes: 'Save anyway', no: 'Cancel',
-    text: fmt.plural(B.results, 'student') + ' attempted it. Their results are counted again by question position, so removing, adding or moving questions can give them wrong scores.' }))) return;
   const prog = WS.querySelector('#bp-prog'), bar = prog.querySelector('i'), st = WS.querySelector('#bp-st');
   prog.classList.remove('hide'); btn.disabled = true; btn.classList.add('busy');
   const set = (p, t) => { bar.style.width = p + '%'; st.textContent = t; };
@@ -1347,7 +1340,7 @@ async function publish(btn) {
     set(100, 'Done');
     const wasNew = !B.id;
     AX.ls.del(DK + B.key);
-    B.id = r.id; B.key = r.id; B.orig = B.Q.map(qSig); B.qDirty = false; B.dirty = !hr.ok; B.published = true; B.draftFail = false;
+    B.id = r.id; B.key = r.id; B.qDirty = false; B.dirty = !hr.ok; B.published = true; B.draftFail = false;
     if (!hr.ok) { B.hiDirty = true; saveDraft(); }
     m.folder_id = fid || ''; m.folderNew = '';
     AX.cache.drop('catalog'); AX.emit('data:changed'); AX.emit('tests:changed', { id: r.id });

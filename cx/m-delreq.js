@@ -13,7 +13,6 @@ const D = { items: [], now: 0, pending: 0 };
 async function load() {
   return AX.cache.get('delreq', async () => { const r = await AX.api.call('cbt_admin_delreq', 'get', {}); if (r.ok) { D.items = r.items || []; D.now = +r.now || Date.now(); D.pending = +r.pending || 0; } return r; });
 }
-AX.delreqLoad = () => load().then(r => r && r.ok ? { ok: true, items: D.items } : { ok: false });
 const left = x => { const m = x.at + DAY - Date.now(); if (m <= 0) return null; const t = Math.ceil(m / 6e4); return Math.floor(t / 60) + 'h ' + String(t % 60).padStart(2, '0') + 'm left'; };
 
 AX.mod({
@@ -42,7 +41,7 @@ AX.mod({
           <div class="xs mut">${x.status === 'done' ? x.mobile : fmt.mobile(x.mobile)} · asked ${fmt.dt(x.at)}${x.closed ? ' · closed ' + fmt.dt(x.closed) : ''}</div>
           ${x.reason ? h`<p class="mt8 sm">Reason: ${x.reason}</p>` : ''}</div></div>
         ${x.status === 'pending' && can() ? h`<div class="row wrap mt12 end"><button class="btn sm" data-act="rej" data-id="${x.id}">Reject</button><button class="btn sm danger" data-act="del" data-id="${x.id}">${icon('check', 14)} Accept and delete</button></div>` : ''}</div>`; };
-    AX.set(ctx.el, h`${UI.isPhone() ? h`<a class="btn sm" href="#/students/requests" style="margin-bottom:12px">${icon('chevL', 15)} Requests</a>` : ''}<div class="chips">${join([['pending', 'Waiting'], ['done', 'Deleted'], ['rejected', 'Kept'], ['cancelled', 'Withdrawn'], ['all', 'All']], ([k, l]) => h`<a class="chip ${f === k ? 'on' : ''}" href="#/delreq?f=${k}">${l}${cnt(k) ? ' ' + cnt(k) : ''}</a>`)}</div>
+    AX.set(ctx.el, h`<div class="chips">${join([['pending', 'Waiting'], ['done', 'Deleted'], ['rejected', 'Kept'], ['cancelled', 'Withdrawn'], ['all', 'All']], ([k, l]) => h`<a class="chip ${f === k ? 'on' : ''}" href="#/delreq?f=${k}">${l}${cnt(k) ? ' ' + cnt(k) : ''}</a>`)}</div>
       <div class="col gap16 mt16">${L.length ? join(L, row) : h`<div class="card">${UI.empty({ icon: 'trash', title: 'No requests here', text: 'When a student asks to delete their account it shows up here.' })}</div>`}</div>`);
     const act = async (id, action, msg) => { const x = await AX.api.call('cbt_admin_delreq', action, { id }); if (!x.ok) return UI.err(x); UI.toast(msg); AX.cache.drop('delreq'); AX.cache.drop('students'); AX.emit('data:changed'); ctx.reload(); };
     AX.act(ctx.el, {
