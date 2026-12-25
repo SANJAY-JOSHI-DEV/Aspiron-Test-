@@ -143,7 +143,7 @@ AX.mod({
   sub: 'Series, folders and tests. Changes are live for students at once.',
   async render(ctx) {
     const p = ctx.parts;
-    CUR = { ctx, view: p[0] === 's' && p[1] ? 'series' : p[0] === 'all' ? 'all' : p[0] === 'calendar' ? 'calendar' : 'library', sid: p[1] || null, tab: p[0] === 's' ? p[2] || 'tests' : '', q: '' };
+    CUR = { ctx, view: p[0] === 's' && p[1] ? 'series' : p[0] === 'all' ? 'all' : p[0] === 'calendar' ? 'calendar' : p[0] === 'drafts' ? 'drafts' : p[0] === 'new' ? 'new' : 'library', sid: p[1] || null, tab: p[0] === 's' ? p[2] || 'tests' : '', q: '' };
     if (offT) offT();
     offT = AX.on('tests:changed', () => { if (!CUR || !CUR.ctx.alive()) { if (offT) { offT(); offT = null; } return; } draw(false); });
     if (!ctx.el.__w) {
@@ -174,30 +174,85 @@ AX.mod({
   }
 });
 AX.creates.push({ label: 'New test', icon: 'fileText', perm: ['content', 'manage'], run() { AX.openTest(null, CUR && CUR.view === 'series' ? { seriesId: CUR.sid } : {}); } });
-AX.creates.push({ label: 'New series', icon: 'layers', perm: ['content', 'manage'], run() { if (!location.hash.startsWith('#/tests')) AX.go('tests'); setTimeout(() => seriesModal(null), 120); } });
+AX.creates.push({ label: 'New series', icon: 'layers', perm: ['content', 'manage'], run() { AX.newSeries(); } });
 AX.actions.push({ label: 'Open Test studio · all tests', icon: 'list', perm: ['content'], run() { AX.go('tests/all'); } });
 
 const qSoon = AX.u.debounce(() => { if (CUR && CUR.ctx.alive()) draw(false, true); }, 160);
 async function draw(skel, keepFocus) {
   const ctx = CUR.ctx;
-  if (skel) AX.set(ctx.el, h`${UI.skeleton(4, 'kpi')}<div class="mt16">${UI.skeleton(5)}</div>`);
+  if (skel && CUR.view === 'new') { ctx.head({ title: 'New test series', crumb: 'New test series' }); AX.set(ctx.el, UI.skeleton(4)); }
+  else if (skel) AX.set(ctx.el, h`${UI.skeleton(4, 'kpi')}<div class="mt16">${UI.skeleton(5)}</div>`);
   const cat = await AX.data.catalog();
   if (!ctx.alive()) return;
   if (!cat || !cat.ok) { ctx.head({ title: 'Test studio' }); AX.set(ctx.el, UI.errorBox(cat || {})); return; }
   C = cat; if (!C.practice) C.practice = new Set();
   await AX.lang.load();   // medium of each series + Hindi of each test (v41); an error only hides the badges
   if (!ctx.alive()) return;
+  if (CUR.view === 'new') { if (AX.seriesNew) await AX.seriesNew.render(ctx, C, CUR.sid); return loadCovers(); }   // the six steps of a new series (m-series.js)
   const f = document.getElementById('ts-q'), had = keepFocus && f && document.activeElement === f, pos = had ? f.selectionStart : 0;
-  if (CUR.view === 'series') vSeries(ctx); else if (CUR.view === 'all') vAll(ctx); else if (CUR.view === 'calendar') vCal(ctx); else vLib(ctx);
+  if (CUR.view === 'series') vSeries(ctx); else if (CUR.view === 'all') vAll(ctx); else if (CUR.view === 'calendar') vCal(ctx); else if (CUR.view === 'drafts') vDrafts(ctx); else if (UI.isPhone()) pLib(ctx); else vLib(ctx);
   if (had) { const n = document.getElementById('ts-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
   const ph = document.getElementById('ax-ph');
   if (ph && !ph.__w) { ph.__w = 1; AX.act(ph, ACTS); }
   loadCovers();
 }
-const tabs = () => [{ id: 'library', title: 'Library', icon: 'layers', href: '#/tests' }, { id: 'all', title: 'All tests', icon: 'list', href: '#/tests/all' }, { id: 'calendar', title: 'Calendar', icon: 'calendar', href: '#/tests/calendar' }];
+const tabs = () => UI.isPhone() ? [{ id: 'library', title: 'Series', href: '#/tests' }, { id: 'all', title: 'All tests', href: '#/tests/all' }, { id: 'calendar', title: 'Calendar', href: '#/tests/calendar' }, canM() && { id: 'drafts', title: 'Drafts', href: '#/tests/drafts' }].filter(Boolean)
+  : [{ id: 'library', title: 'Library', icon: 'layers', href: '#/tests' }, { id: 'all', title: 'All tests', icon: 'list', href: '#/tests/all' }, { id: 'calendar', title: 'Calendar', icon: 'calendar', href: '#/tests/calendar' }];
 const testsOf = (sid, fid) => C.tests.filter(t => t.series_id === sid && (fid === undefined || (t.folder_id || null) === (fid || null))).sort(bySort);
 
 /* ---------- library ---------- */
+// a series that is hidden and was never used by a student = a draft: it opens at the step where it was left
+const isDraft = s => !!s && s.active === false && !testsOf(s.id).some(t => (t.results || 0) > 0);
+// phones: one tidy row per series (computers: vLib below)
+const PTONE = ['lav', 'grn', 'blue', 'pink', 'yel', 'vio'];
+let LF = 'all';
+const LFS = [['all', 'All series'], ['live', 'Live'], ['paid', 'Paid'], ['free', 'Free'], ['draft', 'Draft or hidden']];
+const lfOk = s => LF === 'live' ? s.active !== false : LF === 'paid' ? !s.is_free : LF === 'free' ? s.is_free || s.price_label === 'Free enrolment' : LF === 'draft' ? s.active === false : true;
+function pRow(s, i) {
+  const T = testsOf(s.id), st = T.map(t => status(t, C.practice)), live = st.filter(x => x.k === 'live').length, sch = st.filter(x => x.k === 'sched').length, fix = T.filter(t => (t.problems || 0) > 0).length, F = C.folders.filter(f => f.series_id === s.id).length, c = COV.get(s.id);
+  return h`<div class="pk-c ts-pr ts-rise" style="--n:${Math.min(i, 8)}"><button type="button" class="ts-pb" data-act="openS" data-id="${s.id}"><span class="pk-i pk-${PTONE[i % 6]}" data-cv="${s.id}">${c ? h`<img src="${c}" alt="">` : h`<span class="ts-mono">${icon('layers', 21)}</span>`}</span>
+      <span class="g"><b>${s.title}</b><small>${fmt.plural(T.length, 'test')}${F ? ' · ' + fmt.plural(F, 'folder') : ''}</small>
+        <span class="row gap6 wrap">${s.active === false ? UI.pill(isDraft(s) ? 'Draft' : 'Hidden') : UI.pill('Live', 'ok')}${s.is_free ? UI.pill('Free') : s.price_label ? UI.pill(s.price_label) : ''}${live ? h`<span class="pill ok"><span class="live-dot"></span> ${live} live now</span>` : ''}${sch ? UI.pill(sch + ' scheduled', 'info') : ''}${fix ? UI.pill(fix + ' to fix', 'warn') : ''}${AX.lang.mode(s.id) === 'bi' ? UI.pill('+ हिंदी', 'vio') : ''}</span></span></button>
+    <button type="button" class="ibtn sm" data-act="sMenu" data-id="${s.id}" aria-label="More for ${s.title}">${icon('moreV', 17)}</button></div>`;
+}
+function pHead(ctx, tab, lead) {
+  ctx.head({ title: 'Test studio', lead, tabs: tabs(), tab,
+    actions: h`<button class="ibtn line" data-act="libMore" aria-label="More">${icon('moreV', 18)}</button>${canM() ? h`<button class="btn pri" data-act="newSeries">${icon('plus', 16)} New series</button>` : ''}` });
+}
+function pLib(ctx) {
+  const m = canM(), T = C.tests, q = CUR.q, st = T.map(t => status(t, C.practice));
+  pHead(ctx, 'library', C.series.length + ' series, ' + fmt.plural(T.length, 'test'));
+  const ser = C.series.slice().sort(bySort).filter(s => lfOk(s) && (!q || (s.title + ' ' + (s.description || '')).toLowerCase().includes(q) || T.some(t => t.series_id === s.id && t.title.toLowerCase().includes(q))));
+  const sched = st.filter(s => s.k === 'sched').length, draftN = T.filter(t => t.active === false).length, fix = T.filter(t => (t.problems || 0) > 0).length;
+  const num = (l, v, go) => h`<a class="pk-r" href="${go}"><span class="g"><b>${l}</b></span><b>${fmt.num(v)}</b>${icon('chevR', 16)}</a>`;
+  AX.set(ctx.el, h`<div class="pk"><div class="ts-ps">${icon('search', 18)}<input id="ts-q" type="search" placeholder="Search series or test" value="${CUR.q}" autocomplete="off" aria-label="Search series or test"><button type="button" class="ibtn sm ${LF !== 'all' ? 'on' : ''}" data-act="libFilter" aria-label="Filter series">${icon('filter', 18)}</button></div>
+    ${LF !== 'all' ? h`<div><button type="button" class="chip on" data-act="libAll">${LFS.find(x => x[0] === LF)[1]} ${icon('x', 13)}</button></div>` : ''}
+    ${m && !q && AX.seriesNew && AX.seriesNew.local() ? h`<div class="pk-c ts-pr"><button type="button" class="ts-pb" data-act="newSeries"><span class="pk-i pk-yel">${icon('edit', 20)}</span><span class="g"><b>${AX.seriesNew.local()}</b><small>Not saved yet, kept on this phone</small><span class="row gap6">${UI.pill('Draft')}</span></span>${icon('chevR', 17)}</button></div>` : ''}
+    ${join(ser, pRow)}
+    ${ser.length ? '' : h`<div class="card">${C.series.length ? UI.empty({ icon: 'search', title: 'Nothing matches', text: 'Try another name or filter.' }) : UI.empty({ icon: 'layers', title: 'No series yet', text: 'Make your first test series. Six short steps, all in one place.', action: m ? h`<button class="btn pri" data-act="newSeries">${icon('plus', 16)} New series</button>` : '' })}</div>`}
+    <details class="pk-c ts-num"><summary class="pk-h">Numbers <span class="xs mut">questions, scheduled, to fix</span>${icon('chevD', 16)}</summary>
+      ${num('Questions', T.reduce((a, t) => a + (t.questions || 0), 0), '#/tests/all')}${num('Published tests', T.length - draftN, '#/tests/all')}${num('Active series', C.series.filter(s => s.active !== false).length, '#/tests')}${num('Hidden tests', draftN, '#/tests/all?f=draft')}${num('Scheduled', sched, '#/tests/calendar')}${num('Need attention', fix, '#/tests/all?f=attention')}</details></div>`);
+}
+const devDrafts = () => canM() ? AX.testDrafts().filter(d => !d.id || C.tests.some(t => t.id === d.id)) : [];
+function vDrafts(ctx) {
+  const D = devDrafts(), S = C.series.filter(s => s.active === false).sort(bySort), T = C.tests.filter(t => t.active === false), loc = AX.seriesNew && AX.seriesNew.local();
+  pHead(ctx, 'drafts', 'Only you see these');
+  const box = (t, b) => h`<section><div class="pk-h">${t}</div>${b}</section>`;
+  AX.set(ctx.el, h`<div class="pk">${loc || S.length ? box('Series not live', h`<div class="pk">${loc ? h`<div class="pk-c ts-pr"><button type="button" class="ts-pb" data-act="newSeries"><span class="pk-i pk-yel">${icon('edit', 20)}</span><span class="g"><b>${loc}</b><small>Not saved yet, kept on this phone</small></span>${icon('chevR', 17)}</button></div>` : ''}${join(S, pRow)}</div>`) : ''}
+    ${D.length ? box('Tests on this phone', h`<div class="pk-c">${join(D, d => h`<div class="pk-r"><span class="g"><b>${d.title}</b><small>${d.id ? 'Changes to a published test' : 'New test'} · ${fmt.plural(d.count, 'question')} · ${fmt.ago(d.at)}</small></span><button class="btn xs ghost" data-act="dropDraft" data-k="${d.key}">Discard</button><button class="btn xs soft" data-act="draft" data-k="${d.key}" data-id="${d.id || ''}">Continue</button></div>`)}</div>`) : ''}
+    ${T.length ? box('Hidden tests', h`<div class="card pad0"><div class="list">${join(T, t => testRow(t, true))}</div></div>`) : ''}
+    ${loc || S.length || D.length || T.length ? '' : h`<div class="card">${UI.empty({ icon: 'check', title: 'No drafts', text: 'Everything you made is live.' })}</div>`}</div>`);
+}
+AX.css('ts-phone', `
+.ts-ps{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 8px 0 16px;border-radius:999px;background:var(--mglass);border:1px solid var(--mglass-brd);box-shadow:var(--shadow-sm);color:var(--mut)}
+.ts-ps input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:16px;color:var(--tx);outline:0}.ts-ps:focus-within{border-color:var(--ink)}.ts-ps .ibtn.on{background:var(--ink);color:var(--on-ink)}
+.ts-pr{display:flex;align-items:center;padding:0 8px 0 0}.ts-pb{flex:1;min-width:0;display:flex;align-items:center;gap:13px;padding:15px 0 15px 15px;border:0;background:none;font:inherit;text-align:left;color:var(--tx);transition:opacity .16s var(--ease)}.ts-pb:active{opacity:.6}
+.ts-pb .pk-i{width:48px;height:48px;border-radius:15px;overflow:hidden}.ts-pb .pk-i svg{width:21px;height:21px}.ts-pb .pk-i img{width:100%;height:100%;object-fit:cover}.ts-pb .pk-i .ts-mono{all:unset;display:grid;place-items:center}
+.ts-pb .g{flex:1;min-width:0}.ts-pb .g>b{display:block;font-size:15.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.ts-pb .g>small{display:block;margin:1px 0 7px;font-size:13px;color:var(--mut)}
+@media (max-width:759px){#ax-ph:has([data-act=libMore],[data-act=swX]){flex-wrap:nowrap}#ax-ph:has([data-act=libMore],[data-act=swX]) .pa{width:auto;flex:none;margin-left:auto;flex-wrap:nowrap}#ax-ph:has([data-act=libMore],[data-act=swX]) .pt{flex:1 1 0;min-width:0}#ax-ph:has([data-act=libMore]) h1{white-space:nowrap}#ax-ph:has([data-act=shareS]){flex-wrap:wrap}#ax-ph:has([data-act=shareS]) .pt{flex:1 1 100%}#ax-ph:has([data-act=shareS]) h1{font-size:22px}#ax-ph:has([data-act=shareS]) .pa{width:auto;margin-left:0}#ax-ph:has([data-act=libMore],[data-act=swX]) .pa .ibtn{border-radius:50%}}
+.ts-num summary{list-style:none;cursor:pointer}.ts-num summary::-webkit-details-marker{display:none}.ts-num summary svg{margin-left:auto}.ts-num[open] summary svg{transform:rotate(180deg)}
+@media (prefers-reduced-motion:no-preference){.ts-rise{animation:tsRise .38s var(--ease) backwards;animation-delay:calc(var(--n)*35ms)}@keyframes tsRise{from{opacity:0;transform:translateY(10px)}}}
+`);
 function vLib(ctx) {
   const m = canM();
   ctx.head({ title: 'Test studio', sub: 'Create, organize and maintain Aspiron’s learning and assessment content. Series → folders → tests; changes are live for students at once.', tabs: tabs(), tab: 'library',
@@ -251,7 +306,7 @@ function card(s) {
 function cover(s, cls) {
   const c = COV.get(s.id);
   return h`<div class="ts-cv ${cls || ''}" style="--c:${AX.u.hue(s.id)}" data-cv="${s.id}">${c ? h`<img src="${c}" alt="">` : h`<span class="ts-mono">${AX.u.initials(s.title)}</span>`}
-    <div class="ts-cvp">${s.is_free ? UI.pill('Free', 'ok') : UI.pill(s.price_label || 'Paid', 'gold')}${s.active === false ? UI.pill('Hidden') : ''}</div></div>`;
+    <div class="ts-cvp">${s.is_free ? UI.pill('Free', 'ok') : UI.pill(s.price_label || 'Paid', 'gold')}${s.active === false ? UI.pill(isDraft(s) ? 'Draft' : 'Hidden') : ''}</div></div>`;
 }
 let covBusy = false;
 async function loadCovers() {
@@ -288,6 +343,12 @@ function sActs(s) {
     m && { g: 'settings', act: 'media', icon: 'image', label: 'Cover photo & files', val: (s.has_cover ? 'Cover photo set' : 'No cover photo') + ' · ' + (nf ? fmt.plural(nf, 'file') + ' (' + s.files.map(f => f.title).slice(0, 3).join(', ') + (nf > 3 ? '…' : '') + ')' : 'no schedule / syllabus files') },
     m && { g: 'settings', act: 'sMedium', icon: 'globe', label: 'Medium (English / हिंदी)', val: !L.ok ? (L.error === 'missing' ? 'Run supabase_v41_medium.sql in Supabase to turn it on' : 'Could not load') : (bi ? 'English + हिंदी' : 'English only') + ' · ' + ready + ' of ' + fmt.plural(T.length, 'test') + ' ready in Hindi' + (bi && todo ? ' · ' + todo + ' still English only (Hindi students get them in English)' : ''), off: !L.ok },
     m && { g: 'settings', act: 'arrangeRes', icon: 'sort', label: 'Order of Resources folders', val: 'Schedule, syllabus, notes and answer keys in the student app' },
+    ...(UI.isPhone() && AX.can('store') ? [
+      { g: 'sale', act: 'sPage', icon: 'compass', label: 'Series page', val: 'Dates, upgrade plans, video, FAQ, name style, syllabus' },
+      { g: 'sale', act: 'sCard', icon: 'store', label: 'Store card', val: 'Short line, colour, photo, schedule, pre-booking' },
+      { g: 'sale', act: 'sDemo', icon: 'fileText', label: 'Demo tests & full description', val: 'What students open before they buy' },
+      { g: 'sale', act: 'sTags', icon: 'filter', label: 'Exam, class & subject', val: 'Which filters show this series' },
+      { g: 'sale', act: 'sCoup', icon: 'tag', label: 'Coupons', val: 'Codes that work on this series' }] : []),
     { g: 'messages', act: 'amsg', icon: 'msg', label: 'Approval message & Telegram link', val: 'Sent to the student when you approve an order for this series' },
     { g: 'messages', act: 'ann', icon: 'bell', label: 'Announcements (buyers only)', val: 'Inside the series, seen only by students who have it' },
     msg && { g: 'messages', act: 'sNotice', icon: 'bell', label: 'Notice to this series', val: 'Shown on the Home screen of students who have it' },
@@ -297,7 +358,7 @@ function sActs(s) {
 }
 const actRow = (x, sid) => h`<button type="button" class="li click ts-act ${x.tone || ''}" data-act="${x.act}" data-id="${sid}" ${x.off ? raw('disabled') : ''}>
   <span class="ts-ai">${icon(x.icon, 18)}</span><span class="grow"><b>${x.label}</b><span class="ts-av">${x.val}</span></span>${icon('chevR', 16)}</button>`;
-const SEC = { settings: ['Series settings', 'What students see and how the series is sold'], messages: ['Messages to students', 'Who gets each message is said under it'], danger: ['Danger zone', ''] };
+const SEC = { sale: ['Store & series page', ''], settings: ['Series settings', 'What students see and how the series is sold'], messages: ['Messages to students', 'Who gets each message is said under it'], danger: ['Danger zone', ''] };
 function actCards(A, sid, groups) {
   return join(groups.filter(g => A.some(x => x.g === g)), g => h`<section class="card pad0 ts-sec"><div class="ts-sech"><h3>${SEC[g][0]}</h3>${SEC[g][1] ? h`<div class="xs mut">${SEC[g][1]}</div>` : ''}</div>
     <div class="list">${join(A.filter(x => x.g === g), x => actRow(x, sid))}</div></section>`);
@@ -319,8 +380,8 @@ function vSeries(ctx) {
   const st = T.map(t => status(t, C.practice)), nLive = st.filter(x => x.k === 'live').length, nSch = st.filter(x => x.k === 'sched').length;
   const top = h`<div class="card ts-top">${cover(s, 'ts-thumb')}<div class="ts-tb">
       <div class="row wrap gap6">${s.is_free ? UI.pill('Free for every student', 'ok') : UI.pill('Needs access · ' + (s.price_label || 'unlock per student'), 'gold')}${s.active === false ? UI.pill('Hidden from students', 'warn') : UI.pill('Visible to students', 'pri')}${nLive ? h`<span class="pill ok"><span class="live-dot"></span> ${nLive} live now</span>` : ''}${nSch ? UI.pill(nSch + ' scheduled', 'info') : ''}</div>
-      <div class="ts-nums"><span><b>${T.length}</b> tests</span><span><b>${F.length}</b> folders</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0))}</b> questions</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.results || 0), 0))}</b> attempts</span></div></div></div>`;
-  if (tab === 'settings') return AX.set(ctx.el, actCards(A, s.id, ['settings', 'danger']));
+      <div class="ts-nums"><span><b>${T.length}</b> tests</span><span><b>${F.length}</b> folders</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0))}</b> questions</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.results || 0), 0))}</b> attempts</span></div>${m && isDraft(s) ? h`<button class="btn sm pri mt12" data-act="goLive" data-id="${s.id}">${icon('zap', 15)} Finish and go live</button>` : ''}</div></div>`;
+  if (tab === 'settings') return AX.set(ctx.el, actCards(A, s.id, ['settings', 'sale', 'danger']));
   if (tab === 'students') return vStudents(ctx, s);
   if (tab === 'messages') return AX.set(ctx.el, h`${actCards(A, s.id, ['messages'])}${AX.can('messaging', 'manage') ? '' : h`<div class="xs mut mt12">Notices and phone notifications need the Messages · manage permission.</div>`}`);
   const q = CUR.q, fT = list => q ? list.filter(t => t.title.toLowerCase().includes(q)) : list;
@@ -487,13 +548,20 @@ const ACTS = {
   stuMore() { STU.lim += 150; stuRefresh(); },
   stuGive: (el) => stuGo(true, el),
   stuRemove: (el) => stuGo(false, el),
-  newSeries: () => seriesModal(null),
+  newSeries: () => AX.newSeries(),
+  goLive: el => AX.newSeries(el.dataset.id),
+  libFilter: el => UI.menu(el, LFS.map(([k, l]) => ({ label: l, icon: LF === k ? 'check' : 'layers', fn: () => { LF = k; draw(false); } }))),
+  libAll() { LF = 'all'; draw(false); },
+  libMore: el => UI.menu(el, [canM() && { label: 'New test', icon: 'fileText', fn: () => AX.openTest(null, {}) }, { label: 'Approval messages', icon: 'msg', fn: () => AX.amsg.manage() },
+    canM() && C.series.length > 1 && { label: 'Reorder series', icon: 'sort', fn: () => ACTS.reorderS() }, { sep: true }, { head: 'Student website' },
+    { label: 'Copy link', icon: 'copy', fn: () => AX.u.copy(siteUrl()) }, { label: 'Send on WhatsApp', icon: 'whatsapp', fn: () => window.open('https://wa.me/?text=' + encodeURIComponent((AX.cfg.SITE_NAME || 'Test series') + '\n' + siteUrl()), '_blank', 'noopener') }].filter(Boolean)),
+  sPage: el => openPage(el.dataset.id), sCard: el => openCard(el.dataset.id), sDemo: () => AX.go('store/explore'), sTags: () => AX.go('look'), sCoup: () => AX.go('offers/coupons'),
   calM: el => { const d = +el.dataset.d, m = new Date(CAL.m); CAL.m = d ? new Date(m.getFullYear(), m.getMonth() + d, 1).getTime() : new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(); vCal(CUR.ctx); },
   calV: el => { CAL.view = el.dataset.v; vCal(CUR.ctx); },
   calOpen: el => { if (AX.openTest && canM()) AX.openTest(el.dataset.id); else AX.go('tests/all'); },
   newTest: () => AX.openTest(null, CUR && CUR.view === 'series' ? { seriesId: CUR.sid } : {}),
   newTestIn: el => AX.openTest(null, { seriesId: el.dataset.sid, folderId: el.dataset.fid || '' }),
-  openS: el => AX.go('tests/s/' + el.dataset.id),
+  openS: el => canM() && isDraft(S_(el.dataset.id)) ? AX.newSeries(el.dataset.id) : AX.go('tests/s/' + el.dataset.id),
   openT: el => AX.openTest(el.dataset.id),
   editT: el => AX.openTest(el.dataset.id, { step: 'check' }),
   ana: el => openAna(el.dataset.id),
@@ -526,17 +594,19 @@ const ACTS = {
   async dropDraft(el) { if (!(await UI.confirm({ title: 'Discard this draft?', text: 'The unpublished changes on this device are deleted. The published test (if any) stays as it is.', yes: 'Discard', tone: 'danger' }))) return; AX.dropTestDraft(el.dataset.k); draw(false); }
 };
 // keyboard: Enter on a focused series card opens it
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('ts-sc')) AX.go('tests/s/' + e.target.dataset.id); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('ts-sc')) ACTS.openS(e.target); });
 function openAna(id) { if (AX.openAnalytics) AX.openAnalytics(id); else AX.go('results'); }
 
 function sMenu(el, s) {
   const m = canM(), A = sActs(s), go = x => ({ label: x.label, icon: x.icon, tone: x.tone, fn: () => ACTS[x.act]({ dataset: { id: s.id } }) });
   UI.menu(el, [{ head: s.title },
+    m && isDraft(s) && { label: 'Continue the six steps', icon: 'edit', fn: () => AX.newSeries(s.id) },
     { label: 'Open', icon: 'arrowR', fn: () => AX.go('tests/s/' + s.id) },
     m && { label: 'New test in this series', icon: 'plus', fn: () => AX.openTest(null, { seriesId: s.id }) },
     m && { label: 'New folder', icon: 'folder', fn: () => folderModal(s.id, null) },
     { label: 'Share link', icon: 'link', fn: () => AX.shareSeries(s.id) },
     A.some(x => x.g === 'settings') && { head: 'Settings' }, ...A.filter(x => x.g === 'settings').map(go),
+    A.some(x => x.g === 'sale') && { head: 'Store & series page' }, ...A.filter(x => x.g === 'sale').map(go),
     { head: 'Messages' }, ...A.filter(x => x.g === 'messages').map(go),
     A.some(x => x.g === 'danger') && { sep: true }, ...A.filter(x => x.g === 'danger').map(go)
   ]);
@@ -828,12 +898,16 @@ async function delTest(t) {
 async function delSeries(s) {
   const n = C.tests.filter(t => t.series_id === s.id).length;
   const ok = await UI.confirm({ title: 'Delete “' + s.title + '”?', tone: 'danger', typeWord: 'DELETE', yes: 'Delete series',
-    text: `This deletes the series with all its folders and ${fmt.plural(n, 'test')}. Students’ past results are kept, but they will no longer be able to review these tests.` });
+    text: `This deletes the series with all its folders and ${fmt.plural(n, 'test')}. Students’ past results are kept, but they will no longer be able to review these tests. It also stops selling in the store.` });
   if (!ok) return;
+  const off = await cardsOff(s.id);   // the store card first: a deleted series must never stay on sale
+  if (!off.ok) return UI.toast('Nothing was deleted: its store card could not be switched off. ' + AX.errText(off), { tone: 'bad', ms: 8000 });
   const r = await AX.api.admin('series_delete', { id: s.id });
-  if (!r.ok) return UI.err(r);
+  if (!r.ok) { if (off.n) UI.toast('The series was not deleted, but its store card is now hidden. ' + AX.errText(r), { tone: 'bad', ms: 8000 }); else UI.err(r); return; }
+  if (AX.seriesNew) AX.seriesNew.forget(s.id);
   UI.closeAll();
-  if (CUR && CUR.view === 'series') { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast('Series deleted'); AX.go('tests'); } else changed('Series deleted');
+  if (off.skip) setTimeout(() => UI.toast(NOSTORE, { tone: 'warn', ms: 8000 }), 900);
+  if (CUR && (CUR.view === 'series' || CUR.view === 'new')) { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast('Series deleted'); AX.go('tests'); } else changed('Series deleted');
 }
 async function delFolder(f) {
   const ok = await UI.confirm({ title: 'Delete the folder “' + f.title + '”?', tone: 'danger', yes: 'Delete folder', text: 'Its tests stay in the series; they move out of the folder.' + (entriesOf(f.series_id, f).length ? ' Its ' + fmt.plural(entriesOf(f.series_id, f).length, 'resource') + ' (Drive PDFs) stay in Series › Settings › Cover photo & files.' : '') });
@@ -847,24 +921,60 @@ async function delFolder(f) {
 document.addEventListener('submit', e => { if (e.target.closest && e.target.closest('.modal,.drawer')) e.preventDefault(); }, true);
 const SCOURSES = { neet: 'NEET', jee: 'JEE', cbse: 'CBSE', cuet: 'CUET' };
 const lines = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20);
-// One form for a series: what students see in the app AND the store card (price, photo, section, dates, points) are saved together.
+/* ---------- the store card(s) of a series ---------- */
+const NOSTORE = 'You have no Store permission: ask the owner to check that this series is not on sale in the store.';
+const cardsOf = (SD, sid) => ((SD && SD.items) || []).filter(i => i.series_id === sid);
+const cardOf = (SD, sid) => { const L = cardsOf(SD, sid); return L.find(i => i.active !== false) || L[0] || null; };   // the one students get
+// save_item writes the whole row: send the card as it is now + only what changed (the photo stays: '__keep')
+const cardSave = (it, patch) => AX.api.call('cbt_admin_store', 'save_item', Object.assign({ id: it.id || '', title: it.title, subtitle: it.subtitle || '', price: it.price, mrp: it.mrp == null ? '' : it.mrp, badge: it.badge || '',
+  color: it.color || 'blue', series_id: it.series_id, sort_order: it.sort_order || 0, active: it.active !== false, features: it.features || [], image: it.image || '' }, patch || {}));
+// free or deleted series: every card of it is switched off (orders and the card itself stay)
+async function cardsOff(sid) {
+  if (!AX.can('store', 'manage')) return { ok: true, n: 0, skip: true };
+  const SD = await AX.sto.load(true);
+  if (!SD || !SD.ok) return SD && SD.error === 'missing' ? { ok: true, n: 0 } : SD || { ok: false, error: 'server' };
+  let n = 0;
+  for (const it of cardsOf(SD, sid)) { if (it.active === false) continue; const r = await cardSave(it, { active: false }); if (!r.ok) return r; n++; }
+  if (n) AX.sto.changed();
+  return { ok: true, n };
+}
+// dates, points and plans are one row on the server: read it fresh, change only `patch`, leave out plans whose card is gone
+async function metaPatch(sid, patch, items) {
+  const m = await AX.api.call('cbt_admin_series_meta', 'get'); if (!m || !m.ok) return m || { ok: false, error: 'server' };
+  const x = (m.series || []).find(y => y.id === sid) || {}, p = typeof patch === 'function' ? patch(x) : patch;
+  if (!p) return { ok: true };
+  const u = (x.u || []).filter(y => !items || items.some(i => i.id === y.item));
+  return AX.api.call('cbt_admin_series_meta', 'save_series', Object.assign({ series_id: sid, starts_at: x.s || null, ends_at: x.e || null, features: x.f || [], upgrades: u }, p));
+}
+const newCard = (SD, sid) => ({ id: '', title: '', subtitle: '', price: 0, mrp: '', badge: '', color: 'blue', series_id: sid, sort_order: Math.max(0, ...((SD && SD.items) || []).map(x => x.sort_order || 0)) + 10, active: false, features: [], image: '' });
+function openPage(sid) {   // Series page (Store) with this series already open
+  AX.go('seriespage'); let n = 0;
+  const t = setInterval(() => { const d = document.querySelector('details.sp-s[data-sid="' + sid + '"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } if (d || ++n > 40 || !location.hash.startsWith('#/seriespage')) clearInterval(t); }, 200);
+}
+async function openCard(sid) {   // today's store card editor of this series
+  const SD = await AX.sto.load(false), it = SD && SD.ok ? cardOf(SD, sid) : null;
+  if (!it) { AX.go('store/items'); return UI.toast('This series has no store card yet.', { tone: 'warn' }); }
+  AX.go('store/items'); const L = await AX.mods.store.search(String(it.title).toLowerCase()); const x = L.find(y => y.title === it.title); if (x) x.run();
+}
+AX.srs = { cardsOf, cardOf, cardSave, cardsOff, metaPatch, newCard, openPage, openCard, isDraft: s => isDraft(s), row: t => testRow(t), move: (t, to) => moveModal(t, to), dup: (t, to) => dupModal(t, to), status: t => status(t, C.practice), cover: id => COV.get(id) || '' };
+AX.newSeries = sid => AX.go('tests/new' + (sid ? '/' + sid : ''));   // the one place to make a series (m-series.js)
+
+// Edit an existing series: the app and the store card. Only the fields that were changed here are saved.
 async function seriesModal(s) {
-  if (!canM()) return;
-  const isNew = !s, st = AX.can('store', 'manage');
-  const cs = (C && C.series) || [];
-  s = s || { title: '', description: '', is_free: true, price_label: '', sort_order: Math.max(0, ...cs.map(x => +x.sort_order || 0)) + 1, active: true };
+  if (!canM() || !s) return;
+  const st = AX.can('store', 'manage');
   let SD = null, MS = null, metaOk = false;
-  if (st && !isNew) {
+  if (st) {
     const [a, m] = await Promise.all([AX.sto.load(false), AX.api.call('cbt_admin_series_meta', 'get')]);
     SD = a && a.ok ? a : null; metaOk = !!(m && m.ok); MS = metaOk ? (m.series || []).find(x => x.id === s.id) || null : null;
-  } else if (st) { const a = await AX.sto.load(false); SD = a && a.ok ? a : null; }
-  const items = SD ? SD.items : [], it = !isNew && SD ? items.find(i => i.series_id === s.id) || null : null;
+  }
+  const items = SD ? SD.items : [], it = SD ? cardOf(SD, s.id) : null;
   const v32 = !items.length || 'section' in items[0], sells = st && !!SD;
   const secs = [...new Set([...(SD ? SD.settings.sections || [] : []), ...items.map(x => x.section), 'Full syllabus', 'Subject-wise', 'Chapter-wise', 'Topic-wise'].map(x => String(x || '').trim()).filter(Boolean))];
   const pm = String(s.price_label || '').replace(/,/g, '').match(/\d+/);
   const price0 = it ? it.price : pm ? +pm[0] : '', feats0 = it && (it.features || []).length ? it.features : (MS && MS.f) || [];
   UI.modal({
-    title: isNew ? 'New series' : 'Edit series', sub: isNew ? 'Fill it once — the student app and the store card both use it.' : s.title, size: 'wide',
+    title: 'Edit series', sub: s.title, size: 'wide',
     body: h`<form id="sf" class="col gap16" autocomplete="off">
       ${AX.f.input({ name: 'title', label: 'Series name', value: s.title, max: 120, placeholder: 'NEET Test Series 2027' })}
       ${AX.f.textarea({ name: 'description', label: 'Description', value: s.description, rows: 3, max: 600, placeholder: 'What is inside, who it is for', hint: sells ? 'Shown on the series page, the store card and the Explore page.' : '' })}
@@ -880,10 +990,10 @@ async function seriesModal(s) {
         ${AX.f.textarea({ name: 'features', label: 'What students get — one point per line', value: feats0.join('\n'), rows: 4, placeholder: '20 full-length tests\nAll-India rank after every test', hint: 'Shown on the store card, the Explore page and “This series includes”.' })}` : ''}
       ${AX.f.input({ name: 'sort_order', label: 'Order', type: 'number', value: s.sort_order || 0, hint: 'Smaller numbers show first.' })}
       ${AX.f.switch({ name: 'active', value: s.active !== false, label: 'Visible to students', hint: 'Hidden series do not show in the student app or on the store.' })}
-      ${isNew ? '' : h`<div class="xs mut">Cover photo: Series → Settings. It is used on the store card too.</div>`}</form>`,
-    foot: h`${!isNew ? h`<button class="btn ghost danger" data-act="del">${icon('trash', 16)} Delete</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('check', 16)} ${isNew ? 'Create series' : 'Save'}</button>`,
+      <div class="xs mut">Cover photo: Series → Settings. It is used on the store card too.</div></form>`,
+    foot: h`<button class="btn ghost danger" data-act="del">${icon('trash', 16)} Delete</button><span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('check', 16)} Save</button>`,
     onOpen(el, close) {
-      const f = el.querySelector('#sf'); UI.wire(f);
+      const f = el.querySelector('#sf'); UI.wire(f); const d0 = AX.f.read(f);
       AX.f.wireSeg(f, (n, v) => { if (n === 'is_free') f.querySelector('#sf-pw').classList.toggle('hide', v === '1'); });
       AX.act(el, {
         del() { close(); delSeries(s); },
@@ -893,33 +1003,62 @@ async function seriesModal(s) {
           const price = parseInt(d.price, 10), mrp = d.mrp === '' || d.mrp == null ? '' : parseInt(d.mrp, 10) || 0;
           if (sells && !free) { if (!(price >= 0)) return AX.f.error(f, 'price', 'Enter the price (0 for a free enrolment)'); if (price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000'); if (mrp !== '' && (mrp < 0 || mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP'); }
           if (st && d.starts_at && d.ends_at && +d.ends_at <= +d.starts_at) return UI.toast('The end must be after the start.', { tone: 'bad' });
+          const val = v => v == null ? '' : String(v).trim(), ch = k => val(d[k]) !== val(d0[k]), typeCh = free !== !!s.is_free, same = (a, b) => val(a) === val(b);
+          // hiding or making it free switches the card off; showing it again asks about a card that is hidden
+          let cardOn = false;
+          if (sells && !free && it && it.active === false && d.active && (typeCh || ch('active'))) cardOn = await UI.confirm({ title: 'Show it in the store too?', text: 'The store card of this series is hidden now. Without it students cannot buy or enrol.', yes: 'Show in store', no: 'Keep it hidden' });
           // v132: free for every student → students need access: say what happens to the students who have it today
-          if (!isNew && s.is_free && !free) { const c = await freeToAccessSheet(s); if (!c) return; if (c === 'keep') { const k = await keepAttempted(s); if (!k.ok) return UI.toast(k.msg, { tone: 'bad', ms: 7000 }); } }
+          if (s.is_free && !free) { const c = await freeToAccessSheet(s); if (!c) return; if (c === 'keep') { const k = await keepAttempted(s); if (!k.ok) return UI.toast(k.msg, { tone: 'bad', ms: 7000 }); } }
           await UI.busy(b, async () => {
-            const label = sells ? (free ? '' : price === 0 ? 'Free enrolment' : '₹' + price.toLocaleString('en-IN')) : (d.price_label || '');
-            const r = await AX.api.admin('series_save', { id: isNew ? null : s.id, title: d.title.trim(), description: d.description || '', is_free: free, price_label: label, sort_order: +d.sort_order || 0, active: !!d.active });
-            if (!r.ok) return r.error === 'title' ? AX.f.error(f, 'title', 'Please enter a name') : UI.err(r);
-            const sid = isNew ? r.id : s.id; let warn = '';
-            if (st && sid) {
-              const features = lines(d.features), desc = String(d.description || '').trim();
-              if (isNew || metaOk) { const m = await AX.api.call('cbt_admin_series_meta', 'save_series', { series_id: sid, starts_at: d.starts_at || null, ends_at: d.ends_at || null, features, upgrades: (MS && MS.u) || [] }); if (!m.ok) warn = 'Saved — but the dates and points could not be saved (run supabase_v64_series_page.sql once).'; }
-              if (sells && !free) {
-                let image = it && it.image || ''; if (!image) { const c = await AX.api.rpc('cbt_admin_series_cover', { p_series: sid }); image = c && c.ok && c.cover ? c.cover : ''; }
-                const nextOrd = Math.max(0, ...items.map(x => x.sort_order || 0)) + 10;
-                const sr = await AX.api.call('cbt_admin_store', 'save_item', { id: it ? it.id : '', title: d.title.trim(), subtitle: desc.slice(0, 200), price, mrp, badge: String(d.badge || '').trim(), color: it ? it.color || 'blue' : 'blue', series_id: sid, sort_order: it ? it.sort_order || nextOrd : nextOrd, active: !!d.active, features, image });
-                if (!sr.ok) warn = 'Series saved — but the store card could not be saved. ' + AX.errText(sr);
-                else {
-                  const iid = sr.id || (it && it.id);
-                  if (v32 && (!it || (d.course || '') !== (it.course || '') || clean(d.section) !== (it.section || ''))) { const p = await AX.api.call('cbt_admin_store_layout', 'place', { item: iid, course: d.course || '', section: clean(d.section) }); if (!p.ok) warn = warn || 'Saved — but NEET / JEE and the section could not be saved.'; }
-                  if (d.buy_on !== (it ? it.buy_on !== false : true)) { const p = await AX.api.call('cbt_admin_store_launch', 'buy', { item: iid, on: !!d.buy_on }); if (!p.ok) warn = warn || 'Saved — but Buy now could not be changed.'; }
-                  if (desc && (!it || desc !== String(s.description || '').trim())) await AX.api.call('cbt_admin_store_explore', 'desc', { item: iid, description: desc.slice(0, 6000) });
-                }
-              }
-              AX.sto.changed();
+            const sid = s.id, title = d.title.trim(), desc = val(d.description), features = lines(d.features), feats = ch('features'); let warn = '', touched = false;
+            // 1. the store card first: it decides what students pay, and it must be off before the series is free or hidden
+            if (free || (!d.active && ch('active'))) {
+              const o = await cardsOff(sid);
+              if (!o.ok) return UI.toast('Nothing was saved: the store card could not be switched off. ' + AX.errText(o), { tone: 'bad', ms: 8000 });
+              if (o.skip && (typeCh || ch('active'))) warn = NOSTORE;
             }
-            close(true);
-            if (isNew && r.id) { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast(warn || 'Series created', warn ? { tone: 'warn', ms: 6000 } : {}); AX.go('tests/s/' + r.id); }
-            else { changed(warn ? undefined : 'Saved'); if (warn) UI.toast(warn, { tone: 'warn', ms: 6000 }); }
+            let cur = null;
+            if (sells && !free) {
+              const F = await AX.sto.load(true); if (!F || !F.ok) return UI.err(F || {});
+              cur = cardOf(F, sid);
+              const p = {};
+              if (cur) {
+                if (ch('title') && same(cur.title, String(s.title).trim().slice(0, 80))) p.title = title;   // a card with its own name or line keeps it
+                if (ch('description') && same(cur.subtitle, val(s.description).slice(0, 200))) p.subtitle = desc.slice(0, 200);
+                if (price !== +cur.price && (ch('price') || typeCh)) p.price = price;
+                if (ch('mrp')) p.mrp = mrp;
+                if (ch('badge')) p.badge = val(d.badge);
+                if (feats) p.features = features;
+                if (Object.keys(p).length) { const r = await cardSave(cur, p); touched = true; if (!r.ok) return UI.toast('Nothing was saved. Store card: ' + AX.errText(r), { tone: 'bad', ms: 7000 }); }
+              }
+            }
+            // 2. the series: changed fields only
+            const S = { id: sid };
+            if (ch('title')) S.title = title; if (ch('description')) S.description = d.description || ''; if (typeCh) S.is_free = free; if (ch('sort_order')) S.sort_order = +d.sort_order || 0; if (ch('active')) S.active = !!d.active;
+            if (!sells) { if (ch('price_label')) S.price_label = d.price_label || ''; }
+            else if (free ? typeCh : ch('price') || typeCh) S.price_label = free ? '' : price === 0 ? 'Free enrolment' : '₹' + price.toLocaleString('en-IN');
+            if (Object.keys(S).length > 1) { const r = await AX.api.admin('series_save', S); if (!r.ok) { if (touched) AX.sto.changed(); return r.error === 'title' ? AX.f.error(f, 'title', 'Please enter a name') : UI.err(r); } }
+            // 3. a new card (the series was never in the store), or the hidden one shown again
+            if (sells && !free) {
+              const want = typeCh || ['price', 'mrp', 'badge', 'course', 'section', 'buy_on', 'features'].some(ch), made = !cur && want; let r = { ok: true };
+              if (made) { const c = await AX.api.rpc('cbt_admin_series_cover', { p_series: sid }); r = await cardSave(newCard(AX.sto.cur, sid), { title, subtitle: desc.slice(0, 200), price, mrp, badge: val(d.badge), features, image: c && c.ok && c.cover ? c.cover : '', active: !!d.active }); touched = true; }
+              else if (cur && cardOn) { const F = await AX.sto.load(true); r = await cardSave(cardOf(F, sid) || cur, { active: true }); touched = true; }
+              if (!r.ok) warn = 'Series saved — but the store card could not be saved. ' + AX.errText(r);
+              const iid = cur ? cur.id : made && r.ok ? r.id : '';
+              if (iid) {
+                const x = async (go, fn, act, data, msg) => { if (!go) return; const p = await AX.api.call(fn, act, data); touched = true; if (!p.ok) warn = warn || msg + ' ' + AX.errText(p); };
+                await x(v32 && (made ? d.course || clean(d.section) : ch('course') || ch('section')), 'cbt_admin_store_layout', 'place', { item: iid, course: d.course || '', section: clean(d.section) }, 'Saved — but NEET / JEE and the section could not be saved.');
+                await x(made ? !d.buy_on : ch('buy_on'), 'cbt_admin_store_launch', 'buy', { item: iid, on: !!d.buy_on }, 'Saved — but Buy now could not be changed.');
+                await x(desc && (made || (ch('description') && same(cur.description, val(s.description)))), 'cbt_admin_store_explore', 'desc', { item: iid, description: desc.slice(0, 6000) }, 'Saved — but the Explore page text could not be saved.');
+              }
+            }
+            // 4. dates and points of the series page (points written there on their own stay)
+            if (st && metaOk && (ch('starts_at') || ch('ends_at') || feats)) {
+              const m = await metaPatch(sid, x => { const p = {}, fx = (x.f || []).join('\n'); if (ch('starts_at')) p.starts_at = d.starts_at || null; if (ch('ends_at')) p.ends_at = d.ends_at || null; if (feats && (!fx || fx === feats0.join('\n'))) p.features = features; return Object.keys(p).length ? p : null; }, SD ? (AX.sto.cur || SD).items : null);
+              touched = true; if (!m.ok) warn = warn || 'Saved — but the dates and points could not be saved. ' + AX.errText(m, 'supabase_v64_series_page.sql');
+            }
+            if (touched) AX.sto.changed();
+            close(true); changed(warn ? undefined : 'Saved'); if (warn) UI.toast(warn, { tone: 'warn', ms: 7000 });
           });
         }
       });
@@ -1029,12 +1168,13 @@ function reorder(title, items, saveOne) {
 function folderSelect(sid, cur) {
   return h`<option value="">No folder</option>${join(C.folders.filter(f => f.series_id === sid).sort(bySort), f => h`<option value="${f.id}" ${f.id === cur ? raw('selected') : ''}>${f.title}</option>`)}<option value="__new">+ New folder…</option>`;
 }
-function moveModal(t) {
+function moveModal(t, to) {
+  const at = to || t.series_id;
   UI.modal({
     title: 'Move “' + t.title + '”', size: 'narrow',
     body: h`<form id="mvf" class="col gap16">
-      <div class="fld"><label for="mv-s">Series</label><select class="inp" id="mv-s">${join(C.series.slice().sort(bySort), s => h`<option value="${s.id}" ${s.id === t.series_id ? raw('selected') : ''}>${s.title}</option>`)}</select></div>
-      <div class="fld"><label for="mv-f">Folder</label><select class="inp" id="mv-f">${folderSelect(t.series_id, t.folder_id)}</select></div>
+      <div class="fld"><label for="mv-s">Series</label><select class="inp" id="mv-s">${join(C.series.slice().sort(bySort), s => h`<option value="${s.id}" ${s.id === at ? raw('selected') : ''}>${s.title}</option>`)}</select></div>
+      <div class="fld"><label for="mv-f">Folder</label><select class="inp" id="mv-f">${folderSelect(at, at === t.series_id ? t.folder_id : '')}</select></div>
       <div class="fld hide" id="mv-nw"><label for="mv-n">New folder name</label><input class="inp" id="mv-n" maxlength="80" placeholder="e.g. Day 1"></div></form>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="go">${icon('check', 16)} Move</button>`,
     onOpen(el, close) {
@@ -1057,12 +1197,13 @@ function moveModal(t) {
     }
   });
 }
-function dupModal(t) {
+function dupModal(t, to) {
+  const at = to || t.series_id;
   UI.modal({
     title: 'Duplicate test', size: 'narrow', sub: t.title,
     body: h`<div class="callout info">${icon('info')}<div class="sm">Makes a copy with all questions. The copy is <b>hidden</b> until you show it, so you can edit it first. To <b>move</b> a test instead, use “Move to…”.</div></div>
       <form id="df" class="col gap16 mt16">${AX.f.input({ name: 'title', label: 'Name of the copy', value: t.title + ' (copy)', max: 120 })}
-      <div class="fld"><label for="f-dser">Series</label><select class="inp" id="f-dser" name="series_id">${join(C.series.slice().sort(bySort), s => h`<option value="${s.id}" ${s.id === t.series_id ? raw('selected') : ''}>${s.title}</option>`)}</select></div>
+      <div class="fld"><label for="f-dser">Series</label><select class="inp" id="f-dser" name="series_id">${join(C.series.slice().sort(bySort), s => h`<option value="${s.id}" ${s.id === at ? raw('selected') : ''}>${s.title}</option>`)}</select></div>
       ${t.opens_at || t.closes_at || t.result_at ? h`<label class="row gap6 sm" style="align-items:flex-start"><input type="checkbox" id="f-dlive" style="margin-top:3px"><span><b>Keep it a live test</b> (copy the start, live-end and result times). Off = the copy goes straight into the test list, no live.</span></label>` : ''}</form>`,
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="go" data-busy="Copying…">${icon('copy', 16)} Create copy</button>`,
     onOpen(el, close) {

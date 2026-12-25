@@ -137,8 +137,9 @@ S.approve = async (code) => {
   if (S.dupUtr(o, D.orders) && !(await UI.confirm({ title: 'This UTR is also in another order', tone: 'danger', yes: 'Approve anyway',
     text: h`UTR <b class="mono">${o.utr}</b> appears in another order too. Check the payment carefully in your bank / UPI app before you approve.` }))) return;
 
-  const steps = []; let acc = null;
+  const steps = []; let acc = null, failed = false;
   const ok = t => steps.push({ t, tone: 'ok' }), warn = t => steps.push({ t, tone: 'bad' });
+  const fail = (step, r, then) => { failed = true; warn('Failed step: ' + step + (r && r.error ? ' (' + AX.errText(r) + ')' : '') + '. ' + then); };
   const sr = await AX.data.students(true);
   if (!sr.ok) return UI.err(sr);
   let st = (sr.students || []).find(s => m10(s.mobile) === m10(o.mobile));
@@ -160,20 +161,22 @@ S.approve = async (code) => {
         { v: 'new', icon: 'refresh', label: 'Make a new code', sub: 'They are signed out on all phones and need the new code.', tone: 'warn' }] });
     if (!ch) return;
     if (ch === 'keep') ok('Existing account — current code kept');
-    else { const r = await AX.api.admin('student_code', { id: st.id }); if (r.ok && r.code) { acc = r.code; ok('New access code made'); } else warn('Could not make a new code — the current code still works'); }
+    else { const r = await AX.api.admin('student_code', { id: st.id }); if (r.ok && r.code) { acc = r.code; ok('New access code made'); } else warn('Failed step: make a new code — the current code still works'); }
   }
   let unlocked = !sid;
   if (sid && st) {
     const r = await AX.api.admin('grant', { student_id: st.id, series_id: sid, on: true });
-    if (r.ok) { unlocked = true; ok('Unlocked: ' + (ser ? ser.title : o.item_title)); } else warn('Could not unlock the series — unlock it in Students, then approve again');
-  } else if (sid && !st) warn('Student not found after creating — unlock the series in Students');
+    if (r.ok) { unlocked = true; ok('Unlocked: ' + (ser ? ser.title : o.item_title)); } else fail('unlock the series', r, 'Unlock it in Students, then approve again');
+  } else if (sid && !st) fail('find the new student', null, 'Unlock the series in Students, then approve again');
   if (unlocked) {
     const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
-    if (r.ok) { o.status = 'paid'; ok('Order marked paid'); } else warn('Could not mark the order paid — tap Approve again');
+    if (r.ok) { o.status = 'paid'; ok('Order marked paid'); } else fail('mark the order paid', r, 'Tap Approve again');
   } else warn('Order left as “Payment done” so you can try again');
   S.changed();
-  S.doneSheet({ title: unlocked ? 'Approved' : 'Partly done', name: o.name, mobile: o.mobile, code: o.code, steps, acc,
-    msg: S.stuMsg({ sid, name: o.name, title: o.item_title, order: o.code, mobile: o.mobile, code: acc, keep: !acc }) });
+  let msg = failed ? '' : S.stuMsg({ sid, name: o.name, title: o.item_title, order: o.code, mobile: o.mobile, code: acc, keep: !acc });
+  if (!sid) msg = msg.replace(/\n🔓[^\n]*/, '');   // nothing was unlocked
+  S.doneSheet({ title: failed ? 'Partly done' : 'Approved', name: o.name, mobile: o.mobile, code: o.code, steps, acc, msg,
+    pay: { done: !failed, what: sid ? (ser ? ser.title : o.item_title) + ' is unlocked' : o.item_title + ' · account ready', amount: o.amount } });
 };
 // v131: a book order — check the payment, mark it paid; the PDF then opens for the student in the store (My books)
 async function approveBook(o, bk, D) {
@@ -190,24 +193,53 @@ async function approveBook(o, bk, D) {
   const steps = [];
   const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
   if (r.ok) { o.status = 'paid'; steps.push({ t: 'Order marked paid', tone: 'ok' }); steps.push({ t: pr ? (ship ? 'Post the book to the address in the message' : 'Ask the student for the delivery address') : bk.file ? 'The PDF now opens in the store → Books → My books' : 'Add the PDF link in Store → Items → Edit', tone: pr || bk.file ? 'ok' : 'bad' }); }
-  else steps.push({ t: 'Could not mark the order paid — tap Approve again', tone: 'bad' });
+  else steps.push({ t: 'Failed step: mark the order paid (' + AX.errText(r) + '). Tap Approve again', tone: 'bad' });
   S.changed();
-  S.doneSheet({ title: r.ok ? 'Approved' : 'Not done', name: o.name, mobile: o.mobile, code: o.code, steps, msg: S.bookMsg(o, bk, ship) });
+  S.doneSheet({ title: r.ok ? 'Approved' : 'Not done', name: o.name, mobile: o.mobile, code: o.code, steps, msg: r.ok ? S.bookMsg(o, bk, ship) : '',
+    pay: { done: r.ok, what: o.item_title + ' is approved', amount: o.amount } });
 }
 // result sheet: steps, the new code (shown once), message + WhatsApp / Telegram / Copy
-S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub }) => {
+S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub, pay }) => {
   const L = S.links(mobile, msg), bad = (steps || []).some(s => s.tone === 'bad');
+  if (UI.isPhone()) return phoneDone({ title, name, mobile, code, steps, acc, msg, sub, pay, L, bad });
   UI.modal({ title, sub: sub || [name, fmt.mobile(m10(mobile)), code].filter(Boolean).join(' · '), sticky: true, size: 'oc-dm',
     icon: h`<span class="oc-done ${bad ? 'bad' : ''}">${icon(bad ? 'alert' : 'check', 16)}</span>`,
     body: h`${steps && steps.length ? h`<ul class="oc-steps">${join(steps, s => h`<li class="${s.tone}">${icon(s.tone === 'bad' ? 'alert' : 'check', 15)}<span>${s.t}</span></li>`)}</ul>` : ''}
       ${acc ? h`<div class="code-big mt16">${acc.slice(0, 4)}-${acc.slice(4)}</div><p class="xs mut mt8" style="text-align:center">Send this code now — for safety it is stored scrambled and cannot be shown again.</p>` : ''}
-      <div class="lbl mt16" style="margin-bottom:6px">Message for the student</div>
+      ${msg ? h`<div class="lbl mt16" style="margin-bottom:6px">Message for the student</div>
       <div class="well oc-msg">${S.msgHtml(msg)}</div>
-      <p class="xs faint mt8">Telegram cannot fill in the message, so it is copied first (with Telegram's bold, no stars) — paste it in the chat that opens.</p>`,
-    foot: h`<button class="btn" data-act="copy">${icon('copy', 16)} Copy</button><a class="btn soft" href="${L.wa}" target="_blank" rel="noopener">${icon('whatsapp', 16)} WhatsApp</a><a class="btn soft" href="${L.tg}" target="_blank" rel="noopener" data-act="tg">${icon('telegram', 16)} Telegram</a><span class="sp"></span><button class="btn pri" data-close>Done</button>`,
-    onOpen(el) { AX.act(el, { copy() { AX.u.copy(msg).then(x => UI.toast(x ? 'Message copied' : 'Copy failed', x ? {} : { tone: 'bad' })); }, tg() { AX.u.copy(AX.u.tgText(msg)).then(x => UI.toast(x ? 'Message copied — paste it in Telegram' : 'Copy failed', x ? {} : { tone: 'bad' })); } }); }
+      <p class="xs faint mt8">Telegram cannot fill in the message, so it is copied first (with Telegram's bold, no stars) — paste it in the chat that opens.</p>` : ''}`,
+    foot: !msg ? h`<span class="sp"></span>${acc ? h`<button class="btn" data-act="copyc">${icon('copy', 16)} Copy code</button>` : ''}<button class="btn pri" data-close>Close</button>` : h`<button class="btn" data-act="copy">${icon('copy', 16)} Copy</button><a class="btn soft" href="${L.wa}" target="_blank" rel="noopener">${icon('whatsapp', 16)} WhatsApp</a><a class="btn soft" href="${L.tg}" target="_blank" rel="noopener" data-act="tg">${icon('telegram', 16)} Telegram</a><span class="sp"></span><button class="btn pri" data-close>Done</button>`,
+    onOpen(el) { AX.act(el, { copyc() { AX.u.copy(acc).then(x => UI.toast(x ? 'Code copied' : 'Copy failed')); }, copy() { AX.u.copy(msg).then(x => UI.toast(x ? 'Message copied' : 'Copy failed', x ? {} : { tone: 'bad' })); }, tg() { AX.u.copy(AX.u.tgText(msg)).then(x => UI.toast(x ? 'Message copied — paste it in Telegram' : 'Copy failed', x ? {} : { tone: 'bad' })); } }); }
   });
 };
+// phones: what was approved, the message, WhatsApp / Copy / Telegram and the next waiting payment
+function phoneDone({ title, name, mobile, code, steps, acc, msg, sub, pay, L, bad }) {
+  const wait = pay && S.cur ? listOfSeg(S.cur, 'verify').filter(x => x.code !== code) : [];
+  const stepList = h`<ul class="oc-steps">${join(steps || [], s => h`<li class="${s.tone}">${icon(s.tone === 'bad' ? 'alert' : 'check', 15)}<span>${s.t}</span></li>`)}</ul>`;
+  const next = wait.length ? h`<button type="button" class="btn" data-act="next">Next payment (${wait.length})</button>` : '';
+  UI.modal({ title: pay && pay.done ? 'Payment approved' : title, sub: pay ? '' : sub || [name, fmt.mobile(m10(mobile)), code].filter(Boolean).join(' · '), sticky: true, size: 'oc-dm', foot: false,
+    body: h`<div class="pk oc-ds">
+      ${pay && pay.done ? h`<div class="pk-c"><div class="pk-r"><span class="pk-i pk-grn">${icon('check', 18)}</span><span class="g"><b>${name || 'Student'}</b><small>${pay.what}</small></span><b class="num">${fmt.inr(pay.amount)}</b></div></div>` : ''}
+      ${pay && pay.done && !bad ? h`<details class="oc-fold"><summary>What was done</summary>${stepList}</details>` : h`<div class="pk-c pad">${stepList}</div>`}
+      ${acc ? h`<div><div class="code-big">${acc.slice(0, 4)}-${acc.slice(4)}</div><p class="xs mut mt8" style="text-align:center">Send this code now — it cannot be shown again.</p></div>` : ''}
+      ${msg ? h`<div class="pk-c pad"><div class="pk-m" style="margin-bottom:8px">Message for the student</div><div class="oc-msg">${S.msgHtml(msg)}</div></div>
+        <a class="btn pri oc-wide" href="${L.wa}" target="_blank" rel="noopener">${icon('whatsapp', 16)} Send on WhatsApp</a>
+        <div class="pk-bar"><button type="button" class="btn" data-act="copy">${icon('copy', 16)} Copy</button>${next}</div>
+        <a class="btn ghost oc-wide" href="${L.tg}" target="_blank" rel="noopener" data-act="tg">${icon('telegram', 16)} Telegram (message is copied)</a>`
+      : h`<div class="pk-bar">${acc ? h`<button type="button" class="btn" data-act="copyc">${icon('copy', 16)} Copy code</button>` : ''}${code ? h`<button type="button" class="btn pri" data-act="again">Open order</button>` : ''}</div>${next ? h`<div class="pk-bar">${next}</div>` : ''}`}
+    </div>`,
+    onOpen(el, close) {
+      const go = c => { close(true); if (S.drawerClose) S.drawerClose(); setTimeout(() => S.openOrder(c), 60); };
+      AX.act(el, {
+        copy() { AX.u.copy(msg).then(x => UI.toast(x ? 'Message copied' : 'Copy failed', x ? {} : { tone: 'bad' })); },
+        copyc() { AX.u.copy(acc).then(x => UI.toast(x ? 'Code copied' : 'Copy failed')); },
+        tg() { AX.u.copy(AX.u.tgText(msg)).then(x => UI.toast(x ? 'Message copied — paste it in Telegram' : 'Copy failed')); },
+        next() { go(wait[0].code); },
+        again() { go(code); }
+      });
+    } });
+}
 S.setStatus = async (code, status, opt = {}) => {
   const D = S.cur; const o = D && D.orders.find(x => x.code === code); const before = o ? o.status : 'pending';
   const r = await AX.api.call('cbt_admin_store', 'order_status', { code, status });
@@ -332,11 +364,31 @@ function reqCard(s, D) {
     <footer class="oc-f"><div class="oc-con">${S.contactBar(s.mobile, S.reqMsg(s), '')}</div><div class="oc-act">${man ? h`<button class="btn sm oc-b" data-act="rdel" data-id="${s.id}" title="Remove the request (they can ask again)">${icon('trash', 15)} Delete</button><button class="btn sm oc-b bad" data-act="rreject" data-id="${s.id}" title="Remove and stop this number from asking again">${icon('ban', 15)} Reject</button><button class="btn sm pri oc-b main" data-act="rapprove" data-id="${s.id}" data-busy="Approving…">${icon('key', 15)} Approve & get code</button>` : ''}</div></footer>
   </article>`;
 }
+// phones: a short card; tap it for the full order (Telegram, edit, delete, notes, coupon, code, screenshot help)
+function phoneCard(o, D) {
+  const sg = S.seg(o), man = AX.can('store', 'manage'), apv = S.canApprove(), bk = S.bookOf(o.item_id, D);
+  const dup = S.dupUtr(o, D.orders), twin = sg !== 'done' && S.paidTwin(o, D.orders), off = sg !== 'done' && S.offerTwin(o, D.orders);
+  const warn = (t, tone) => h`<div class="oc-w ${tone || ''}">${icon('alert', 14)}<span>${t}</span></div>`;
+  const P = SEG_PILL[sg], ver = sg === 'verify';
+  return h`<article class="card oc oc-m s-${sg}" data-code="${o.code}" data-act="open">
+    <div class="oc-mh">${UI.avatar(o.name, o.mobile || o.code)}<button type="button" class="g" data-act="open" data-code="${o.code}"><b>${o.name || 'Student'}</b><small>${o.item_title || '—'} · ${fmt.ago(o.created_at)}</small><small class="mono">${o.code}${sg === 'done' ? ' · ' + payMethod(o) : ''}</small></button>
+      <span class="oc-mr"><b class="num">${amtTxt(o)}</b>${ver || sg === 'unpaid' ? '' : UI.pill(P[0], P[1])}</span></div>
+    ${o.utr || o.payer ? h`<div class="oc-mu"><span class="ell">${o.utr ? 'UTR ' + o.utr : isFreeEnrol(o) ? '' : 'No UTR · '}${o.utr && o.payer ? ' · ' : ''}${o.payer || ''}</span>${o.utr ? h`<button type="button" data-act="cutr" data-t="${o.utr}">Copy</button>` : ''}</div>` : ''}
+    ${dup ? warn('This UTR is also in another order', 'bad') : ''}${twin ? warn('Already approved in order ' + twin.code) : ''}${off ? warn('Also has order ' + off.code + ' at ' + fmt.inr(off.amount)) : ''}
+    ${+o.coupon_off || +o.wallet_used ? warn([+o.coupon_off ? 'Coupon ' + (o.coupon_code || '') + ' −' + fmt.inr(o.coupon_off) : '', +o.wallet_used ? 'Wallet ' + fmt.inr(o.wallet_used) : ''].filter(Boolean).join(' · '), 'mute') : ''}
+    ${bk && bk.book.format === 'print' && !S.shipOf(o.code, D) ? warn('No delivery address yet') : ''}
+    ${o.contact_n || o.note ? h`<div class="oc-w mute">${icon('phone', 14)}<span class="ell">${o.contact_n ? 'Contacted ' + o.contact_n + '×' : ''}${o.contact_n && o.note ? ' · ' : ''}${o.note || ''}</span></div>` : ''}
+    ${sg === 'unpaid' ? h`<div class="oc-con">${S.contactBar(o.mobile, S.ordMsg(o), o.code)}</div>` : ''}
+    ${man && ver ? h`<div class="pk-bar"><button class="btn oc-b" data-act="reject" data-code="${o.code}">Reject</button><button class="btn pri oc-b" data-act="approve" data-code="${o.code}" data-busy="Approving…" ${apv || bk ? '' : raw('disabled title="Needs full access to Students"')}>${icon('check', 16)} Approve</button></div>` : ''}
+    ${man && sg === 'unpaid' ? h`<div class="pk-bar"><button class="btn oc-b" data-act="remove" data-code="${o.code}">Remove</button><button class="btn oc-b" data-act="anyway" data-code="${o.code}" data-busy="Approving…" ${apv ? '' : raw('disabled title="Needs full access to Students"')}>Approve anyway</button></div>` : ''}
+  </article>`;
+}
 // actions shared by the list and the order drawer
 function cardActs(root, after) {
   const find = code => S.cur && S.cur.orders.find(x => x.code === code);
   AX.act(root, {
     contact: el => S.onContact(el),
+    cutr: el => AX.u.copy(el.dataset.t).then(x => UI.toast(x ? 'UTR copied' : 'Copy failed')),
     open: el => S.openOrder(el.dataset.code),
     async approve(el) {
       const o = find(el.dataset.code); if (!o) return;
@@ -407,8 +459,9 @@ S.openOrder = async (code) => {
   };
   const o0 = D.orders.find(x => x.code === code);
   UI.drawer({ title: 'Order ' + code, sub: (o0.item_title || '') + ' · ' + fmt.inr(o0.amount), body: '',
-    onClose() { if (off) off(); },
+    onClose() { if (off) off(); S.drawerClose = null; },
     onOpen(el, close, api) {
+      S.drawerClose = () => close(true);
       paint(api);
       cardActs(api.body, null);
       AX.act(api.body, { goStu: () => close() });
@@ -431,6 +484,7 @@ function counts(D) {
   D.orders.forEach(o => c[S.seg(o)]++);
   return c;
 }
+const listOfSeg = (D, sg) => D.orders.filter(o => S.seg(o) === sg).sort((x, y) => ms(y.paid_at || y.created_at) - ms(x.paid_at || x.created_at));
 function listOf(D) {
   const q = V.q.trim().toLowerCase(), [a, b] = fromTo();
   let L = D.orders.filter(o => V.seg === 'all' || S.seg(o) === V.seg);
@@ -453,15 +507,23 @@ AX.mod({
     const sg = SEGS.find(s => s.id === ctx.parts[0]); if (sg) V.seg = sg.id;
     if (ctx.q.q != null) V.q = ctx.q.q;
     V.limit = 40;
-    ctx.head({ title: 'Orders', sub: 'Everyone who tapped Buy now on the store. Verify payments, unlock series and follow up with students who did not pay.', tabs: AX.money ? AX.money.tabs() : [], tab: 'orders', crumbTab: false,
+    const phone = UI.isPhone();
+    if (phone && !sg) V.seg = 'verify';
+    const head = sub => ctx.head({ title: 'Orders', sub, actions: h`<button class="ibtn line" data-act="omore" aria-label="More">${icon('more', 18)}</button>` });
+    if (phone) head('Loading…'); else ctx.head({ title: 'Orders', sub: 'Everyone who tapped Buy now on the store. Verify payments, unlock series and follow up with students who did not pay.', tabs: AX.money ? AX.money.tabs() : [], tab: 'orders', crumbTab: false,
       actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Store</a><button class="btn" data-act="csv">${icon('download', 16)} CSV</button><button class="btn" data-act="refresh">${icon('refresh', 16)} Refresh</button>` });
     const ph = document.getElementById('ax-ph');
-    if (ph) AX.act(ph, { refresh: b => UI.busy(b, async () => { await S.load(true); if (ctx.alive()) paint(); }), csv: () => csv() });
+    if (ph) AX.act(ph, { refresh: b => UI.busy(b, async () => { await S.load(true); if (ctx.alive()) paint(); }), csv: () => csv(),
+      omore: el => UI.menu(el, [{ label: 'Refresh', icon: 'refresh', fn: async () => { await S.load(true); if (ctx.alive()) paint(); } }, { label: 'Search orders', icon: 'search', fn: () => { setSeg('all'); const i = ctx.el.querySelector('#oc-q'); if (i) i.focus(); } },
+        { label: 'Download CSV', icon: 'download', fn: () => csv() }, AX.can('payments') && { label: 'Payments', icon: 'wallet', fn: () => AX.go('payments') }, { label: 'Open the store', icon: 'external', fn: () => window.open('store.html', '_blank', 'noopener') }].filter(Boolean)) });
     const [D0, ML] = await Promise.all([S.load(true), AX.api.call('cbt_admin_lang', 'orders')]);
     if (ML && ML.ok) OLANG = ML.items || {};   // v41: medium chosen at Buy (English / हिंदी)
     if (!ctx.alive()) return;
     if (!D0.ok) { AX.set(ctx.el, UI.errorBox(D0, 'supabase_v13_store.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
-    AX.set(ctx.el, h`<div id="oc-k"></div><div class="oc-segs mt16" id="oc-s" role="tablist" aria-label="Order status"></div>
+    if (phone) AX.set(ctx.el, h`<div class="pk"><div class="mf-tabs" id="oc-s" role="tablist" aria-label="Orders"></div><div id="oc-rq"></div>
+      <div class="oc-ps" id="oc-ps"><label class="inp-wrap search">${icon('search', 17)}<input class="inp" id="oc-q" type="search" placeholder="Search name, mobile, code, UTR" value="${V.q}" autocomplete="off" aria-label="Search orders"></label><button type="button" class="btn" data-act="filt" id="oc-filt">${icon('sliders', 16)} Filter</button></div>
+      <div id="oc-l"></div><details class="oc-fold" id="oc-fold"><summary>Totals & help</summary><div id="oc-k"></div><div id="oc-sum"></div><div id="oc-h"></div></details></div>`);
+    else AX.set(ctx.el, h`<div id="oc-k"></div><div class="oc-segs mt16" id="oc-s" role="tablist" aria-label="Order status"></div>
       <div class="oc-tools"><label class="inp-wrap search grow">${icon('search', 17)}<input class="inp" id="oc-q" type="search" placeholder="Search name, mobile, order code, UTR, coupon…" value="${V.q}" autocomplete="off" aria-label="Search orders"></label>
         <div class="seg oc-view" role="radiogroup" aria-label="View"><button type="button" data-act="view" data-v="table" class="${V.view === 'table' ? 'on' : ''}" aria-label="Table">${icon('list', 16)}</button><button type="button" data-act="view" data-v="cards" class="${V.view === 'cards' ? 'on' : ''}" aria-label="Cards">${icon('grid', 16)}</button></div>
         <button class="btn" data-act="when" id="oc-when">${icon('calendar', 16)} <span>${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}</span>${icon('chevD', 15)}</button></div>
@@ -477,8 +539,16 @@ AX.mod({
         ${kp('req', 'Access requests', c.req, D.students ? 'new students waiting' : 'needs Students access', 'gold', 'userPlus')}
         ${kp('unpaid', 'Not paid yet', c.unpaid, 'follow up · counselling', 'info', 'clock')}
         ${kp('done', 'Collected today', fmt.inr(paidT.reduce((s, o) => s + (Number(o.amount) || 0), 0)), fmt.inr(paid7.reduce((s, o) => s + (Number(o.amount) || 0), 0)) + ' in 7 days', 'vio', 'rupee')}</div>`);
-      AX.set($('oc-s'), join(SEGS, s => h`<button class="chip ${V.seg === s.id ? 'on' : ''} ${(s.id === 'verify' || s.id === 'req') && c[s.id] ? 'alert' : ''}" data-act="seg" data-seg="${s.id}" role="tab" aria-selected="${V.seg === s.id ? 'true' : 'false'}">${icon(s.icon, 15)}${s.t}<em>${c[s.id]}</em></button>`));
-      $('oc-when').classList.toggle('hide', V.seg === 'req');
+      if (phone) {
+        const tab = V.seg === 'verify' || V.seg === 'unpaid' ? V.seg : 'all';
+        head(fmt.plural(D.orders.filter(o => ms(o.created_at) >= t0).length, 'order') + ' today');
+        AX.set($('oc-s'), join([['verify', 'To verify' + (c.verify ? ' ' + c.verify : '')], ['unpaid', 'Not paid'], ['all', 'All orders']], ([id, t]) => h`<button type="button" role="tab" class="${tab === id && V.seg !== 'req' ? 'on' : ''}" data-act="seg" data-seg="${id}">${t}</button>`));
+        AX.set($('oc-rq'), c.req || (tab === 'all') ? h`<div class="pk-c"><button type="button" class="pk-r" data-act="seg" data-seg="${V.seg === 'req' ? 'all' : 'req'}"><span class="pk-i pk-blue">${icon('userPlus', 18)}</span><span class="g"><b>${V.seg === 'req' ? 'Back to all orders' : 'Access requests'}</b><small>${!D.students ? 'Needs Students access' : c.req ? c.req + ' waiting' : 'None waiting'}</small></span>${icon('chevR', 16)}</button></div>` : '');
+        $('oc-ps').classList.toggle('hide', tab !== 'all' && !V.q && V.d === 'all');
+        $('oc-filt').classList.toggle('hide', V.seg === 'req');
+      }
+      if (!phone) AX.set($('oc-s'), join(SEGS, s => h`<button class="chip ${V.seg === s.id ? 'on' : ''} ${(s.id === 'verify' || s.id === 'req') && c[s.id] ? 'alert' : ''}" data-act="seg" data-seg="${s.id}" role="tab" aria-selected="${V.seg === s.id ? 'true' : 'false'}">${icon(s.icon, 15)}${s.t}<em>${c[s.id]}</em></button>`));
+      if (!phone) $('oc-when').classList.toggle('hide', V.seg === 'req');
       { const [a, b] = fromTo(), R = D.orders.filter(o => { const t = ms(o.created_at); return t >= a && t < b; }), n = sg => R.filter(o => S.seg(o) === sg).length;
         const gross = R.filter(o => S.seg(o) === 'done').reduce((s, o) => s + (Number(o.amount) || 0), 0);
         AX.set($('oc-sum'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Orders in this period"><span class="xs mut oc-sl">${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}${D.orders.length >= 300 ? ' · latest 300 orders' : ''}</span>
@@ -497,18 +567,29 @@ AX.mod({
       }
       const L = listOf(D), more = L.length > V.limit;
       const empty = V.q ? ['search', 'No order matches your search', 'Try a name, mobile, order code or UTR.'] : V.seg === 'verify' ? ['checkCircle', 'No payments waiting', 'When a student sends their UTR it shows up here for you to check.'] : V.seg === 'unpaid' ? ['checkCircle', 'Nobody is waiting', 'Everyone who ordered has paid.'] : ['inbox', 'No orders here', V.d !== 'all' ? 'Try a longer period.' : 'Orders from the store show up here.'];
+      if (phone) {
+        const fl = [V.seg === 'done' ? 'Approved' : V.seg === 'rej' ? 'Rejected' : '', V.d !== 'all' ? (V.d === 'day' ? fmt.day(V.day) : D_LABEL[V.d]) : ''].filter(Boolean);
+        return AX.set(el, L.length ? h`<div class="pk">${fl.length || V.q ? h`<div class="pk-m">${fmt.plural(L.length, 'order')} · ${fmt.inr(L.reduce((s, o) => s + (Number(o.amount) || 0), 0))}${fl.length ? ' · ' + fl.join(' · ') : ''}</div>` : ''}${join(L.slice(0, V.limit), o => phoneCard(o, D))}${more ? h`<button class="btn" data-act="more">Show more (${L.length - V.limit})</button>` : ''}</div>`
+          : h`<div class="card">${UI.empty({ icon: empty[0], title: empty[1], text: empty[2], action: V.q || V.d !== 'all' ? h`<button class="btn sm" data-act="clear">${icon('x', 15)} Clear filters</button>` : '' })}</div>`);
+      }
       AX.set(el, L.length ? h`<div class="xs mut" style="margin:0 2px 10px">${fmt.plural(L.length, 'order')}${V.d !== 'all' ? ' · ' + (V.d === 'day' ? fmt.day(V.day) : D_LABEL[V.d]) : ''} · ${fmt.inr(L.reduce((s, o) => s + (Number(o.amount) || 0), 0))}</div>
         ${V.view === 'table' && V.seg !== 'verify' && !UI.isPhone() ? orderTable(L.slice(0, V.limit), D) : h`<div class="oc-grid">${join(L.slice(0, V.limit), o => orderCard(o, D, false))}</div>`}${more ? h`<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-act="more">Show ${Math.min(40, L.length - V.limit)} more</button></div>` : ''}`
         : h`<div class="card">${UI.empty({ icon: empty[0], title: empty[1], text: empty[2], action: V.q || V.d !== 'all' ? h`<button class="btn sm" data-act="clear">${icon('x', 15)} Clear filters</button>` : '' })}</div>`);
     };
-    const setSeg = (s) => { V.seg = s; V.limit = 40; history.replaceState(null, '', '#/orders/' + s); paint(); };
+    const setSeg = (s) => { V.seg = s; V.limit = 40; if (phone) { V.q = ''; V.d = 'all'; V.day = null; const i = $('oc-q'); if (i) i.value = ''; } history.replaceState(null, '', '#/orders/' + s); paint(); };
     cardActs(ctx.el, null);
     AX.act(ctx.el, {
       seg: el => setSeg(el.dataset.seg),
+      filt(el) {
+        const st = (k, l) => ({ label: l, icon: V.seg === k ? 'check' : 'list', fn: () => { V.seg = k; V.limit = 40; history.replaceState(null, '', '#/orders/' + k); paint(); } });
+        const dt = k => ({ label: D_LABEL[k], icon: V.d === k ? 'check' : 'calendar', fn: () => { V.d = k; V.day = null; paint(); } });
+        UI.menu(el, [{ head: 'Status' }, st('all', 'All orders'), st('done', 'Approved'), st('rej', 'Rejected'), { head: 'Ordered' }, ...['all', '1', '7', '30'].map(dt),
+          { label: 'Pick a day…', icon: 'calendar', fn: async () => { const v = await UI.pickDateTime({ value: V.day || Date.now(), time: false, clear: false, title: 'Orders of one day' }); if (v) { V.d = 'day'; V.day = new Date(v).setHours(0, 0, 0, 0); paint(); } } }]);
+      },
       more: () => { V.limit += 40; drawList(); },
       view: el => { V.view = el.dataset.v; AX.ls.set('oc_view', V.view); el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); drawList(); },
       osort: el => { V.sort = V.sort === el.dataset.k ? el.dataset.k + '-r' : el.dataset.k; drawList(); },
-      clear: () => { V.q = ''; V.d = 'all'; V.day = null; $('oc-q').value = ''; paint(); syncWhen(); },
+      clear: () => { V.q = ''; V.d = 'all'; V.day = null; $('oc-q').value = ''; paint(); if (!phone) syncWhen(); },
       when(el) {
         UI.menu(el, [{ head: 'Ordered' }, ...['all', '1', '7', '30'].map(k => ({ label: D_LABEL[k], icon: V.d === k ? 'check' : 'calendar', fn: () => { V.d = k; V.day = null; syncWhen(); drawList(); } })),
           { sep: true }, { label: 'Pick a day…', icon: 'calendar', fn: async () => { const v = await UI.pickDateTime({ value: V.day || Date.now(), time: false, clear: false, title: 'Orders of one day' }); if (v) { V.d = 'day'; V.day = new Date(v).setHours(0, 0, 0, 0); syncWhen(); drawList(); } } }]);
@@ -655,5 +736,28 @@ html[data-theme="dark"] .oc-code{background:rgba(255,255,255,.08)}
   .oc-b{--h:48px}
 }
 @media (max-width:360px){.oc-con{gap:6px}.oc-con .ibtn,.oc-con a.ibtn{width:40px;height:40px}}
+/* phones */
+@media (max-width:759px){
+  .mf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px;border-radius:999px;background:var(--mglass);border:1px solid var(--mglass-brd);box-shadow:var(--shadow-sm)}
+  .mf-tabs button{min-height:42px;border:0;border-radius:999px;background:none;color:var(--tx-2);font:600 13.5px/1.2 var(--font);white-space:nowrap;transition:background-color .2s,color .2s}
+  .mf-tabs button.on{background:var(--ink);color:var(--on-ink)}
+  .oc.oc-m{border-radius:22px;padding:15px 16px;gap:11px;cursor:pointer;background:var(--mglass);border:1px solid var(--mglass-brd)}
+  .oc-mh{display:flex;align-items:center;gap:11px}
+  .oc-mh .g{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;font:inherit;color:var(--tx)}
+  .oc-mh .g b,.oc-mh .g small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .oc-mh .g b{font-size:15.5px;font-weight:600}.oc-mh .g small{font-size:13px;color:var(--mut)}
+  .oc-mr{display:flex;flex-direction:column;align-items:flex-end;gap:3px}.oc-mr>b{font-size:18px;font-weight:650;white-space:nowrap}
+  .oc-mu{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
+  .oc-mu span{flex:1;min-width:0}.oc-mu button{border:0;background:none;color:var(--tx-2);font:600 13px var(--font);min-height:32px;padding:0 4px}
+  .oc-w{display:flex;gap:7px;align-items:center;min-width:0;font-size:12.5px;color:var(--warn)}
+  .oc-w.bad{color:var(--bad)}.oc-w.mute{color:var(--mut)}.oc-w .ax-ic{flex:none}
+  .oc-m .oc-b{--h:46px;font-size:14.5px}
+  .oc-ps{display:flex;gap:8px}.oc-ps .search{flex:1;min-width:0}.oc-ps .inp{border-radius:999px}
+  .oc-fold>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mut);padding:8px 4px}
+  .oc-fold .oc-kpis{margin:6px 0 10px}
+  .oc-wide{width:100%;min-height:46px;justify-content:center}
+  .oc-ds .oc-msg{max-height:136px}
+  .oc-ds{gap:10px}
+}
 `);
 })();

@@ -89,6 +89,9 @@ async function overview(ctx) {
     async load(btn) {
       const id = ctx.el.querySelector('#pq-t').value;
       if (!id) return UI.toast('Select the test first', { tone: 'warn' });
+      const bad = await testNotOver(id);
+      if (bad && bad.stop) return UI.confirm({ title: 'This test is not finished', text: bad.stop, yes: 'OK' });
+      if (bad && !(await UI.confirm({ title: 'Students can still take this test', tone: 'danger', yes: 'Add anyway', text: bad.ask }))) return;
       const pp = await pickPaper(ctx, have); if (!pp) return;
       await UI.busy(btn, async () => {
         const r = await AX.api.admin('test_get', { id });
@@ -97,6 +100,16 @@ async function overview(ctx) {
       });
     }
   });
+}
+/* PYQ questions are shown to every student with answers: never copy a test that is still running. → null (fine) | {stop} | {ask} */
+async function testNotOver(id) {
+  const c = await AX.data.catalog(true), t = c && c.ok && (c.tests || []).find(x => String(x.id) === String(id));
+  if (!t) return { stop: 'Could not check the dates of this test. Refresh and try again.' };
+  const now = Date.now(), ms = v => AX.fmt.ms(v) || 0, o = ms(t.opens_at), e = ms(t.closes_at), r = ms(t.result_at);
+  const why = o > now ? 'It is scheduled and opens ' + AX.fmt.dt(o) : e > now ? 'It is live till ' + AX.fmt.dt(e) : r > now ? 'Its result comes out ' + AX.fmt.dt(r) : '';
+  if (why) return { stop: why + '. PYQ practice shows answers to every student, so add it after that.' };
+  if (!e && t.active !== false) return { ask: 'This test has no end time. If you add it, students can see its questions and answers in PYQ before taking it.' };
+  return null;
 }
 /* the chosen paper: {paper, year}; asks for the name when "Other" is chosen, and before adding to a paper already in the bank */
 async function pickPaper(ctx, have) {
@@ -120,18 +133,20 @@ AX.css('pyq-ways', `.pq-ways{display:grid;grid-template-columns:repeat(auto-fill
 .pq-paper{flex-wrap:wrap;row-gap:8px}.pq-paper>.grow{flex:1 1 200px;min-width:0}.pq-paper .t,.pq-paper .s{overflow-wrap:anywhere}.pq-acts{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
 @media (max-width:560px){.pq-acts{width:100%;margin-left:42px}}
 .pq-way:hover{border-color:var(--pri-line);background:var(--pri-soft)}.pq-way .ax-ic{color:var(--pri)}.pq-way b{font-size:13.5px}.pq-way small{font-size:11.5px;color:var(--mut)}`);
+const PART = {};   // ready-made paper → rows already saved before a failure
 async function importFile(f, btn, quiet) {
   if (!/^[a-z0-9-]+\.json$/.test(f)) return false;
   let d; try { d = await (await fetch('pyq-data/' + f, { cache: 'no-cache' })).json(); } catch (e) { d = null; }
   if (!d || !Array.isArray(d.items)) { UI.toast('Could not load ' + f, { tone: 'bad' }); return false; }
-  if (P.papers.some(p => p.paper === d.paper)) { if (!quiet) UI.toast(d.paper + ' is already in the bank', { tone: 'warn' }); return true; }
+  if (!PART[f] && P.papers.some(p => p.paper === d.paper)) { if (!quiet) UI.toast(d.paper + ' is already in the bank', { tone: 'warn' }); return true; }
   const items = d.items.map(x => Object.assign({}, x, { rkey: window.pyqKey(x.q) }));
   let n = 0;
-  for (let i = 0; i < items.length; i += 100) {
+  for (let i = PART[f] || 0; i < items.length; i += 100) {
     const r = await AX.api.call('cbt_admin_pyq', 'bulk', { exam: d.exam || EXAM, items: items.slice(i, i + 100) });
-    if (!r.ok) { UI.toast('Could not save — ' + AX.errText(r), { tone: 'bad' }); return false; }
+    if (!r.ok) { if (i) PART[f] = i; UI.toast('Could not save — ' + AX.errText(r) + (i ? '. ' + i + ' saved; try again to add the rest.' : ''), { tone: 'bad' }); return false; }
     n += r.added || 0;
   }
+  delete PART[f];
   P.papers.push({ paper: d.paper });
   if (!quiet) UI.toast(n + ' questions added from ' + d.paper);
   return true;
@@ -158,12 +173,13 @@ function preview(ctx) {
       async save(btn) {
         const miss = P.rows.filter(r => !r.chapter).length;
         if (miss && !(await UI.confirm({ title: miss + (miss > 1 ? ' questions have' : ' question has') + ' no chapter', text: 'They will be skipped. Continue?', yes: 'Continue' }))) return;
-        const items = P.rows.filter(r => r.chapter).map(r => ({ subject: r.subject, chapter: r.chapter, topic: r.topic, year: P.year, paper: P.paper, qno: r.qno, q: r.q, options: r.options, answer: r.answer, explanation: r.explanation, has_img: r.has_img, rkey: window.pyqKey(r.q) }));
+        const todo = P.rows.filter(r => r.chapter && !r.saved), items = todo.map(r => ({ subject: r.subject, chapter: r.chapter, topic: r.topic, year: P.year, paper: P.paper, qno: r.qno, q: r.q, options: r.options, answer: r.answer, explanation: r.explanation, has_img: r.has_img, rkey: window.pyqKey(r.q) }));
         let n = 0; btn.disabled = true;
         for (let i = 0; i < items.length; i += 100) {
           btn.textContent = 'Saving… ' + Math.min(i + 100, items.length) + '/' + items.length;
           const r = await call('bulk', { items: items.slice(i, i + 100) });
-          if (!r.ok) { btn.disabled = false; btn.textContent = 'Try again'; return UI.toast('Could not save — ' + AX.errText(r), { tone: 'bad' }); }
+          if (!r.ok) { btn.disabled = false; btn.textContent = 'Try again'; const d = P.rows.filter(x => x.saved).length; return UI.toast('Could not save — ' + AX.errText(r) + (d ? '. ' + d + ' saved; Try again adds the rest.' : ''), { tone: 'bad' }); }
+          todo.slice(i, i + 100).forEach(x => { x.saved = true; });
           n += r.added || 0;
         }
         UI.toast(n + ' questions added from ' + P.paper); P.rows = null; ctx.reload();
@@ -354,9 +370,10 @@ function csvImport(ctx) {
     foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" id="cv-go" disabled>${icon('upload', 16)} Import</button>`,
     onOpen(el, close) {
       const out = el.querySelector('#cv-out'), go = el.querySelector('#cv-go');
+      let done = 0, n = 0;   // rows already saved from this file
       el.querySelector('#cv-t').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + CSV_COLS.join(',') + '\nNEET 2024,2024,1,Physics,Nuclei,Radioactivity,"Half-life question text","1/2","1/4","1/8","1/16",B,"Step 1 …",medium,numerical,Half-life,"N = N_0 (1/2)^{t/T}","Class 12 Physics Ch 13","NTA official paper",,,current\n'], { type: 'text/csv' })); a.download = 'pyq-template.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
       el.querySelector('#cv-f').addEventListener('change', async e => {
-        const f = e.target.files[0]; good = []; go.disabled = true; if (!f) return;
+        const f = e.target.files[0]; good = []; done = 0; n = 0; go.disabled = true; if (!f) return;
         if (f.size > 5 * 1024 * 1024) { AX.set(out, h`<div class="pill bad">The file is larger than 5 MB. Split it into smaller files.</div>`); return; }
         const rows = parseCsv(await f.text());
         if (rows.length < 2) { AX.set(out, h`<div class="pill bad">No rows found.</div>`); return; }
@@ -367,12 +384,12 @@ function csvImport(ctx) {
           ${c.bad.length ? h`<div class="well mt8" style="max-height:220px;overflow:auto">${join(c.bad.slice(0, 200), b => h`<div class="xs">Row ${b.line}: ${b.err.join(', ')}</div>`)}</div>` : ''}`);
       });
       go.onclick = async () => {
-        if (!good.length) return; go.disabled = true; let n = 0;
-        for (let i = 0; i < good.length; i += 100) {
+        if (!good.length) return; go.disabled = true;
+        for (let i = done; i < good.length; i += 100) {
           go.textContent = 'Importing… ' + Math.min(i + 100, good.length) + '/' + good.length;
           const r = await call('bulk', { items: good.slice(i, i + 100) });
-          if (!r.ok) { go.disabled = false; go.textContent = 'Try again'; return UI.toast('Could not import — ' + AX.errText(r), { tone: 'bad' }); }
-          n += r.added || 0;
+          if (!r.ok) { go.disabled = false; go.textContent = 'Try again'; return UI.toast('Could not import — ' + AX.errText(r) + (done ? '. ' + done + ' rows saved; Try again continues after them.' : ''), { tone: 'bad' }); }
+          n += r.added || 0; done = i + 100;
         }
         UI.toast(n + ' questions imported (not verified yet)'); close(true); ctx.reload();
       };
