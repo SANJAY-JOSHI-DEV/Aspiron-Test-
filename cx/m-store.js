@@ -186,6 +186,8 @@ function overview(el) {
   const money = T.money || d.orders.filter(o => S.seg(o) === 'done').map(o => ({ at: ms(o.paid_at || o.created_at), amount: Number(o.amount) || 0, k: 'store' }));
   const pick = T.day != null ? { t: T.day, e: T.day + DAY } : null;
   const inRange = x => pick ? x.at >= pick.t && x.at < pick.e : x.at >= from;
+  AX.sheets['sto-rev'] = () => ({ title: 'Money received', link: AX.can('payments') ? ['#/payments', 'Open Payments'] : null, body: UI.chart.pro({ id: 'sto-rev', money: true, rows: money.map(x => ({ at: x.at, v: x.amount || 0, k: x.what || (x.k === 'store' ? 'Store order' : 'Added by hand'), nt: !!x.k && x.k !== 'store' })) }) });
+  AX.sheets['sto-ord'] = () => ({ title: 'Orders', link: ['#/orders/all', 'Open Orders'], body: UI.chart.pro({ id: 'sto-ord', rows: d.orders.map(o => ({ at: ms(o.created_at), v: 1, k: o.item_title })) }) });
   const rev = money.filter(inRange).reduce((s, x) => s + (x.amount || 0), 0), revN = money.filter(x => inRange(x) && x.amount).length;
   const ver = d.orders.filter(o => S.seg(o) === 'verify').sort((a, b) => ms(b.paid_at || b.created_at) - ms(a.paid_at || a.created_at));
   const un = O.filter(o => S.seg(o) === 'unpaid').sort((a, b) => ms(b.created_at) - ms(a.created_at));
@@ -209,10 +211,10 @@ function overview(el) {
   AX.set(el, h`${cov}${req ? h`<a class="card st-banner" href="#/orders/req"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
     <div class="row wrap between" style="margin-bottom:14px"><div class="chips">${join(['1', '7', '30', 'all'], k => h`<button class="chip ${T.dp === k ? 'on' : ''}" data-act="dp" data-v="${k}">${DPL[k]}</button>`)}</div></div>
     <div class="kpis">
-      ${UI.kpi({ label: 'Money received · ' + (pick ? new Date(pick.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : DPL[T.dp]), value: fmt.inr(rev), icon: 'rupee', hero: true, foot: fmt.plural(revN, 'payment') + ' · all time ' + fmt.inr(money.reduce((a, x) => a + (x.amount || 0), 0)) })}
+      ${UI.kpi({ sheet: 'sto-rev', label: 'Money received · ' + (pick ? new Date(pick.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : DPL[T.dp]), value: fmt.inr(rev), icon: 'rupee', hero: true, foot: fmt.plural(revN, 'payment') + ' · all time ' + fmt.inr(money.reduce((a, x) => a + (x.amount || 0), 0)) })}
       ${UI.kpi({ label: 'To verify', value: ver.length, icon: 'wallet', tone: ver.length ? 'gold' : '', go: '#/orders/verify', foot: ver.length ? 'Payment done · tap to check' : 'All checked' })}
       ${UI.kpi({ label: 'Not paid yet', value: un.length, icon: 'clock', tone: 'info', go: '#/orders/unpaid', foot: 'Follow up · counselling' })}
-      ${UI.kpi({ label: 'Orders', value: d.orders.length >= 300 && T.dp === 'all' ? '300+' : O.length, icon: 'cart', tone: 'vio', foot: d.orders.length >= 300 ? 'latest 300 orders counted' : pct(done.length, O.length) + '% became paid' })}
+      ${UI.kpi({ sheet: 'sto-ord', label: 'Orders', value: d.orders.length >= 300 && T.dp === 'all' ? '300+' : O.length, icon: 'cart', tone: 'vio', foot: d.orders.length >= 300 ? 'latest 300 orders counted' : pct(done.length, O.length) + '% became paid' })}
     </div>
     <div class="grid st-2 mt16">
       <div class="card"><div class="card-h">${icon('filter')}<h3 class="grow">Where students stop</h3><span class="xs mut">${DPL[T.dp]}</span></div>

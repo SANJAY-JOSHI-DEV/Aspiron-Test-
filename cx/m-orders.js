@@ -471,7 +471,8 @@ AX.mod({
       const D = S.cur, c = counts(D), now = Date.now(), t0 = new Date().setHours(0, 0, 0, 0);
       const ver = D.orders.filter(o => S.seg(o) === 'verify'), paidT = D.orders.filter(o => S.seg(o) === 'done' && ms(o.paid_at || o.created_at) >= t0);
       const paid7 = D.orders.filter(o => S.seg(o) === 'done' && ms(o.created_at) >= now - 7 * DAY);
-      const kp = (seg, label, value, foot, tone, ic, hero) => h`<button class="kpi glass ${tone} ${hero ? 'hero' : ''} ${V.seg === seg ? 'on' : ''}" data-act="seg" data-seg="${seg}"><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
+      const kp = (seg, label, value, foot, tone, ic, hero) => h`<button ${seg === 'done' ? raw('data-sheet="ord-day"') : ''} class="kpi glass ${tone} ${hero ? 'hero' : ''} ${V.seg === seg ? 'on' : ''}" data-act="seg" data-seg="${seg}"><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
+      AX.sheets['ord-day'] = () => ({ title: 'Collected', body: UI.chart.pro({ id: 'ord-day', money: true, range: 'w', rows: S.cur.orders.filter(o => S.seg(o) === 'done').map(o => ({ at: ms(o.paid_at || o.created_at), v: Number(o.amount) || 0, k: o.item_title })) }) });
       AX.set($('oc-k'), h`<div class="kpis oc-kpis">
         ${kp('verify', 'Waiting to verify', fmt.inr(ver.reduce((s, o) => s + (Number(o.amount) || 0), 0)), fmt.plural(ver.length, 'payment') + (ver.length ? ' · tap to check' : ' · all checked'), '', 'wallet', ver.length > 0)}
         ${kp('req', 'Access requests', c.req, D.students ? 'new students waiting' : 'needs Students access', 'gold', 'userPlus')}

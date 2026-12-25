@@ -1531,3 +1531,89 @@ html[data-theme="dark"] .dx-band{background:rgba(255,255,255,.08);box-shadow:0 8
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* =====================================================================
+   phone kit (≤759px): shared parts for the phone pages. Computers never see these rules' layouts,
+   because pages only draw them when UI.isPhone(). Tones: lav yel pink blue grn vio
+   ===================================================================== */
+.pk{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.pk-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pk-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pk-lav{--pb:var(--p-lav);--pi:var(--p-lav-i)}.pk-yel{--pb:var(--p-yel);--pi:var(--p-yel-i)}.pk-pink{--pb:var(--p-pink);--pi:var(--p-pink-i)}
+.pk-blue{--pb:var(--p-blue);--pi:var(--p-blue-i)}.pk-grn{--pb:var(--p-grn);--pi:var(--p-grn-i)}.pk-vio{--pb:var(--p-vio);--pi:var(--p-vio-i)}
+.pk-t{position:relative;display:block;width:100%;min-width:0;padding:13px 14px;border:1px solid color-mix(in srgb,#fff 70%,transparent);border-radius:20px;text-align:left;font:inherit;color:var(--tx)!important;text-decoration:none!important;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--pb,var(--p-lav)) 78%,#fff),var(--pb,var(--p-lav)));box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 18px -10px color-mix(in srgb,var(--pi,var(--ink)) 40%,transparent);-webkit-tap-highlight-color:transparent}
+.pk-t .q{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;min-width:0}
+.pk-t .q>i{width:30px;height:30px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.8);color:var(--pi)}
+.pk-t .q>i svg{width:16px;height:16px}
+.pk-t b.n{display:block;margin-top:8px;font-size:25px;line-height:1.2;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums}
+.pk-t.sm{padding:11px 13px}.pk-t.sm b.n{font-size:20px;margin-top:2px}
+.pk-t small,.pk-m{display:block;font-size:12.5px;line-height:1.35;color:var(--tx-2);overflow:hidden;text-overflow:ellipsis}
+.pk-t small{white-space:nowrap}
+.pk-c{padding:4px 16px;border-radius:22px;background:var(--mglass);border:1px solid var(--mglass-brd);box-shadow:var(--shadow-sm)}
+.pk-c.pad{padding:15px 16px}
+.pk-h{display:flex;align-items:center;gap:8px;padding:11px 0 7px;font-size:16px;font-weight:600;letter-spacing:-.01em}.pk-h .btn,.pk-h a{margin-left:auto}
+.pk-r{display:flex;align-items:center;gap:11px;width:100%;min-height:58px;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;text-align:left;color:var(--tx)!important;text-decoration:none!important;-webkit-tap-highlight-color:transparent}
+.pk-r:first-child{border-top:0}
+.pk-r .g{flex:1;min-width:0}.pk-r .g b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-r .g small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-r>.ax-ic,.pk-r>svg{flex:none;color:var(--faint)}
+.pk-i{width:38px;height:38px;flex:none;border-radius:13px;display:grid;place-items:center;font-weight:600;background:var(--pb,var(--p-vio));color:var(--pi,var(--p-vio-i))}.pk-i.o{border-radius:50%}
+.pk-i svg{width:18px;height:18px}
+.pk-bar{display:flex;gap:9px}.pk-bar>.btn{flex:1;min-height:44px;justify-content:center}
+.pk-steps{display:flex;gap:5px}.pk-steps i{flex:1;height:6px;border-radius:9px;background:color-mix(in srgb,var(--tx) 12%,transparent);transition:background-color .25s var(--ease)}.pk-steps i.on{background:var(--ink)}
+.pk-meter{display:flex;height:7px;margin-top:9px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--tx) 9%,transparent)}.pk-meter i{background:var(--ok);transition:width .4s var(--ease)}.pk-meter u{background:var(--pri);transition:width .4s var(--ease)}
+.pk-hero{position:relative;overflow:hidden;padding:15px 16px 0;border-radius:24px;border:1px solid var(--mglass-brd);color:var(--tx)!important;display:block;width:100%;text-align:left;font:inherit;text-decoration:none!important;
+  background:radial-gradient(120% 130% at 0 0,color-mix(in srgb,var(--p-lav) 92%,transparent),transparent 58%),radial-gradient(110% 130% at 100% 0,color-mix(in srgb,var(--p-pink) 80%,transparent),transparent 55%),radial-gradient(120% 120% at 100% 100%,color-mix(in srgb,var(--p-grn) 85%,transparent),transparent 60%),var(--mglass);
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 14px 34px -20px rgba(80,60,140,.45)}
+.pk-hero b.n{display:block;margin-top:6px;font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1.15;font-variant-numeric:tabular-nums lining-nums}
+.pk-hero svg.sp{display:block;width:calc(100% + 32px);height:64px;margin:6px -16px 0}
+html[data-theme="dark"] .pk-t{border-color:rgba(255,255,255,.08);background:var(--pb);box-shadow:none}
+html[data-theme="dark"] .pk-t .q>i{background:rgba(255,255,255,.1)}
+html[data-theme="dark"] .pk-hero{box-shadow:none}
+button.pk-t,a.pk-t,a.pk-hero,button.pk-hero,.pk-r{transition:transform .16s var(--ease),opacity .16s var(--ease)}
+button.pk-t:active,a.pk-t:active,a.pk-hero:active,button.pk-hero:active{transform:scale(.975)}button.pk-r:active,a.pk-r:active{opacity:.6}
+@media (prefers-reduced-motion:reduce){.pk-t,.pk-hero,.pk-r,.pk-meter i,.pk-meter u,.pk-steps i{transition:none!important}}
+
+/* =====================================================================
+   phones: same layout, better colours, type and tabs (light theme only; the dark theme is a later job)
+   ===================================================================== */
+@media (max-width:759px){
+  /* page tabs: one glass bar, every tab readable, the open one in ink */
+  html:not([data-theme="dark"]) .ptabs:not(.hide){gap:2px;margin:0 0 14px;padding:4px;border:1px solid var(--mglass-brd);border-radius:99px;background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-sm)}
+  html:not([data-theme="dark"]) .ptabs a,html:not([data-theme="dark"]) .ptabs.has-thumb>a:not(.on){flex:1 0 auto;justify-content:center;height:42px;padding:0 12px;font-size:13.5px;font-weight:550;color:var(--tx-2);background:transparent;box-shadow:none}
+  html:not([data-theme="dark"]) .ptabs a.on{background:var(--ink);color:var(--on-ink)}
+  html:not([data-theme="dark"]) .ptabs a>.ax-ic,html:not([data-theme="dark"]) .ptabs a>svg{display:none}
+  /* black tiles become the same soft glass as the rest */
+  html:not([data-theme="dark"]) .kpi.hero,html:not([data-theme="dark"]) .px-tg{background:radial-gradient(120% 130% at 0 0,color-mix(in srgb,var(--p-lav) 92%,transparent),transparent 60%),radial-gradient(120% 120% at 100% 100%,color-mix(in srgb,var(--p-grn) 85%,transparent),transparent 60%),var(--mglass)!important;color:var(--tx)!important;border:1px solid var(--mglass-brd)!important}
+  html:not([data-theme="dark"]) .kpi.hero .k-l,html:not([data-theme="dark"]) .kpi.hero .k-f,html:not([data-theme="dark"]) .px-tg .px-ih,html:not([data-theme="dark"]) .px-tg .px-is{color:var(--tx-2)!important}
+  html:not([data-theme="dark"]) .kpi.hero .k-v,html:not([data-theme="dark"]) .px-tg .btn.ghost{color:var(--tx)!important}
+  html:not([data-theme="dark"]) .kpi.hero .k-l .ax-ic,html:not([data-theme="dark"]) .px-tg .px-ii{background:rgba(255,255,255,.75)!important;color:var(--p-vio-i)!important}
+  html:not([data-theme="dark"]) .px-tg .progress{background:color-mix(in srgb,var(--tx) 10%,transparent)}
+  /* type: one size and weight for the same kind of text */
+  html:not([data-theme="dark"]) .ph h1{font-size:25px;font-weight:650;letter-spacing:-.03em}
+  html:not([data-theme="dark"]) .kpi .k-l{font-size:13px;font-weight:550;color:var(--tx-2)}
+  html:not([data-theme="dark"]) .kpi .k-v{font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums}
+  html:not([data-theme="dark"]) .kpi .k-f{font-size:12.5px;color:#5B5B62}
+  html:not([data-theme="dark"]) .card-h h3{font-size:16px;font-weight:650;letter-spacing:-.015em}
+  /* the title never disappears behind the buttons */
+  .ph .pt{min-width:max-content}
+  .ph.dup .pt{display:block!important}.ph.dup .pa{justify-content:flex-end!important}.ph.dup .ph-tip-m{display:none!important}
+  .ph:has(.ph-lead) .pt{min-width:0}
+  html:not([data-theme="dark"]) .sx-k .kpi.btnk.on{background:linear-gradient(150deg,color-mix(in srgb,var(--p-lav) 70%,#fff),var(--p-lav));color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--ink)}
+  html:not([data-theme="dark"]) .sx-k .kpi.btnk.on .k-v{color:var(--tx)}html:not([data-theme="dark"]) .sx-k .kpi.btnk.on .k-l,html:not([data-theme="dark"]) .sx-k .kpi.btnk.on .k-f{color:var(--tx-2)}
+  html:not([data-theme="dark"]) .sx-k .kpi.btnk.on .k-l .ax-ic{background:#fff;color:var(--p-vio-i)}
+  .ts-tool .inp-wrap.search{flex:1 1 100%;max-width:none}
+  /* menu: clean soft glass instead of grey */
+  html:not([data-theme="dark"]) .drawer.side.left.md-drawer{background:linear-gradient(165deg,color-mix(in srgb,var(--p-lav) 55%,rgba(255,255,255,.9)),rgba(255,255,255,.9) 45%,color-mix(in srgb,var(--p-grn) 50%,rgba(255,255,255,.9)))}
+  /* sheets: soft glass, and side panels come up from the bottom too */
+  html:not([data-theme="dark"]) .sheetable .modal,html:not([data-theme="dark"]) .drawer-ov .drawer:not(.side){background:linear-gradient(165deg,color-mix(in srgb,var(--p-lav) 60%,#fff),#fbf9fb 42%,color-mix(in srgb,var(--p-grn) 45%,#fff))}
+  html:not([data-theme="dark"]) .sheetable .modal>.m-f,html:not([data-theme="dark"]) .drawer:not(.side)>.m-f{background:transparent}
+  .drawer-ov:has(.drawer:not(.side)){align-items:flex-end;padding:0}
+  .drawer:not(.side) .oc-con{gap:7px}.drawer:not(.side) .oc-con .ibtn,.drawer:not(.side) .oc-con a.ibtn{width:42px;height:42px}
+  .drawer-ov .drawer:not(.side){width:100%;height:auto;max-height:92vh;max-height:92dvh;padding-top:0;border:0;border-radius:var(--r-3) var(--r-3) 0 0;animation:ax-sheet .3s var(--ease)}
+  .drawer-ov.out .drawer:not(.side){animation:ax-sheet-out var(--fast) ease-in forwards}
+  .drawer-ov .drawer:not(.side)>.m-h{position:relative;padding-top:24px}
+  .drawer-ov .drawer:not(.side)>.m-h::before{content:"";position:absolute;left:50%;top:8px;transform:translateX(-50%);width:36px;height:4px;border-radius:2px;background:var(--line-2)}
+}
+@media (max-width:759px) and (prefers-reduced-motion:reduce){.drawer-ov .drawer:not(.side){animation:none}}

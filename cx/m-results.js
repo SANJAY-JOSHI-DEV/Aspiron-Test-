@@ -730,10 +730,10 @@ async function tabOverview(ctx) {
   const at = new Date();
   const draw = () => {
     const D = +OVR.r, now = Date.now(), from = now - D * 864e5, prev = from - D * 864e5, inR = x => x >= from, inP = x => x >= prev && x < from;
-    const res = (R.results || []).map(x => ({ at: AX.fmt.ms(x.at), p: pctRow(x), m: x.mobile }));
+    const res = (R.results || []).map(x => ({ at: AX.fmt.ms(x.at), p: pctRow(x), m: x.mobile, t: x.title || '' }));
     const stu = St && St.ok ? (St.students || []).filter(s => s.status !== 'pending') : null;
     const ord = So && So.ok ? (So.orders || []).filter(o => o.status === 'paid').map(o => ({ at: AX.fmt.ms(o.paid_at || o.created_at), amt: +o.amount || 0, item: o.item_title || 'Other' })) : null;
-    const money = Pa && Pa.ok ? AX.money.build(Pa, []).rows().map(x => ({ at: x.at, amt: x.amount || 0 })) : ord;
+    const money = Pa && Pa.ok ? AX.money.build(Pa, []).rows().map(x => ({ at: x.at, amt: x.amount || 0, item: x.what || 'Added by hand', nt: x.k !== 'store' })) : ord;
     const pc = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
     const uniq = L => new Set(L.map(x => x.m)).size;
     const resR = res.filter(x => inR(x.at)), resP = res.filter(x => inP(x.at));
@@ -744,6 +744,10 @@ async function tabOverview(ctx) {
     if (money) { const a = money.filter(x => inR(x.at)).reduce((s, x) => s + x.amt, 0), b = money.filter(x => inP(x.at)).reduce((s, x) => s + x.amt, 0); K.push(['Revenue', fmt.inr(a), pc(a, b), 'rupee', canP ? 'Money received in the range: approved store orders plus payments added by hand (same as the Payments page).' : 'Approved store orders in the range (by payment date).']); }
     K.push(['Test attempts', fmt.num(resR.length), pc(resR.length, resP.length), 'fileText', 'Submitted attempts in the range.']);
     K.push(['Average score', resR.length ? Math.round(resR.reduce((s, x) => s + x.p, 0) / resR.length) + '%' : '—', null, 'target', 'Average percentage of the submitted attempts in the range.']);
+    // phones: a tap on a tile opens a sheet with the detailed chart
+    const SH = { 'Students acquired': stu && ['res-stu', stu.map(s => ({ at: s.created || 0, v: 1 }))], Enrolments: ord && ['res-enr', ord.map(o => ({ at: o.at, v: 1, k: o.item }))], Revenue: money && ['res-rev', money.map(x => ({ at: x.at, v: x.amt, k: x.item, nt: x.nt })), { money: true }],
+      'Test attempts': ['res-att', res.map(x => ({ at: x.at, v: 1, k: x.t }))], 'Average score': ['res-avg', res.map(x => ({ at: x.at, v: x.p, k: x.t })), { agg: 'avg', unit: '%' }] };
+    Object.entries(SH).forEach(([t, x]) => { if (x) AX.sheets[x[0]] = () => ({ title: t, body: UI.chart.pro(Object.assign({ id: x[0], rows: x[1] }, x[2] || {})) }); });
     // daily (≤31 days) or weekly buckets ending today
     const wk = D > 31, n = wk ? Math.ceil(D / 7) : D, t0 = new Date(); t0.setHours(0, 0, 0, 0); const end = +t0 + 864e5, step = (wk ? 7 : 1) * 864e5;
     const B = Array.from({ length: n }, (_, i) => { const b = end - (n - 1 - i) * step; return { a: b - step, b, label: new Date(b - step).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }; });
@@ -753,7 +757,7 @@ async function tabOverview(ctx) {
     prod.forEach(p => { p.title = p.title.replace(/₹0$/, fmt.inr(p.value)); });
     const RL = { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' }[OVR.r];
     AX.set(ctx.el, h`<div class="row wrap between" style="margin-bottom:12px;gap:8px"><div class="seg">${join([['7', '7 days'], ['30', '30 days'], ['90', '90 days']], ([v, l]) => h`<button type="button" data-act="ovr" data-v="${v}" class="${OVR.r === v ? 'on' : ''}">${l}</button>`)}</div><span class="xs mut">${RL} vs the ${D} days before · generated ${at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · your time zone</span></div>
-      <div class="kpis ovr-k">${join(K, ([l, v, d, ic, tip]) => h`<div class="kpi" data-tip="${tip}"><div class="k-l">${icon(ic, 16)}<span>${l}</span></div><div class="k-v">${v}</div><div class="k-f">${d != null ? h`<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>` : ''}<span>${d != null ? 'vs previous' : ''}</span></div></div>`)}</div>
+      <div class="kpis ovr-k">${join(K, ([l, v, d, ic, tip]) => h`<div class="kpi" ${SH[l] ? raw('data-sheet="' + SH[l][0] + '"') : ''} data-tip="${tip}"><div class="k-l">${icon(ic, 16)}<span>${l}</span></div><div class="k-v">${v}</div><div class="k-f">${d != null ? h`<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>` : ''}<span>${d != null ? 'vs previous' : ''}</span></div></div>`)}</div>
       <div class="grid g2 mt16" style="align-items:start">
         <div class="card"><div class="card-h">${icon('activity')}<h3>Test attempts over time</h3><span class="grow"></span><span class="xs mut">${wk ? 'weekly' : 'daily'}</span></div>${UI.chart.line([{ name: 'Attempts', data: series(resR.concat([]), () => 1) }], { height: 210, label: 'Attempts over time' })}</div>
         <div class="card"><div class="card-h">${icon('bars')}<h3>Score distribution</h3><span class="grow"></span><span class="xs mut">% score · ${fmt.plural(resR.length, 'attempt')}</span></div>${resR.length ? UI.chart.bars(hist, { height: 170, label: 'Score distribution', foot: false }) : UI.empty({ icon: 'bars', title: 'No attempts in this range' })}</div>

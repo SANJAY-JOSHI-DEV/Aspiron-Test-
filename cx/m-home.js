@@ -73,7 +73,7 @@ AX.mod({
       const orders = sto && sto.ok ? (sto.orders || []) : [];
       const paid = orders.filter(x => x.status === 'paid');
       // all money received (approved orders + payments added by hand) by the day it was paid — same as the Payments page
-      const money = pay && pay.ok ? AX.money.build(pay, []).rows().map(x => ({ at: x.at, amount: x.amount })) : paid.map(x => ({ at: ms_(x.paid_at || x.created_at), amount: Number(x.amount) || 0 }));
+      const money = pay && pay.ok ? AX.money.build(pay, []).rows().map(x => ({ at: x.at, amount: x.amount, k: x.what || 'Added by hand', nt: x.k !== 'store' })) : paid.map(x => ({ at: ms_(x.paid_at || x.created_at), amount: Number(x.amount) || 0, k: x.item_title }));
       const sumIn = (L, a0, b0, f) => L.reduce((s, r) => s + (r.at >= a0 && r.at < b0 ? f(r) : 0), 0);
       const rev = sumIn(money, from, now + 1, r => r.amount || 0), revPrev = sumIn(money, prevFrom, from, r => r.amount || 0);
       const students = stu && stu.ok ? (stu.students || []).filter(s => s.status !== 'pending') : null;
@@ -89,11 +89,17 @@ AX.mod({
 
       // B — six KPIs (only those this user may see; no made-up numbers)
       const K = [];
+      // phones: these tiles open a sheet with the detailed chart
+      const pro = (id, rows, x) => UI.chart.pro(Object.assign({ id, rows }, x || {}));
+      const stuSheet = () => ({ title: 'Students', link: ['#/students', 'Open Students'], body: h`<div class="pk-g2" style="margin-bottom:16px"><div class="pk-t sm pk-lav"><small>Total</small><b class="n">${fmt.num(students ? students.length : o ? o.students : 0)}</b></div><div class="pk-t sm pk-grn"><small>Active, last 7 days</small><b class="n">${o ? fmt.num(o.active7) : '—'}</b></div></div>${students ? pro('home-stu', regs.map(x => ({ at: x.at, v: 1 })), { title: 'New students' }) : ''}` });
+      if (canStu) AX.sheets['home-stu'] = stuSheet; else delete AX.sheets['home-stu'];
+      AX.sheets['home-rev'] = () => ({ title: 'Revenue', link: canPay ? ['#/payments', 'Open Payments'] : ['#/store', 'Open Store'], body: pro('home-rev', money.map(x => ({ at: x.at, v: x.amount || 0, k: x.k, nt: x.nt })), { money: true }) });
+      AX.sheets['home-ord'] = () => ({ title: 'Orders', link: ['#/orders/all', 'Open Orders'], body: pro('home-ord', orders.map(x => ({ at: ms_(x.created_at), v: 1, k: x.item_title }))) });
       if (canStu || o) { const tot = students ? students.length : o ? o.students : null, nw = students ? regs.filter(r => r.at >= from).length : null, nwP = students ? regs.filter(r => r.at >= prevFrom && r.at < from).length : null;
-        K.push(UI.kpi({ hero: true, label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
-      if (o) K.push(UI.kpi({ label: 'Active Students', value: fmt.num(o.active7), icon: 'activity', tone: 'info', go: canStu ? '#/students' : null, foot: 'last 7 days · ' + AX.fmt.pct(o.active7, o.students) + ' of all' }));
-      if (canStore || canPay) K.push(UI.kpi({ label: 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
-      if (canStore) K.push(UI.kpi({ label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
+        K.push(UI.kpi({ hero: true, sheet: 'home-stu', label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
+      if (o) K.push(UI.kpi({ sheet: 'home-stu', label: 'Active Students', value: fmt.num(o.active7), icon: 'activity', tone: 'info', go: canStu ? '#/students' : null, foot: 'last 7 days · ' + AX.fmt.pct(o.active7, o.students) + ' of all' }));
+      if (canStore || canPay) K.push(UI.kpi({ sheet: 'home-rev', label: 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
+      if (canStore) K.push(UI.kpi({ sheet: 'home-ord', label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
       if (cat && cat.ok) K.push(UI.kpi({ label: 'Active Test Series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/tests' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
       if (doubts != null) K.push(UI.kpi({ label: 'Pending Doubts', value: fmt.num(doubts), icon: 'msg', tone: doubts ? 'warn' : '', go: '#/doubts?f=open', foot: doubts ? 'waiting for an answer' : 'all answered' }));
 

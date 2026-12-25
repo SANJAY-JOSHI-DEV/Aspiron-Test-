@@ -523,7 +523,7 @@ function draw() {
   const SG = {}; T.R.forEach(x => { const k = serOf(x); if (!k || !x.amount || !(x.at >= sa && x.at < sb)) return; const g = SG[k] = SG[k] || { k, v: 0, n: 0, sto: 0, man: 0 }; g.v += x.amount; g.n++; if (x.k === 'store') g.sto += x.amount; else g.man += x.amount; });
   const ser = Object.values(SG).sort((a, b) => b.v - a.v), serTot = ser.reduce((s, g) => s + g.v, 0);
   const up = delta != null && delta >= 0;
-  AX.set('#px-kpis', h`<section class="px-hero" aria-label="Payments summary">
+  AX.set('#px-kpis', h`<section class="px-hero" data-sheet="pay-all" aria-label="Payments summary">
       <div class="px-h-main">
         <span class="px-h-l">${icon('wallet', 16)} Total collected</span>
         <b class="px-h-v">${fmt.inr(T.total)}</b>
@@ -531,15 +531,22 @@ function draw() {
       </div>
       <div class="px-h-spark"><span class="px-h-l">Last 12 months</span>${UI.chart.spark(bars.map(b => b.value), { w: 280, h: 70 })}<span class="px-h-f">${best && best.value ? 'Best month · ' + best.short : 'No payments yet'}</span></div>
     </section>`);
+  // phones: a tap on a money tile opens a sheet with the detailed chart
+  const mrow = x => ({ at: x.at, v: x.amount, k: x.what || 'Added by hand', nt: x.k !== 'store' });
+  const psh = (title, id, rows, x) => () => ({ title, body: UI.chart.pro(Object.assign({ id, money: true, rows: rows() }, x || {})) });
+  AX.sheets['pay-all'] = psh('Total collected', 'pay-all', () => T.R.map(mrow), { range: 'y' });
+  AX.sheets['pay-day'] = psh('Collected today', 'pay-day', () => T.R.map(mrow), { range: 'd' });
+  AX.sheets['pay-mon'] = psh('This month', 'pay-mon', () => T.R.map(mrow));
+  AX.sheets['pay-off'] = () => ({ title: 'Wallet & coupons', body: UI.chart.pro({ id: 'pay-off', money: true, rows: V.L.filter(x => x.k === 'store' && (x.seg === 'done' || x.seg === 'free')).flatMap(x => [{ at: x.at, v: x.wallet || 0, k: 'Wallet' }, { at: x.at, v: x.off || 0, k: 'Coupons' }]).filter(x => x.v) }) });
   { const L = V.L, sm = l => l.reduce((t, x) => t + x.amount, 0), ver = L.filter(x => x.seg === 'verify'), rej = L.filter(x => x.seg === 'rej'), paidS = L.filter(x => x.k === 'store' && (x.seg === 'done' || x.seg === 'free')), hs = L.hasStore;
     const wal = paidS.reduce((t, x) => t + x.wallet, 0), off = paidS.reduce((t, x) => t + x.off, 0);
-    const kp = (seg, cls, ic, label, value, foot) => h`<button type="button" class="kpi glass ${cls} ${seg && V.seg === seg ? 'on' : ''}" ${seg ? raw('data-act="kpi" data-seg="' + seg + '"') : raw('data-act="noop"')}><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
+    const kp = (seg, cls, ic, label, value, foot, sheet) => h`<button type="button" ${sheet ? raw('data-sheet="' + sheet + '"') : ''} class="kpi glass ${cls} ${seg && V.seg === seg ? 'on' : ''}" ${seg ? raw('data-act="kpi" data-seg="' + seg + '"') : raw('data-act="noop"')}><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
     AX.set('#px-kp', h`<div class="kpis px-kpis">
-      ${kp('', '', 'clock', 'Collected today', fmt.inr(today.value), fmt.plural(today.count, 'payment'))}
-      ${kp('', 'vio', 'calendar', 'This month', fmt.inr(T.month), delta == null ? 'first month' : (up ? '▲ ' : '▼ ') + Math.abs(delta) + '% vs ' + fmt.inr(T.last) + ' last month')}
+      ${kp('', '', 'clock', 'Collected today', fmt.inr(today.value), fmt.plural(today.count, 'payment'), 'pay-day')}
+      ${kp('', 'vio', 'calendar', 'This month', fmt.inr(T.month), delta == null ? 'first month' : (up ? '▲ ' : '▼ ') + Math.abs(delta) + '% vs ' + fmt.inr(T.last) + ' last month', 'pay-mon')}
       ${hs ? kp('verify', 'gold', 'wallet', 'To verify', fmt.inr(sm(ver)), fmt.plural(ver.length, 'payment') + (ver.length ? ' · tap to check' : ' · all checked')) : kp('', '', 'lock', 'To verify', '—', 'needs Store access')}
       ${hs ? kp('rej', 'bad', 'ban', 'Rejected', fmt.num(rej.length), fmt.inr(sm(rej)) + ' not matched') : kp('', '', 'lock', 'Rejected', '—', 'needs Store access')}
-      ${kp('', 'info', 'tag', 'Wallet & coupons', fmt.inr(wal + off), fmt.inr(wal) + ' wallet · ' + fmt.inr(off) + ' coupons · refunds are not tracked')}
+      ${kp('', 'info', 'tag', 'Wallet & coupons', fmt.inr(wal + off), fmt.inr(wal) + ' wallet · ' + fmt.inr(off) + ' coupons · refunds are not tracked', 'pay-off')}
     </div>`); }
   AX.set('#px-top', h`<div class="px-g2">
     <div class="card" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="sub">store + added by you</span><span class="grow"></span>
