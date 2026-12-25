@@ -371,9 +371,9 @@ function phoneCard(o, D) {
   const warn = (t, tone) => h`<div class="oc-w ${tone || ''}">${icon('alert', 14)}<span>${t}</span></div>`;
   const P = SEG_PILL[sg], ver = sg === 'verify';
   return h`<article class="card oc oc-m s-${sg}" data-code="${o.code}" data-act="open">
-    <div class="oc-mh">${UI.avatar(o.name, o.mobile || o.code)}<button type="button" class="g" data-act="open" data-code="${o.code}"><b>${o.name || 'Student'}</b><small>${o.item_title || '—'} · ${fmt.ago(o.created_at)}</small></button>
+    <div class="oc-mh">${UI.avatar(o.name, o.mobile || o.code)}<button type="button" class="g" data-act="open" data-code="${o.code}"><b>${o.name || 'Student'}</b><small>${o.item_title || '—'} · ${fmt.ago(o.created_at)}</small><small class="mono">${o.code}${sg === 'done' ? ' · ' + payMethod(o) : ''}</small></button>
       <span class="oc-mr"><b class="num">${amtTxt(o)}</b>${ver || sg === 'unpaid' ? '' : UI.pill(P[0], P[1])}</span></div>
-    ${o.utr || o.payer ? h`<div class="oc-mu"><span class="ell">UTR ${o.utr || '—'}${o.payer ? ' · ' + o.payer : ''}</span>${o.utr ? h`<button type="button" data-act="cutr" data-t="${o.utr}">Copy</button>` : ''}</div>` : ''}
+    ${o.utr || o.payer ? h`<div class="oc-mu"><span class="ell">${o.utr ? 'UTR ' + o.utr : isFreeEnrol(o) ? '' : 'No UTR · '}${o.utr && o.payer ? ' · ' : ''}${o.payer || ''}</span>${o.utr ? h`<button type="button" data-act="cutr" data-t="${o.utr}">Copy</button>` : ''}</div>` : ''}
     ${dup ? warn('This UTR is also in another order', 'bad') : ''}${twin ? warn('Already approved in order ' + twin.code) : ''}${off ? warn('Also has order ' + off.code + ' at ' + fmt.inr(off.amount)) : ''}
     ${+o.coupon_off || +o.wallet_used ? warn([+o.coupon_off ? 'Coupon ' + (o.coupon_code || '') + ' −' + fmt.inr(o.coupon_off) : '', +o.wallet_used ? 'Wallet ' + fmt.inr(o.wallet_used) : ''].filter(Boolean).join(' · '), 'mute') : ''}
     ${bk && bk.book.format === 'print' && !S.shipOf(o.code, D) ? warn('No delivery address yet') : ''}
