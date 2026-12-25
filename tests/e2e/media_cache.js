@@ -76,7 +76,7 @@ const n = fn => calls.filter(c => c === fn).length;
   ok(kept >= 1, `store: the picture is kept in the phone (${kept} kept)`);
   ok(n('cbt_store_reviews_lite') === 1 && n('cbt_store_reviews') === 0 && n('media:review') === 1,
      `store: the light review list is used and the review photo comes once from cbt_media (lite ${n('cbt_store_reviews_lite')}, full ${n('cbt_store_reviews')}, photo downloads ${n('media:review')})`);
-  const ls = await p.evaluate(() => localStorage.getItem('store_cache2') || '');
+  const ls = await p.evaluate(() => localStorage.getItem('store_cache3') || '');
   ok(ls.length > 0 && !ls.includes('data:image'), `store: the list is kept for 10 minutes without picture text (${ls.length} characters)`);
   await p.close();
 
@@ -144,7 +144,7 @@ const n = fn => calls.filter(c => c === fn).length;
   missing = new Set(['cbt_store_lite', 'cbt_media']); calls = [];
   await p2.goto(BASE + 'store.html'); const shown3 = await picShown(p2, `img[src^="data:image/png"]`);
   ok(shown3 && n('cbt_store') === 1, `before v116 is installed: the old full list is used and the picture shows (full ${n('cbt_store')})`);
-  const ls2 = await p2.evaluate(() => localStorage.getItem('store_cache2'));
+  const ls2 = await p2.evaluate(() => localStorage.getItem('store_cache3'));
   ok(!ls2, 'before v116: the full list (with picture text) is not kept in localStorage');
   missing = new Set();
 
@@ -159,7 +159,7 @@ const n = fn => calls.filter(c => c === fn).length;
   busy = new Set(); calls = [];
   await p3.goto(BASE + 'store.html?fresh=1'); await picShown(p3, `img[src^="data:image/png"]`);
   busy = new Set(['cbt_store_lite', 'cbt_banners_lite', 'cbt_store_reviews_lite']); calls = [];
-  await p3.evaluate(() => { Object.keys(localStorage).filter(k => k === 'store_cache2' || k.startsWith('cbt_lite_')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); if (v && typeof v.t === 'number') { v.t -= 3600000; localStorage.setItem(k, JSON.stringify(v)); } }); });
+  await p3.evaluate(() => { Object.keys(localStorage).filter(k => k === 'store_cache3' || k.startsWith('cbt_lite_')).forEach(k => { const v = JSON.parse(localStorage.getItem(k)); if (v && typeof v.t === 'number') { v.t -= 3600000; localStorage.setItem(k, JSON.stringify(v)); } }); });
   await p3.goto(BASE + 'store.html'); const shown4 = await picShown(p3, `img[src^="data:image/png"]`);
   ok(shown4 && n('cbt_store') === 0, `server busy, an old kept copy: it is shown, the heavy list is NOT asked (store full ${n('cbt_store')}, lite ${n('cbt_store_lite')})`);
   busy = new Set(); await ctx3.close();

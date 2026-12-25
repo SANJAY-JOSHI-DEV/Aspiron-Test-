@@ -257,5 +257,9 @@ union all
 select 62, 'supabase_v138_admin_light_store.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
     pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%img_v%'
   then 'ok' else 'MISSING — run this file (after v137), then v35 again (run it again after re-running v132)' end
+union all
+-- v139: 'ok' when a series can bring a free gift (Admin -> Coupons & refer -> Free gift); run v35 again after it
+select 63, 'supabase_v139_free_gift.sql', case when to_regprocedure('public.cbt_store_gift(text,text,text)') is null then 'MISSING — run this file (after v138), then v35 again'
+  when to_regprocedure('cbt_private.cbt_admin_store_gift__core(text,text,jsonb)') is null then 'Run supabase_v35_admin_team.sql again (team members)' else 'ok' end
 ) x
 order by n;

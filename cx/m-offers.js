@@ -4,13 +4,14 @@
          discount each; remove at any time) · Refer & earn (reward per referred buyer, on / off, every referrer with
          joined / bought / earned / used / wallet balance, wallet changes by hand).
    Server: cbt_admin_coupons (get, set, bulk, remove, remove_code) · cbt_admin_refer (get, detail, settings, adjust)
+           Free gift (v139): cbt_admin_store_gift (get, save, switch, remove), supabase_v139_free_gift.sql
    SQL: supabase_v52_coupons_refer.sql (then supabase_v35_admin_team.sql again)
    ===================================================================== */
 (function () {
 'use strict';
 const { h, raw, icon, join, ui: UI, fmt } = AX;
 const DAY = 864e5;
-const O = { tab: 'coupons', c: null, r: null, q: '' };
+const O = { tab: 'coupons', c: null, r: null, g: null, q: '' };
 const can = () => AX.can('store', 'manage');
 const SQL = 'supabase_v52_coupons_refer.sql';
 const ERR = { code: 'Code: 3–24 letters or numbers (A–Z, 0–9, - or _), e.g. DIWALI.', ends_at: 'Choose an end time in the future (after the start).', item: 'Series not found. Refresh the page.',
@@ -31,27 +32,28 @@ async function loadR(force) {
   return r;
 }
 let VIEW = null;
-const repaint = async () => { O.c = null; O.r = null; AX.cache.drop('store'); if (VIEW && VIEW.alive()) VIEW.reload(); };
+const repaint = async () => { O.c = null; O.r = null; O.g = null; AX.cache.drop('store'); if (VIEW && VIEW.alive()) VIEW.reload(); };
 
 AX.mod({
   id: 'offers', title: 'Coupons & refer', short: 'Offers', icon: 'gift', group: 'Sales & billing', order: 25, perm: 'store',
   sub: 'Coupon codes for the store and the Refer & earn wallet.',
   async render(ctx) {
-    O.tab = ctx.parts[0] === 'refer' ? 'refer' : 'coupons';
+    O.tab = ['refer', 'gift'].includes(ctx.parts[0]) ? ctx.parts[0] : 'coupons';
+    const SQLT = O.tab === 'gift' ? GSQL : SQL;
     const m = can();
     ctx.head({ title: 'Coupons & refer', sub: 'As many coupon codes as you want, on any series, each with its own discount, limit and end date. Refer & earn: wallet money for every new student a student brings.',
-      tabs: [{ id: 'coupons', title: 'Coupons', icon: 'tag', href: '#/offers/coupons' }, { id: 'refer', title: 'Refer & earn', icon: 'gift', href: '#/offers/refer' }], tab: O.tab,
-      actions: m && O.tab === 'coupons' ? h`<button class="btn pri" data-act="new">${icon('plus', 16)} New coupon</button>` : '' });
-    const ph = document.getElementById('ax-ph'); if (ph) AX.act(ph, { new: () => editCode(null) });
+      tabs: [{ id: 'coupons', title: 'Coupons', icon: 'tag', href: '#/offers/coupons' }, { id: 'gift', title: 'Free gift', icon: 'gift', href: '#/offers/gift' }, { id: 'refer', title: 'Refer & earn', icon: 'users', href: '#/offers/refer' }], tab: O.tab,
+      actions: m && O.tab === 'coupons' ? h`<button class="btn pri" data-act="new">${icon('plus', 16)} New coupon</button>` : m && O.tab === 'gift' ? h`<button class="btn pri" data-act="gnew">${icon('plus', 16)} New gift offer</button>` : '' });
+    const ph = document.getElementById('ax-ph'); if (ph) AX.act(ph, { new: () => editCode(null), gnew: () => O.g && editGift(null) });
     AX.set(ctx.el, UI.skeleton(3));
-    const r = O.tab === 'coupons' ? await loadC(true) : await loadR(true);
+    const r = O.tab === 'coupons' ? await loadC(true) : O.tab === 'gift' ? await loadG() : await loadR(true);
     if (!ctx.alive()) return;
     if (!r.ok) {
-      AX.set(ctx.el, r.error === 'missing' ? h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time setup needed', text: 'Open Supabase → SQL Editor, run ' + SQL + ' once, then run supabase_v35_admin_team.sql again. Then refresh.', action: h`<button class="btn sm" data-act="retry">${icon('refresh', 15)} Try again</button>` })}</div>` : UI.errorBox(r, SQL));
+      AX.set(ctx.el, r.error === 'missing' ? h`<div class="card">${UI.empty({ tone: 'lock', icon: 'db', title: 'One-time setup needed', text: 'Open Supabase → SQL Editor, run ' + SQLT + ' once, then run supabase_v35_admin_team.sql again. Then refresh.', action: h`<button class="btn sm" data-act="retry">${icon('refresh', 15)} Try again</button>` })}</div>` : UI.errorBox(r, SQLT));
       AX.act(ctx.el, { retry: () => ctx.reload() }); return;
     }
     VIEW = { alive: ctx.alive, reload: () => ctx.reload() };
-    if (O.tab === 'coupons') coupons(ctx.el); else refer(ctx.el);
+    if (O.tab === 'coupons') coupons(ctx.el); else if (O.tab === 'gift') gifts(ctx.el); else refer(ctx.el);
   }
 });
 AX.creates.push({ label: 'Coupon', icon: 'tag', perm: ['store', 'manage'], async run() { AX.go('offers/coupons'); await loadC(false); setTimeout(() => editCode(null), 300); } });
@@ -174,6 +176,65 @@ function editCode(code) {
             for (const id of drop) await AX.api.call('cbt_admin_coupons', 'remove_one', { item_id: id, code: cc });
             close(); UI.toast(items.length ? 'Coupon ' + cc + ' saved on ' + fmt.plural(items.length, 'series', 'series') : 'Coupon removed', { action: items.length ? { label: 'Copy code', fn: () => AX.u.copy(cc) } : undefined });
             repaint();
+          });
+        }
+      });
+    } });
+}
+
+/* ---------- Free gift (v139): with these series the student chooses one more series free, for a while ---------- */
+const GSQL = 'supabase_v139_free_gift.sql';
+const GERR = { item: 'Tick at least one series that brings the gift.', gifts: 'Tick at least one gift series. A series cannot be the only gift with itself.', ends_at: ERR.ends_at, fields: 'Please check the form.' };
+async function loadG() { const r = await AX.api.call('cbt_admin_store_gift', 'get'); if (r.ok) O.g = r; return r; }
+const gstate = (o, now) => !o.active ? 'off' : now < o.starts ? 'soon' : now >= o.ends ? 'ended' : 'live';
+function gifts(el) {
+  const d = O.g, now = d.now || Date.now(), m = can(), by = new Map((d.items || []).map(i => [i.id, i])), name = id => (by.get(id) || { title: 'Removed series' }).title;
+  const live = d.offers.filter(o => gstate(o, now) === 'live').length, sum = k => (d.chosen || []).reduce((s, c) => s + (+c[k] || 0), 0);
+  AX.set(el, h`<div class="kpis">
+      ${UI.kpi({ label: 'Gift offers running now', value: fmt.num(live), icon: 'gift', hero: true, foot: fmt.plural(d.offers.length, 'offer') + ' in all' })}
+      ${UI.kpi({ label: 'Orders with a gift', value: fmt.num(sum('n')), icon: 'cart', tone: 'info', foot: 'paid and not paid yet' })}
+      ${UI.kpi({ label: 'Gifts given', value: fmt.num(sum('paid')), icon: 'check', tone: 'ok', foot: 'approved orders' })}</div>
+    ${d.offers.length ? h`<div class="grid mt16" style="gap:12px">${join(d.offers, o => { const st = STATE[gstate(o, now)], it = by.get(o.item) || {}; return h`<div class="card">
+      <div class="row top gap10"><div class="grow"><b>${name(o.item)}</b><div class="xs mut">${o.label || 'Free gift'} · ${gstate(o, now) === 'soon' ? 'starts ' + fmt.dt(o.starts) + ' · ' : ''}till ${fmt.dt(o.ends)}${it.active === false ? ' · hidden on the store' : ''}</div></div>${UI.pill(st[0], st[1], true)}</div>
+      <div class="lbl mt12" style="margin-bottom:6px">The student chooses one of these</div>
+      <div class="card flat pad0 list">${join(o.gifts, g => { const c = (d.chosen || []).find(x => x.item === o.item && x.gift === g), i = by.get(g); return h`<div class="li"><div class="grow"><b class="sm">${name(g)}</b>${!i || !i.active || !i.linked ? h`<div class="xs" style="color:var(--warn)">${!i ? 'Removed' : !i.active ? 'Hidden on the store' : 'Not linked to a series'}, so students do not see it</div>` : ''}</div><span class="xs mut">${c ? c.n + ' chose · ' + c.paid + ' given' : 'Not chosen yet'}</span></div>`; })}</div>
+      ${m ? h`<div class="row wrap gap6 mt12"><button class="btn sm" data-act="gedit" data-id="${o.item}">${icon('edit', 15)} Edit</button>${gstate(o, now) === 'ended' ? '' : h`<button class="btn sm" data-act="gsw" data-id="${o.item}" data-on="${o.active ? '' : '1'}">${o.active ? 'Turn off' : 'Turn on'}</button>`}<span class="sp"></span><button class="btn sm ghost" data-act="grm" data-id="${o.item}" style="color:var(--bad)">${icon('trash', 15)} Remove</button></div>` : ''}</div>`; })}</div>`
+      : h`<div class="card mt16">${UI.empty({ icon: 'gift', title: 'No gift offer yet', text: 'Choose a series and the series a student may take free with it. It shows on the store by itself and stops at the end time.', action: m ? h`<button class="btn pri" data-act="gnew">${icon('plus', 16)} New gift offer</button>` : '' })}</div>`}`);
+  AX.act(el, { gnew: () => editGift(null), gedit: b => editGift(b.dataset.id),
+    async gsw(b) { await UI.busy(b, async () => { const on = !!b.dataset.on, r = await AX.api.call('cbt_admin_store_gift', 'switch', { item: b.dataset.id, on }); if (!r.ok) return UI.toast(GERR[r.error] || AX.errText(r), { tone: 'bad' }); UI.toast(on ? 'Gift offer is on' : 'Gift offer is off'); repaint(); }); },
+    async grm(b) { if (!(await UI.confirm({ title: 'Remove this gift offer?', tone: 'danger', yes: 'Remove', text: h`Students stop getting a free gift with <b>${name(b.dataset.id)}</b>. Orders that already have a gift keep it.` }))) return;
+      const r = await AX.api.call('cbt_admin_store_gift', 'remove', { item: b.dataset.id }); if (!r.ok) return UI.toast(AX.errText(r), { tone: 'bad' }); UI.toast('Gift offer removed'); repaint(); } });
+}
+function editGift(id) {
+  if (!can()) return UI.toast('You can view gift offers but not change them.', { tone: 'warn' });
+  const d = O.g, o = id && d.offers.find(x => x.item === id), pick = o ? o.gifts : [], items = d.items || [];
+  const end0 = o && o.ends > Date.now() ? o.ends : new Date().setHours(23, 59, 0, 0) + DAY;
+  const list = (pre, L, on) => h`<div class="card flat pad0 list of-gl">${join(L, i => h`<label class="li" style="cursor:pointer"><input type="checkbox" name="${pre}${i.id}" ${on(i) ? raw('checked') : ''} style="width:18px;height:18px;flex:none"><div class="grow"><b class="sm">${i.title}</b><div class="xs mut">${+i.price ? fmt.inr(i.price) : 'Free'}${i.active ? '' : ' · hidden on the store'}</div></div></label>`)}</div>`;
+  UI.modal({ title: o ? 'Edit gift offer' : 'New gift offer', size: 'wide', sub: 'After Buy now the student picks one gift series, then pays. Both open when you approve the order.',
+    body: h`<form id="gf" class="form-grid" autocomplete="off">
+      ${AX.f.input({ name: 'label', label: 'Name of the gift', max: 40, value: o ? o.label : 'Christmas gift', placeholder: 'Christmas gift', hint: 'Students see “Add your Christmas gift”.' })}
+      <div class="fld"><label>Quick end</label><div class="row gap6 wrap">${join([[1, 'Today'], [2, '2 days'], [3, '3 days'], [7, '7 days']], ([n, l]) => h`<button type="button" class="btn xs" data-act="days" data-n="${n}">${l}</button>`)}</div></div>
+      ${UI.dtField({ name: 'starts_at', label: 'Starts (optional)', value: o && o.starts > Date.now() ? o.starts : null, placeholder: 'Now', hint: 'Empty = starts now' })}
+      ${UI.dtField({ name: 'ends_at', label: 'Runs till', value: end0, clear: false, hint: 'Stops by itself at this time' })}
+      <div class="full">${o ? h`<div class="section-t" style="margin-top:4px">Series the student buys</div><div class="card flat"><b>${(items.find(i => i.id === id) || {}).title || 'Series'}</b></div>`
+        : h`<div class="section-t" style="margin-top:4px">1. Series the student buys</div>${list('m_', items.filter(i => +i.price > 0), () => false)}`}<div class="err" data-err="item"></div></div>
+      <div class="full"><div class="section-t" style="margin-top:4px">${o ? '' : '2. '}Gifts to choose from (one is free)</div>${list('g_', items.filter(i => i.linked && i.id !== id), i => pick.includes(i.id))}<div class="err" data-err="gifts"></div></div>
+    </form>`,
+    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save" data-busy="Saving…">${icon('check', 16)} Save offer</button>`,
+    onOpen(el, close) {
+      const f = el.querySelector('#gf'); UI.wire(f);
+      AX.act(el, {
+        days: b => UI.setDt(f.querySelector('[data-dtf=ends_at]'), new Date().setHours(23, 59, 0, 0) + (+b.dataset.n - 1) * DAY),
+        async save(btn) {
+          AX.f.clearErrors(f); const v = AX.f.read(f), on = p => [...f.querySelectorAll('input[name^="' + p + '"]:checked')].map(x => x.name.slice(2));
+          const main = o ? [id] : on('m_'), gf = on('g_');
+          if (!main.length) return AX.f.error(f, 'item', GERR.item);
+          if (!gf.length || main.some(x => !gf.some(g => g !== x))) return AX.f.error(f, 'gifts', GERR.gifts);
+          if (!v.ends_at || v.ends_at <= Date.now() || (v.starts_at && v.ends_at <= v.starts_at)) return UI.toast(ERR.ends_at, { tone: 'bad' });
+          await UI.busy(btn, async () => {
+            const r = await AX.api.call('cbt_admin_store_gift', 'save', { items: main, gifts: gf, label: String(v.label || '').trim(), starts_at: v.starts_at ? String(v.starts_at) : o && o.starts <= Date.now() ? String(o.starts) : '', ends_at: String(v.ends_at) });
+            if (!r.ok) return UI.toast(GERR[r.error] || AX.errText(r), { tone: 'bad' });
+            close(); UI.toast('Gift offer saved. Students see it within 10 minutes.'); repaint();
           });
         }
       });

@@ -292,12 +292,14 @@ function under(st,hash){try{history.replaceState(null,'',location.pathname+locat
 // media.js per version), so opening the store again does not download everything again. Prices that are paid are
 // always the server's (the order's amount), never this copy. ?fresh in the address, or a change saved in the admin
 // on this phone, loads them new at once.
-const SC_KEY='store_cache2',SC_TTL=600000;   // v131: a new name, so a copy kept before Books (no 'kind') is not used
+const SC_KEY='store_cache3',SC_TTL=600000;   // v139: a new name, as the 4th list is now the free gifts (it was a coupon list nobody read)
 async function storeLists(){
   const c=LSg(SC_KEY,null),fresh=/[?&]fresh\b/.test(location.search);
   let d=c&&Array.isArray(c.d)&&c.d.length===5&&!fresh&&Date.now()-c.t<SC_TTL&&c.t<=Date.now()?c.d:null;
   if(!d){
-    d=await Promise.all([window.cbtLite?cbtLite.storeData(rpc):rpc('cbt_store'),rpc('cbt_store_langs'),rpc('cbt_store_offers'),rpc('cbt_store_coupons_public'),rpc('cbt_promo_codes_on')]);
+    d=await Promise.all([window.cbtLite?cbtLite.storeData(rpc):rpc('cbt_store'),rpc('cbt_store_langs'),rpc('cbt_store_offers'),rpc('cbt_store_gifts'),rpc('cbt_promo_codes_on')]);
+    if(d[3]&&d[3].error==='missing')d[3]={ok:true,items:[]};   // supabase_v139 not run yet: no gifts, and the copy is still kept
+    LSd('store_cache2');
     if(d.every(x=>x&&x.ok)&&d[0].lite)LSs(SC_KEY,{t:Date.now(),d});else LSd(SC_KEY);
   }
   if(d[0]&&d[0].ok&&window.cbtLite)await cbtLite.fill(rpc,'store',d[0].items,'image');
@@ -305,9 +307,9 @@ async function storeLists(){
 }
 async function load(){
   const nm=CFG.SITE_NAME||'Aspiron Education';$$('[data-sname]').forEach(e=>e.textContent=nm);
-  const [r,lg,of,cp,pc]=await storeLists();
+  const [r,lg,of,gf,pc]=await storeLists();
   PCN=!!(pc&&pc.ok&&pc.on);
-  CPUB={};if(cp&&cp.ok)(cp.items||[]).forEach(c=>(CPUB[c.item_id]=CPUB[c.item_id]||[]).push(c));
+  GIFTS={};if(gf&&gf.ok)(gf.items||[]).forEach(g=>GIFTS[g.item]=g);
   if(of&&of.ok)CPN=of.coupons!==false;
   if(lg&&lg.ok)LANGS=new Set((lg.items||[]).map(String));
   if(!r.ok){
@@ -477,7 +479,7 @@ function cardHtml(x,i){
   const off=offPct(x),ph=!okImg(x.image),bdg=x.badge||(x.buy_on===false?'Coming soon':'');
   return `<article class="sc" id="p_${esc(x.id)}" style="--i:${Math.min(i||0,7)}"><div class="sc-m${ph?' isph':''}" data-view="${esc(x.id)}">${bdg?`<span class="tag${x.buy_on===false&&!x.badge?' soon':''}">${esc(bdg)}</span>`:''}${mediaHtml(x)}${scLang(x)}</div>
    <div class="sc-b tipbox">${scTitle(x,ph)}<div class="rlw" data-rline="${esc(x.id)}">${rLine(x.id)}</div>
-   <div class="sc-pr">${OWNS.has(x.id)?`<span class="sc-own">${I('check')}Already yours</span>`:priceHtml(x,1)}</div>
+   <div class="sc-pr">${OWNS.has(x.id)?`<span class="sc-own">${I('check')}Already yours</span>`:priceHtml(x,1)}</div>${giftTag(x)}
    <div class="sc-a"><button class="btn line" data-explore="${esc(x.id)}">${I('compass')}Explore now</button>${buyBtn(x,1)}</div></div></article>`;
 }
 // Buy now, or — for a series not launched yet (Buy now off in the admin panel) — "Coming soon · Notify me". short = on a card
@@ -722,7 +724,7 @@ function explore(id,tab){
   p.innerHTML=`<div class="xpd" role="dialog" aria-modal="true" aria-label="${esc(x.title)}"><div class="xtop"><div class="xph"><button class="ibtn" data-xback aria-label="Back">${I('back','xb-m')}${I('x','xb-d')}</button><b class="xpt">${esc(x.title)}</b><button class="ibtn" data-share="${esc(id)}" aria-label="Share" title="Share">${I('share')}</button></div>
     <div class="xtabs" role="tablist">${xtabs(x).map(([k,l])=>`<button role="tab" data-xtab="${k}">${l}</button>`).join('')}<span class="ink"></span></div></div>
    <div class="xbody" id="xbody"></div>
-   <div class="xbar"><div class="xbp"><small>Price</small><span><b>${prT(x)}</b>${off?`<s>${inr(x.mrp)}</s>`:''}</span></div>${buyBtn(x,1)}</div></div>`;
+   <div class="xbar"><div class="xbp"><small>Price</small><span><b>${prT(x)}</b>${off?`<s>${inr(x.mrp)}</s>`:''}</span>${giftTag(x)}</div>${buyBtn(x,1)}</div></div>`;
   document.body.style.overflow='hidden';
   if(!/[#&]x=/.test(location.hash)){history[sh?'replaceState':'pushState']({xp:1},'','#x='+id);XH=true}
   xpDraw(true);
@@ -952,15 +954,18 @@ async function enrolFree(id,btn){
      foot:`<a class="btn pri lg block" href="./">${I('next')}Open the app</a>`}));return}
   toast(r&&r.error==='not_for_you'?`This series is for ${String(r.course||'other').trim()} students.`:(r&&ENRERR[r.error])||(r&&r.status===404?'Free enrolment is not switched on yet. Please try again later.':'Could not enrol. Please try again.'),'alert','bad');
 }
-async function buy(id,lang){
+async function buy(id,lang,gift){
   IT=ST.items.find(i=>i.id===id);if(!IT)return;
   if(IT.buy_on===false&&IT.prebook!==true)return soonSheet(id);
   const me=ME();if(!me)return meSheet(()=>buy(id,lang));
   const bi=LANGS.has(id);
   if(bi&&!lang)return langSheet(id);
   const last=LSg('store_ord',null);
+  // v139: this series brings a free gift now → the gift window comes first, once: the answer (a series, or "without a gift") is kept with the order
+  const gf=giftOf(id),keep=last&&CODE_OK(last.code)&&last.item===id&&last.mobile===me.mobile&&Date.now()-last.at<864e5&&(!bi||last.lang===lang)&&+last.amount>=0;
+  if(gf&&gift===undefined&&!(keep&&(last.gift!==undefined||last.payer)))return giftSheet(id,lang);
   // same series + same number (+ same medium) ordered in the last 24 h → continue that order instead of making a new code
-  if(last&&CODE_OK(last.code)&&last.item===id&&last.mobile===me.mobile&&Date.now()-last.at<864e5&&(!bi||last.lang===lang)&&+last.amount>=0){attachRef(last.code,last.mobile);ORD=last;bkAdd(ORD);return payStep()}
+  if(keep){attachRef(last.code,last.mobile);ORD=last;bkAdd(ORD);if(gift!==undefined&&!ORD.payer){giftWait();await giftSave(gift);if(ORD!==last||!$('.ov'))return}return payStep()}
   const n=++BUYN;
   sheet(1,`<div class="ld"><span class="spin"></span><span>Getting your payment details…</span></div><div class="skel qrsk"></div>`,'',
    {k:'load',hero:`<small>${IT.buy_on===false?'Pre-booking · ':''}Amount to pay</small><div class="ck-amt"><span class="ck-sk"></span></div><p class="ck-it">${esc(IT.title)}</p>`});
@@ -975,7 +980,59 @@ async function buy(id,lang){
   }
   if(!CODE_OK(r.code)||!(+r.amount>=0))return sheet(1,`${bigI('alert','bad')}<p class="center lg b">Something went wrong. Please try again.</p>`,`<button class="btn pri lg block" data-buy="${esc(id)}">${I('next')}Try again</button>`,{k:'err'});
   ORD={item:IT.id,code:r.code,amount:r.amount,title:r.title,name:me.name,mobile:me.mobile,at:Date.now(),lang:bi?lang:''};LSs('store_ord',ORD);attachRef(r.code,me.mobile);bkAdd(ORD,IT);
+  if(gift!==undefined){const o=ORD;await giftSave(gift);if(ORD!==o||!$('.ov'))return}
   scratchOr(payStep);
+}
+/* ---------- Free gift (v139, supabase_v139_free_gift.sql; Admin → Coupons & refer → Free gift): for a while a series brings
+   ONE more series free. Buy now opens this window: the series on top, the gifts below, each with its details; the student
+   adds one and goes on to pay. No extra call: the offers come with the store lists (kept 10 minutes) and everything shown is
+   already on the page. Only the choice is sent, once per order; the server checks it again. ---------- */
+let GIFTS={},GFT=null;
+function giftOf(id){
+  const g=GIFTS[id],now=Date.now();if(!g||now<+g.starts||now>=+g.ends)return null;
+  const L=(g.gifts||[]).map(i=>ST.items.find(x=>x.id===i)).filter(x=>x&&x.id!==id&&!OWNS.has(x.id));
+  return L.length?{label:String(g.label||'').trim()||'Free gift',ends:+g.ends,L}:null;
+}
+const giftTag=x=>!OWNS.has(x.id)&&(x.buy_on!==false||x.prebook===true)&&giftOf(x.id)?`<div class="gf-tag">${I('gift')}<span>+ 1 series free</span></div>`:'';
+const gfImg=x=>`<span class="gf-im">${okImg(x.image)?`<img src="${esc(x.image)}" alt="">`:`<i class="phc c-${colOf(x)}">${I('target')}</i>`}</span>`;
+function gfMore(x){
+  const d=String((XD[x.id]||{}).description||'').trim(),F=(x.features||[]).slice(0,8);
+  return `${x.subtitle?`<p class="gf-s">${esc(x.subtitle)}</p>`:''}${F.length?`<ul>${F.map(f=>`<li>${I('check')}<span>${esc(f)}</span></li>`).join('')}</ul>`:''}${d?`<p class="gf-d">${esc(d.length>420?d.slice(0,420).trim()+'…':d)}</p>`:''}${!x.subtitle&&!F.length&&!d?`<p class="gf-s">${esc(secName(x)||'Test series')}</p>`:''}`;
+}
+function giftSheet(id,lang){
+  const g=giftOf(id),x=ST.items.find(i=>i.id===id);if(!g||!x)return buy(id,lang,'');
+  GFT={id,lang,sel:ORD&&ORD.item===id&&g.L.some(z=>z.id===ORD.gift)?ORD.gift:''};
+  ovSet(modal({t:`Add your ${g.label}`,s:`Choose any one series, free · till ${esc(new Date(g.ends).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}`,cls:'gf',
+   body:`<div class="gf-main">${gfImg(x)}<div class="grow"><small>You are buying</small><b>${esc(x.title)}</b><span class="gf-p"><b>${inr(x.price)}</b>${offPct(x)?`<s>${inr(x.mrp)}</s>`:''}</span></div></div>
+    <div class="gf-plus" aria-hidden="true"><i>${I('plus')}</i></div>
+    <div class="gf-l">${g.L.map(z=>`<div class="gf-r${z.id===GFT.sel?' on':''}" data-gid="${esc(z.id)}"><div class="gf-t">${gfImg(z)}<div class="grow"><b>${esc(z.title)}</b><span class="gf-p"><em>Free</em>${+z.price>0?`<s>${inr(z.price)}</s>`:''}</span><button type="button" class="gf-dt" data-gdet aria-expanded="false">Details${I('cd')}</button></div>
+      <button type="button" class="gf-add" data-gadd="${esc(z.id)}" aria-pressed="${z.id===GFT.sel}"><span>${I('plus')}Add</span><span>${I('check')}Added</span></button></div><div class="gf-x" hidden>${gfMore(z)}</div></div>`).join('')}</div>`,
+   foot:`<button class="btn pri lg block" data-gpay${GFT.sel?'':' disabled'}><span>${GFT.sel?'Click here to pay':'Add a gift to continue'}</span>${I('next')}</button><button type="button" class="gf-no" data-gno>Continue without a gift</button>`}));
+}
+function giftPick(id){
+  if(!GFT)return;GFT.sel=GFT.sel===id?'':id;
+  $$('.gf-r').forEach(r=>{const on=r.dataset.gid===GFT.sel;r.classList.toggle('on',on);r.querySelector('.gf-add').setAttribute('aria-pressed',on)});
+  const b=$('[data-gpay]');if(b){b.disabled=!GFT.sel;b.querySelector('span').textContent=GFT.sel?'Click here to pay':'Add a gift to continue'}
+}
+const giftGo=v=>{const g=GFT;GFT=null;if(g)buy(g.id,g.lang,v)};
+const giftWait=()=>sheet(1,`<div class="ld"><span class="spin"></span><span>Adding your gift…</span></div><div class="skel qrsk"></div>`,'',{k:'load',hero:`<small>Amount to pay</small><div class="ck-amt"><span class="ck-sk"></span></div><p class="ck-it">${esc(ORD.title)}</p>`});
+// the choice goes to the server, on this order. Not saved (no internet, offer over) → the pay page still opens and says so.
+async function giftSave(v){
+  const o=ORD,x=v?ST.items.find(i=>i.id===v):null;
+  if(!v&&!o.gift){o.gift='';o.gift_title='';return LSs('store_ord',o)}
+  const r=await rpc('cbt_store_gift',{p_code:o.code,p_mobile:o.mobile,p_gift:v||''});
+  if(r.ok){o.gift=v||'';o.gift_title=v?(r.title||x&&x.title||''):''}
+  else if(v){
+    const end=r.error==='ended'||r.error==='gift'||r.error==='missing';if(end&&!o.gift)o.gift='';
+    toast(end?'This gift is not available any more.':r.error==='locked'?'The gift cannot be changed now: your payment details are already sent.':'The gift was not saved. Tap “Add your free gift” to try again.','alert','bad');
+  }
+  LSs('store_ord',o);
+}
+// the gift on the pay page: what was added, or a way to add one while the offer runs
+function giftLine(){
+  if(ORD.payer)return '';const g=giftOf(ORD.item);
+  if(ORD.gift)return `<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>Free gift added</small><b>${esc(ORD.gift_title)}</b></div>${g?`<button type="button" class="gf-ch" data-gopen>Change</button>`:''}</div>`;
+  return g?`<button type="button" class="gf-ln" data-gopen><span class="gf-li">${I('gift')}</span><span class="grow"><b>Add your free gift</b><small>Choose any one series, free</small></span>${I('cr')}</button>`:'';
 }
 /* ---------- scratch card (v60): a live code of the series, under a silver layer. The student scratches it, copies it,
    and pastes it in the coupon box on the next step. Scratching it all away (or most of it) bursts confetti. ---------- */
@@ -1061,7 +1118,7 @@ function payStep(){
   if(OFFER!==false&&!ORD.payer&&!WAL)walLoad().then(()=>{if($('#offer')&&(OFFER===false||(WAL&&WAL.balance>0)))offerUi()});
   if(+ORD.amount===0)return walletPaidStep();
   const a=inr(ORD.amount),T=[['qr','qr','Scan QR'],['id','phone','UPI ID']];
-  sheet(1,`<div id="offer">${offerHtml()}</div>
+  sheet(1,`${giftLine()}<div id="offer">${offerHtml()}</div>
    <div class="ck-pay" data-tab="${PAYTAB}" style="--n:${T.length}">
     <div class="ck-seg" role="tablist" aria-label="How to pay"><i class="ck-pill" aria-hidden="true"></i>${T.map(([k,ic,l])=>`<button type="button" role="tab" aria-selected="${PAYTAB===k}" data-ckt="${k}">${I(ic)}${l}</button>`).join('')}</div>
     <div class="ck-pn qrp" role="tabpanel"><div class="qrw"><div class="qr"><img src="${qrMake(upiLink()).createDataURL(8,2)}" alt="UPI QR code to pay ${a}"><i class="ck-scan" aria-hidden="true"></i></div></div>
@@ -1092,8 +1149,7 @@ function ckHero(lab){
    <i class="ck-hl" aria-hidden="true"></i><small>${lab}</small><div class="amt ck-amt"><b data-n="${+ORD.amount}">${inr(ORD.amount)}</b>${was>+ORD.amount?`<s>${inr(was)}</s>`:''}${chip}</div>${pl?`<div class="ck-pls">${pl}</div>`:''}`;
 }
 /* ---------- coupon code + wallet (supabase_v52): applied on the server to this order; the page never sets a price ---------- */
-let OFFER=null,WAL=null,CPN=true,CPUB={},PCN=false;   // PCN = an influencer code is on (Admin → Promotions): the box takes it too
-   // CPUB = the live coupons per series, without the codes (v132: no longer shown on the cards — the code is given at checkout)
+let OFFER=null,WAL=null,CPN=true,PCN=false;   // PCN = an influencer code is on (Admin → Promotions): the box takes it too
    // CPN = the coupon box is on (Admin → Coupons & Refer → Coupons)
    // OFFER false = the server has no coupons yet (v52 not run) · WAL = {balance, code, …} of this number
 async function walLoad(make){
@@ -1172,7 +1228,7 @@ async function promoBtn(v,btn){
 }
 /* the wallet pays the whole price: no UPI — the order goes to the admin for approval as it is */
 function walletPaidStep(){
-  sheet(1,`<div class="offer"><button type="button" class="walb on" role="switch" aria-checked="true" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${inr(ORD.wallet_used)} used · tap to pay by UPI instead</small></span><span class="tgl" aria-hidden="true"></span></button><div class="err" id="cper" role="alert"></div></div>
+  sheet(1,`${giftLine()}<div class="offer"><button type="button" class="walb on" role="switch" aria-checked="true" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${inr(ORD.wallet_used)} used · tap to pay by UPI instead</small></span><span class="tgl" aria-hidden="true"></span></button><div class="err" id="cper" role="alert"></div></div>
    <div class="ck-perf" aria-hidden="true"></div>
    <div class="ck-kv"><div><span>Price</span><b>${inr(listP())}</b></div><div><span>Order code</span><b><span class="code">${esc(ORD.code)}</span><button type="button" class="ck-cp" data-copy="${esc(ORD.code)}" data-what="Code copied" aria-label="Copy the order code">${I('copy')}</button></b></div></div>
    <p class="ck-safe">${I('ok')}<span>${inr(listP())} ${ORD.coupon_off?`− coupon ${inr(ORD.coupon_off)} `:''}− wallet ${inr(ORD.wallet_used)} = <b>₹0 to pay</b></span></p>`,
@@ -1260,7 +1316,7 @@ async function saveQr(){
 const preOrd=()=>{const x=ORD&&ST.items.find(i=>i.id===ORD.item);return !!x&&x.buy_on===false}
 const ordItem=()=>ORD&&ST.items.find(i=>i.id===ORD.item);
 const shipTxt=a=>a?[a.name,a.phone,a.line1,a.line2,`${a.city}, ${a.state} - ${a.pin}`].filter(Boolean).join(', '):'';
-function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
+function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${ORD.gift?`\nFree gift: ${ORD.gift_title}`:''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
 /* step 2: who paid (account holder name) + UTR, saved with the order */
 function paidStep(){
   sheet(2,`<div class="fld"><label for="py">Name on the account you paid from <span class="req">*</span></label><div class="inp-wrap">${I('user')}<input class="inp" id="py" maxlength="60" autocomplete="off" value="${esc(ORD.payer||'')}" placeholder="As shown in your UPI app, e.g. Ramesh Kumar"></div><span class="hint">If a parent or friend paid, write their name.</span></div>
@@ -1404,7 +1460,7 @@ function supportUi(){
 function sumHtml(){
   const v=x=>x?esc(x):'<i class="nil">—</i>',bk=isBook(ordItem());
   return `<div class="sum">
-   <dl><div><dt>${bk?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.ship&&bk?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
+   <dl><div><dt>${bk?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.gift?`<div><dt>Free gift</dt><dd>${esc(ORD.gift_title)}</dd></div>`:''}${ORD.ship&&bk?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
    <dl><div><dt>Student name</dt><dd>${v(ORD.name)}</dd></div><div><dt>Mobile no.</dt><dd>${esc(ORD.mobile)}</dd></div></dl>
    <dl><div><dt>Order code</dt><dd class="code">${esc(ORD.code)}</dd></div><div><dt>Paid from account of</dt><dd>${v(ORD.payer)}</dd></div><div><dt>UTR / Transaction ID</dt><dd class="code">${v(ORD.utr)}</dd></div></dl></div>`;
 }
@@ -1433,7 +1489,7 @@ function sentSet(code,o){
 // the chat button was tapped: remember it, then (once the chat has opened) the step shows "Waiting for verification"
 function sentMark(via){
   if(!ORD||!ORD.code)return;const was=SENT()[ORD.code];
-  sentSet(ORD.code,{item:ORD.item,title:ORD.title,amount:+ORD.amount,mobile:ORD.mobile,lang:ORD.lang||'',via:via==='tg'?'tg':'wa',at:was&&was.at||Date.now(),st:was&&was.st||'pending'});
+  sentSet(ORD.code,{item:ORD.item,title:ORD.title,amount:+ORD.amount,mobile:ORD.mobile,lang:ORD.lang||'',gift:ORD.gift||'',gift_title:ORD.gift_title||'',via:via==='tg'?'tg':'wa',at:was&&was.at||Date.now(),st:was&&was.st||'pending'});
   if(!was)setTimeout(()=>{if($('.cko'))vStep()},700);
 }
 const hhmm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
@@ -1450,7 +1506,7 @@ function waitStep(S){
    hero=(t,ic,k)=>`${ic?`<span class="ck-big ${k||''}" aria-hidden="true">${I(ic)}</span>`:`<small>Sent on ${via}</small>`}<div class="ck-t">${t}</div><p>Order <span class="code">${esc(ORD.code)}</span> · ${inr(ORD.amount)}</p>`;
   clearTimeout(POLL.t);
   if(st==='paid'){
-    sheet(3,`<div class="ck-ready"><span class="ck-th">${thumbOf(ORD.title)}</span><div class="grow"><b>${esc(ORD.title)}</b><small>${lg?lg+' · ':''}${bk?(pr?'Printed book':'PDF'):`active on ${esc(ORD.mobile)}`}</small></div></div>
+    sheet(3,`<div class="ck-ready"><span class="ck-th">${thumbOf(ORD.title)}</span><div class="grow"><b>${esc(ORD.title)}</b><small>${lg?lg+' · ':''}${bk?(pr?'Printed book':'PDF'):`active on ${esc(ORD.mobile)}`}</small></div></div>${ORD.gift?`<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>Your free gift</small><b>${esc(ORD.gift_title)}</b></div></div>`:''}
      <ol class="ck-trk">${paidL}${sentL}${tkLi('ok','check','Payment checked','')}${tkLi('ok','check',last,'')}</ol>`,
      bk?`<button class="btn okg lg block" data-okbooks>${I('bookopen')}Open My books ${I('next')}</button>`:`<a class="btn okg lg block" href="./">Open in student app ${I('next')}</a>`,
      {k:'ok',only:1,okn:1,nic:'check',alldone:1,cls:'ck-ok',head:['Ready to start',`Approved${S.ok_at?' · '+dayT(S.ok_at):''}`,''],
@@ -1467,7 +1523,7 @@ function waitStep(S){
     POLL.n=0;return pollGo(1500);
   }
   sheet(3,`<ol class="ck-trk">${paidL}${sentL}${tkLi('now','clock','Checking your payment','Usually takes a few minutes')}${tkLi('off','lock',last,lastS)}</ol>
-   <div class="ck-rcm"><span class="ck-rci">${I('receipt')}</span><div class="grow"><b>Your receipt</b><small>${esc(ORD.title)}${lg?' · '+lg:''}</small></div><button type="button" class="ck-lnk" data-rcv aria-expanded="false">View</button></div>
+   <div class="ck-rcm"><span class="ck-rci">${I('receipt')}</span><div class="grow"><b>Your receipt</b><small>${esc(ORD.title)}${lg?' · '+lg:''}${ORD.gift?' + free gift':''}</small></div><button type="button" class="ck-lnk" data-rcv aria-expanded="false">View</button></div>
    <div class="ck-rcx" hidden>${sumHtml()}</div>
    <p class="ck-calm">${I('info')}<span>You can close this page. When it is approved you will see it in the store — <b>no need to pay again</b>.</span></p>`,
    `<div class="ck-wait" role="status"><span class="spin" aria-hidden="true"></span>Waiting for verification</div>${link?`<p class="ck-again">Did not send it? <a href="${esc(link)}" target="_blank" rel="noopener">Open ${via} again</a></p>`:''}`,
@@ -1497,7 +1553,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$(PK))pol
 /* the store page: "Payment is being checked" (yellow), "Subscription approved" (green) or "Not approved" (red) for
    orders sent from this phone with this number; an approved series says "Bought" instead of Buy now */
 let OWNS=new Set();
-function ownSet(){const m=ME(),S=SENT();return new Set(Object.values(S).filter(o=>m&&o&&o.mobile===m.mobile&&o.st==='paid').map(o=>o.item))}
+function ownSet(){const m=ME(),S=SENT();return new Set(Object.values(S).filter(o=>m&&o&&o.mobile===m.mobile&&o.st==='paid').flatMap(o=>[o.item,o.gift]).filter(Boolean))}
 function banList(){
   const m=ME(),S=SENT(),now=Date.now();if(!m)return [];
   return Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&!o.seen&&CODE_OK(c)&&(o.st==='paid'||o.st==='rejected'?now-(o.ok_at||o.at||0)<14*864e5:o.st==='pending'&&now-(o.at||0)<7*864e5))
@@ -1553,8 +1609,9 @@ async function editSave(){
     meSave(n,m);
     // a new name / number makes a new order: the coupon (and wallet) used on the old one is put on the new one too,
     // so the amount here, in the summary and in Admin → Orders stays what the student paid
-    const cc=ORD.coupon_code||'',wl=+ORD.wallet_used>0,was=+ORD.amount;
+    const cc=ORD.coupon_code||'',wl=+ORD.wallet_used>0,was=+ORD.amount,oc=ORD.code;
     Object.assign(ORD,{code:r.code,amount:r.amount,title:r.title,name:n,mobile:m,at:Date.now(),list_price:0,coupon_code:'',coupon_off:0,wallet_used:0});attachRef(r.code,m);
+    if(ORD.gift&&r.code!==oc){const gt=ORD.gift;ORD.gift='';await giftSave(gt);if(!ORD.gift)ORD.gift_title=''}
     if(ORD.promo_uc)rpc('cbt_promo_use',{p_order:r.code,p_mobile:m,p_code:ORD.promo_uc});
     bkAdd(ORD);if(ORD.ship&&bkPrint(ordItem()))rpc('cbt_store_ship',{p_code:r.code,p_mobile:m,p_ship:ORD.ship});
     if(cc||wl){
@@ -1815,6 +1872,11 @@ document.addEventListener('click',e=>{
   else if(d.step==='back1'){if(history.state&&+history.state.ck>1)history.back();else payStep()}
   else if('paidgo' in d)paidGo();
   else if('cpgo' in d)cpGo(t);
+  else if(d.gadd)giftPick(d.gadd);
+  else if('gdet' in d){const w=t.closest('.gf-r'),b=w&&w.querySelector('.gf-x');if(b){const on=b.hidden;morph(w,()=>{b.hidden=!on;w.classList.toggle('open',on)});t.setAttribute('aria-expanded',on)}}
+  else if('gpay' in d){if(GFT&&GFT.sel)giftGo(GFT.sel)}
+  else if('gno' in d)giftGo('');
+  else if('gopen' in d){if(ORD)giftSheet(ORD.item,ORD.lang||undefined)}
   else if('scrnext' in d){const n=ORD&&ORD.scrNext;if(n){ORD.scrNext=null;n()}}
   else if('cpx' in d)offerGo('',+ORD.wallet_used>0,t);
   else if('wal' in d)offerGo(ORD.coupon_code||'',!(+ORD.wallet_used>0),null);

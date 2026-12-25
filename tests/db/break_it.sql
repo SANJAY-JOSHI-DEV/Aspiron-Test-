@@ -3659,6 +3659,63 @@ select pg_temp.chk('133c the light review list is open to the website only (anon
 delete from public.cbt_reviews where id in ('13313313-0000-0000-0000-000000000001','13313313-0000-0000-0000-000000000002');
 delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000133','bbbbbbbb-0000-0000-0000-000000000134');
 
+-- ===== 139 free gift with a series =====
+insert into cbt_private.series(id, title, active) values ('13913913-0000-0000-0000-0000000000a1','Gift ser 1',true),('13913913-0000-0000-0000-0000000000a2','Gift ser 2',true) on conflict do nothing;
+insert into public.cbt_store_items(id, title, price, active, series_id) values
+ ('13913913-0000-0000-0000-000000000001','Ranker <b>x</b>',999,true,'13913913-0000-0000-0000-0000000000a1'),
+ ('13913913-0000-0000-0000-000000000002','Gift one',299,true,'13913913-0000-0000-0000-0000000000a2'),
+ ('13913913-0000-0000-0000-000000000003','Gift hidden',299,false,'13913913-0000-0000-0000-0000000000a2'),
+ ('13913913-0000-0000-0000-000000000004','Not linked',299,true,''),
+ ('13913913-0000-0000-0000-000000000005','Not in the list',299,true,'13913913-0000-0000-0000-0000000000a2');
+insert into public.cbt_store_orders(code, item_id, item_title, amount, name, mobile, status) values
+ ('GF139A','13913913-0000-0000-0000-000000000001','Ranker',999,'Gift Kid','9000000139','pending'),
+ ('GF139B','13913913-0000-0000-0000-000000000005','Other',299,'Gift Kid','9000000139','pending');
+create temp table g139 as select floor(extract(epoch from now()) * 1000)::bigint as now;
+grant select on g139 to public;
+select pg_temp.chk('139a admin: wrong password, view-only member, past end, no gift, only itself as gift, bad ids are refused',
+  public.cbt_admin_store_gift('nope','get','{}')->>'ok' = 'false'
+  and public.cbt_admin_store_gift(:'vt','save','{}')->>'error' = 'forbidden'
+  and public.cbt_admin_store_gift(:'ow','save',jsonb_build_object('items',jsonb_build_array('13913913-0000-0000-0000-000000000001'),'gifts',jsonb_build_array('13913913-0000-0000-0000-000000000002'),'ends_at',((select now from g139)-1000)::text))->>'error' = 'ends_at'
+  and public.cbt_admin_store_gift(:'ow','save',jsonb_build_object('items',jsonb_build_array('13913913-0000-0000-0000-000000000001'),'gifts','[]'::jsonb,'ends_at',((select now from g139)+9e6::bigint)::text))->>'error' = 'gifts'
+  and public.cbt_admin_store_gift(:'ow','save',jsonb_build_object('items',jsonb_build_array('13913913-0000-0000-0000-000000000001'),'gifts',jsonb_build_array('13913913-0000-0000-0000-000000000001'),'ends_at',((select now from g139)+9e6::bigint)::text))->>'error' = 'gifts'
+  and public.cbt_admin_store_gift(:'ow','save',jsonb_build_object('items',jsonb_build_array('x'' or 1=1'),'gifts',jsonb_build_array('zz'),'ends_at',((select now from g139)+9e6::bigint)::text))->>'error' = 'item'
+  and public.cbt_admin_store_gift(:'ow','save','{"items":"x"}')->>'error' = 'fields'
+  and not exists (select 1 from cbt_private.store_gifts));
+select pg_temp.chk('139b before an offer: no gift can be put on an order', public.cbt_store_gift('GF139A','9000000139','13913913-0000-0000-0000-000000000002')->>'error' = 'ended'
+  and jsonb_array_length(public.cbt_store_gifts()->'items') = 0);
+select pg_temp.chk('139c admin saves an offer (tags taken out of the name)', public.cbt_admin_store_gift(:'ow','save',jsonb_build_object('label','<i>Christmas gift',
+  'items',jsonb_build_array('13913913-0000-0000-0000-000000000001'),'gifts',jsonb_build_array('13913913-0000-0000-0000-000000000002','13913913-0000-0000-0000-000000000003','13913913-0000-0000-0000-000000000004'),
+  'ends_at',((select now from g139)+9e6::bigint)::text))->>'saved' = '1');
+select pg_temp.chk('139c2 the name is stored without < >', (select label from cbt_private.store_gifts) = 'iChristmas gift');
+select pg_temp.chk('139d the store list has only gifts that can be given (not hidden, linked) and is small',
+  public.cbt_store_gifts()->'items'->0->'gifts' = '["13913913-0000-0000-0000-000000000002"]'::jsonb and length(public.cbt_store_gifts()::text) < 300, public.cbt_store_gifts()::text);
+select pg_temp.chk('139e the student chooses: own order only, from the list only; can take it off again',
+  public.cbt_store_gift('GF139A','9000000138','13913913-0000-0000-0000-000000000002')->>'error' = 'order'
+  and public.cbt_store_gift('GF139A','9000000139','13913913-0000-0000-0000-000000000005')->>'error' = 'gift'
+  and public.cbt_store_gift('GF139A','9000000139','13913913-0000-0000-0000-000000000003')->>'error' = 'gift'
+  and public.cbt_store_gift('GF139A','9000000139','x'' or 1=1--')->>'error' = 'gift'
+  and public.cbt_store_gift('GF139B','9000000139','13913913-0000-0000-0000-000000000002')->>'error' = 'ended'
+  and public.cbt_store_gift('GF139A','9000000139','13913913-0000-0000-0000-000000000002')->>'title' = 'Gift one'
+  and public.cbt_store_gift('GF139A','9000000139','')->>'ok' = 'true'
+  and (select gift_item is null and gift_title = '' and amount = 999 from public.cbt_store_orders where code = 'GF139A')
+  and public.cbt_store_gift('gf139a','+91 90000 00139','13913913-0000-0000-0000-000000000002')->>'ok' = 'true');
+select pg_temp.chk('139f the admin order list carries the gift', exists (select 1 from jsonb_array_elements(public.cbt_admin_store(:'ow','get','{}')->'orders') o
+  where o->>'code' = 'GF139A' and o->>'gift_title' = 'Gift one' and o->>'gift_item' = '13913913-0000-0000-0000-000000000002'));
+update public.cbt_store_orders set payer = 'Papa', paid_at = now() where code = 'GF139A';
+select pg_temp.chk('139g after the payment details are sent the gift cannot change', public.cbt_store_gift('GF139A','9000000139','')->>'error' = 'locked');
+update cbt_private.store_gifts set ends_at = now() - interval '1 second', starts_at = now() - interval '2 days';
+update public.cbt_store_orders set payer = '', gift_item = null, gift_title = '' where code = 'GF139A';
+select pg_temp.chk('139h at the end time the offer stops by itself', public.cbt_store_gift('GF139A','9000000139','13913913-0000-0000-0000-000000000002')->>'error' = 'ended'
+  and jsonb_array_length(public.cbt_store_gifts()->'items') = 0);
+select pg_temp.chk('139i rights: students call only the two store functions; the table is closed',
+  has_function_privilege('anon','public.cbt_store_gifts()','execute') and has_function_privilege('anon','public.cbt_store_gift(text,text,text)','execute')
+  and not has_function_privilege('anon','cbt_private.gift_ids(uuid,uuid[])','execute') and not has_table_privilege('anon','cbt_private.store_gifts','select')
+  and public.cbt_admin_store_gift(:'ow','remove','{"item":"13913913-0000-0000-0000-000000000001"}')->>'ok' = 'true');
+select pg_temp.chk('139j removed', not exists (select 1 from cbt_private.store_gifts));
+delete from public.cbt_store_orders where code in ('GF139A','GF139B');
+delete from public.cbt_store_items where id::text like '13913913-%';
+delete from cbt_private.series where id::text like '13913913-%';
+
 -- ===== report =====
 \t off
 \a

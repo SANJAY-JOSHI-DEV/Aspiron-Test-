@@ -278,7 +278,7 @@ async function bookSwitch(inp) {
   if (!r.ok) { inp.checked = !on; inp.disabled = false; return UI.toast(r.error === 'action' || r.error === 'missing' ? 'Run supabase_v131_store_books.sql again, then supabase_v35_admin_team.sql' : AX.errText(r), { tone: 'bad' }); }
   if (T.bk) T.bk.opts = Object.assign({ on: true, print: false }, r.opts || {});
   AX.cache.drop('store:books');
-  try { localStorage.removeItem('store_cache2'); } catch (e) { /* private mode */ }
+  try { localStorage.removeItem('store_cache3'); } catch (e) { /* private mode */ }
   UI.toast(k === 'books' ? (on ? 'Books are on the store' : 'Books are hidden from the store') : (on ? 'Printed books are on sale' : 'Printed books are off — PDF only'));
   if (T.view && T.view.alive()) T.view.paint();
 }
