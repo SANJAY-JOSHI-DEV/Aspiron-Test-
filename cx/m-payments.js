@@ -67,7 +67,7 @@ function monthDays(rows, off) {
 }
 AX.money = { PMETH, PSHORT, isoDay, dayMs, build, load: money, err: payErr, chip, daily, monthDays };
 // Orders and Payments are two routes of one place: both pages show these tabs (only the ones this person may open)
-AX.money.tabs = () => [{ id: 'ledger', title: 'Ledger', icon: 'list', href: '#/payments' }, { id: 'reports', title: 'Reports', icon: 'chart', href: '#/payments/reports' }];
+AX.money.tabs = (n) => { const T = [AX.can('store') && { id: 'orders', title: 'Orders', icon: 'cart', href: '#/orders', count: n || 0 }, AX.can('payments') && { id: 'payments', title: 'Payments', icon: 'wallet', href: '#/payments' }].filter(Boolean); return T.length > 1 ? T : []; };
 
 /* ---------- module state ---------- */
 const V = { seg: 'all', q: '', more: 0, ctx: null, D: null, day: null, mon: 0, sp: 'month', sv: null, src: 'all', meth: 'all', from: null, to: null, sort: 'new', L: [] };
@@ -224,8 +224,8 @@ html[data-theme="dark"] .px-hero{color:var(--tx);background:radial-gradient(60% 
 .px-hero::before{width:320px;height:320px;right:-90px;top:-150px}
 .px-hero::after{width:200px;height:200px;left:38%;bottom:-130px;background:rgba(255,255,255,.06)}
 .px-h-main{display:flex;flex-direction:column;gap:6px;min-width:0}
-.px-h-l{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:500;color:var(--tx-2)}
-.px-h-v{font-size:36px;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.px-h-l{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;letter-spacing:.02em;opacity:.85}
+.px-h-v{font-size:48px;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .px-h-f{font-size:12.5px;opacity:.8}
 .px-h-spark{display:flex;flex-direction:column;gap:6px;min-width:0;justify-self:end;width:100%}
 .px-h-spark svg{width:100%;height:70px;display:block}
@@ -245,6 +245,8 @@ button.px-h-warn:focus-visible{outline:2px solid #fff;outline-offset:2px}
   .px-h-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.px-h-warn{grid-column:1/-1}.px-h-s{padding:10px 12px}.px-h-s b{font-size:20px}}
 .mm-st span svg{flex:none;opacity:.8}
 .mm-st span{display:flex;align-items:center;gap:6px}
+.px-row.t-store{box-shadow:inset 3px 0 0 var(--info)}
+.px-row.t-man{box-shadow:inset 3px 0 0 var(--gold)}
 .px-row.t-free{box-shadow:inset 3px 0 0 var(--vio)}
 .px-row:not(.hd):hover{background:var(--hover)}
 .px-row .amt{color:var(--tx)}
@@ -344,39 +346,64 @@ button.px-h-warn:focus-visible{outline:2px solid #fff;outline-offset:2px}
   .px-tools .chips .chip{flex:none}
   .px-lh{padding:14px 14px 12px}
   .px-mh{padding:8px 14px}
+  .pm-led>#px-kpis,.pm-led>#px-kp,.pm-led>#px-ins,.pm-led>#px-top,.pm-led>#px-month,
+  .pm-none>#px-tiles,.pm-none>#px-kpis,.pm-none>#px-kp,.pm-none>#px-ins,.pm-none>#px-top,.pm-none>#px-month,
+  .pm-rep>#px-tiles,.pm-rep>.px-led{display:none}
+  .pm-led>*,.pm-rep>*,.pm-none>*{margin-top:12px!important;margin-bottom:0!important}
+  .pm-led>:first-child,.pm-rep>:first-child,.pm-none>:first-child{margin-top:0!important}
+  #px-tiles{gap:8px}#px-tiles .pk-t{padding:11px 10px}#px-tiles .pk-t b.n{font-size:17px}
+  .mf-money{padding-bottom:10px}
+  .px-tg{background:var(--mglass);border-color:var(--mglass-brd);color:var(--tx)}
+  .px-tg .px-ih,.px-tg .px-is{color:var(--tx-2)}.px-tg .px-ii{background:var(--p-vio);color:var(--p-vio-i)}.px-tg .btn.ghost{color:var(--tx)}
+  .px-tg .progress{background:var(--solid-3)}
+  .mf-mh{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px}.mf-mh .pill{margin-left:auto}
+  .px-led .px-tools .px-fl{margin-top:8px}
+  .px-fl{flex-wrap:nowrap;gap:8px}.px-fl .search{flex:1;min-width:0}
+  .px-fb.mf-fs{flex-direction:column;align-items:stretch;overflow:visible;gap:8px}
+  .px-fb.mf-fs .btn{--h:46px;justify-content:flex-start}.px-fb.mf-fs .btn span{max-width:none}
 }`);
 
 AX.mod({
   id: 'payments', title: 'Payments', short: 'Payments', icon: 'wallet', group: 'Sales & billing', order: 15, perm: 'payments',
   sub: 'Every payment: store orders you approved, and payments you add yourself.',
   async render(ctx) {
-    V.ctx = ctx; V.more = 0; V.tab = ctx.parts[0] === 'reports' ? 'reports' : 'ledger';
+    V.ctx = ctx; V.more = 0;
     if (ctx.q.seg && LSEG.some(s => s[0] === ctx.q.seg)) V.seg = ctx.q.seg;
     else if (ctx.q.seg === 'store' || ctx.q.seg === 'man') V.src = ctx.q.seg;
     const can = AX.can('payments', 'manage');
-    ctx.head({ title: 'Payments', sub: V.tab === 'reports' ? 'Totals, target, best days and where the money comes from.' : 'Every rupee in one ledger: store orders (to verify, approved, rejected) and payments you add yourself — e.g. students who joined before the store.', tabs: AX.money.tabs(), tab: V.tab, crumbTab: false,
+    const phone = UI.isPhone();
+    if (phone) { V.tab = V.seg === 'none' ? 'none' : 'led'; ctx.head({ title: 'Payments', sub: 'Every rupee in one ledger',
+      actions: h`<button class="ibtn line" data-act="csv" title="Download the ledger as filtered" aria-label="Export CSV">${icon('download', 18)}</button>${can ? h`<button class="btn pri" data-act="add">${icon('plus', 17)} Add</button>` : ''}` }); }
+    else ctx.head({ title: 'Payments', sub: 'Every rupee in one ledger: store orders (to verify, approved, rejected) and payments you add yourself — e.g. students who joined before the store.', tabs: AX.money.tabs(), tab: 'payments', crumbTab: false,
       actions: h`<button class="btn" data-act="csv" title="Download the list below exactly as filtered">${icon('download', 16)} Export CSV</button>${can ? h`<button class="btn pri" data-act="add">${icon('plus', 17)} Add payment</button>` : ''}` });
     const ph = document.getElementById('ax-ph');
     if (ph) AX.act(ph, { csv: () => csv(), add: () => AX.addPayment({}) });
     AX.set(ctx.el, h`${UI.skeleton(4, 'kpi')}<div class="mt16">${UI.skeleton(6)}</div>`);
-    const [D, C, ST] = await Promise.all([money(Date.now() - LOADED > 20000), AX.data.catalog().catch(() => null), AX.can('store') ? AX.data.store().catch(() => null) : null]);
+    const [D, C, ST] = await Promise.all([money(true), AX.data.catalog().catch(() => null), AX.can('store') ? AX.data.store().catch(() => null) : null]);
     if (!ctx.alive()) return;
     V.SM = serMaps(D.students, C, ST);
     if (!D.S.ok) { AX.set(ctx.el, UI.errorBox(D.S)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     if (!D.P.ok && D.P.error !== 'missing') { AX.set(ctx.el, UI.errorBox(D.P, 'supabase_v29_payments.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
-    V.D = D; V.ST = ST; if (Date.now() - LOADED > 20000) LOADED = Date.now();
+    V.D = D; V.ST = ST;
     AX.set(ctx.el, h`${D.P.error === 'missing' ? h`<div class="callout warn" style="margin-bottom:14px">${icon('db')}<div><b>One-time setup needed to add payments</b><div class="sm mt4">Open Supabase → SQL Editor, paste <b>supabase_v29_payments.sql</b> and press Run once. Then refresh this page.</div></div></div>` : ''}
-      ${V.tab === 'reports' ? h`<div id="px-kpis"></div><div id="px-ins" class="mt16"></div><div id="px-top"></div><div id="px-month" class="mt16"></div>`
-      : h`<div id="px-kp"></div><div class="card pad0 px-led mt16">
+      ${phone ? h`<div class="mf-tabs" id="px-tabs" role="tablist" aria-label="Payments"></div><div id="px-tiles" class="pk-g3"></div>` : ''}
+      <div id="px-kpis"></div>
+      <div id="px-kp" class="mt16"></div>
+      <div id="px-ins" class="mt16"></div>
+      <div class="card pad0 px-led">
         <div class="px-lh"><div class="card-h">${icon('list')}<h3>Ledger</h3><span class="grow"></span><span class="sub" id="px-cnt"></span></div>
           <div class="px-tools"><div class="chips" id="px-seg"></div></div>
           <div class="px-tools px-fl"><div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="px-q" type="search" placeholder="Search name, mobile, UTR, order code, coupon…" value="${V.q}" autocomplete="off" aria-label="Search the ledger"></div>
-            <div class="px-fb" id="px-fl"></div></div></div>
-        <div id="px-list"></div></div>`}`);
-    AX.act(ctx.el, {
+            ${phone ? h`<button type="button" class="btn" data-act="filters" id="px-filt"></button>` : h`<div class="px-fb" id="px-fl"></div>`}</div></div>
+        <div id="px-list"></div></div>
+      <div id="px-top"></div>
+      <div id="px-month" class="mt16"></div>`);
+    const H = {
+      ptab: el => setTab(el.dataset.t),
+      filters: () => UI.modal({ title: 'Filters', size: 'narrow', body: h`<div class="px-fb mf-fs" id="px-fl"></div>`, foot: h`<span class="sp"></span><button class="btn pri" data-close>Done</button>`,
+        onOpen(el) { AX.act(el, H); draw(); } }),
       seg: el => { V.seg = el.dataset.v; V.more = 0; draw(); },
-      pick: el => { const d = V.T && V.T.days[+el.dataset.pick]; if (!d) return; V.day = d.t; V.from = d.t; V.to = d.t + DAY; if (V.seg === 'none') V.seg = 'all'; V.more = 0; draw(); if (V.tab === 'ledger') lscroll(); },
-      seeL: () => lscroll(),
+      pick: el => { const d = V.T && V.T.days[+el.dataset.pick]; if (!d) return; V.day = d.t; V.from = d.t; V.to = d.t + DAY; if (V.seg === 'none') V.seg = 'all'; V.more = 0; draw(); lscroll(); },
       dayAll: () => { clearDay(true); V.more = 0; draw(); },
       fsrc: el => UI.menu(el, [['all', 'All sources'], ['store', 'Store orders'], ['man', 'Added by you']].map(([k, l]) => ({ label: l, icon: V.src === k ? 'check' : '', fn: () => { V.src = k; V.more = 0; draw(); } }))),
       fmeth: el => UI.menu(el, [['all', 'Any method'], ...Object.entries(MLAB)].map(([k, l]) => ({ label: l, icon: V.meth === k ? 'check' : '', fn: () => { V.meth = k; V.more = 0; draw(); } }))),
@@ -401,10 +428,11 @@ AX.mod({
       async tgt() { const v = await UI.prompt({ title: 'Monthly target', label: 'Money you want to collect each month (₹)', type: 'number', value: AX.ls.get('cx_pay_target', '') || '', hint: 'Kept on this device only. Leave empty to remove.' }); if (v == null) return; const n = Math.max(0, Math.round(Number(v) || 0)); AX.ls.set('cx_pay_target', n || ''); draw(); },
       fu: el => { V.seg = el.dataset.seg; V.more = 0; draw(); lscroll(); },
       add: () => AX.addPayment({})
-    });
-    if (V.tab === 'ledger') ctx.el.querySelector('#px-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.more = 0; draw(); }, 160));
+    };
+    AX.act(ctx.el, H);
+    ctx.el.querySelector('#px-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.more = 0; draw(); }, 160));
     draw();
-    V.mmo = V.mmo || 0; if (V.tab === 'reports') monthCard(ctx.el.querySelector('#px-month'), ctx);
+    V.mmo = V.mmo || 0; monthCard(ctx.el.querySelector('#px-month'), ctx);
     if (ctx.q.open) setTimeout(() => AX.openOrder && AX.openOrder(ctx.q.open), 0);
   },
   async search(q) {
@@ -419,8 +447,6 @@ AX.actions.push({ label: 'Export payments CSV', icon: 'download', perm: ['paymen
 AX.actions.push({ label: 'Students with no payment recorded', icon: 'wallet', perm: ['payments'], run() { AX.go('payments', { seg: 'none' }); } });
 
 // keep the open page in step with any change (store orders approved elsewhere, a payment added from a student…)
-let LOADED = 0;   // when the ledger was last read: the other tab uses it again for 20 seconds; every change drops it
-AX.on('data:changed', () => { LOADED = 0; });
 AX.on('data:changed', AX.u.debounce(async () => {
   const c = AX.current && AX.current();
   if (!c || c.mod !== 'payments' || !V.ctx || !V.ctx.alive() || !document.getElementById('px-list')) return;
@@ -502,8 +528,25 @@ function stats(D) {
 const MONTHS_BACK = 23;
 // a day picked on the chart is a one-day date range; leaving it (new month, "all days") removes that range
 function clearDay(force) { if (V.day != null || force) { if (V.day != null) { V.from = null; V.to = null; } V.day = null; } }
-// show the filtered payments: on the Reports tab the ledger is the other tab
-const lscroll = () => { const l = document.getElementById('px-seg'); if (l) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); else AX.go('payments'); };
+const lscroll = () => { if (UI.isPhone() && V.tab !== 'led') setTab('led'); const l = document.getElementById('px-seg'); if (l) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+// phones: three tabs (Ledger / Reports / Not recorded) over the same page
+function setTab(t) {
+  V.tab = t; V.more = 0;
+  if (t === 'none') V.seg = 'none'; else if (V.seg === 'none') V.seg = 'all';
+  draw();
+}
+function phoneTabs(T) {
+  const root = document.getElementById('px-tabs'); if (!root) return;
+  if (V.seg === 'none') V.tab = 'none'; else if (V.tab === 'none') V.tab = 'led';
+  const wrap = root.parentElement; ['led', 'rep', 'none'].forEach(k => wrap.classList.toggle('pm-' + k, V.tab === k));
+  AX.set(root, join([['led', 'Ledger'], ['rep', 'Reports'], ['none', 'Not recorded']], ([k, l]) => h`<button type="button" role="tab" class="${V.tab === k ? 'on' : ''}" data-act="ptab" data-t="${k}">${l}</button>`));
+  const hs = V.L.hasStore, ver = V.L.filter(x => x.seg === 'verify'), today = daily(T.R, 1)[0];
+  const tile = (cls, l, v, f, seg) => h`<button type="button" class="pk-t sm ${cls}" ${seg ? raw('data-act="kpi" data-seg="' + seg + '"') : ''}><span class="q">${l}</span><b class="n">${v}</b><small>${f}</small></button>`;
+  AX.set('#px-tiles', h`${tile('pk-lav', 'Today', fmt.inr(today.value), fmt.plural(today.count, 'payment'))}${tile('pk-grn', 'This month', fmt.inr(T.month), fmt.plural(T.R.filter(x => x.at >= new Date(new Date().setDate(1)).setHours(0, 0, 0, 0)).length, 'payment'))}
+    ${tile('pk-yel', 'To verify', hs ? fmt.inr(ver.reduce((t, x) => t + x.amount, 0)) : '—', hs ? fmt.plural(ver.length, 'payment') : 'needs Store access', hs ? 'verify' : '')}`);
+  const n = [V.src !== 'all', V.sv != null, V.meth !== 'all', V.from != null, V.to != null, V.sort !== 'new'].filter(Boolean).length;
+  const b = document.getElementById('px-filt'); if (b) { b.classList.toggle('soft', !!n); AX.set(b, h`${icon('filter', 16)} Filters${n ? ' · ' + n : ''}`); }
+}
 function draw() {
   const D = V.D; if (!D) return;
   const T = V.T = stats(D);
@@ -521,7 +564,11 @@ function draw() {
   const SG = {}; T.R.forEach(x => { const k = serOf(x); if (!k || !x.amount || !(x.at >= sa && x.at < sb)) return; const g = SG[k] = SG[k] || { k, v: 0, n: 0, sto: 0, man: 0 }; g.v += x.amount; g.n++; if (x.k === 'store') g.sto += x.amount; else g.man += x.amount; });
   const ser = Object.values(SG).sort((a, b) => b.v - a.v), serTot = ser.reduce((s, g) => s + g.v, 0);
   const up = delta != null && delta >= 0;
-  AX.set('#px-kpis', h`<section class="px-hero" aria-label="Payments summary">
+  AX.set('#px-kpis', UI.isPhone() ? h`<div class="pk-hero mf-money">
+      <div class="mf-mh"><span class="pk-i">${icon('rupee', 18)}</span><span>Money received</span>${delta != null ? h`<span class="pill ${up ? 'ok' : 'bad'}">${Math.abs(delta)}% ${up ? 'up' : 'down'}</span>` : ''}</div>
+      <b class="n">${fmt.inr(T.total)}</b><span class="pk-m">All time · ${fmt.plural(T.R.length, 'payment')} · ${fmt.plural(T.paying, 'paying student')}</span>
+      ${UI.chart.spark(bars.map(b => b.value), { w: 280, h: 64 })}<span class="pk-m mf-foot">Last 12 months${best && best.value ? ' · best ' + best.short : ''}</span></div>`
+    : h`<section class="px-hero" aria-label="Payments summary">
       <div class="px-h-main">
         <span class="px-h-l">${icon('wallet', 16)} Total collected</span>
         <b class="px-h-v">${fmt.inr(T.total)}</b>
@@ -542,9 +589,10 @@ function draw() {
   AX.set('#px-top', h`<div class="px-g2">
     <div class="card" id="px-days"><div class="card-h">${icon('calendar')}<h3>Day by day</h3><span class="sub">store + added by you</span><span class="grow"></span>
         <div class="mon-nav"><button type="button" class="ibtn sm line" data-act="mon" data-d="1" ${V.mon >= MONTHS_BACK ? 'disabled' : ''} aria-label="Previous month" title="Previous month">${icon('chevL', 16)}</button><b>${T.days.name}</b><button type="button" class="ibtn sm line" data-act="mon" data-d="-1" ${V.mon === 0 ? 'disabled' : ''} aria-label="Next month" title="Next month">${icon('chevR', 16)}</button></div></div>
-      <div class="day-read">${sd ? h`<span class="mut sm">${sd.full}</span><b>${fmt.inr(sd.value)}</b><span class="mut sm">${fmt.plural(sd.count, 'payment')}</span>` : h`<span class="mut sm">${T.days.name} total</span><b>${fmt.inr(T.days.total)}</b><span class="mut sm">${fmt.plural(T.days.count, 'payment')} · tap a day</span>`}${V.day != null ? h`<button class="btn xs ghost" data-act="dayAll">${icon('x', 13)} Show all days</button>${V.tab === 'reports' ? h`<button class="btn xs soft" data-act="seeL">See payments</button>` : ''}` : ''}</div>
+      <div class="day-read">${sd ? h`<span class="mut sm">${sd.full}</span><b>${fmt.inr(sd.value)}</b><span class="mut sm">${fmt.plural(sd.count, 'payment')}</span>` : h`<span class="mut sm">${T.days.name} total</span><b>${fmt.inr(T.days.total)}</b><span class="mut sm">${fmt.plural(T.days.count, 'payment')} · tap a day</span>`}${V.day != null ? h`<button class="btn xs ghost" data-act="dayAll">${icon('x', 13)} Show all days</button>` : ''}</div>
       ${UI.chart.bars(T.days, { money: true, height: 160, pick: true, sel: si, label: 'Money received per day, ' + T.days.name })}</div>
-      <div class="card"><div class="card-h">${icon('bars')}<h3>Revenue by month</h3><span class="grow"></span><span class="sub">${best && best.value ? 'Best · ' + best.short : 'Last 12 months'}</span></div>${UI.chart.bars(bars, { money: true, height: 160, pick: true, act: 'pickMon', sel: 11 - V.mon, label: 'Revenue by month — tap a month to see its days' })}</div>
+      ${UI.isPhone() ? h`<div class="card">${UI.chart.pro({ id: 'pay-rev', title: 'Money received', money: true, rows: V.D.M.rows().map(x => ({ at: x.at, v: x.amount, k: x.what || 'Added by hand', nt: x.k !== 'store' })) })}</div>` : ''}
+      <div class="card ${UI.isPhone() ? 'hide' : ''}"><div class="card-h">${icon('bars')}<h3>Revenue by month</h3><span class="grow"></span><span class="sub">${best && best.value ? 'Best · ' + best.short : 'Last 12 months'}</span></div>${UI.chart.bars(bars, { money: true, height: 160, pick: true, act: 'pickMon', sel: 11 - V.mon, label: 'Revenue by month — tap a month to see its days' })}</div>
     </div>
     <div class="px-g2 px-g2b">
       <div class="card"><div class="card-h">${icon('chart')}<h3>Where it came from</h3><span class="grow"></span><span class="sub">All time</span></div>
@@ -565,6 +613,7 @@ function draw() {
     AX.set('#px-fl', V.seg === 'none' ? '' : h`${btn('fsrc', 'layers', V.src === 'all' ? 'Source' : V.src === 'store' ? 'Store' : 'Added by you', V.src !== 'all')}${btn('fser', 'book', V.sv == null ? 'Series' : V.sv, V.sv != null)}${btn('fmeth', 'wallet', V.meth === 'all' ? 'Method' : MLAB[V.meth], V.meth !== 'all')}
       ${btn('ffrom', 'calendar', V.from == null ? 'From' : 'From ' + dl(V.from), V.from != null)}${btn('fto', 'calendar', V.to == null ? 'To' : 'To ' + dl(V.to - DAY), V.to != null)}${btn('fsort', 'sort', SORTS[V.sort], V.sort !== 'new')}
       ${filtersOn() ? h`<button type="button" class="btn sm ghost" data-act="fclear">${icon('x', 14)} Clear</button>` : ''}`); }
+  if (UI.isPhone()) { phoneTabs(T); const c = document.querySelector('#px-seg [data-v=none]'); if (c) c.classList.add('hide'); }
   AX.set('#px-ins', insights());
   drawList();
 }

@@ -64,8 +64,8 @@ AX.mod({
   },
   async attention() {
     const r = await load(); if (!r.ok) return [];
-    const L = D.items.filter(x => x.status === 'open'), n = L.length;
-    return n ? [{ title: 'Doubts waiting for an answer', name: 'Doubts', rows: L.slice(0, 5).map(x => ({ t: x.student || 'Student', s: x.body || x.test || '', mobile: x.mobile, run: () => AX.go('doubts', { f: 'open' }) })), sub: 'Students are waiting in My Doubts', count: n, go: '#/doubts?f=open', icon: 'msg', tone: 'gold', badge: true }] : [];
+    const n = D.items.filter(x => x.status === 'open').length;
+    return n ? [{ title: 'Doubts waiting for an answer', sub: 'Students are waiting in My Doubts', count: n, go: '#/doubts?f=open', icon: 'msg', tone: 'gold', badge: true }] : [];
   }
 });
 })();

@@ -63,7 +63,7 @@ const bkOpt = () => (T.bk && T.bk.opts) || { on: true, print: false };
 const bkOf = x => (x && x.id && T.bk && T.bk.items && T.bk.items[x.id]) || null;
 const isBk = x => (bkOf(x) || {}).kind === 'book';
 const BCLS = [{ value: '', label: '—' }, { value: '9', label: 'Class 9' }, { value: '10', label: 'Class 10' }, { value: '11', label: 'Class 11' }, { value: '12', label: 'Class 12' }];
-const BLANG = [{ value: '', label: '—' }, { value: 'en', label: 'English' }, { value: 'hi', label: 'Hindi' }, { value: 'both', label: 'English + Hindi' }];
+const BLANG = [{ value: '', label: '—' }, { value: 'en', label: 'English' }, { value: 'hi', label: 'हिंदी' }, { value: 'both', label: 'English + हिंदी' }];
 const bkLine = x => { const b = bkOf(x), k = (b && b.book) || {}, pr = k.format === 'print';
   return h`${icon('book', 13)} Book · <b class="tx2">${pr ? 'Printed' : 'PDF'}${k.cls ? ' · Class ' + k.cls : ''}</b>${!pr && !b.file ? h` · <span style="color:var(--warn)">${icon('alert', 13)} PDF link not added</span>` : ''}`; };
 const nextOrd = () => Math.max(0, ...D().items.map(x => x.sort_order || 0)) + 10;
@@ -199,26 +199,28 @@ function overview(el) {
   const DPL = { 1: 'Today', 7: '7 days', 30: '30 days', all: 'All time' };
   const funnel = [['Tapped Buy now', O.length, 'cart'], ['Paid + sent UTR', paidStep.length, 'wallet'], ['Approved & unlocked', done.length, 'checkCircle']];
   // Commerce overview (P08): real counts; each opens the page where it is managed
-  const pubN = d.items.filter(x => x.active !== false).length, coup = O.filter(o => +o.coupon_off > 0);
-  const cov = h`<div class="ov-strip">${join([['Published items', fmt.num(pubN), 'layers', '#/store/items', 'of ' + d.items.length + ' on the store'],
-      ['Active plans', T.plans === 'l' ? '…' : T.plans == null ? '—' : fmt.num(T.plans), 'crown', '#/plans', T.plans === 'l' ? 'loading' : T.plans == null ? 'plans not set up' : 'subscription plans'],
-      ['Coupons used', fmt.num(coup.length), 'percent', '#/offers', coup.length ? fmt.inr(coup.reduce((s, o) => s + (+o.coupon_off || 0), 0)) + ' off' : DPL[T.dp]]],
+  const pubN = d.items.filter(x => x.active !== false).length, coup = O.filter(o => +o.coupon_off > 0), prodRev = done.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+  const cov = h`<div class="ov-strip">${join([['Published Products', fmt.num(pubN), 'layers', '#/store/items', 'of ' + d.items.length + ' on the store'],
+      ['Active Plans', T.plans === 'l' ? '…' : T.plans == null ? '—' : fmt.num(T.plans), 'crown', '#/plans', T.plans === 'l' ? 'loading' : T.plans == null ? 'plans not set up' : 'subscription plans'],
+      ['Orders', fmt.num(O.length), 'cart', '#/orders/all', DPL[T.dp]], ['Coupon Usage', fmt.num(coup.length), 'percent', '#/offers', coup.length ? fmt.inr(coup.reduce((s, o) => s + (+o.coupon_off || 0), 0)) + ' off' : DPL[T.dp]],
+      ['Product Revenue', fmt.inr(prodRev), 'rupee', '#/payments', 'approved orders · ' + DPL[T.dp]]],
     ([l, v, ic, go, f]) => h`<a class="ov-c" href="${go}"><span class="si">${icon(ic, 16)}</span><span class="grow"><b class="num">${v}</b><small>${l}</small><em>${f}</em></span></a>`)}</div>`;
   if (T.plans === undefined) { T.plans = 'l'; AX.api.call('cbt_admin_plans', 'get', {}).then(r => { T.plans = r && r.ok ? (r.plans || []).filter(p => p.active).length : null; if (T.view && T.view.alive() && T.tab === 'overview') T.view.paint(); }); }
-  AX.set(el, h`${cov}${req ? h`<a class="card st-banner" href="#/students/requests"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
+  AX.set(el, h`${cov}${req ? h`<a class="card st-banner" href="#/orders/req"><span class="st-li gold">${icon('userPlus', 20)}</span><div class="grow"><b>${fmt.plural(req, 'new access request')}</b><div class="sm mut">Approve and give the access code</div></div>${icon('chevR', 18)}</a>` : ''}
     <div class="row wrap between" style="margin-bottom:14px"><div class="chips">${join(['1', '7', '30', 'all'], k => h`<button class="chip ${T.dp === k ? 'on' : ''}" data-act="dp" data-v="${k}">${DPL[k]}</button>`)}</div></div>
     <div class="kpis">
       ${UI.kpi({ label: 'Money received · ' + (pick ? new Date(pick.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : DPL[T.dp]), value: fmt.inr(rev), icon: 'rupee', hero: true, foot: fmt.plural(revN, 'payment') + ' · all time ' + fmt.inr(money.reduce((a, x) => a + (x.amount || 0), 0)) })}
-      ${UI.kpi({ label: 'To verify', value: ver.length, icon: 'wallet', tone: ver.length ? 'gold' : '', go: '#/orders/verify', foot: ver.length ? 'tap to check' : 'All checked' })}
+      ${UI.kpi({ label: 'To verify', value: ver.length, icon: 'wallet', tone: ver.length ? 'gold' : '', go: '#/orders/verify', foot: ver.length ? 'Payment done · tap to check' : 'All checked' })}
       ${UI.kpi({ label: 'Not paid yet', value: un.length, icon: 'clock', tone: 'info', go: '#/orders/unpaid', foot: 'Follow up · counselling' })}
       ${UI.kpi({ label: 'Orders', value: d.orders.length >= 300 && T.dp === 'all' ? '300+' : O.length, icon: 'cart', tone: 'vio', foot: d.orders.length >= 300 ? 'latest 300 orders counted' : pct(done.length, O.length) + '% became paid' })}
     </div>
     <div class="grid st-2 mt16">
       <div class="card"><div class="card-h">${icon('filter')}<h3 class="grow">Where students stop</h3><span class="xs mut">${DPL[T.dp]}</span></div>
         <div class="col gap16">${join(funnel, ([l, n, ic], i) => h`<div><div class="row between sm"><span class="row gap6 tx2">${icon(ic, 15)}${l}</span><b class="num">${fmt.num(n)}${i ? h` <span class="xs mut">${pct(n, funnel[0][1])}%</span>` : ''}</b></div><div class="bar-meter mt8 ${i === 2 ? '' : 'gold'}"><i style="width:${O.length ? Math.max(n ? 3 : 0, pct(n, O.length)) : 0}%"></i></div></div>`)}</div></div>
-      <div class="card"><div class="card-h">${icon('bars')}<h3 class="grow">Money per day · last 14 days</h3><b class="num">${fmt.inr(tot14)}</b></div>
+      ${UI.isPhone() ? h`<div class="card">${UI.chart.pro({ id: 'sto-rev', title: 'Money received', money: true, rows: money.map(x => ({ at: x.at, v: x.amount, k: x.what || (x.k === 'store' ? 'Store order' : 'Added by hand'), nt: !!x.k && x.k !== 'store' })) })}</div><div class="card">${UI.chart.pro({ id: 'sto-ord', title: 'Orders', rows: d.orders.map(o => ({ at: ms(o.created_at), v: 1, k: o.item_title })) })}</div>` : ''}
+      <div class="card ${UI.isPhone() ? 'hide' : ''}"><div class="card-h">${icon('bars')}<h3 class="grow">Money per day · last 14 days</h3><b class="num">${fmt.inr(tot14)}</b></div>
         <div class="day-read">${pick ? h`<span class="mut sm">${new Date(pick.t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span><b>${fmt.inr(rev)}</b><span class="mut sm">${fmt.plural(revN, 'payment')}</span><a href="#" class="sm" data-act="dayAll">Clear</a>` : h`<span class="mut sm">Tap a day to see its money</span>`}</div>
-        ${UI.chart.bars(days.map((x, i) => ({ label: i === 13 ? 'Today' : String(new Date(x.t).getDate()), value: x.v, title: new Date(x.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ': ' + fmt.inr(x.v) + ' · ' + fmt.plural(x.n, 'payment') })), { money: true, height: 160, pick: true, sel: pick ? days.findIndex(x => x.t === pick.t) : -1, label: 'Money received per day for the last 14 days' })}</div>
+        ${UI.isPhone() ? '' : UI.chart.bars(days.map((x, i) => ({ label: i === 13 ? 'Today' : String(new Date(x.t).getDate()), value: x.v, title: new Date(x.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ': ' + fmt.inr(x.v) + ' · ' + fmt.plural(x.n, 'payment') })), { money: true, height: 160, pick: true, sel: pick ? days.findIndex(x => x.t === pick.t) : -1, label: 'Money received per day for the last 14 days' })}</div>
     </div>
     <div class="grid st-2 mt16">
       <div class="card pad0"><div class="card-h st-ch">${icon('wallet')}<h3 class="grow">Payments to verify</h3><a class="btn xs ghost" href="#/orders/verify">See all ${icon('chevR', 13)}</a></div>

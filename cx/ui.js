@@ -347,7 +347,7 @@ UI.chart = {
     return h`<div class="chartw"><div class="bars ${o.pick ? 'pickable' : ''} ${step > 1 ? 'dense' : ''}" style="height:${o.height || 150}px;--gw:${gw}px" ${o.pick ? '' : raw('role="img"')} aria-label="${o.label || 'Bar chart'}">
       <span class="gl" style="${at(1)}"><i>${fv(max)}</i></span><span class="gl" style="${at(.5)}"><i>${fv(Math.round(max / 2))}</i></span>${avg ? h`<span class="gl avg" style="${at(avg / max)}" data-tip="Average ${fv(Math.round(avg))}"></span>` : ''}
       ${join(data, (d, i) => { const t = d.title || (d.label + ': ' + fv(d.value)); const inner = h`<div class="bv ${d.value ? '' : 'zero'}" style="height:${d.value ? Math.max(4, Math.round(d.value * 100 / max)) : 3}%">${vals && d.value ? h`<b class="bval">${o.money ? AX.fmt.inr(d.value).replace('₹', '') : AX.fmt.num(d.value)}</b>` : ''}</div><span class="bl ${showL(i) ? '' : 'hid'}">${d.label}</span>`;
-      return o.pick ? h`<button type="button" class="bc ${o.sel === i ? 'sel' : ''}" data-act="${o.act || 'pick'}" data-pick="${i}" data-tip="${t}" aria-label="${t}" aria-pressed="${o.sel === i ? 'true' : 'false'}">${inner}</button>` : h`<div class="bc" data-tip="${t}">${inner}</div>`; })}</div>
+      return o.pick ? h`<button type="button" class="bc ${o.sel === i ? 'sel' : ''}" data-act="${o.act || 'pick'}" data-pick="${i}" ${o.tip === false ? '' : h`data-tip="${t}"`} aria-label="${t}" aria-pressed="${o.sel === i ? 'true' : 'false'}">${inner}</button>` : h`<div class="bc" data-tip="${t}">${inner}</div>`; })}</div>
       ${o.foot === false ? '' : h`<div class="chart-f"><span>Total <b>${fv(tot)}</b></span><span>Average <b>${fv(Math.round(avg))}</b></span><span>Best <b>${fv(max === 1 && !tot ? 0 : max)}</b></span></div>`}</div>`;
   },
   // spark([numbers], {w,h,color})
@@ -378,7 +378,7 @@ UI.chart = {
   line(series, o = {}) {
     series = (series || []).filter(s => s && s.data && s.data.length); if (!series.length) return '';
     const fv = v => o.money ? AX.fmt.inr(v) : AX.fmt.num(v);
-    const phone = innerWidth < 760, w = phone ? 360 : 640, hh = o.height || 220, pl = 46, pr = phone ? 14 : 10, pt = 12, pb = 26, n = series[0].data.length, base = hh - pb;
+    const ph = isPhone(), w = ph ? 350 : 640, hh = o.height || 220, pl = ph ? 40 : 52, pr = ph ? 14 : 10, pt = 12, pb = 26, n = series[0].data.length, base = hh - pb;
     // y axis: 4 equal steps of a round size (1, 2, 5 × 10ⁿ), never below 1, so every label is a distinct whole number
     const raw0 = Math.max(0, ...series.flatMap(s => s.data.map(d => d.value || 0))), q = Math.max(1, raw0 / 4), mag = Math.pow(10, Math.floor(Math.log10(q))), f = q / mag;
     const mx = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag * 4;
@@ -390,14 +390,14 @@ UI.chart = {
         s += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${cl(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${cl(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
       return s; };
     const COL = ['var(--pri)', 'var(--ok)', 'var(--warn)', 'var(--info)'], col = (s, i) => s.color || COL[i % COL.length];
-    const id = 'l' + AX.u.uid(), step = Math.max(1, Math.ceil(n / (o.ticks || (phone ? 5 : 7))));
-    const grid = [0, .25, .5, .75, 1].map(f => { const yy = (base - f * (base - pt)).toFixed(1); return `<line class="axis" x1="${pl}" x2="${w - pr}" y1="${yy}" y2="${yy}" stroke-dasharray="${f ? '3 4' : ''}"/><text x="${pl - 8}" y="${(+yy + 3.5).toFixed(1)}" text-anchor="end">${AX.esc(f ? (o.money ? AX.fmt.inr(Math.round(mx * f)) : AX.fmt.num(Math.round(mx * f))) : '0')}</text>`; }).join('');
+    const id = 'l' + AX.u.uid(), step = Math.max(1, Math.ceil(n / (o.ticks || (ph ? 5 : 7))));
+    const grid = [0, .25, .5, .75, 1].map(f => { const yy = (base - f * (base - pt)).toFixed(1); return `<line class="axis" x1="${pl}" x2="${w - pr}" y1="${yy}" y2="${yy}" stroke-dasharray="${f ? '3 4' : ''}"/><text x="${pl - 8}" y="${(+yy + 3.5).toFixed(1)}" text-anchor="end">${AX.esc(f ? (o.money && ph ? '₹' + (mx * f >= 1000 ? +(mx * f / 1000).toFixed(1) + 'k' : Math.round(mx * f)) : o.money ? AX.fmt.inr(Math.round(mx * f)) : AX.fmt.num(Math.round(mx * f))) : '0')}</text>`; }).join('');
     const area = o.area === false ? '' : `<path d="${path(series[0].data)} L${x(n - 1).toFixed(1)} ${base} L${x(0).toFixed(1)} ${base}Z" fill="url(#${id})"/>`;
     const lines = series.map((s, si) => `<path d="${path(s.data)}" fill="none" stroke="${col(s, si)}" stroke-width="${si ? 2 : 2.4}" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ' stroke-dasharray="5 5"' : ''}/>`).join('');
     const cw = (w - pl - pr) / Math.max(1, n - 1);
     const pts = series[0].data.map((d, i) => { const tip = AX.esc(d.label + ' · ' + series.map(s => (series.length > 1 ? s.name + ' ' : '') + fv((s.data[i] || {}).value || 0)).join(' · '));
-      return `<g class="pt" data-tip="${tip}"><rect x="${(x(i) - cw / 2).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${base}" fill="transparent"/><line class="cross" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${pt}" y2="${base}"/>${series.map((s, si) => `<circle cx="${x(i).toFixed(1)}" cy="${y((s.data[i] || {}).value).toFixed(1)}" r="${n > 40 ? 0 : 3}" fill="var(--solid)" stroke="${col(s, si)}" stroke-width="2"/>`).join('')}</g>`; }).join('');
-    const xl = series[0].data.map((d, i) => (n - 1 - i) % step === 0 ? `<text x="${x(i).toFixed(1)}" y="${hh - 6}" text-anchor="middle">${AX.esc(d.label)}</text>` : '').join('');
+      return `<g class="pt" ${o.tip === false ? '' : `data-tip="${tip}"`}><rect x="${(x(i) - cw / 2).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${base}" fill="transparent"/><line class="cross" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${pt}" y2="${base}"/>${series.map((s, si) => `<circle cx="${x(i).toFixed(1)}" cy="${y((s.data[i] || {}).value).toFixed(1)}" r="${n > (ph ? 14 : 40) ? 0 : 3}" fill="var(--solid)" stroke="${col(s, si)}" stroke-width="2"/>`).join('')}</g>`; }).join('');
+    const xl = series[0].data.map((d, i) => (n - 1 - i) % step === 0 ? `<text x="${x(i).toFixed(1)}" y="${hh - 6}" text-anchor="${ph && i === n - 1 && n > 1 ? 'end' : 'middle'}">${AX.esc(d.label)}</text>` : '').join('');
     const svg = `<svg class="chart lchart" viewBox="0 0 ${w} ${hh}" role="img" aria-label="${AX.esc(o.label || 'Line chart')}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col(series[0], 0)}" stop-opacity=".18"/><stop offset="1" stop-color="${col(series[0], 0)}" stop-opacity="0"/></linearGradient></defs>${grid}${area}${lines}${pts}${xl}</svg>`;
     return h`${raw(svg)}${series.length > 1 || o.legend ? h`<div class="legend">${join(series, (s, i) => h`<span><i style="background:${col(s, i)}"></i>${s.name}</span>`)}</div>` : ''}`;
   },

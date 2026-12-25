@@ -216,7 +216,7 @@ async function openSheet(id, onRegrade) {
   let F = 'all';
   const diag = () => h`${changed ? h`<div class="callout warn">${icon('alert')}<div class="sm"><b>The answer key or marks changed after this attempt.</b> Saved: ${R.score}/${R.max} (✓ ${R.correct} ✗ ${R.wrong}). With today's key: <b>${N.score}/${N.max}</b> (✓ ${N.correct} ✗ ${N.wrong}).${canDel() ? ' Press Re-grade to save the new score.' : ''}</div></div>`
       : h`<div class="callout ok">${icon('checkCircle')}<div class="sm"><b>The saved score matches today's answer key.</b> The options below are exactly what the student's phone sent at the submit. If the student says an answer was right, compare it with the correct option — the answer key itself may be wrong.</div></div>`}
-    ${hi ? h`<div class="callout info mt8">${icon('info')}<div class="sm">Written in <b>Hindi</b>. The answer key is shared with English: if the Hindi options are in another order than the English ones, a right Hindi answer counts as wrong. The Hindi text is shown with each question.</div></div>` : ''}
+    ${hi ? h`<div class="callout info mt8">${icon('info')}<div class="sm">Written in <b>हिंदी</b>. The answer key is shared with English: if the Hindi options are in another order than the English ones, a right Hindi answer counts as wrong. The Hindi text is shown with each question.</div></div>` : ''}
     ${(r.edits || []).length ? h`<div class="callout info mt8">${icon('history')}<div class="sm">The test was saved again after this attempt: ${join(r.edits, (e, i) => h`${i ? ', ' : ''}<span class="nowrap">${fmt.dt(e.at)} (${e.who})</span>`)}.</div></div>` : ''}`;
   const opt = (q, j, txt) => { const k = j === q.key, m = j === q.mine; return h`<div class="as-o ${k ? 'k' : ''} ${m && !k ? 'm' : ''}"><b>${LT[j]}</b><span class="grow">${txt || '—'}</span>${m ? UI.pill('Student', k ? 'ok' : 'bad') : ''}${k ? UI.pill('Correct', 'ok') : ''}</div>`; };
   const list = () => { const L = Q.map((q, i) => [q, i]).filter(([q]) => F === 'all' || st(q) === F); return L.length ? join(L, ([q, i]) => { const s = st(q); return h`<div class="as-q ${s}">
@@ -225,7 +225,7 @@ async function openSheet(id, onRegrade) {
       <div class="mt8">${join([0, 1, 2, 3], j => opt(q, j, hi && q.hoptions && q.hoptions[j] ? q.hoptions[j] + ' · ' + (q.options[j] || '') : q.options[j]))}</div></div>`; }) : h`<div class="xs mut">Nothing here.</div>`; };
   const cnt = k => Q.filter(q => st(q) === k).length;
   UI.modal({
-    title: 'Answer sheet', sub: r.student.name + ' · ' + fmt.mobile(r.student.mobile) + ' · ' + r.test.title + ' · ' + fmt.dt(R.at) + (hi ? ' · Hindi' : ' · English'), size: 'wide',
+    title: 'Answer sheet', sub: r.student.name + ' · ' + fmt.mobile(r.student.mobile) + ' · ' + r.test.title + ' · ' + fmt.dt(R.at) + (hi ? ' · हिंदी' : ' · English'), size: 'wide',
     body: h`<div id="as-d">${diag()}</div>
       ${(r.attempts || []).length > 1 ? h`<div class="xs mut mt8">${fmt.plural(r.attempts.length, 'attempt')} of this test: ${join(r.attempts, (a, i) => h`${i ? ' · ' : ''}<span class="nowrap ${a.id === R.id ? 'b6' : ''}">${fmt.dt(a.at)} ${a.score}/${a.max}</span>`)}</div>` : ''}
       <div class="row wrap gap6 mt12" id="as-f">${join([['all', 'All', Q.length], ['bad', 'Wrong', cnt('bad')], ['ok', 'Right', cnt('ok')], ['skip', 'Skipped', cnt('skip')]], ([k, l, n]) => h`<button type="button" class="btn xs ${k === F ? 'pri' : 'ghost'}" data-act="asf" data-k="${k}">${l} ${n}</button>`)}</div>
@@ -730,10 +730,10 @@ async function tabOverview(ctx) {
   const at = new Date();
   const draw = () => {
     const D = +OVR.r, now = Date.now(), from = now - D * 864e5, prev = from - D * 864e5, inR = x => x >= from, inP = x => x >= prev && x < from;
-    const res = (R.results || []).map(x => ({ at: AX.fmt.ms(x.at), p: pctRow(x), m: x.mobile }));
+    const res = (R.results || []).map(x => ({ at: AX.fmt.ms(x.at), p: pctRow(x), m: x.mobile, t: x.title || x.test || '' }));
     const stu = St && St.ok ? (St.students || []).filter(s => s.status !== 'pending') : null;
     const ord = So && So.ok ? (So.orders || []).filter(o => o.status === 'paid').map(o => ({ at: AX.fmt.ms(o.paid_at || o.created_at), amt: +o.amount || 0, item: o.item_title || 'Other' })) : null;
-    const money = Pa && Pa.ok ? AX.money.build(Pa, []).rows().map(x => ({ at: x.at, amt: x.amount || 0 })) : ord;
+    const money = Pa && Pa.ok ? AX.money.build(Pa, []).rows().map(x => ({ at: x.at, amt: x.amount || 0, item: x.what || 'Added by hand', nt: x.k !== 'store' })) : ord;
     const pc = (a, b) => b ? Math.round((a - b) * 100 / b) : null;
     const uniq = L => new Set(L.map(x => x.m)).size;
     const resR = res.filter(x => inR(x.at)), resP = res.filter(x => inP(x.at));
@@ -755,9 +755,9 @@ async function tabOverview(ctx) {
     AX.set(ctx.el, h`<div class="row wrap between" style="margin-bottom:12px;gap:8px"><div class="seg">${join([['7', '7 days'], ['30', '30 days'], ['90', '90 days']], ([v, l]) => h`<button type="button" data-act="ovr" data-v="${v}" class="${OVR.r === v ? 'on' : ''}">${l}</button>`)}</div><span class="xs mut">${RL} vs the ${D} days before · generated ${at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} · your time zone</span></div>
       <div class="kpis ovr-k">${join(K, ([l, v, d, ic, tip]) => h`<div class="kpi" data-tip="${tip}"><div class="k-l">${icon(ic, 16)}<span>${l}</span></div><div class="k-v">${v}</div><div class="k-f">${d != null ? h`<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>` : ''}<span>${d != null ? 'vs previous' : ''}</span></div></div>`)}</div>
       <div class="grid g2 mt16" style="align-items:start">
-        <div class="card"><div class="card-h">${icon('activity')}<h3>Test attempts over time</h3><span class="grow"></span><span class="xs mut">${wk ? 'weekly' : 'daily'}</span></div>${UI.chart.line([{ name: 'Attempts', data: series(resR.concat([]), () => 1) }], { height: 210, label: 'Attempts over time' })}</div>
+        <div class="card"><div class="card-h">${icon('activity')}<h3>Test attempts over time</h3><span class="grow"></span><span class="xs mut">${UI.isPhone() ? '' : wk ? 'weekly' : 'daily'}</span></div>${UI.isPhone() ? UI.chart.pro({ id: 'res-att', rows: res.map(x => ({ at: x.at, v: 1, k: x.t })) }) : UI.chart.line([{ name: 'Attempts', data: series(resR.concat([]), () => 1) }], { height: 210, label: 'Attempts over time' })}</div>${UI.isPhone() ? h`<div class="card">${UI.chart.pro({ id: 'res-avg', title: 'Average score', agg: 'avg', unit: '%', rows: res.map(x => ({ at: x.at, v: x.p, k: x.t })) })}</div>${stu ? h`<div class="card">${UI.chart.pro({ id: 'res-stu', title: 'New students', rows: stu.map(s => ({ at: s.created || 0, v: 1 })) })}</div>` : ''}` : ''}
         <div class="card"><div class="card-h">${icon('bars')}<h3>Score distribution</h3><span class="grow"></span><span class="xs mut">% score · ${fmt.plural(resR.length, 'attempt')}</span></div>${resR.length ? UI.chart.bars(hist, { height: 170, label: 'Score distribution', foot: false }) : UI.empty({ icon: 'bars', title: 'No attempts in this range' })}</div>
-        ${money ? h`<div class="card"><div class="card-h">${icon('rupee')}<h3>Revenue trend</h3><span class="grow"></span><a class="btn xs ghost" href="#/orders/all">Orders ${icon('chevR', 13)}</a></div>${UI.chart.line([{ name: 'Revenue', data: series(money.filter(x => inR(x.at)), x => x.amt) }], { money: true, height: 210, label: 'Revenue trend' })}</div>` : ''}
+        ${money ? h`<div class="card"><div class="card-h">${icon('rupee')}<h3>Revenue trend</h3><span class="grow"></span><a class="btn xs ghost" href="#/orders/all">Orders ${icon('chevR', 13)}</a></div>${UI.isPhone() ? UI.chart.pro({ id: 'res-rev', money: true, rows: money.map(x => ({ at: x.at, v: x.amt, k: x.item, nt: x.nt })) }) : UI.chart.line([{ name: 'Revenue', data: series(money.filter(x => inR(x.at)), x => x.amt) }], { money: true, height: 210, label: 'Revenue trend' })}</div>` : ''}
         ${prod.length ? h`<div class="card"><div class="card-h">${icon('layers')}<h3>Revenue by product</h3><span class="grow"></span><span class="xs mut">approved orders</span></div>${UI.chart.bars(prod, { money: true, height: 170, label: 'Revenue by product' })}</div>` : ''}
       </div>
       <p class="xs mut mt12">${icon('info', 13)} Sources: submitted results${stu ? ', student accounts' : ''}${ord ? ', approved store orders' : ''}${canP ? ', payments' : ''}. Retention, batch and question analytics are not shown here: use Insights and each test's analytics.</p>`);

@@ -256,8 +256,9 @@ async function rpcRoute(route) {
       await sh('series');
       await page.click('#lv-hl .li'); await page.waitForSelector('.lv-pane .lv-board .k-v'); await page.waitForTimeout(900);
       ok((await page.$$eval('.lv-pane', a => a.length)) === 1 && /Old mock 7/.test(await page.textContent('.lv-pane h3')) && /PAID Series/.test(await page.textContent('.btn.ghost[href*="history"]')), tag + ' history: an older test opens as one board, with a way back to its series');
-      await page.goto(U('home')); await page.waitForSelector('.hm-lc'); await page.waitForTimeout(1500);
-      const hc = await page.$$eval('.hm-lc', a => a.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
+      // phones: the live tests are in the sheet of the "Live tests" tile
+      await page.goto(U('home')); if (vw.width < 760) await page.click('[data-k=live]'); const LC = vw.width < 760 ? '.modal [data-lc]' : '.hm-lc'; await page.waitForSelector(LC); await page.waitForTimeout(1500);
+      const hc = await page.$$eval(LC, a => a.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
       ok(hc.length === 3 && (await page.$$eval('[data-lcn=writing]', a => a.every(x => /\d/.test(x.textContent)))), tag + ' home: all live tests at once, with numbers: ' + hc.map(x => x.slice(0, 40)).join(' / '));
       ok((await page.textContent('[data-lc="aaaaaaaa-0000-0000-0000-000000000001"] [data-lcn=waiting]')) === '1', tag + ' home: the paid series card counts only the students who have the series');
       await sh('homelive');

@@ -1,6 +1,6 @@
 /* =====================================================================
-   Medium (English / Hindi) — shared bits for the modules. Loaded after cx/ui.js, before the modules.
-   A series is 'en' (English only) or 'bi' (English + Hindi: the store asks the medium at Buy).
+   Medium (English / हिंदी) — shared bits for the modules. Loaded after cx/ui.js, before the modules.
+   A series is 'en' (English only) or 'bi' (English + हिंदी: the store asks the medium at Buy).
    A test has Hindi when every question has Hindi text ("ready") saved after the last change of the English
    questions ("fresh"); otherwise Hindi-medium students get the whole test in English.
    Server: cbt_admin_lang overview | test_get | test_set | test_clear | series_set | student_get | student_set | orders
@@ -11,7 +11,7 @@
 'use strict';
 const { ui: UI } = AX;
 let LAST = { ok: false, series: {}, tests: {} };
-const NAME = { en: 'English', hi: 'Hindi' };
+const NAME = { en: 'English', hi: 'हिंदी' };
 
 async function load(force) {
   const r = await AX.cache.get('lang', () => AX.api.call('cbt_admin_lang', 'overview'), 60000, force);
@@ -31,9 +31,9 @@ function state(id) {
 function pill(id) {
   const t = test(id), s = state(id);
   if (s === 'none') return '';
-  if (s === 'ready') return UI.pill('Hindi ✓', 'ok');
-  if (s === 'stale') return UI.pill('Hindi out of date', 'warn');
-  return UI.pill('Hindi ' + t.done + '/' + t.n, 'warn');
+  if (s === 'ready') return UI.pill('हिंदी ✓', 'ok');
+  if (s === 'stale') return UI.pill('हिंदी out of date', 'warn');
+  return UI.pill('हिंदी ' + t.done + '/' + t.n, 'warn');
 }
 async function setSeries(id, m) {
   const r = await AX.api.call('cbt_admin_lang', 'series_set', { id, mode: m });

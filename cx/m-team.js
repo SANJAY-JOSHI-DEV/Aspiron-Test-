@@ -9,11 +9,12 @@ const { h, raw, icon, join, ui: UI, fmt } = AX;
 const T = { users: [], sessions: [], audit: [], current: null, at: 0 };
 const LEVELS = [{ value: '', label: 'No access' }, { value: 'view', label: 'View' }, { value: 'manage', label: 'Full' }];
 const ROLES = [
-  { id: 'support', t: 'Student support', d: 'Students, orders and payments', p: { students: 'manage', store: 'manage', payments: 'view', results: 'view', contacts: 'view' } },
-  { id: 'academic', t: 'Test creator', d: 'Tests, questions, results', p: { content: 'manage', results: 'view', integrity: 'view' } },
-  { id: 'commerce', t: 'Store manager', d: 'Store, orders, payments, promotions', p: { store: 'manage', payments: 'manage', promotions: 'manage', students: 'view', contacts: 'view' } },
-  { id: 'marketing', t: 'Marketing', d: 'Banners, notices, reviews, promotions', p: { messaging: 'manage', reviews: 'manage', promotions: 'view' } },
-  { id: 'viewer', t: 'Viewer', d: 'Can see everything except full phone numbers, change nothing', p: Object.fromEntries(AX.MODS.filter(m => m !== 'contacts').map(m => [m, 'view'])) }
+  { id: 'academic', t: 'Academic', d: 'Tests, questions and results', ic: 'book', c: 'lav', p: { content: 'manage', results: 'view', integrity: 'view' } },
+  { id: 'finance', t: 'Finance', d: 'Payments and costs. Sees orders, cannot approve them', ic: 'wallet', c: 'yel', p: { payments: 'manage', store: 'view', students: 'view', contacts: 'view' } },
+  { id: 'marketing', t: 'Marketing', d: 'Banners, notices, reviews, promotions', ic: 'megaphone', c: 'pink', p: { messaging: 'manage', reviews: 'manage', promotions: 'view' } },
+  { id: 'support', t: 'Support', d: 'Students and their access. No prices, coupons or wallet', ic: 'users', c: 'blue', p: { students: 'manage', store: 'view', payments: 'view', results: 'view', contacts: 'view' } },
+  { id: 'commerce', t: 'Store manager', d: 'Store, orders, prices, coupons, wallet money, promotions', ic: 'store', c: 'grn', p: { store: 'manage', payments: 'manage', promotions: 'manage', students: 'view', contacts: 'view' } },
+  { id: 'viewer', t: 'Viewer', ic: 'eye', c: 'vio', d: 'Can see everything except full phone numbers, change nothing', p: Object.fromEntries(AX.MODS.filter(m => m !== 'contacts').map(m => [m, 'view'])) }
 ];
 // readable names for the activity log
 const ACT = {
@@ -200,7 +201,7 @@ function editMember(u, ctx) {
         ${AX.f.input({ name: 'note', label: 'Note (only you see this)', value: u.note, max: 200, placeholder: 'e.g. Handles WhatsApp support, evening shift', full: true })}
       </div>
       <div><div class="row between wrap"><div><div class="b lg">What can they do?</div><div class="sm mut">View = can see. Full = can see and change. Team & access, passwords and sessions stay with the owner.</div></div></div>
-        <div class="chips mt12">${join(ROLES, r => h`<button type="button" class="chip" data-role="${r.id}" title="${r.d}">${r.t}</button>`)}<button type="button" class="chip" data-role="none">Clear all</button></div>
+        ${UI.isPhone() ? h`<div class="pk-g2 mt12">${join(ROLES, r => h`<button type="button" class="pk-t pk-${r.c}" data-role="${r.id}"><span class="q"><i>${icon(r.ic)}</i>${r.t}</span><span class="pk-m" style="margin-top:7px">${r.d}</span></button>`)}</div><button type="button" class="btn sm mt12" data-role="none">Clear all</button>` : h`<div class="chips mt12">${join(ROLES, r => h`<button type="button" class="chip" data-role="${r.id}" title="${r.d}">${r.t}</button>`)}<button type="button" class="chip" data-role="none">Clear all</button></div>`}
         <div class="card flat mt12" style="padding:4px 16px" id="pm">${matrix()}</div></div>
       ${!isNew ? AX.f.switch({ name: 'active', value: u.active !== false, label: 'Account active', hint: 'Pausing signs them out at once; they cannot sign in until you resume.' }) : ''}
     </form>`,
