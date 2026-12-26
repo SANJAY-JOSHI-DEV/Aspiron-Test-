@@ -282,3 +282,6 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Wajah:* `leaveWarn()` (`app3.js`) sirf ginti (`P.leaves`) badhata hai, koi limit nahi hai. Live window wale test par alag niyam hai
   (`xguard.js`: pehli baar bahar jaate hi submit). *Badalna hoga:* `leaveWarn()`, aur "har baar warning" wala text (`app3.js`, `app19.js`, Hindi + English).
   *Pehle owner se poochna:* 3rd warning par submit ho ya 4th baar bahar jaane par; aur practice test par bhi lage ya nahi.
+- [ ] **9.2 🤖 Admin → Students ke search me order code se bhi dhoondhna** (jaise `ASP-8515E` ya sirf `8515E`): abhi wahan sirf naam aur
+  mobile se milta hai, order code sirf Orders / Payments ke search me chalta hai. *Badalna hoga:* `cx/m-students.js` (list ka filter aur upar wala search):
+  order ke mobile se student milana.
