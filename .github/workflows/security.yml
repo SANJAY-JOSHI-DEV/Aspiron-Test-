@@ -30,15 +30,9 @@ jobs:
           ./gitleaks git --log-opts="--all" --redact --no-banner -c .gitleaks.toml .
       - name: Repository files
         run: bash scripts/check-exposed.sh --local
-  live:
-    # weekly, on demand, and after every change to main (GitHub Pages needs a minute or two to publish it)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Wait for GitHub Pages to publish
-        if: github.event_name == 'push'
-        run: sleep 150
+      # Weekly, on demand, and after every change to main. In the same job and without waiting for the new version: a private
+      # repository pays for every started minute of every job (2,000 free a month). After a push this may still see the
+      # version before it; the next run sees the new one.
       - name: Live website
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         run: bash scripts/check-exposed.sh

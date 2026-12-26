@@ -262,10 +262,10 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **6.3 👥 Practice launch:** 20–30 students ke saath poora flow chala kar dekho: live test → result → payment → notification.
 
 ## Phase 7: Cloudflare (sabse aakhir me)
-- [ ] **7.1 👤 Cloudflare account (free) → Add site.** Cloudflare purane DNS records khud import karta hai. **Check karo** ki list me ye sab hain:
+- [x] **7.1 👤 Cloudflare account (free) → Add site.** Cloudflare purane DNS records khud import karta hai. **Check karo** ki list me ye sab hain:
   email (MX, SPF, DKIM, DMARC), Brevo / Resend, aur GitHub Pages ke records.
-- [ ] **7.2 👤 Nameservers badlo:** registrar me Cloudflare wale nameservers lagao. Poori tarah lagne me kuch ghante lagte hain.
-- [ ] **7.3 👥 DNS records:** `@` ke liye 4 A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
+- [x] **7.2 👤 Nameservers badlo:** registrar me Cloudflare wale nameservers lagao. Poori tarah lagne me kuch ghante lagte hain.
+- [x] **7.3 👥 DNS records:** ✅ (26 Dec: website Cloudflare Worker `aspiron` se chalti hai, abhi ki settings: README "Hosting on Cloudflare") *Purana plan:* `@` ke liye 4 A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
   `www` ke liye CNAME `sanjay-joshi-dev.github.io` (jis GitHub account par repo hai uska naam; ye sirf DNS ke andar rehta hai, kisi ko dikhta nahi). Pehle "DNS only" (grey cloud) rakhna. GitHub Pages me domain aur HTTPS check karo,
   phir proxy ON (orange cloud) aur SSL/TLS mode = Full.
 - [ ] **7.4 👥 Security headers:** `SECURITY_MAP.md` §11 wale headers, Rules → Transform Rules → Response headers me.
@@ -275,3 +275,19 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 
 ## Phase 8: Optional
 - [ ] **8.1 Play Store app:** PWABuilder → Android package → Google Play Console ($25, ek baar ka) → `.well-known/assetlinks.json`.
+
+## Phase 9: Baad me karna hai (26 Dec 2026 ko likha)
+- [ ] **9.1 🤖 Test me 3 warning ke baad auto submit:** owner ne DEMO test me dekha ki screen se bahar jaane par 6th, 7th, 8th warning
+  aati rehti hai aur test submit nahi hota. Chahiye: 3 warning tak chetavni, uske baad test apne aap submit.
+  *Wajah:* `leaveWarn()` (`app3.js`) sirf ginti (`P.leaves`) badhata hai, koi limit nahi hai. Live window wale test par alag niyam hai
+  (`xguard.js`: pehli baar bahar jaate hi submit). *Badalna hoga:* `leaveWarn()`, aur "har baar warning" wala text (`app3.js`, `app19.js`, Hindi + English).
+  *Pehle owner se poochna:* 3rd warning par submit ho ya 4th baar bahar jaane par; aur practice test par bhi lage ya nahi.
+- [ ] **9.2 🤖 Admin → Students ke search me order code se bhi dhoondhna** (jaise `ASP-8515E` ya sirf `8515E`): abhi wahan sirf naam aur
+  mobile se milta hai, order code sirf Orders / Payments ke search me chalta hai. *Badalna hoga:* `cx/m-students.js` (list ka filter aur upar wala search):
+  order ke mobile se student milana.
+- [ ] **9.3 🤝 Email ka design theek karna** ("Reset your password" aur baaki login wali emails: confirm, magic link): owner ne 26 Dec ko Gmail (dark mode)
+  me dekha ki logo halka / dhundhla lagta hai aur design adhura lagta hai (text, button aur neeche wali line chipki hui hain). Chahiye: saaf logo, sahi
+  jagah, light aur dark dono me achha, English + Hindi. *Kahan:* template repo me nahi hai: Supabase → Authentication → Emails → Templates
+  (Claude HTML banayega, owner paste karega).
+- [ ] **9.4 🤝 Email ke upar gol photo me Aspiron ka logo** (abhi Gmail sirf "A" dikhata hai). *Muft tareeka pehle:* bhejne wale pate
+  ka Google account banakar uski photo me logo lagana (Gmail me dikhne ki guarantee nahi). *BIMI* ke liye certificate kharidna padta hai: owner se pooche bina nahi.

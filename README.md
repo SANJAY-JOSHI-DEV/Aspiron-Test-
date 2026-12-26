@@ -1,6 +1,6 @@
 # Aspiron Education
 
-Static website on GitHub Pages + Supabase (database functions). No build step: upload the files and they are live.
+Static website on Cloudflare (since 26 Dec 2026, see "Hosting on Cloudflare") + Supabase (database functions). A change merged to `main` is live in a few minutes.
 
 **Pending work, task by task:** `PENDING.md`.
 
@@ -847,8 +847,15 @@ Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on 
   changed after the last build. If it is off or over its free daily limit, Supabase is asked as before.
 - Test: `tests/e2e/cloudflare_build.js`.
 
-**Before the repository is made private:** the domain must already be served by Cloudflare (GitHub Pages stops for a private
-repository on GitHub Free), and the backups (30 days × ~19 MB) must be kept for fewer days (500 MB limit).
+**Domain (since 26 Dec 2026):** registered at Namecheap, DNS at Cloudflare (Free plan).
+- `aspironeducation.com`: Workers Route `aspironeducation.com/*` → Worker `aspiron`; its 4 A records must stay **Proxied** (orange).
+- `www` and `store`: Proxied, with Redirect Rules to `https://aspironeducation.com/…` and `https://aspironeducation.com/store`.
+- Email: MX, SPF, DKIM, DMARC (Zoho), `resend._domainkey`, and the CNAMEs `send` / `rsend` (Resend) must stay **DNS only** (grey).
+- SSL/TLS: Always Use HTTPS on, minimum TLS 1.2. Way back while GitHub Pages is on: set the 4 A records to DNS only.
+
+**Private repository on GitHub Free:** GitHub Pages stops; Actions have 2,000 free minutes a month and 500 MB for artifacts.
+One tested pull request costs about 15 minutes, its merge 1, the nightly backup about 4. If the minutes run out, **the backup stops too**
+until the next month. So: collect small changes in one pull request, keep it a draft until it is ready, notes-only changes skip the tests.
 
 ## Security documents
 `SECURITY_REPORT.md` (summary, status, top risks, manual checklist) · `SECURITY_REVIEW.md` (attacker review, open findings)

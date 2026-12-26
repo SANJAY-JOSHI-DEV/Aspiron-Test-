@@ -1,7 +1,7 @@
 # Daily encrypted backup of the Supabase database (free: GitHub Actions).
 # Needs 2 repository secrets (Settings → Secrets and variables → Actions): SUPABASE_DB_URL, BACKUP_PASSWORD.
 # The backup is locked with BACKUP_PASSWORD (AES-256) before it leaves the runner and is kept here as a workflow
-# artifact for 30 days (Actions → Database backup → a run → Artifacts). Optional 3rd secret RCLONE_CONFIG: also copy it
+# artifact for 10 days (Actions → Database backup → a run → Artifacts). Optional 3rd secret RCLONE_CONFIG: also copy it
 # to Google Drive. Setup (phone is enough) and restore: BACKUP.md. The backup is never committed to this repository.
 name: Database backup
 on:
@@ -57,14 +57,14 @@ jobs:
           echo "FILE=$OUT" >> "$GITHUB_ENV"
           echo "NAME=$F.gpg" >> "$GITHUB_ENV"
           echo "Locked backup $F.gpg ($(stat -c%s "$OUT/$F.gpg") bytes)"
-      # audit 2026-11-23 (A26-02): the repository is public, so any signed-in GitHub user can download artifacts.
-      # Keep them 30 days only (the newest is all the restore drill needs); the optional Google Drive copy keeps 90 days.
-      - name: Keep the locked backup here (30 days)
+      # A private repository on GitHub Free has 500 MB for all artifacts; one backup is about 18 MB and growing: keep 10 days
+      # (the newest is all the restore drill needs). The optional Google Drive copy keeps 90 days.
+      - name: Keep the locked backup here (10 days)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.NAME }}
           path: ${{ env.FILE }}
-          retention-days: 30
+          retention-days: 10
           compression-level: 0
           if-no-files-found: error
       - name: Copy to Google Drive (optional)
