@@ -296,7 +296,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   `drive.file`, "In production", warna token 7 din me khatam) + OAuth Playground se refresh token → 3 GitHub secrets, workflow unse rclone config banaye.
   Service account key kaam nahi karegi (personal Drive me uski apni jagah nahi hoti). `RESTORE.md` me "kept 90 days" bhi theek karna.
 - [ ] **9.6 🤖 Wallet: admin wale 2 raaste band karna** (26 Dec ko jaancha: student khud wallet ka paisa do baar kharch NAHI kar sakta).
-  1. Approve hua wallet order Undo / Reject / Delete karne par paisa wallet me laut jaata hai, par series khuli rehti hai (haath se hatani padti hai).
+  1. Approve hua wallet order Delete karne par (ya Undo karke phir Reject karne par) paisa wallet me laut jaata hai, par series khuli rehti hai (haath se hatani padti hai).
      *Chahiye:* us waqt panel pooche "series bhi band karein?".
   2. Approve me series pehle khulti hai, order "paid" baad me hota hai. Wallet ka paisa kahin aur kharch ho chuka ho to server order rok deta hai,
      par series khul chuki hoti hai. *Chahiye:* pehle wallet ki jaanch, phir unlock. Saath me `cbt_private.wallet_guard()` (v53): order seedha
