@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=177;
+const V3VER=178;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1111,10 +1111,12 @@ function validity(sid){const m=MT(sid);if(!m.s&&!m.e)return '';
 const upgradesOf=sid=>(MT(sid).u||[]).map(u=>{const it=(STORE||[]).find(x=>x.id===u.item);return it?{it,label:u.label||it.title}:null}).filter(Boolean);
 
 /* ---------- My Test Series page ---------- */
-function myCount(){const L=mine(),live=L.filter(s=>!expired(s));return {paid:live.filter(s=>!s.is_free).length,free:live.filter(s=>s.is_free).length,exp:L.length-live.length,all:L.length,live:L.some(s=>seriesStats(s).live)}}
+/* v141: a series that came free with a bought one (s.gift) is listed under Free; it opens like any unlocked series */
+const underFree=s=>!!(s.is_free||s.gift);
+function myCount(){const L=mine(),live=L.filter(s=>!expired(s));return {paid:live.filter(s=>!underFree(s)).length,free:live.filter(underFree).length,exp:L.length-live.length,all:L.length,live:L.some(s=>seriesStats(s).live)}}
 function myCard(s){const k=seriesStats(s),it=itemOfSeries(s.id),up=upgradesOf(s.id).length,ex=expired(s);
   return `<article class="card bc${ex?' dim':''}"><div class="bc-h"><h3>${esc3(s.title)}</h3>${it?`<button class="bc-sh" data-a="shareSeries" data-id="${esc3(s.id)}" aria-label="Share ${esc3(s.title)}">${ic('share',18)}</button>`:''}</div>
-   <button class="bc-cv" data-a="openSD" data-id="${esc3(s.id)}" aria-label="Open ${esc3(s.title)}">${coverOf(it||{title:s.title},s.is_free?'Free series':'Premium series')}<span class="bc-bd">${it&&LANGS.has(it.id)?'Hindi + English':'English'}</span></button>
+   <button class="bc-cv" data-a="openSD" data-id="${esc3(s.id)}" aria-label="Open ${esc3(s.title)}">${coverOf(it||{title:s.title},s.is_free?'Free series':s.gift?'Free gift':'Premium series')}<span class="bc-bd">${it&&LANGS.has(it.id)?'Hindi + English':'English'}</span></button>
    ${validity(s.id)||`<p class="vd">${ic('tests',16)}<span><b>${k.done}</b> of <b>${k.n}</b> tests attempted</span></p>`}
    <div class="bc-ft"><button class="btn ghost" data-a="openSD" data-id="${esc3(s.id)}" data-t="d">${up&&!ex?ic('crown',16)+'Upgrade':'Details'}</button><button class="btn" data-a="openSD" data-id="${esc3(s.id)}">Open Test Series</button></div></article>`}
 /* Share button on a My Test Series card: the system share sheet (WhatsApp, Telegram...), or copy the message. Opens the series in the store. */
@@ -1122,7 +1124,7 @@ A.shareSeries=async el=>{const s=sOf(el.dataset.id),it=s&&itemOfSeries(s.id);if(
   const url=location.origin+'/store.html#p='+encodeURIComponent(it.id),text=`${it.title} on ${CFG.SITE_NAME||'Aspiron Education'}. See details here:`;
   if(navigator.share){try{await navigator.share({title:it.title,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text+' '+url);toast3('Link copied')}catch(e){toast3('Could not share. Please try again.')}};
-function myView(){const c=myCount(),L=mine().filter(s=>TQ.mf==='exp'?expired(s):!expired(s)&&(TQ.mf==='paid'?!s.is_free:s.is_free));
+function myView(){const c=myCount(),L=mine().filter(s=>TQ.mf==='exp'?expired(s):!expired(s)&&(TQ.mf==='paid'?!underFree(s):underFree(s)));
   return `<div class="seg" role="tablist">${[['paid','Paid',c.paid],['free','Free',c.free],['exp','Expired',c.exp]].map(t=>`<button role="tab" aria-selected="${t[0]===TQ.mf}" class="${t[0]===TQ.mf?'on':''}" data-a="mf" data-v="${t[0]}">${t[1]}<small>${t[2]}</small></button>`).join('')}</div>
   <div class="list">${L.length?L.map(myCard).join(''):`<div class="card empty"><span class="ti">${ic('layers',22)}</span><b>${TQ.mf==='exp'?'No expired test series':TQ.mf==='paid'?'No paid test series yet':'No free test series yet'}</b><p>${TQ.mf==='exp'?'Series whose time has ended show up here.':'Get one from the store and it shows up here.'}</p>${TQ.mf==='exp'?'':'<button class="btn sm" data-a="toStore">Open the store</button>'}</div>`}</div>`}
 function myPage(){return {t:'My Test Series',s:`${mine().length} enrolled`,key:'my',html:myView}}

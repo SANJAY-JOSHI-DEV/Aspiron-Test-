@@ -823,6 +823,26 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Access requests:** **Delete** removes a request (they can ask again). **Reject** removes it and stops that number from asking again (the website says the request was not accepted). **Rejected numbers** at the bottom of the requests page → **Allow again**.
 - **Setup:** run `supabase_v44_edit_details.sql`, then `supabase_v35_admin_team.sql` again. Re-run v44 after re-running v34 or v42. Until then the panel and app work as before (name only).
 
+## Hosting on Cloudflare (`wrangler.jsonc`, `scripts/build_site.js`)
+
+Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on every change to `main` Cloudflare runs
+`node scripts/build_site.js` and serves the folder `dist/`.
+- Only public website files are copied. SQL, notes, tests, tools and reports are never in `dist/`.
+- **Less egress, part 5:** the store, banner and poster pictures are downloaded from Supabase once per build and served as
+  `/media/…` files. `media.js` gets the list (`STATIC`); a new visitor downloads 0 store pictures from Supabase (before:
+  about 0.7 MB each). A picture changed in the admin panel comes from Supabase until the next deploy (Cloudflare → the
+  Worker → Deployments → retry the last build puts it in the files). Prices and lists are always live.
+- Student review photos and test pictures (paid) are not copied.
+- If Supabase does not answer, the build stops and the old site stays; `ALLOW_NO_MEDIA=1` publishes without pictures.
+- GitHub Pages still works as before (there `STATIC` is empty; pictures come from the picture Worker below).
+- **Picture Worker** (`cloudflare/`, `MEDIA_URL` in `config.js`): a second Worker, `aspiron-media`, keeps the store, banner, poster and
+  shown review pictures in Workers KV. `media.js` asks: phone → website file (`STATIC`) → this Worker → Supabase. It also covers pictures
+  changed after the last build. If it is off or over its free daily limit, Supabase is asked as before.
+- Test: `tests/e2e/cloudflare_build.js`.
+
+**Before the repository is made private:** the domain must already be served by Cloudflare (GitHub Pages stops for a private
+repository on GitHub Free), and the backups (30 days × ~19 MB) must be kept for fewer days (500 MB limit).
+
 ## Security documents
 `SECURITY_REPORT.md` (summary, status, top risks, manual checklist) · `SECURITY_REVIEW.md` (attacker review, open findings)
 · `SECURITY_MAP.md` (map + every check) · `SECURITY_RUNBOOK.md` (what to do in an incident) · `RESTORE.md` (backups) · `tests/` (break-it tests).
@@ -954,7 +974,15 @@ Never put the admin password or a secret / service_role key in `config.js` or an
 - Server: the choice is saved by `cbt_store_gift(code, mobile, gift)`, which checks the offer, its time and the list again. The price never changes. A gift chosen in time stays with its order when the offer ends.
 - Admin → Orders: the order shows *Free gift: …*; **Approve & unlock** opens both series (if the gift could not be opened, the order stays *Payment done* and Approve can be tapped again). Undo does not take the series away, as before.
 - Egress: no extra call. `cbt_store_gifts()` (about 200 bytes) took the place of `cbt_store_coupons_public()`, which nobody read, and is kept 10 minutes with the store lists (`store_cache3`). So a new or changed offer can take up to 10 minutes to show on a phone that has just opened the store.
+- **Several gifts with one order** (`supabase_v142_all_gifts.sql` after v141, then v35 again; check row 65): *How many can the student take?* on the offer: all of them (`store_gifts.pick` = 0, also for the offers that exist), or 1 to 4. The store card says *+ 3 series free*, the series page names them, and the gift window has *Select* on each and *Select all 3*, then *Continue to payment*. The order keeps them in `gift_items` (`gift_item` = the first, `gift_title` = all names); Approve opens every one. *Gift not received* also lists who got fewer than the offer gives, with a tick for each. Without v142 the store allows one gift, as before.
+- **Gift not received** (`supabase_v141_gift_missed.sql`, then v35 again; check row 64): Admin → Free gift lists the approved orders placed between the start and end of an offer whose student has no gift (none chosen, or the chosen one is not open). Choose the gift, *Give gift*: `cbt_admin_gift_missed` writes it on the order and the normal `grant` opens the series (needs Store and Students full access). In the student app *My Test Series* a gift is listed under **Free** (`gift` on the series in `cbt_catalog`, `underFree` in `v3.js`), the bought one under **Paid**; a series that was also bought stays under Paid. One order, one gift. The list follows the offer's start and end, so moving them changes who is listed.
 - Setup: run `supabase_v139_free_gift.sql` once after v138, then `supabase_v35_admin_team.sql` again; `supabase_check_installed.sql` shows row 63. Without it the store works as before. Tests: `tests/db/break_it.sql` 139a-139j, `tests/e2e/gift.js` (by hand).
+
+## Unfinished orders (`store.js`, no SQL)
+- Many students paid in the UPI app and never came back to *Payment done* (the phone often closes the page meanwhile). An order of the last 24 hours that is not finished now shows on Home: **Did you pay ₹…?** with *Yes, I have paid* (payment details) and *Pay now*; or *One step left* when only the chat message is missing. The Pay step says *Paid? Come back here and tap Payment done*.
+- If the server does not answer when the payment details are saved, the page tries once more, still lets the student send the chat message, and saves the details again later (`unsv` on `store_ord`). Before, they were lost for the admin.
+- After the chat opens the card says *WhatsApp opened, press Send there* (the page cannot know that the message was sent), with a big *Message not sent? Send again* button.
+- The Pay card was a little wider than a 360 px phone; fixed.
 
 ## Less egress, part 4: never the heavy list by accident (`media.js`)
 - Measured on the live database (function call counts only, no student data): the OLD heavy lists were still asked far more often than the light ones: `cbt_store` (about 600 KB, all store pictures) about 42,000 times against about 5,600 for `cbt_store_lite` (4 KB); `cbt_banners` (about 300 KB) 11,600 against 800. Cause: `light()` in `media.js` fell back to the heavy list on ANY failure of the light call (weak network, timeout, busy server), not only when the light function is not installed. The admin store list (`cbt_admin_store`, about 600 KB with pictures) was asked about 6,500 times (fixed in part 3).

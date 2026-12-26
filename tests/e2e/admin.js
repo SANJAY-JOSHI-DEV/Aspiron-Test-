@@ -120,13 +120,21 @@ async function rpcRoute(route) {
     await page.click('.modal [data-act=mv][data-i="0"][data-d="1"]'); await page.click('.modal [data-act=save]'); await page.waitForTimeout(1000);
     const ro = (await q(`select res_order from cbt_private.series_meta where series_id = '11111111-1111-1111-1111-111111111111'`))[0];
     ok(ro && JSON.stringify(ro.res_order) === '["Test answer keys","Notes and PDFs"]', tag + ' the new order is saved (' + JSON.stringify(ro && ro.res_order) + ')');
+    await page.waitForFunction(() => !document.querySelector('.modal .ts-ro'));   // the first window must be gone: its Save matches the next click too
     await page.click('#ax-tabs a:has-text("Tests")'); await page.waitForSelector('[data-act=tMenu][data-id="aaaaaaaa-0000-0000-0000-000000000001"]');
     await page.click('[data-act=tMenu][data-id="aaaaaaaa-0000-0000-0000-000000000001"]'); await page.waitForSelector('.pop');
     await page.click('.pop button:has-text("PDF notes link")'); await page.waitForSelector('.modal #pdf-f');
     const opts = await page.$$eval('.modal #pdf-f option', a => a.map(x => x.textContent));
     ok(/Same as the test/.test(opts[0]) && opts.includes('Notes and PDFs') && /New folder/.test(opts[opts.length - 1]), tag + ' the PDF link window offers the Resources folders (' + opts.join('|') + ')');
-    await page.selectOption('.modal #pdf-f', '__new'); await page.fill('.modal #pdf-n', 'Answer keys'); await page.click('.modal [data-act=save]'); await page.waitForTimeout(1000);
-    const pf = (await q(`select url, folder from cbt_private.test_pdfs where test_id = 'aaaaaaaa-0000-0000-0000-000000000001'`))[0];
+    // what happened on this step, printed only when it fails (it failed on the CI runner and never locally)
+    const seen = [], onReq = r => { if (/cbt_admin_test_pdf/.test(r.url())) seen.push('sent ' + JSON.stringify((JSON.parse(r.postData() || '{}') || {}).p_data)); }, onRes = async r => { if (/cbt_admin_test_pdf/.test(r.url())) seen.push('answer ' + r.status() + ' ' + (await r.text().catch(() => '?')).slice(0, 160)); };
+    page.on('request', onReq); page.on('response', onRes);
+    await page.evaluate(() => { window.__ev = []; for (const t of ['mousedown', 'mouseup', 'click']) document.addEventListener(t, e => { const b = e.target.closest && e.target.closest('button'); __ev.push(t + ' ' + (b ? b.innerText.trim() : e.target.className || e.target.tagName)); }, true); });
+    await page.selectOption('.modal #pdf-f', '__new'); await page.fill('.modal #pdf-n', 'Answer keys'); await page.click('.modal [data-act=save]');
+    // wait for the save itself (up to 10 s), not a fixed second: on a slow runner the save took longer and this failed
+    let pf; for (let i = 0; i < 50; i++) { pf = (await q(`select url, folder from cbt_private.test_pdfs where test_id = 'aaaaaaaa-0000-0000-0000-000000000001'`))[0]; if (pf && pf.folder) break; await page.waitForTimeout(200); }
+    if (!(pf && pf.folder)) console.log('  the save step: ' + JSON.stringify(seen) + ' ' + await page.evaluate(() => JSON.stringify({ events: window.__ev, folder: (document.querySelector('#pdf-f') || {}).value, name: (document.querySelector('#pdf-n') || {}).value, toasts: [...document.querySelectorAll('.toast')].map(x => x.innerText), windows: [...document.querySelectorAll('.modal')].map(x => x.innerText.slice(0, 60)) })));
+    page.off('request', onReq); page.off('response', onRes);
     ok(pf && pf.folder === 'Answer keys' && /e2e85/.test(pf.url), tag + ' the PDF is saved in the new folder (' + JSON.stringify(pf) + ')');
     const ovf2 = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); ok(!ovf2, tag + ' no horizontal scroll (series page)');
     // announcements: Add link puts a [text](https://…) button into the message

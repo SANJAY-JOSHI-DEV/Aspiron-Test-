@@ -71,7 +71,8 @@ S.changed = () => { ['store', 'payments', 'students'].forEach(k => AX.cache.drop
 S.stuMsg = o => AX.amsg.make(o);
 S.sidOf = o => (((S.cur && S.cur.items) || []).find(x => x.id === o.item_id) || {}).series_id || null;
 // the bought series, and the free gift with it (v139)
-S.titleOf = o => o.item_title + (o.gift_item && o.gift_title ? ' + ' + o.gift_title + ' (free gift)' : '');
+S.giftsOf = o => (o.gift_items && o.gift_items.length ? o.gift_items : [o.gift_item]).filter(Boolean);
+S.titleOf = o => o.item_title + (o.gift_item && o.gift_title ? ' + ' + o.gift_title + (S.giftsOf(o).length > 1 ? ' (free gifts)' : ' (free gift)') : '');
 S.ordMsg = o => {
   const f = firstName(o.name), sg = S.seg(o);
   if (sg === 'done') return S.stuMsg({ sid: S.sidOf(o), name: o.name, title: S.titleOf(o), order: o.code, mobile: o.mobile });
@@ -170,14 +171,16 @@ S.approve = async (code) => {
     if (r.ok) { unlocked = true; ok('Unlocked: ' + (ser ? ser.title : o.item_title)); } else warn('Could not unlock the series — unlock it in Students, then approve again');
   } else if (sid && !st) warn('Student not found after creating — unlock the series in Students');
   // v139: the free gift the student chose with this order. Not unlocked → the order stays “Payment done”, so Approve can be tried again.
-  if (unlocked && o.gift_item) {
-    const g = D.items.find(x => x.id === o.gift_item), gs = g && g.series_id;
-    if (!gs) warn('Free gift “' + o.gift_title + '” is not in the store or not linked to a series — unlock it in Students');
-    else if (st) {
-      const r = await AX.api.admin('grant', { student_id: st.id, series_id: gs, on: true });
-      if (r.ok) { gift = o.gift_title; ok('Free gift unlocked: ' + o.gift_title); } else { unlocked = false; warn('Could not unlock the free gift “' + o.gift_title + '” — tap Approve again'); }
-    } else { unlocked = false; warn('Student not found — the free gift is not unlocked'); }
+  // v142: an order can carry several gifts (gift_items)
+  const gifts = unlocked ? S.giftsOf(o) : [], given = [];
+  if (gifts.length && !st) { unlocked = false; warn('Student not found — the free gift is not unlocked'); }
+  else for (const id of gifts) {
+    const g = D.items.find(x => x.id === id), gs = g && g.series_id, t = g ? g.title : o.gift_title;
+    if (!gs) { warn('Free gift “' + t + '” is not in the store or not linked to a series — unlock it in Students'); continue; }
+    const r = await AX.api.admin('grant', { student_id: st.id, series_id: gs, on: true });
+    if (r.ok) { given.push(t); ok('Free gift unlocked: ' + t); } else { unlocked = false; warn('Could not unlock the free gift “' + t + '” — tap Approve again'); }
   }
+  gift = given.join(' + ');
   if (unlocked) {
     const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
     if (r.ok) { o.status = 'paid'; ok('Order marked paid'); } else warn('Could not mark the order paid — tap Approve again');
@@ -206,9 +209,9 @@ async function approveBook(o, bk, D) {
   S.doneSheet({ title: r.ok ? 'Approved' : 'Not done', name: o.name, mobile: o.mobile, code: o.code, steps, msg: S.bookMsg(o, bk, ship) });
 }
 // result sheet: steps, the new code (shown once), message + WhatsApp / Telegram / Copy
-S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub }) => {
+S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub, onClose }) => {
   const L = S.links(mobile, msg), bad = (steps || []).some(s => s.tone === 'bad');
-  UI.modal({ title, sub: sub || [name, fmt.mobile(m10(mobile)), code].filter(Boolean).join(' · '), sticky: true, size: 'oc-dm',
+  UI.modal({ title, sub: sub || [name, fmt.mobile(m10(mobile)), code].filter(Boolean).join(' · '), sticky: true, size: 'oc-dm', onClose,
     icon: h`<span class="oc-done ${bad ? 'bad' : ''}">${icon(bad ? 'alert' : 'check', 16)}</span>`,
     body: h`${steps && steps.length ? h`<ul class="oc-steps">${join(steps, s => h`<li class="${s.tone}">${icon(s.tone === 'bad' ? 'alert' : 'check', 15)}<span>${s.t}</span></li>`)}</ul>` : ''}
       ${acc ? h`<div class="code-big mt16">${acc.slice(0, 4)}-${acc.slice(4)}</div><p class="xs mut mt8" style="text-align:center">Send this code now — for safety it is stored scrambled and cannot be shown again.</p>` : ''}

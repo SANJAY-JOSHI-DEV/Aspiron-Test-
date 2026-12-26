@@ -8,7 +8,7 @@ window.CBT_CONFIG = {
   EMAIL_LOGIN: true,
   // Cloudflare Worker that serves the public pictures (cloudflare/README.md). "" = off (pictures come from Supabase).
   // When an address is set here, add the same address to connect-src in index.html and store.html.
-  MEDIA_URL: "",
+  MEDIA_URL: "https://aspiron-media.sanjayjoshi-org.workers.dev",
   SITE_NAME: "Aspiron Education",
   // Printed on the student's downloaded receipt (My purchases). Leave "" to hide a line. Fill in only real details.
   INVOICE: { address: "", gstin: "", email: "" },

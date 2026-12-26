@@ -1931,7 +1931,7 @@ html[data-theme=dark]{--ck-h:#26272C;--ck-ok:#2DB57A}
 .ck-tags span{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:99px;background:rgba(255,255,255,.09);font:600 11.5px/1 var(--font);color:#D4D5D9}
 .ck-tags a{font:600 12px/1 var(--font);color:#fff;opacity:.8;text-decoration:underline;text-underline-offset:3px;padding:6px 4px}
 /* the steps */
-.ck-steps{position:relative;z-index:2;max-width:600px;margin:-62px auto 0;padding:0 14px 28px;display:grid;gap:10px}
+.ck-steps{position:relative;z-index:2;max-width:600px;margin:-62px auto 0;padding:0 14px 28px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .ck-st{position:relative;border-radius:24px;background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
 .ck-st.on{border-color:transparent;box-shadow:0 30px 50px -30px rgba(15,17,23,.5),0 0 0 1px rgba(15,17,23,.05)}
 html[data-theme=dark] .ck-st.on{box-shadow:0 30px 50px -28px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.08)}
@@ -2242,3 +2242,15 @@ button.gf-ln{cursor:pointer}
 .gf-ch{flex:none;height:36px;padding:0 6px;border:0;background:none;color:var(--ok);font:650 13px/1 var(--font);cursor:pointer}
 .ck-ready+.gf-ln{margin-top:10px}
 @media (prefers-reduced-motion:reduce){.gf-r,.gf-add,.gf-add span,.gf-dt .i{transition:none}}
+
+/* ---------- an unfinished order: the reminder on Home and the line above the Pay buttons (v140) ---------- */
+.oban.open{align-items:flex-start;background:var(--gold-soft);color:var(--tx)}
+.oban.open small{color:var(--tx-2)}
+.ob-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ck-back{margin:0;text-align:center;font:500 12.5px/1.4 var(--font);color:var(--mut)}
+.ck-back b{color:var(--tx)}
+#ordbox .oban.open{display:none}   /* My orders has the order's own card */
+/* ---------- several free gifts with one order (v142) ---------- */
+.gf-all{flex:none;height:34px;padding:0 14px;border:1px solid var(--ok);border-radius:99px;background:none;color:var(--ok);font:650 13px/1 var(--font);cursor:pointer}
+.gf-nt{margin:14px 0 0;align-items:flex-start}
+.gf-nt b+b{margin-top:2px}
