@@ -285,3 +285,9 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **9.2 🤖 Admin → Students ke search me order code se bhi dhoondhna** (jaise `ASP-8515E` ya sirf `8515E`): abhi wahan sirf naam aur
   mobile se milta hai, order code sirf Orders / Payments ke search me chalta hai. *Badalna hoga:* `cx/m-students.js` (list ka filter aur upar wala search):
   order ke mobile se student milana.
+- [ ] **9.3 🤝 Email ka design theek karna** ("Reset your password" aur baaki login wali emails: confirm, magic link): owner ne 26 Dec ko Gmail (dark mode)
+  me dekha ki logo halka / dhundhla lagta hai aur design adhura lagta hai (text, button aur neeche wali line chipki hui hain). Chahiye: saaf logo, sahi
+  jagah, light aur dark dono me achha, English + Hindi. *Kahan:* template repo me nahi hai: Supabase → Authentication → Emails → Templates
+  (Claude HTML banayega, owner paste karega).
+- [ ] **9.4 🤝 Email ke upar gol photo me Aspiron ka logo** (abhi Gmail sirf "A" dikhata hai). *Muft tareeka pehle:* bhejne wale pate
+  ka Google account banakar uski photo me logo lagana (Gmail me dikhne ki guarantee nahi). *BIMI* ke liye certificate kharidna padta hai: owner se pooche bina nahi.
