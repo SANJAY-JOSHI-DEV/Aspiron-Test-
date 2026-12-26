@@ -4,15 +4,28 @@
    picture itself comes from cbt_media ONCE per version and is kept in the phone (Cache Storage, which has room for
    pictures; localStorage does not). The lists come back exactly as before (item.image / item.img / look.poster hold the
    picture), so every screen that draws them stays the same.
+   On Cloudflare the store / banner / poster pictures are plain files of the website (scripts/build_site.js fills STATIC),
+   so they do not come from Supabase at all; a picture that is not in the list is asked from cbt_media as before.
    Before v116 is installed the light functions do not exist: then the old full lists are used, as before. */
 (function () {
   'use strict';
   const CN = 'cbt-media-v1', mem = new Map(), busy = new Map();
+  const STATIC = {};   // filled by scripts/build_site.js: 'kind/id/version' → file
   const base = (k, id) => location.origin + '/__media/' + k + '/' + encodeURIComponent(id) + '/';
   let box = null;
   const open = () => box || (box = (async () => { try { return self.caches ? await caches.open(CN) : null } catch (e) { return null } })());
 
-  // one picture: phone first, server only when this version is not kept yet
+  // the picture as a file of the website ('' = not there, then cbt_media is asked)
+  async function file(k, id, v) {
+    const u = STATIC[k + '/' + id + '/' + v]; if (!u) return '';
+    try {
+      const r = await fetch('/' + u); if (!r.ok) return '';
+      const b = await r.blob(); if (!/^image\/(jpeg|png|webp)$/.test(b.type) || !b.size) return '';
+      return await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(b) });
+    } catch (e) { return '' }
+  }
+
+  // one picture: phone first, then the website's own file, server only when this version is not kept yet
   async function get(rpc, k, id, v) {
     const key = base(k, id) + v;
     if (mem.has(key)) return mem.get(key);
@@ -20,8 +33,9 @@
     const job = (async () => {
       const c = await open();
       try { if (c) { const hit = await c.match(key); if (hit) { const d = await hit.text(); if (d) { mem.set(key, d); return d } } } } catch (e) {}
-      let r = null; try { r = await rpc('cbt_media', { p_kind: k, p_id: String(id) }, true) } catch (e) {}
-      const d = r && r.ok && typeof r.data === 'string' && /^data:image\//.test(r.data) ? r.data : '';
+      let r = null; const own = await file(k, id, v);
+      if (!own) try { r = await rpc('cbt_media', { p_kind: k, p_id: String(id) }, true) } catch (e) {}
+      const d = own || (r && r.ok && typeof r.data === 'string' && /^data:image\//.test(r.data) ? r.data : '');
       if (!d) return '';
       mem.set(key, d);
       if (c) {

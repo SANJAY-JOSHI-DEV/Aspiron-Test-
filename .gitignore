@@ -15,3 +15,5 @@ supabase/.branches/
 supabase/.temp/
 tests/e2e/shots/
 tfa/
+dist/
+.wrangler/

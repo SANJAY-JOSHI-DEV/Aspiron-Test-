@@ -823,6 +823,23 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Access requests:** **Delete** removes a request (they can ask again). **Reject** removes it and stops that number from asking again (the website says the request was not accepted). **Rejected numbers** at the bottom of the requests page → **Allow again**.
 - **Setup:** run `supabase_v44_edit_details.sql`, then `supabase_v35_admin_team.sql` again. Re-run v44 after re-running v34 or v42. Until then the panel and app work as before (name only).
 
+## Hosting on Cloudflare (`wrangler.jsonc`, `scripts/build_site.js`)
+
+Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on every change to `main` Cloudflare runs
+`node scripts/build_site.js` and serves the folder `dist/`.
+- Only public website files are copied. SQL, notes, tests, tools and reports are never in `dist/`.
+- **Less egress, part 5:** the store, banner and poster pictures are downloaded from Supabase once per build and served as
+  `/media/…` files. `media.js` gets the list (`STATIC`); a new visitor downloads 0 store pictures from Supabase (before:
+  about 0.7 MB each). A picture changed in the admin panel comes from Supabase until the next deploy (Cloudflare → the
+  Worker → Deployments → retry the last build puts it in the files). Prices and lists are always live.
+- Student review photos and test pictures (paid) are not copied.
+- If Supabase does not answer, the build stops and the old site stays; `ALLOW_NO_MEDIA=1` publishes without pictures.
+- GitHub Pages still works as before (there `STATIC` is empty and pictures come from Supabase).
+- Test: `tests/e2e/cloudflare_build.js`.
+
+**Before the repository is made private:** the domain must already be served by Cloudflare (GitHub Pages stops for a private
+repository on GitHub Free), and the backups (30 days × ~19 MB) must be kept for fewer days (500 MB limit).
+
 ## Security documents
 `SECURITY_REPORT.md` (summary, status, top risks, manual checklist) · `SECURITY_REVIEW.md` (attacker review, open findings)
 · `SECURITY_MAP.md` (map + every check) · `SECURITY_RUNBOOK.md` (what to do in an incident) · `RESTORE.md` (backups) · `tests/` (break-it tests).
