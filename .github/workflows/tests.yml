@@ -3,14 +3,18 @@
 # base functions, every supabase_v*.sql file, fake data) — the real database is never touched and no secret is used.
 name: Security tests
 on:
-  pull_request: {}             # once per pull request update (not again for the same push: that doubled the minutes)
+  pull_request:                # once per pull request update (not again for the same push: that doubled the minutes)
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['**.md']    # notes only: nothing to test (a pull request that also changes other files is tested)
   workflow_dispatch: {}
 # a newer push to the same pull request stops the older run
 concurrency: { group: "tests-${{ github.ref }}", cancel-in-progress: true }
 permissions:
   contents: read
 jobs:
+  # a draft pull request is tested when it is marked ready (saves the free minutes)
   database:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -33,6 +37,7 @@ jobs:
         continue-on-error: true
         run: psql -X -f tests/db/open_findings.sql
   browser:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04          # Playwright 1.56 supports Ubuntu 24.04 (ubuntu-latest is now 26.04)
     timeout-minutes: 20
     services:

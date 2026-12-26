@@ -262,10 +262,10 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **6.3 👥 Practice launch:** 20–30 students ke saath poora flow chala kar dekho: live test → result → payment → notification.
 
 ## Phase 7: Cloudflare (sabse aakhir me)
-- [ ] **7.1 👤 Cloudflare account (free) → Add site.** Cloudflare purane DNS records khud import karta hai. **Check karo** ki list me ye sab hain:
+- [x] **7.1 👤 Cloudflare account (free) → Add site.** Cloudflare purane DNS records khud import karta hai. **Check karo** ki list me ye sab hain:
   email (MX, SPF, DKIM, DMARC), Brevo / Resend, aur GitHub Pages ke records.
-- [ ] **7.2 👤 Nameservers badlo:** registrar me Cloudflare wale nameservers lagao. Poori tarah lagne me kuch ghante lagte hain.
-- [ ] **7.3 👥 DNS records:** `@` ke liye 4 A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
+- [x] **7.2 👤 Nameservers badlo:** registrar me Cloudflare wale nameservers lagao. Poori tarah lagne me kuch ghante lagte hain.
+- [x] **7.3 👥 DNS records:** ✅ (26 Dec: website Cloudflare Worker `aspiron` se chalti hai, abhi ki settings: README "Hosting on Cloudflare") *Purana plan:* `@` ke liye 4 A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
   `www` ke liye CNAME `sanjay-joshi-dev.github.io` (jis GitHub account par repo hai uska naam; ye sirf DNS ke andar rehta hai, kisi ko dikhta nahi). Pehle "DNS only" (grey cloud) rakhna. GitHub Pages me domain aur HTTPS check karo,
   phir proxy ON (orange cloud) aur SSL/TLS mode = Full.
 - [ ] **7.4 👥 Security headers:** `SECURITY_MAP.md` §11 wale headers, Rules → Transform Rules → Response headers me.
