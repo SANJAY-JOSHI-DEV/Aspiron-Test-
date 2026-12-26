@@ -323,7 +323,7 @@ async function load(){
   if(!ST.items.length){$('#stage').hidden=true;$('#list').innerHTML=emptyHtml('rocket','New test series coming soon','Please check back in a little while.','gold');sDraw();rvAllDraw();bkDraw();return}
   draw(true);if(VW==='search')sDraw();if(VW==='me')meDraw();if(VW==='books'){bkDraw();bkAuto()}if(VW==='orders'){ordDraw();bkAuto()}
   loadSch();loadRv();loadXp();
-  if(ME()){liveCheck();jump();rfJoin();sentCheck()}
+  if(ME()){liveCheck();jump();rfJoin();sentCheck();paidAgain(lastOrd())}
 }
 const emptyHtml=(ic,t,p,k,more)=>`<div class="card empty ${k||''}"><div class="e-ic">${I(ic)}</div><h4>${t}</h4><p>${p}</p>${more||''}</div>`;
 // a shared link (#p=…) shows that series on Home (or opens it, if it is not there); an Explore link (#x=…) opens its page
@@ -681,7 +681,7 @@ function closeSheet(pop){
   closeEdit();const o=$('.ov');
   $$('[data-menu]').forEach(b=>b.setAttribute('aria-expanded','false'));
   if(o){const ck=o.classList.contains('ckov');gone(o,o.classList.contains('drwo')?'ovx drwo':ck?'ovx ckov':'ovx',ck?380:280);if(ck)themeMeta();if(FINE&&OVF&&OVF.isConnected&&!o.contains(OVF))OVF.focus({preventScroll:true})}
-  document.body.style.overflow=$('#xp')?'hidden':'';
+  document.body.style.overflow=$('#xp')?'hidden':'';banDraw();
   // take the sheet's history entry back, unless another sheet opened right away (it keeps the entry)
   // the checkout's steps each added an entry: go back past all of them
   if(!pop&&OVH)setTimeout(()=>{if(OVH&&!$('.ov')){OVH=false;IGNPOP=true;const c=history.state&&+history.state.ck||1;history.go(-c)}},0);
@@ -1131,8 +1131,8 @@ function payStep(){
    </div>
    <p class="ck-safe">${I('shield')}<span>Pay only if your UPI app shows <b>${esc(s.payee)}</b>. Pay nowhere else.</span></p>
    ${s.note?`<p class="sm mut mt8">${esc(s.note)}</p>`:''}`,
-   mob?`<div class="ck-row eq"><button class="btn line2 lg" data-saveqr>${I('dl')}Save QR</button><button class="btn pri lg" data-step="paid">Payment done ${I('next')}</button></div>`
-     :`<button class="btn pri lg block" data-step="paid">Payment done ${I('next')}</button>`,
+   `<p class="ck-back">Paid? Come back here and tap <b>Payment done</b></p>`+(mob?`<div class="ck-row eq"><button class="btn line2 lg" data-saveqr>${I('dl')}Save QR</button><button class="btn pri lg" data-step="paid">Payment done ${I('next')}</button></div>`
+     :`<button class="btn pri lg block" data-step="paid">Payment done ${I('next')}</button>`),
    {k:'pay',tab:PAYTAB,head:[`Pay ${a}`,'GPay, PhonePe, Paytm or any UPI app',''],hero:ckHero('Amount to pay')});
 }
 // a way to pay picked: the pill slides, the card grows / shrinks to the new panel, Save QR shows only with Scan QR
@@ -1356,14 +1356,22 @@ async function paidGo(){
       return er.textContent=s2.error==='address'?'Please check the delivery address.':s2.error==='print_off'?'Printed books are not sent right now. Please message support about this order.':s2.error==='network'?'No internet. Please try again.':s2.error==='busy'?'Too many tries. Please wait a while and try again.':'Could not save the address. Please try again.'}
     ORD.ship=sh.a;LSs('store_ship',sh.a);
   }
-  const r=await rpc('cbt_store_paid',{p_code:ORD.code,p_mobile:ORD.mobile,p_payer:py,p_utr:pu});
+  const P={p_code:ORD.code,p_mobile:ORD.mobile,p_payer:py,p_utr:pu};let r=await rpc('cbt_store_paid',P);
+  if(!r.ok&&(r.error==='server'||r.error==='busy'||r.error==='network')){await new Promise(z=>setTimeout(z,1500));r=await rpc('cbt_store_paid',P)}
+  if(!$('#pgo'))return;
   b.disabled=false;b.innerHTML=`Save &amp; continue ${I('next')}`;
   // if the server is not updated yet, the details still go in the chat message
   if(!r.ok&&r.error!=='missing'&&r.error!=='server'){
     if(r.error==='network')return er.textContent='No internet. Please try again.';
     if(r.error==='order'){LSd('store_ord');return er.textContent='This order was not found. Please close and tap Buy again.'}
   }
-  ORD.payer=py;ORD.utr=pu;LSs('store_ord',ORD);vStep();
+  // not saved on the server (busy): the details still go in the chat message, and are sent again when the store opens or the chat button is tapped
+  ORD.payer=py;ORD.utr=pu;ORD.unsv=r.ok?0:1;LSs('store_ord',ORD);vStep();
+}
+async function paidAgain(o){
+  if(!o||!o.unsv||!o.payer)return;
+  const r=await rpc('cbt_store_paid',{p_code:o.code,p_mobile:o.mobile,p_payer:o.payer,p_utr:o.utr||''});
+  if(r.ok){o.unsv=0;const l=LSg('store_ord',null);if(l&&l.code===o.code)LSs('store_ord',o)}
 }
 const tgLink=txt=>'https://t.me/'+encodeURIComponent(tgUser())+(txt?'?text='+encodeURIComponent(txt):'');
 // WhatsApp support from config.js. With the number (SUPPORT_WA_NUMBER) the message is already written in the chat,
@@ -1488,7 +1496,7 @@ function sentSet(code,o){
 }
 // the chat button was tapped: remember it, then (once the chat has opened) the step shows "Waiting for verification"
 function sentMark(via){
-  if(!ORD||!ORD.code)return;const was=SENT()[ORD.code];
+  if(!ORD||!ORD.code)return;paidAgain(ORD);const was=SENT()[ORD.code];
   sentSet(ORD.code,{item:ORD.item,title:ORD.title,amount:+ORD.amount,mobile:ORD.mobile,lang:ORD.lang||'',gift:ORD.gift||'',gift_title:ORD.gift_title||'',via:via==='tg'?'tg':'wa',at:was&&was.at||Date.now(),st:was&&was.st||'pending'});
   if(!was)setTimeout(()=>{if($('.cko'))vStep()},700);
 }
@@ -1500,10 +1508,10 @@ function waitStep(S){
   const st=S.st==='paid'||S.st==='rejected'?S.st:'pending',via=S.via==='tg'?'Telegram':'WhatsApp',x=ordItem(),bk=isBook(x),pr=bk&&bkPrint(x);
   const msg=tgText(),link=S.via==='tg'?(tgUser()?tgLink(msg):waUrl(msg)):(waUrl(msg)||(tgUser()?tgLink(msg):'')),lg=ORD.lang?(ORD.lang==='hi'?'हिंदी':'English'):'';
   const paidL=tkLi('ok','check',`Paid ${inr(ORD.amount)}`,[ORD.payer&&ORD.payer!=='Wallet balance'?'From '+esc(ORD.payer):ORD.payer?'Wallet balance':'',ORD.utr?'UTR '+esc(ORD.utr):''].filter(Boolean).join(' · ')),
-   sentL=tkLi('ok','check',`Sent on ${via}`,S.at?dayT(S.at):''),
+   sentL=tkLi('ok','check',st==='pending'?`${via} opened`:`Sent on ${via}`,st==='pending'?'Press Send there and add the payment screenshot':S.at?dayT(S.at):''),
    last=bk?(pr?'Book sent to your address':'PDF ready in My books'):'Subscription active',
    lastS=bk?(pr?'We post it after approval':'Books → My books on this phone'):`Opens in the student app on ${esc(ORD.mobile)}`,
-   hero=(t,ic,k)=>`${ic?`<span class="ck-big ${k||''}" aria-hidden="true">${I(ic)}</span>`:`<small>Sent on ${via}</small>`}<div class="ck-t">${t}</div><p>Order <span class="code">${esc(ORD.code)}</span> · ${inr(ORD.amount)}</p>`;
+   hero=(t,ic,k)=>`${ic?`<span class="ck-big ${k||''}" aria-hidden="true">${I(ic)}</span>`:`<small>${via} opened</small>`}<div class="ck-t">${t}</div><p>Order <span class="code">${esc(ORD.code)}</span> · ${inr(ORD.amount)}</p>`;
   clearTimeout(POLL.t);
   if(st==='paid'){
     sheet(3,`<div class="ck-ready"><span class="ck-th">${thumbOf(ORD.title)}</span><div class="grow"><b>${esc(ORD.title)}</b><small>${lg?lg+' · ':''}${bk?(pr?'Printed book':'PDF'):`active on ${esc(ORD.mobile)}`}</small></div></div>${ORD.gift?`<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>Your free gift</small><b>${esc(ORD.gift_title)}</b></div></div>`:''}
@@ -1526,7 +1534,7 @@ function waitStep(S){
    <div class="ck-rcm"><span class="ck-rci">${I('receipt')}</span><div class="grow"><b>Your receipt</b><small>${esc(ORD.title)}${lg?' · '+lg:''}${ORD.gift?' + free gift':''}</small></div><button type="button" class="ck-lnk" data-rcv aria-expanded="false">View</button></div>
    <div class="ck-rcx" hidden>${sumHtml()}</div>
    <p class="ck-calm">${I('info')}<span>You can close this page. When it is approved you will see it in the store — <b>no need to pay again</b>.</span></p>`,
-   `<div class="ck-wait" role="status"><span class="spin" aria-hidden="true"></span>Waiting for verification</div>${link?`<p class="ck-again">Did not send it? <a href="${esc(link)}" target="_blank" rel="noopener">Open ${via} again</a></p>`:''}`,
+   `<div class="ck-wait" role="status"><span class="spin" aria-hidden="true"></span>Waiting for verification</div>${link?`<a class="btn ${/^https:\/\/t\.me/.test(link)?'tg':'wa'} lg block" href="${esc(link)}" target="_blank" rel="noopener">${I(/^https:\/\/t\.me/.test(link)?'tg':'wa')}Message not sent? Send again</a>`:''}`,
    {k:'wait',only:1,nic:'clock',head:['Status','Updates here by itself',''],hero:hero('We are checking it')});
   POLL.n=0;pollGo(1200);
 }
@@ -1559,8 +1567,21 @@ function banList(){
   return Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&!o.seen&&CODE_OK(c)&&(o.st==='paid'||o.st==='rejected'?now-(o.ok_at||o.at||0)<14*864e5:o.st==='pending'&&now-(o.at||0)<7*864e5))
    .sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,3);
 }
+// an order of the last 24 hours that was not finished (often: the student paid in the UPI app and the phone closed this page)
+const openOrd=()=>{const o=LOADED===1?lastOrd():null;return o&&!SENT()[o.code]&&+o.amount>0?o:null};
+function openHtml(){
+  const o=openOrd();if(!o)return '';
+  return `<div class="oban open"><span class="ob-i">${I('receipt')}</span><div class="grow"><b>${o.payer?'One step left: send us the message':`Did you pay ${inr(o.amount)}?`}</b><small>${esc(o.title)}</small>
+   <div class="ob-b">${o.payer?`<button type="button" class="btn pri sm" data-oresume="msg">Send message ${I('next')}</button>`:`<button type="button" class="btn pri sm" data-oresume="paid">Yes, I have paid</button><button type="button" class="btn line sm" data-oresume="pay">Pay now</button>`}</div></div></div>`;
+}
+// back into the checkout of that order, at the step that is left
+function ordResume(k){
+  const o=openOrd();if(!o)return banDraw();
+  ORD=o;IT=ST.items.find(i=>i.id===o.item)||null;if(k==='msg'&&o.payer)return vStep();
+  payStep();if(k==='paid')setTimeout(()=>{if($('.cko')&&ORD===o)paidStep()},RM?0:260);
+}
 function banHtml(){
-  return banList().map(([c,o])=>{const bk=isBook(ST.items.find(i=>i.id===o.item)),t=esc(o.title||'');
+  return openHtml()+banList().map(([c,o])=>{const bk=isBook(ST.items.find(i=>i.id===o.item)),t=esc(o.title||'');
     if(o.st==='paid')return `<div class="oban ok"><span class="ob-i">${I('check')}</span><div class="grow"><b>${bk?'Order approved':'Subscription approved'}</b><small>${t}</small></div>${bk?`<button class="ob-go" data-okbooks data-banx="${c}">Open</button>`:`<a class="ob-go" href="./" data-banx="${c}">Open</a>`}<button class="ob-x" data-banx="${c}" aria-label="Hide">${I('x')}</button></div>`;
     if(o.st==='rejected')return `<button type="button" class="oban bad" data-sentv="${c}"><span class="ob-i">${I('alert')}</span><span class="grow"><b>Payment not approved</b><small>${t} · tap to message support</small></span>${I('cr')}</button>`;
     return `<button type="button" class="oban pend" data-sentv="${c}"><span class="ob-i">${I('clock')}</span><span class="grow"><b>Payment is being checked</b><small>${t} · <span class="code">${esc(c)}</span> · ${inr(o.amount)}</small></span>${I('cr')}</button>`}).join('');
@@ -1860,11 +1881,12 @@ document.addEventListener('click',e=>{
   else if(d.copy){copy(d.copy,d.what);t.classList.remove('cpd');void t.offsetWidth;t.classList.add('cpd');setTimeout(()=>t.classList.remove('cpd'),1400)}
   else if(d.ckt)ckTab(d.ckt,t);
   else if('rcv' in d){const x=$('.ck-rcx');if(x){const on=x.hidden;morph(t.closest('.ck-st'),()=>{x.hidden=!on});t.textContent=on?'Hide':'View';t.setAttribute('aria-expanded',on)}}
+  else if(d.oresume)ordResume(d.oresume);
   else if(d.sentv)sentOpen(d.sentv);
   else if(d.banx&&!('okbooks' in d)){sentSet(d.banx,{seen:1});if(t.tagName!=='A')banDraw()}
   else if('okbooks' in d){e.preventDefault();if(d.banx)sentSet(d.banx,{seen:1});closeSheet();go('books');banDraw()}
   else if('saveqr' in d)saveQr();
-  else if('verify' in d){try{navigator.clipboard.writeText(tgText())}catch(_){}sentMark(d.verify)}
+  else if('verify' in d){try{navigator.clipboard.writeText(tgText()).catch(()=>{})}catch(_){}sentMark(d.verify)}
   else if('edit' in d)editBox();
   else if('editx' in d)closeEdit();
   else if('esave' in d)editSave();

@@ -206,9 +206,9 @@ async function approveBook(o, bk, D) {
   S.doneSheet({ title: r.ok ? 'Approved' : 'Not done', name: o.name, mobile: o.mobile, code: o.code, steps, msg: S.bookMsg(o, bk, ship) });
 }
 // result sheet: steps, the new code (shown once), message + WhatsApp / Telegram / Copy
-S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub }) => {
+S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub, onClose }) => {
   const L = S.links(mobile, msg), bad = (steps || []).some(s => s.tone === 'bad');
-  UI.modal({ title, sub: sub || [name, fmt.mobile(m10(mobile)), code].filter(Boolean).join(' · '), sticky: true, size: 'oc-dm',
+  UI.modal({ title, sub: sub || [name, fmt.mobile(m10(mobile)), code].filter(Boolean).join(' · '), sticky: true, size: 'oc-dm', onClose,
     icon: h`<span class="oc-done ${bad ? 'bad' : ''}">${icon(bad ? 'alert' : 'check', 16)}</span>`,
     body: h`${steps && steps.length ? h`<ul class="oc-steps">${join(steps, s => h`<li class="${s.tone}">${icon(s.tone === 'bad' ? 'alert' : 'check', 15)}<span>${s.t}</span></li>`)}</ul>` : ''}
       ${acc ? h`<div class="code-big mt16">${acc.slice(0, 4)}-${acc.slice(4)}</div><p class="xs mut mt8" style="text-align:center">Send this code now — for safety it is stored scrambled and cannot be shown again.</p>` : ''}
