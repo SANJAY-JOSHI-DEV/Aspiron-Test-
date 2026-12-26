@@ -125,8 +125,9 @@ async function rpcRoute(route) {
     await page.click('.pop button:has-text("PDF notes link")'); await page.waitForSelector('.modal #pdf-f');
     const opts = await page.$$eval('.modal #pdf-f option', a => a.map(x => x.textContent));
     ok(/Same as the test/.test(opts[0]) && opts.includes('Notes and PDFs') && /New folder/.test(opts[opts.length - 1]), tag + ' the PDF link window offers the Resources folders (' + opts.join('|') + ')');
-    await page.selectOption('.modal #pdf-f', '__new'); await page.fill('.modal #pdf-n', 'Answer keys'); await page.click('.modal [data-act=save]'); await page.waitForTimeout(1000);
-    const pf = (await q(`select url, folder from cbt_private.test_pdfs where test_id = 'aaaaaaaa-0000-0000-0000-000000000001'`))[0];
+    await page.selectOption('.modal #pdf-f', '__new'); await page.fill('.modal #pdf-n', 'Answer keys'); await page.click('.modal [data-act=save]');
+    // wait for the save itself (up to 10 s), not a fixed second: on a slow runner the save took longer and this failed
+    let pf; for (let i = 0; i < 50; i++) { pf = (await q(`select url, folder from cbt_private.test_pdfs where test_id = 'aaaaaaaa-0000-0000-0000-000000000001'`))[0]; if (pf && pf.folder) break; await page.waitForTimeout(200); }
     ok(pf && pf.folder === 'Answer keys' && /e2e85/.test(pf.url), tag + ' the PDF is saved in the new folder (' + JSON.stringify(pf) + ')');
     const ovf2 = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); ok(!ovf2, tag + ' no horizontal scroll (series page)');
     // announcements: Add link puts a [text](https://…) button into the message

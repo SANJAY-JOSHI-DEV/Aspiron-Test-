@@ -1,0 +1,9 @@
+// Cloudflare: how the website is built and served (README.md "Hosting on Cloudflare"). No key or secret belongs here.
+{
+  "name": "aspiron",
+  "compatibility_date": "2026-12-01",
+  // makes the folder dist/: only the public files + the store pictures
+  "build": { "command": "node scripts/build_site.js" },
+  // plain files only, no Worker code: requests to static files are free and not limited on the Free plan
+  "assets": { "directory": "./dist", "html_handling": "none", "not_found_handling": "404-page" }
+}
