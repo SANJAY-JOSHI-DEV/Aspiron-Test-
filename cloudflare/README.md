@@ -7,7 +7,8 @@ from Supabase each time. Test questions, files and student data do not go throug
 1. dash.cloudflare.com → Storage & Databases → Workers KV → Create namespace: `aspiron-media`.
 2. Workers & Pages → Create → Start with Hello World → name `aspiron-media` → Deploy.
 3. Worker → Settings → Builds → Connect → this repository. Root directory `cloudflare`, build command empty, deploy command
-   `npx wrangler deploy`, builds for non-production branches off. The first build starts with the next push to the chosen branch. (Pasting in the web editor does not work on a phone.)
+   `npx wrangler deploy`, builds for non-production branches off. The first build starts with the next push to the chosen branch.
+   Notice "This project is disconnected from your Git account": Manage → GitHub → Repository access → choose this repository → Save. (Pasting in the web editor does not work on a phone.)
 4. The KV binding `MEDIA` comes from `wrangler.toml`; nothing to add by hand.
 5. Copy the Worker address (`https://aspiron-media.<name>.workers.dev`).
 6. In the repository: put it in `MEDIA_URL` (`config.js`), add it to `connect-src` in `index.html` and `store.html`,
