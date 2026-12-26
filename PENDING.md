@@ -275,3 +275,10 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 
 ## Phase 8: Optional
 - [ ] **8.1 Play Store app:** PWABuilder → Android package → Google Play Console ($25, ek baar ka) → `.well-known/assetlinks.json`.
+
+## Phase 9: Baad me karna hai (26 Dec 2026 ko likha)
+- [ ] **9.1 🤖 Test me 3 warning ke baad auto submit:** owner ne DEMO test me dekha ki screen se bahar jaane par 6th, 7th, 8th warning
+  aati rehti hai aur test submit nahi hota. Chahiye: 3 warning tak chetavni, uske baad test apne aap submit.
+  *Wajah:* `leaveWarn()` (`app3.js`) sirf ginti (`P.leaves`) badhata hai, koi limit nahi hai. Live window wale test par alag niyam hai
+  (`xguard.js`: pehli baar bahar jaate hi submit). *Badalna hoga:* `leaveWarn()`, aur "har baar warning" wala text (`app3.js`, `app19.js`, Hindi + English).
+  *Pehle owner se poochna:* 3rd warning par submit ho ya 4th baar bahar jaane par; aur practice test par bhi lage ya nahi.
