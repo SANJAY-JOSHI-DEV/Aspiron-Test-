@@ -6,8 +6,9 @@ from Supabase each time. Test questions, files and student data do not go throug
 ## Set up (phone, Chrome desktop mode)
 1. dash.cloudflare.com → Storage & Databases → Workers KV → Create namespace: `aspiron-media`.
 2. Workers & Pages → Create → Start with Hello World → name `aspiron-media` → Deploy.
-3. Open the Worker → Edit code → delete all → paste `media-worker.js` → Deploy.
-4. Worker → Bindings → Add → KV namespace → variable name `MEDIA` → namespace `aspiron-media` → Deploy.
+3. Worker → Settings → Builds → Connect → this repository. Root directory `cloudflare`, build command empty, deploy command
+   `npx wrangler deploy`, builds for non-production branches off. (Pasting in the web editor does not work on a phone.)
+4. The KV binding `MEDIA` comes from `wrangler.toml`; nothing to add by hand.
 5. Copy the Worker address (`https://aspiron-media.<name>.workers.dev`).
 6. In the repository: put it in `MEDIA_URL` (`config.js`), add it to `connect-src` in `index.html` and `store.html`,
    and raise the `?v=` number of `config.js`.
