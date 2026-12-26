@@ -3707,6 +3707,31 @@ update cbt_private.store_gifts set ends_at = now() - interval '1 second', starts
 update public.cbt_store_orders set payer = '', gift_item = null, gift_title = '' where code = 'GF139A';
 select pg_temp.chk('139h at the end time the offer stops by itself', public.cbt_store_gift('GF139A','9000000139','13913913-0000-0000-0000-000000000002')->>'error' = 'ended'
   and jsonb_array_length(public.cbt_store_gifts()->'items') = 0);
+-- ===== 141 gift not received =====
+insert into cbt_private.students(name, mobile, status) values ('Gift Kid','9000000139','approved') on conflict do nothing;
+update cbt_private.store_gifts set starts_at = now() - interval '2 hours', ends_at = now() + interval '1 hour' where item_id = '13913913-0000-0000-0000-000000000001';
+select pg_temp.chk('141a not listed until the order is approved; wrong password refused',
+  not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139A')
+  and public.cbt_admin_gift_missed('nope','get','{}')->>'ok' = 'false'
+  and public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139A","gift":"13913913-0000-0000-0000-000000000002"}')->>'error' = 'order');
+update public.cbt_store_orders set status = 'paid' where code in ('GF139A','GF139B');
+select pg_temp.chk('141b an approved order of the offer time without a gift is listed, one of another series is not',
+  (select x->>'gift' is null and jsonb_array_length(x->'gifts') = 1 and x->'gifts'->0->>'has' = 'false' and x->>'student' is not null
+     from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139A')
+  and not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139B'));
+select pg_temp.chk('141c only a gift of the offer can be given',
+  public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139A","gift":"13913913-0000-0000-0000-000000000005"}')->>'error' = 'gift'
+  and public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139A","gift":"x'' or 1=1"}')->>'error' = 'gift'
+  and public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139B","gift":"13913913-0000-0000-0000-000000000002"}')->>'error' = 'offer');
+select pg_temp.chk('141d the gift is written on the order', public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139A","gift":"13913913-0000-0000-0000-000000000002"}')->>'ok' = 'true');
+select pg_temp.chk('141e still listed until the series is open', (select x->>'gift_title' = 'Gift one' from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139A'));
+insert into cbt_private.series_access(student_id, series_id) select id, '13913913-0000-0000-0000-0000000000a2' from cbt_private.students where mobile = '9000000139';
+select pg_temp.chk('141f given: gone from the list, and no second gift for the same order',
+  not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139A')
+  and public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139A","gift":"13913913-0000-0000-0000-000000000002"}')->>'error' = 'given');
+update public.cbt_store_orders set gift_item = null, gift_title = '', created_at = now() - interval '3 hours' where code = 'GF139A';
+select pg_temp.chk('141g an order from before the offer is not listed', not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139A'));
+delete from cbt_private.students where mobile = '9000000139' and name = 'Gift Kid';
 select pg_temp.chk('139i rights: students call only the two store functions; the table is closed',
   has_function_privilege('anon','public.cbt_store_gifts()','execute') and has_function_privilege('anon','public.cbt_store_gift(text,text,text)','execute')
   and not has_function_privilege('anon','cbt_private.gift_ids(uuid,uuid[])','execute') and not has_table_privilege('anon','cbt_private.store_gifts','select')

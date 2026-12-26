@@ -102,6 +102,16 @@ const S = [['NEET Ranker Test Series', 999, 2499, ['20 full syllabus tests', 'NT
   ok(acc === V(1) + ',' + V(4), 'both series are open for the student');
   await p.waitForSelector('.cko[data-k=ok]', { timeout: 20000 }); ok(/NEET Chemistry/.test(await p.innerText('.cko .gf-ln')), 'the approved card shows the gift'); await wait(2500); await shot(p, 's7-approved');
   await p.click('.cko [data-close]'); await wait(600); ok(await p.evaluate(x => OWNS.has(x), U(4)), 'the gift counts as already bought');
+  // ---------- v141: bought during the offer, no gift came: the owner gives it by hand ----------
+  await q(`update public.cbt_store_orders set gift_item = null, gift_title = '' where code = $1`, [code]);
+  await q(`delete from cbt_private.series_access where series_id = $1`, [V(4)]);
+  await a.evaluate(() => { document.querySelectorAll('.modal [data-close]').forEach(b => b.click()); location.hash = '#/offers/gift'; }); await a.waitForSelector(`#gmiss [data-code="${code}"]`);
+  ok(/1 student/.test(await a.innerText('#gmiss')) && /No gift was chosen/.test(await a.innerText('#gmiss')), 'admin: Gift not received lists the student'); await a.$eval('#gmiss', e => e.scrollIntoView({ block: 'start' })); await shot(a, 'b1-missed');
+  await a.click(`#gmiss [data-act=mgive]`); ok(!(await a.$('#cf-yes')), 'admin: a gift must be chosen first');
+  await a.selectOption('#gmiss select', U(3)); await a.click(`#gmiss [data-act=mgive]`); await a.waitForSelector('#cf-yes'); await a.click('#cf-yes'); await a.waitForSelector('.oc-done'); await shot(a, 'b2-given'); await wait(600);
+  ok(/free gift with/.test(await a.innerText('.modal')) && /wa\.me/.test(await a.$eval('.modal a[href*="wa.me"]', e => e.href)), 'admin: the message for the student stays open'); await a.click('.modal [data-close]');
+  ok((await q(`select 1 from cbt_private.series_access ac join cbt_private.students s on s.id = ac.student_id where s.mobile = '9000001391' and ac.series_id = $1`, [V(3)])).length === 1 && (await q(`select gift_item g from public.cbt_store_orders where code = $1`, [code]))[0].g === U(3), 'admin: Give gift opens the series and writes it on the order');
+  await a.waitForFunction(() => /has its gift/.test((document.querySelector('#gmiss') || {}).innerText || '')); ok(true, 'admin: the student leaves the list');
   // ---------- without a gift, and after the end ----------
   await p.evaluate(m => { localStorage.setItem('store_me', JSON.stringify({ name: 'Second Kid', mobile: m, course: 'neet' })); localStorage.removeItem('store_ord'); }, MOB);
   await p.goto(BASE + 'store.html'); await p.waitForSelector(`#p_${U(1)}`); await wait(800);
