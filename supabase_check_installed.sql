@@ -266,5 +266,10 @@ union all
 select 64, 'supabase_v141_gift_missed.sql', case when to_regprocedure('public.cbt_admin_gift_missed(text,text,jsonb)') is null then 'MISSING — run this file (after v139), then v35 again'
   when pg_get_functiondef('public.cbt_catalog(text,text,text)'::regprocedure) not like '%gift_marks%' then 'Run this file again (gifts under Free in My Test Series)'
   when to_regprocedure('cbt_private.cbt_admin_gift_missed__core(text,text,jsonb)') is null then 'Run supabase_v35_admin_team.sql again (team members)' else 'ok' end
+union all
+-- v142: 'ok' when a student can take all the gifts of an offer; run v35 again after it
+select 65, 'supabase_v142_all_gifts.sql', case when to_regprocedure('cbt_private.gift_names(uuid[])') is null then 'MISSING — run this file (after v141), then v35 again'
+  when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store_gift__core(text,text,jsonb)')), '') not like '%excluded.pick%'
+    or coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_gift_missed__core(text,text,jsonb)')), '') not like '%v142%' then 'Run this file again, then supabase_v35_admin_team.sql' else 'ok' end
 ) x
 order by n;
