@@ -27,4 +27,10 @@ for (const bad of [`/m/file/${ID}/${V}`, `/m/store/abc/${V}`, `/m/store/${ID}/xy
 assert.equal((await get(`/m/store/${ID}/${V}`, { method: 'POST' })).status, 405);
 r = await get(`/m/store/${ID}/${V}`, { headers: { Origin: 'https://evil.example' } });
 assert.equal(r.headers.get('access-control-allow-origin'), null);
+const H = 'a'.repeat(32); asked = 0;
+globalThis.fetch = async (u, o) => { asked++; assert.match(String(u), /cbt_pic$/); return new Response(JSON.stringify(JSON.parse(o.body).p_h === H ? { ok: true, data: 'data:application/pdf;base64,AAAA' } : { ok: false })); };
+assert.equal(await (await get('/p/' + H)).text(), 'data:application/pdf;base64,AAAA');
+assert.equal((await get('/p/' + H)).status, 200); assert.equal(asked, 1, 'kept after the first time');
+assert.equal((await get('/p/' + 'b'.repeat(32))).status, 404);
+for (const bad of ['/p/', '/p/abc', '/p/' + H + 'a', '/p']) assert.equal((await get(bad)).status, 404, bad);
 console.log('ALL PASSED');

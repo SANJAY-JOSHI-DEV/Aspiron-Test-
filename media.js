@@ -17,14 +17,15 @@
 
   // the Cloudflare copy of a public picture (cloudflare/media-worker.js). Off while CBT_CONFIG.MEDIA_URL is empty;
   // '' on any problem, so Supabase is then asked as before.
-  async function fromCdn(k, id, v) {
+  const PIC = /^data:(image\/|application\/pdf)/;
+  async function fromCdn(path, ms) {
     const u = String((window.CBT_CONFIG || {}).MEDIA_URL || '').replace(/\/+$/, '');
     if (!u) return '';
-    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
     try {
-      const r = await fetch(u + '/m/' + k + '/' + encodeURIComponent(id) + '/' + encodeURIComponent(v), { signal: ac.signal });
+      const r = await fetch(u + path, { signal: ac.signal });
       const d = r.ok ? await r.text() : '';
-      return /^data:image\//.test(d) ? d : '';
+      return PIC.test(d) ? d : '';
     } catch (e) { return '' } finally { clearTimeout(t) }
   }
 
@@ -46,7 +47,7 @@
     const job = (async () => {
       const c = await open();
       try { if (c) { const hit = await c.match(key); if (hit) { const d = await hit.text(); if (d) { mem.set(key, d); return d } } } } catch (e) {}
-      let d = await file(k, id, v) || await fromCdn(k, String(id), v);
+      let d = await file(k, id, v) || await fromCdn('/m/' + k + '/' + encodeURIComponent(id) + '/' + encodeURIComponent(v), 6000);
       if (!d) {
         let r = null; try { r = await rpc('cbt_media', { p_kind: k, p_id: String(id) }, true) } catch (e) {}
         d = r && r.ok && typeof r.data === 'string' && /^data:image\//.test(r.data) ? r.data : '';
@@ -75,6 +76,52 @@
     return items;
   }
 
+  // ---------- v143: heavy answers (a test, a review, a cover, a schedule ...) without the pictures inside ----------
+  // cbt_lite runs the same function and gives "pic:<code>" where a picture was. Each code is loaded once: phone, Cloudflare,
+  // then cbt_pic. Any problem (v143 not installed, a picture missing) = the old full call, so nothing is ever shown without it.
+  const HEAVY = new Set(['cbt_start', 'cbt_review', 'cbt_mistakes', 'cbt_bookmarks', 'cbt_gen_result', 'cbt_cover', 'cbt_notice_img', 'cbt_store_schedule', 'cbt_store_demo']);
+  const CODE = /^pic:([0-9a-f]{32})$/;
+  let noLite = false;
+  const heavyOn = fn => HEAVY.has(fn) && !noLite && !!(window.CBT_CONFIG || {}).MEDIA_URL;
+  async function pic(rpc, h) {
+    const key = location.origin + '/__media/p/' + h;
+    if (mem.has(key)) return mem.get(key);
+    if (busy.has(key)) return busy.get(key);
+    const job = (async () => {
+      const c = await open();
+      try { const hit = c && await c.match(key); if (hit) { const d = await hit.text(); if (PIC.test(d)) return d } } catch (e) {}
+      let d = await fromCdn('/p/' + h, 20000);
+      if (!d) { let r = null; try { r = await rpc('cbt_pic', { p_h: h }, true) } catch (e) {} d = r && r.ok && PIC.test(r.data || '') ? r.data : '' }
+      if (d && c) try { await c.put(key, new Response(d, { headers: { 'Content-Type': 'text/plain' } })) } catch (e) {}
+      return d;
+    })().then(d => { if (d) mem.set(key, d); return d }).finally(() => busy.delete(key));
+    busy.set(key, job);
+    return job;
+  }
+  function codes(x, out) {
+    if (typeof x === 'string') { const m = CODE.exec(x); if (m) out.add(m[1]) }
+    else if (x && typeof x === 'object') for (const k in x) codes(x[k], out);
+    return out;
+  }
+  function putBack(x, got) {
+    if (typeof x === 'string') { const m = CODE.exec(x); return m ? got[m[1]] : x }
+    if (x && typeof x === 'object') for (const k in x) x[k] = putBack(x[k], got);
+    return x;
+  }
+  // rpc: the page's plain server call; args: complete (with the sign-in)
+  async function heavy(rpc, fn, args) {
+    if (!heavyOn(fn)) return rpc(fn, args, true);
+    const r = await rpc('cbt_lite', { p_fn: fn, p_args: args || {} }, true);
+    if (r && r.ok === false && (r.status === 404 || r.error === 'missing' || r.error === 'fn')) { noLite = true; return rpc(fn, args, true) }
+    if (!r || !r.ok) return r;
+    const list = [...codes(r, new Set())], got = {};
+    let bad = false, i = 0;
+    await Promise.all(Array.from({ length: Math.min(6, list.length) }, async () => {
+      while (i < list.length && !bad) { const h = list[i++]; if (!(got[h] = await pic(rpc, h))) bad = true }
+    }));
+    return bad ? rpc(fn, args, true) : putBack(r, got);
+  }
+
   // A light list (no pictures). The last good answer is kept in this phone (localStorage, a few KB) for a while, so opening
   // the page again does not ask the server; after that time it is asked again. If the server cannot be reached (weak
   // network, timeout, busy) the kept copy is shown. The OLD heavy list (all pictures, about 0.6 MB) is asked ONLY when the
@@ -101,7 +148,7 @@
   const drop = () => { try { Object.keys(localStorage).filter(k => k.startsWith('cbt_lite_')).forEach(k => localStorage.removeItem(k)) } catch (e) {} };
 
   window.cbtLite = {
-    get, fill, drop,
+    get, fill, drop, heavy, heavyOn,
     // the store list without pictures (r.lite = true), for keeping in localStorage; pictures come with fill()
     storeData: rpc => light(rpc, 'cbt_store_lite', 'cbt_store'),
     async store(rpc) { const r = await light(rpc, 'cbt_store_lite', 'cbt_store'); if (r && r.ok) await fill(rpc, 'store', r.items, 'image'); return r },

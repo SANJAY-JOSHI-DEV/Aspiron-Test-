@@ -78,9 +78,14 @@ let CAT=null, T=null, P=null, timer=null, INTEST=false, palOpen=false, warned=fa
 // connection. Requests that are safe to send twice are then tried again after a short random wait, so the phones
 // do not all come back at the same second.
 const RPC_RETRY=new Set(['cbt_catalog','cbt_start','cbt_save','cbt_leaderboard','cbt_overall','cbt_insights','cbt_test_chapters','cbt_review','cbt_mistakes',
-  'cbt_bookmarks','cbt_notice','cbt_banners','cbt_suspension','cbt_my_flags','cbt_pyq_summary','cbt_pyq_chapter','cbt_alert_list','cbt_cover','cbt_file_part']);
+  'cbt_bookmarks','cbt_notice','cbt_banners','cbt_suspension','cbt_my_flags','cbt_pyq_summary','cbt_pyq_chapter','cbt_alert_list','cbt_cover','cbt_file_part','cbt_lite','cbt_pic']);
+// answers with pictures (a test, a review, a cover ...): the pictures come from Cloudflare, see heavy() in media.js
 async function rpc(fn,args,noAuth){
-  const body=JSON.stringify(noAuth?args:Object.assign({p_mobile:AUTH.mobile,p_code:AUTH.code,p_device:DEV},args||{}));
+  const a=noAuth?args:Object.assign({p_mobile:AUTH.mobile,p_code:AUTH.code,p_device:DEV},args||{});
+  return window.cbtLite&&cbtLite.heavyOn(fn)?cbtLite.heavy(rpcRaw,fn,a):rpcRaw(fn,a);
+}
+async function rpcRaw(fn,args){
+  const body=JSON.stringify(args);
   for(let n=0;;n++){
     const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),25000);let r;
     try{

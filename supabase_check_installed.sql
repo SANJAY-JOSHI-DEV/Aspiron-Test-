@@ -271,5 +271,10 @@ union all
 select 65, 'supabase_v142_all_gifts.sql', case when to_regprocedure('cbt_private.gift_names(uuid[])') is null then 'MISSING — run this file (after v141), then v35 again'
   when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store_gift__core(text,text,jsonb)')), '') not like '%excluded.pick%'
     or coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_gift_missed__core(text,text,jsonb)')), '') not like '%v142%' then 'Run this file again, then supabase_v35_admin_team.sql' else 'ok' end
+union all
+-- v143: 'ok' when test pictures, covers, notice pictures, schedules and demo files can come from Cloudflare
+select 66, 'supabase_v143_pics_from_cloudflare.sql', case when to_regprocedure('public.cbt_lite(text,jsonb)') is not null
+  and to_regprocedure('public.cbt_pic(text)') is not null and to_regclass('cbt_pics.pics') is not null
+  then 'ok' else 'MISSING — run this file (after v142)' end
 ) x
 order by n;

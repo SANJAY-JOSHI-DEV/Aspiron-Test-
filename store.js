@@ -42,6 +42,8 @@ async function rpc(fn,args){
   }catch(e){return{ok:false,error:'network'}}
   finally{clearTimeout(tm)}
 }
+// a schedule / demo file: from Cloudflare when possible (heavy() in media.js)
+const big=(fn,args)=>window.cbtLite?cbtLite.heavy(rpc,fn,args):rpc(fn,args);
 /* ---------- Books & PDFs (v131): a store item with kind 'book' ---------- */
 const isBook=x=>!!x&&x.kind==='book';
 const BKD=x=>(x&&x.book&&typeof x.book==='object')?x.book:{};
@@ -1767,8 +1769,8 @@ async function fileSheet(id,o){
     :`<img class="fimg" src="${esc(r.data)}" alt="${esc(o.name)}">`,   // a checked photo (data: — what the page may show)
     `${pdf?`<a class="btn pri lg block" href="${esc(SCHURL)}" target="_blank" rel="noopener">${I('eye')}${o.open}</a>`:''}<a class="btn line lg block" href="${esc(SCHURL)}" download="${esc(fname)}">${I('dl')}Download</a>${buyBtn(x)}`);
 }
-function schedule(id){const f=SCH[id];if(f)fileSheet(id,{icon:'cal',k:'gold',name:f.name||'Schedule',size:f.size,open:'Open schedule',load:()=>rpc('cbt_store_schedule',{p_item:id})})}
-function demo(id,n){const d=((XD[id]||{}).demos||[]).find(z=>z.slot===n),bk=isBook(ST.items.find(i=>i.id===id));if(d&&d.size)fileSheet(id,{icon:'file',k:'vio',name:d.title||(bk?`Sample ${n}`:`Demo Test ${n}`),size:d.size,open:bk?'Open sample':'Open demo test',load:()=>rpc('cbt_store_demo',{p_item:id,p_slot:n})})}
+function schedule(id){const f=SCH[id];if(f)fileSheet(id,{icon:'cal',k:'gold',name:f.name||'Schedule',size:f.size,open:'Open schedule',load:()=>big('cbt_store_schedule',{p_item:id})})}
+function demo(id,n){const d=((XD[id]||{}).demos||[]).find(z=>z.slot===n),bk=isBook(ST.items.find(i=>i.id===id));if(d&&d.size)fileSheet(id,{icon:'file',k:'vio',name:d.title||(bk?`Sample ${n}`:`Demo Test ${n}`),size:d.size,open:bk?'Open sample':'Open demo test',load:()=>big('cbt_store_demo',{p_item:id,p_slot:n})})}
 
 /* ---------- ratings & reviews (from students whose series is unlocked; managed in the admin panel) ---------- */
 let RV={};

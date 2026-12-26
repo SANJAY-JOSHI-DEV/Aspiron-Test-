@@ -823,6 +823,13 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Access requests:** **Delete** removes a request (they can ask again). **Reject** removes it and stops that number from asking again (the website says the request was not accepted). **Rejected numbers** at the bottom of the requests page → **Allow again**.
 - **Setup:** run `supabase_v44_edit_details.sql`, then `supabase_v35_admin_team.sql` again. Re-run v44 after re-running v34 or v42. Until then the panel and app work as before (name only).
 
+## Less egress, part 6: test pictures, covers, notices, schedules and demos from Cloudflare (`supabase_v143_pics_from_cloudflare.sql`, `media.js`, `cloudflare/media-worker.js`)
+- Pictures were about 88% of the test data and were sent inside every `cbt_start` and `cbt_review`. Now `rpc()` in `app1.js` sends these calls through `cbtLite.heavy()`: `cbt_lite(function, arguments)` runs the same function with the same checks and gives `pic:<md5>` where a picture or PDF was. The phone loads each code once (phone, then the picture Worker `/p/<md5>`, then `cbt_pic`) and puts it back, so every screen gets the same answer as before.
+- Covered: `cbt_start`, `cbt_review`, `cbt_mistakes`, `cbt_bookmarks`, `cbt_gen_result`, `cbt_cover`, `cbt_notice_img`, `cbt_store_schedule`, `cbt_store_demo`. To add one: a line in `cbt_lite` and its name in `HEAVY` (`media.js`); only functions that may safely be asked twice.
+- Safety: the code is the md5 of the picture, so it cannot be guessed, and a student gets it only where the picture itself was sent before. Answer pictures still come only after the question is locked or the result is out.
+- The tests stay in Supabase. The copies are in the schema `cbt_pics` (not in the daily backup; made again by themselves). Without v143, or if a picture cannot be loaded, the app uses the old full answer.
+- Setup: run `supabase_v143_pics_from_cloudflare.sql` once after v142 (v35 not needed); `supabase_check_installed.sql` shows row 66. Tests: `tests/e2e/pics_cdn.js`, `tests/worker/media_worker.test.mjs`, checks 143a-143f in `tests/db/break_it.sql`.
+
 ## Hosting on Cloudflare (`wrangler.jsonc`, `scripts/build_site.js`)
 
 Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on every change to `main` Cloudflare runs
