@@ -1,14 +1,17 @@
 /* aspiron-media: public pictures (store item, banner, store poster, shown review photo) from Cloudflare instead of Supabase.
    GET /m/<kind>/<id>/<version>  ->  the picture as "data:image/…" text, the same text public.cbt_media() gives.
+   GET /p/<code>  ->  one picture or PDF of a test, review, cover, notice, schedule or demo (supabase_v143). The code is the md5
+   of the picture, so it cannot be guessed; the app gets it only in an answer the student may see.
    Supabase is asked once; the answer is then kept in Workers KV (binding name: MEDIA). Free plan: at the daily limit the
    Worker stops answering (no bill) and media.js asks Supabase as before.
-   Only what cbt_media already shows to everyone passes through here. Never add test questions, files or student data.
+   Never add a way to list the codes, and never add question text, answers or student data.
    Set up: cloudflare/README.md. The key below is the public "publishable" key, the same as in config.js. */
 const SUPABASE_URL = 'https://klvvhbqkhbdzysgpykpr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_pt-b8kuOOsxyyAz277qsNA_q6e8D2G3';
 const SITES = ['https://aspironeducation.com', 'https://www.aspironeducation.com'];
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const ROUTE = new RegExp(`^/m/(?:(store|banner|review)/(${UUID})|(poster)/(1))/([0-9a-f]{12})$`, 'i');
+const CODE = /^\/p\/([0-9a-f]{32})$/;
 const DAY = 86400;
 
 export default {
@@ -18,13 +21,13 @@ export default {
     if (SITES.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
     const no = status => new Response('', { status, headers: { ...headers, 'Cache-Control': 'no-store' } });
     if (request.method !== 'GET') return no(405);
-    const m = ROUTE.exec(new URL(request.url).pathname);
-    if (!m) return no(404);
-    const kind = (m[1] || m[3]).toLowerCase(), id = (m[2] || m[4]).toLowerCase(), v = m[5].toLowerCase();
+    const path = new URL(request.url).pathname, p = CODE.exec(path), m = p ? null : ROUTE.exec(path);
+    if (!p && !m) return no(404);
+    const kind = p ? 'p' : (m[1] || m[3]).toLowerCase(), id = p ? p[1] : (m[2] || m[4]).toLowerCase(), v = p ? '' : m[5].toLowerCase();
     // a review carries a student's photo: kept for a shorter time, so a removed one does not stay
     const keep = (kind === 'review' ? 7 : 30) * DAY;
     const ok = data => new Response(data, { headers: { ...headers, 'Cache-Control': `public, max-age=${keep}` } });
-    const key = `${kind}/${id}/${v}`;
+    const key = p ? `p/${id}` : `${kind}/${id}/${v}`;
 
     let data = null;
     try { data = await env.MEDIA.get(key); } catch (e) {}
@@ -32,15 +35,15 @@ export default {
 
     let j = null;
     try {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cbt_media`, {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${p ? 'cbt_pic' : 'cbt_media'}`, {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_kind: kind, p_id: id })
+        body: JSON.stringify(p ? { p_h: id } : { p_kind: kind, p_id: id })
       });
       if (r.ok) j = await r.json();
     } catch (e) {}
     // only the exact version asked for is given and kept: a made-up version code must not fill the store
-    if (!j || !j.ok || j.v !== v || typeof j.data !== 'string' || !/^data:image\//.test(j.data)) return no(404);
+    if (!j || !j.ok || (!p && j.v !== v) || typeof j.data !== 'string' || !(p ? /^data:(image\/|application\/pdf)/ : /^data:image\//).test(j.data)) return no(404);
     ctx.waitUntil(env.MEDIA.put(key, j.data, { expirationTtl: keep }).catch(() => {}));
     return ok(j.data);
   }

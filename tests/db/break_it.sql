@@ -3785,6 +3785,24 @@ delete from public.cbt_store_orders where code in ('GF139A','GF139B');
 delete from public.cbt_store_items where id::text like '13913913-%';
 delete from cbt_private.series where id::text like '13913913-%';
 
+-- ===== v143: heavy answers without the pictures inside (cbt_lite / cbt_pic) =====
+create temp table p143 as select 'data:image/png;base64,' || repeat('QUJD', 500) as pic, 'data:application/pdf;base64,' || repeat('SkZH', 600) as pdf;
+create temp table o143 as select cbt_private.pics_out(jsonb_build_object('ok', true, 'a', pic, 'b', jsonb_build_array(pic, pdf, 'data:image/png;base64,QUJD', 'x ' || pic))) as r from p143;
+select pg_temp.chk('143a pictures and PDFs become codes; short ones and other text stay',
+  (select r->>'a' = 'pic:' || md5(pic) and r->'b'->>0 = r->>'a' and r->'b'->>1 = 'pic:' || md5(pdf) and r->'b'->>2 = 'data:image/png;base64,QUJD' and r->'b'->>3 = 'x ' || pic from o143, p143));
+select pg_temp.chk('143b cbt_pic gives exactly that picture', (select public.cbt_pic(md5(pic))->>'data' = pic and public.cbt_pic(md5(pdf))->>'data' = pdf from p143));
+select pg_temp.chk('143c a wrong or empty code gives nothing', public.cbt_pic(repeat('0',32))->>'error' = 'not_found' and public.cbt_pic('')->>'error' = 'not_found' and public.cbt_pic(null)->>'error' = 'not_found' and public.cbt_pic('%')->>'error' = 'not_found');
+select pg_temp.chk('143d only the listed functions run', public.cbt_lite('cbt_admin','{"p_pw":"x"}')->>'error' = 'fn' and public.cbt_lite('cbt_login','{}')->>'error' = 'fn' and public.cbt_lite(null,null)->>'error' = 'fn' and public.cbt_lite('cbt_start; select 1','{}')->>'error' = 'fn');
+select pg_temp.chk('143e the same sign-in check: a wrong code opens nothing',
+  coalesce(public.cbt_lite('cbt_start', jsonb_build_object('p_mobile','9000000001','p_code','WRONG143','p_device','d143','p_test',(select id from cbt_private.tests limit 1)))->>'ok','') = 'false'
+  and coalesce(public.cbt_lite('cbt_review', jsonb_build_object('p_mobile','','p_code','','p_device','','p_result',gen_random_uuid()))->>'ok','') = 'false');
+select pg_temp.chk('143f rights: the copies are closed, students call only cbt_lite and cbt_pic',
+  not has_schema_privilege('anon','cbt_pics','usage') and not has_table_privilege('anon','cbt_pics.pics','select') and not has_table_privilege('authenticated','cbt_pics.pics','select')
+  and not has_function_privilege('anon','cbt_private.pics_out(jsonb)','execute')
+  and has_function_privilege('anon','public.cbt_lite(text,jsonb)','execute') and has_function_privilege('anon','public.cbt_pic(text)','execute'));
+delete from cbt_pics.pics where h in (select md5(pic) from p143 union select md5(pdf) from p143);
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+
 -- ===== report =====
 \t off
 \a

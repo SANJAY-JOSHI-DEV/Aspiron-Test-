@@ -1,7 +1,8 @@
 # Public pictures from Cloudflare (Workers + KV, free plan, no card)
 
 Store item, banner, poster and review pictures are served by `media-worker.js` so that new visitors do not download them
-from Supabase each time. Test questions, files and student data do not go through it.
+from Supabase each time. Since v143 also test pictures, covers, notice pictures, schedules and demo files, only by a code that
+cannot be guessed. Question text, answers and student data never go through it.
 
 ## Set up (phone, Chrome desktop mode)
 1. dash.cloudflare.com → Storage & Databases → Workers KV → Create namespace: `aspiron-media`.

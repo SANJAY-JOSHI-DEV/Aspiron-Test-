@@ -28,7 +28,7 @@ async function rpcRoute(route) {
   const vals = keys.map(k => body[k] === null || body[k] === undefined ? null : typeof body[k] === 'object' ? JSON.stringify(body[k]) : String(body[k]));
   try {
     const r = await q(`select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`, vals);
-    if (fn === 'cbt_start') starts.push(JSON.stringify(r[0].r));
+    if (fn === 'cbt_start' || body.p_fn === 'cbt_start') starts.push(JSON.stringify(r[0].r));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r[0].r) });
   } catch (e) {
     if (!/does not exist/.test(e.message)) sqlErrs.push(fn + ': ' + e.message.split('\n')[0]);
