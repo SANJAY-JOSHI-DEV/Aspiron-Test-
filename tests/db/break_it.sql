@@ -3726,6 +3726,14 @@ select pg_temp.chk('141c only a gift of the offer can be given',
 select pg_temp.chk('141d the gift is written on the order', public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139A","gift":"13913913-0000-0000-0000-000000000002"}')->>'ok' = 'true');
 select pg_temp.chk('141e still listed until the series is open', (select x->>'gift_title' = 'Gift one' from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139A'));
 insert into cbt_private.series_access(student_id, series_id) select id, '13913913-0000-0000-0000-0000000000a2' from cbt_private.students where mobile = '9000000139';
+update public.cbt_store_orders set status = 'pending' where code = 'GF139B';   -- its item opens the same series as the gift
+select pg_temp.chk('141h the gift is marked in the student''s own list, the bought series and a free series are not',
+  (select string_agg(x->>'id', ',') = '13913913-0000-0000-0000-0000000000a2' from jsonb_array_elements(cbt_private.gift_marks((select id from cbt_private.students where mobile = '9000000139'),
+    '[{"id":"13913913-0000-0000-0000-0000000000a1","unlocked":true,"is_free":false},{"id":"13913913-0000-0000-0000-0000000000a2","unlocked":true,"is_free":false},{"id":"x","unlocked":true,"is_free":true}]')) x where x->>'gift' = 'true')
+  and not has_function_privilege('anon','cbt_private.gift_marks(uuid,jsonb)','execute') and pg_get_functiondef('public.cbt_catalog(text,text,text)'::regprocedure) like '%gift_marks%');
+update public.cbt_store_orders set status = 'paid' where code = 'GF139B';
+select pg_temp.chk('141i a gift series the student also bought is not marked', cbt_private.gift_marks((select id from cbt_private.students where mobile = '9000000139'),
+    '[{"id":"13913913-0000-0000-0000-0000000000a2","unlocked":true,"is_free":false}]')->0->>'gift' is null);
 select pg_temp.chk('141f given: gone from the list, and no second gift for the same order',
   not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF139A')
   and public.cbt_admin_gift_missed(:'ow','set','{"code":"GF139A","gift":"13913913-0000-0000-0000-000000000002"}')->>'error' = 'given');

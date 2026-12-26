@@ -120,6 +120,7 @@ async function rpcRoute(route) {
     await page.click('.modal [data-act=mv][data-i="0"][data-d="1"]'); await page.click('.modal [data-act=save]'); await page.waitForTimeout(1000);
     const ro = (await q(`select res_order from cbt_private.series_meta where series_id = '11111111-1111-1111-1111-111111111111'`))[0];
     ok(ro && JSON.stringify(ro.res_order) === '["Test answer keys","Notes and PDFs"]', tag + ' the new order is saved (' + JSON.stringify(ro && ro.res_order) + ')');
+    await page.waitForFunction(() => !document.querySelector('.modal .ts-ro'));   // the first window must be gone: its Save matches the next click too
     await page.click('#ax-tabs a:has-text("Tests")'); await page.waitForSelector('[data-act=tMenu][data-id="aaaaaaaa-0000-0000-0000-000000000001"]');
     await page.click('[data-act=tMenu][data-id="aaaaaaaa-0000-0000-0000-000000000001"]'); await page.waitForSelector('.pop');
     await page.click('.pop button:has-text("PDF notes link")'); await page.waitForSelector('.modal #pdf-f');

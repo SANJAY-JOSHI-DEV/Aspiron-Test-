@@ -40,7 +40,7 @@ const S = [['NEET Ranker Test Series', 999, 2499, ['20 full syllabus tests', 'NT
   await q(`delete from public.cbt_store_orders where mobile = $1`, [MOB]); await q(`delete from cbt_private.students where mobile = $1`, [MOB]);
   await q(`delete from public.cbt_store_items where id::text like '13913913-%'`); await q(`delete from cbt_private.series where id::text like '13913913-%'`);
   for (let i = 0; i < 4; i++) {
-    await q(`insert into cbt_private.series(id, title, active) values ($1, $2, true)`, [V(i + 1), S[i][0]]);
+    await q(`insert into cbt_private.series(id, title, active, is_free) values ($1, $2, true, false)`, [V(i + 1), S[i][0]]);
     await q(`insert into public.cbt_store_items(id, title, price, mrp, active, series_id, features, sort_order, course) values ($1, $2, $3, $4, true, $5, $6, $7, 'neet')`, [U(i + 1), S[i][0], S[i][1], S[i][2], V(i + 1), JSON.stringify(S[i][3]), i - 20]);
   }
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
@@ -112,6 +112,15 @@ const S = [['NEET Ranker Test Series', 999, 2499, ['20 full syllabus tests', 'NT
   ok(/free gift with/.test(await a.innerText('.modal')) && /wa\.me/.test(await a.$eval('.modal a[href*="wa.me"]', e => e.href)), 'admin: the message for the student stays open'); await a.click('.modal [data-close]');
   ok((await q(`select 1 from cbt_private.series_access ac join cbt_private.students s on s.id = ac.student_id where s.mobile = '9000001391' and ac.series_id = $1`, [V(3)])).length === 1 && (await q(`select gift_item g from public.cbt_store_orders where code = $1`, [code]))[0].g === U(3), 'admin: Give gift opens the series and writes it on the order');
   await a.waitForFunction(() => /has its gift/.test((document.querySelector('#gmiss') || {}).innerText || '')); ok(true, 'admin: the student leaves the list');
+  // the student app: My Test Series lists the gift under Free and the bought series under Paid
+  await q(`update cbt_private.students set code_hash = (select code_hash from cbt_private.students where mobile = '9000000002'), salt = (select salt from cbt_private.students where mobile = '9000000002'), devices = '{}' where mobile = '9000001391'`);
+  { const s = await ctx(390, 844); await s.addInitScript(() => { localStorage.setItem('cbt_v3', 'true'); localStorage.setItem('cbt_v3_onb', 'true'); });
+    await s.goto(BASE + 'index.html'); await s.waitForSelector('#lp'); await s.evaluate(() => { lpLogin(); login('code'); }); await s.waitForSelector('#ph');
+    await s.fill('#ph', '9000001391'); await s.fill('#cd', 'BBBB2222'); await s.click('#lbtn'); await wait(4500);
+    const ck = sel => s.evaluate(x => { const e = document.getElementById('v3host').shadowRoot.querySelector(x); if (e) e.click(); return !!e; }, sel), view = () => s.evaluate(() => { const r = document.getElementById('v3host').shadowRoot; return { t: [...r.querySelectorAll('#scr .seg button, .seg [data-a=mf]')].map(b => b.innerText.replace(/\s+/g, ' ')).join('|'), l: [...r.querySelectorAll('.bc h3')].map(x => x.textContent).join('|') }; });
+    await ck('[data-ob="skip"]'); await wait(1200); await ck('#sheet.open [data-a="close"]'); await wait(400); await s.evaluate(() => { location.hash = '#/x/test'; }); await wait(700); await ck('[data-a="mySeries"]'); await wait(1500);
+    const pd = await view(); await shot(s, 'm1-paid'); await ck('[data-a="mf"][data-v="free"]'); await wait(500); const fr = await view(); await shot(s, 'm2-free');
+    ok(/NEET Ranker/.test(pd.l) && !/Physics/.test(pd.l) && /Physics/.test(fr.l) && !/NEET Ranker/.test(fr.l), 'student app: the bought series is under Paid, the gift under Free ' + JSON.stringify([pd, fr])); await s.context().close(); }
   // ---------- without a gift, and after the end ----------
   await p.evaluate(m => { localStorage.setItem('store_me', JSON.stringify({ name: 'Second Kid', mobile: m, course: 'neet' })); localStorage.removeItem('store_ord'); }, MOB);
   await p.goto(BASE + 'store.html'); await p.waitForSelector(`#p_${U(1)}`); await wait(800);

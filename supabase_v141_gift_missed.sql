@@ -1,5 +1,5 @@
 -- =====================================================================
---  v141: Gift not received (Admin -> Coupons & refer -> Free gift)
+--  v141: Gift not received (Admin -> Coupons & refer -> Free gift), and gifts under Free in My Test Series
 --
 --  Lists the approved orders that were placed while a gift offer was running (between its start and end) and whose student
 --  did not get a gift: none was chosen, or the chosen one is not open for them. The admin picks the gift there and gives it.
@@ -8,6 +8,12 @@
 --  - cbt_admin_gift_missed(password, 'get')                      the list, with the gifts each student can still get
 --  - cbt_admin_gift_missed(password, 'set', {code, gift})        writes the gift on the order. The series itself is opened by the
 --                                                                normal cbt_admin 'grant' right after it (its permission and log apply).
+--
+--  - cbt_private.gift_marks()                                    in the student's own list (cbt_catalog) a series that came as a free
+--                                                                gift carries "gift": true, so the app shows it under Free, not Paid.
+--                                                                A series the student also bought stays under Paid. One line is added
+--                                                                to cbt_catalog, the rest of it stays as it is (run this file again
+--                                                                if cbt_catalog is ever installed again).
 --
 --  Run ONCE in Supabase -> SQL Editor after v139, then supabase_v35_admin_team.sql again. Safe to run again.
 -- =====================================================================
@@ -57,6 +63,31 @@ begin
 end $$;
 revoke all on function public.cbt_admin_gift_missed(text, text, jsonb) from public;
 grant execute on function public.cbt_admin_gift_missed(text, text, jsonb) to anon, authenticated;
+
+-- ---------- My Test Series: which unlocked series came as a gift ----------
+create or replace function cbt_private.gift_marks(p_student uuid, p_ser jsonb) returns jsonb language plpgsql stable security definer
+set search_path = cbt_private, public, pg_temp as $$
+declare v_m text; v_g text[];
+begin
+  select mobile into v_m from students where id = p_student;
+  select array_agg(distinct i.series_id) into v_g from public.cbt_store_orders o join public.cbt_store_items i on i.id = o.gift_item
+   where o.mobile = v_m and o.status = 'paid' and coalesce(i.series_id, '') <> ''
+     and not exists (select 1 from public.cbt_store_orders b join public.cbt_store_items bi on bi.id = b.item_id
+                      where b.mobile = v_m and b.status = 'paid' and bi.series_id = i.series_id);
+  if v_g is null then return p_ser; end if;
+  return (select jsonb_agg(case when x->>'id' = any (v_g) and (x->>'unlocked')::boolean and not (x->>'is_free')::boolean then x || '{"gift":true}'::jsonb else x end order by n)
+            from jsonb_array_elements(p_ser) with ordinality t(x, n));
+exception when others then return p_ser;   -- never stop the student's list
+end $$;
+revoke all on function cbt_private.gift_marks(uuid, jsonb) from public, anon, authenticated;
+
+do $do$
+declare d text := pg_get_functiondef('public.cbt_catalog(text,text,text)'::regprocedure); k constant text := 'into ser from series sr where sr.active;';
+begin
+  if position('gift_marks' in d) > 0 then return; end if;
+  if (length(d) - length(replace(d, k, ''))) / length(k) <> 1 then raise exception 'v141: cbt_catalog looks different from what was expected; nothing was changed in it'; end if;
+  execute replace(d, k, k || E'\n  ser := cbt_private.gift_marks(sid, ser);   -- v141');
+end $do$;
 
 notify pgrst, 'reload schema';
 select 'v141 installed: now run supabase_v35_admin_team.sql again' as status;

@@ -264,6 +264,7 @@ select 63, 'supabase_v139_free_gift.sql', case when to_regprocedure('public.cbt_
 union all
 -- v141: 'ok' when Admin -> Free gift can list the students who did not get their gift; run v35 again after it
 select 64, 'supabase_v141_gift_missed.sql', case when to_regprocedure('public.cbt_admin_gift_missed(text,text,jsonb)') is null then 'MISSING — run this file (after v139), then v35 again'
+  when pg_get_functiondef('public.cbt_catalog(text,text,text)'::regprocedure) not like '%gift_marks%' then 'Run this file again (gifts under Free in My Test Series)'
   when to_regprocedure('cbt_private.cbt_admin_gift_missed__core(text,text,jsonb)') is null then 'Run supabase_v35_admin_team.sql again (team members)' else 'ok' end
 ) x
 order by n;
