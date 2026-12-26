@@ -15,6 +15,19 @@
   let box = null;
   const open = () => box || (box = (async () => { try { return self.caches ? await caches.open(CN) : null } catch (e) { return null } })());
 
+  // the Cloudflare copy of a public picture (cloudflare/media-worker.js). Off while CBT_CONFIG.MEDIA_URL is empty;
+  // '' on any problem, so Supabase is then asked as before.
+  async function fromCdn(k, id, v) {
+    const u = String((window.CBT_CONFIG || {}).MEDIA_URL || '').replace(/\/+$/, '');
+    if (!u) return '';
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+    try {
+      const r = await fetch(u + '/m/' + k + '/' + encodeURIComponent(id) + '/' + encodeURIComponent(v), { signal: ac.signal });
+      const d = r.ok ? await r.text() : '';
+      return /^data:image\//.test(d) ? d : '';
+    } catch (e) { return '' } finally { clearTimeout(t) }
+  }
+
   // the picture as a file of the website ('' = not there, then cbt_media is asked)
   async function file(k, id, v) {
     const u = STATIC[k + '/' + id + '/' + v]; if (!u) return '';
@@ -25,7 +38,7 @@
     } catch (e) { return '' }
   }
 
-  // one picture: phone first, then the website's own file, server only when this version is not kept yet
+  // one picture: phone first, then the website's own file, then the Cloudflare copy, server only when this version is not kept yet
   async function get(rpc, k, id, v) {
     const key = base(k, id) + v;
     if (mem.has(key)) return mem.get(key);
@@ -33,9 +46,11 @@
     const job = (async () => {
       const c = await open();
       try { if (c) { const hit = await c.match(key); if (hit) { const d = await hit.text(); if (d) { mem.set(key, d); return d } } } } catch (e) {}
-      let r = null; const own = await file(k, id, v);
-      if (!own) try { r = await rpc('cbt_media', { p_kind: k, p_id: String(id) }, true) } catch (e) {}
-      const d = own || (r && r.ok && typeof r.data === 'string' && /^data:image\//.test(r.data) ? r.data : '');
+      let d = await file(k, id, v) || await fromCdn(k, String(id), v);
+      if (!d) {
+        let r = null; try { r = await rpc('cbt_media', { p_kind: k, p_id: String(id) }, true) } catch (e) {}
+        d = r && r.ok && typeof r.data === 'string' && /^data:image\//.test(r.data) ? r.data : '';
+      }
       if (!d) return '';
       mem.set(key, d);
       if (c) {

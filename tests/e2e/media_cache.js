@@ -136,6 +136,20 @@ const n = fn => calls.filter(c => c === fn).length;
   await q(`update cbt_private.students set devices='{}' where mobile = $1`, [MOB]);
   await sp2.close();
 
+  // ---- a new visitor: pictures come from the Cloudflare copy (MEDIA_URL), nothing from cbt_media; a changed answer is not used
+  const CDN = (/MEDIA_URL:\s*"([^"]*)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8')) || [])[1];
+  if (CDN) for (const good of [true, false]) {
+    const c = await br.newContext({ viewport: { width: 390, height: 844 } }), pc = await c.newPage(); let asked = 0;
+    pc.on('pageerror', e => errs.push(e.message));
+    await pc.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA) && !u.href.startsWith(CDN), r => r.abort());
+    await pc.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
+    await pc.route(CDN + '/m/**', r => { asked++; return r.fulfill({ status: good ? 200 : 503, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' }, body: good ? PIC : '' }); });
+    calls = []; await pc.goto(BASE + 'store.html'); const s = await picShown(pc, `img[src^="data:image/png"]`); await pc.waitForTimeout(800);
+    ok(s && asked >= 1 && (good ? n('cbt_media') === 0 : n('cbt_media') >= 1),
+       `Cloudflare copy ${good ? 'works: no picture from Supabase' : 'is down: pictures from Supabase'} (Cloudflare ${asked}, Supabase ${n('cbt_media')})`);
+    await c.close();
+  }
+
   // ---- without v116 the old full list still works
   const ctx2 = await br.newContext({ viewport: { width: 390, height: 844 } });
   const p2 = await ctx2.newPage(); p2.on('pageerror', e => errs.push(e.message));

@@ -834,7 +834,10 @@ Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on 
   Worker → Deployments → retry the last build puts it in the files). Prices and lists are always live.
 - Student review photos and test pictures (paid) are not copied.
 - If Supabase does not answer, the build stops and the old site stays; `ALLOW_NO_MEDIA=1` publishes without pictures.
-- GitHub Pages still works as before (there `STATIC` is empty and pictures come from Supabase).
+- GitHub Pages still works as before (there `STATIC` is empty; pictures come from the picture Worker below).
+- **Picture Worker** (`cloudflare/`, `MEDIA_URL` in `config.js`): a second Worker, `aspiron-media`, keeps the store, banner, poster and
+  shown review pictures in Workers KV. `media.js` asks: phone → website file (`STATIC`) → this Worker → Supabase. It also covers pictures
+  changed after the last build. If it is off or over its free daily limit, Supabase is asked as before.
 - Test: `tests/e2e/cloudflare_build.js`.
 
 **Before the repository is made private:** the domain must already be served by Cloudflare (GitHub Pages stops for a private

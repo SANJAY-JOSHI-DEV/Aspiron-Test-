@@ -1,0 +1,11 @@
+// Settings Cloudflare reads when it takes media-worker.js from this repository (Workers Builds, root directory: cloudflare).
+// Keep this file .jsonc: with a .toml here wrangler takes the website's ../wrangler.jsonc instead.
+{
+  "name": "aspiron-media",
+  "main": "media-worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // The KV namespace "aspiron-media". The id is not a secret. The binding name must stay MEDIA (used in media-worker.js).
+  "kv_namespaces": [{ "binding": "MEDIA", "id": "48caf8ef219c4485a2668266d0c63ad4" }]
+}

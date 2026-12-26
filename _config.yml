@@ -9,6 +9,7 @@ exclude:
   - "scripts"
   - "wrangler.jsonc"
   - "supabase"
+  - "cloudflare"
   - "security-audit"
   - "Gemfile"
   - "Gemfile.lock"
