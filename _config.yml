@@ -8,6 +8,7 @@ exclude:
   - "tests"
   - "scripts"
   - "supabase"
+  - "cloudflare"
   - "security-audit"
   - "Gemfile"
   - "Gemfile.lock"

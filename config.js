@@ -6,6 +6,9 @@ window.CBT_CONFIG = {
   SUPABASE_KEY: "sb_publishable_pt-b8kuOOsxyyAz277qsNA_q6e8D2G3",
   // Email + password and Google sign-in: false = shown but locked (nothing can be typed or sent). Set true after PENDING.md 4.3.
   EMAIL_LOGIN: true,
+  // Cloudflare Worker that serves the public pictures (cloudflare/README.md). "" = off (pictures come from Supabase).
+  // When an address is set here, add the same address to connect-src in index.html and store.html.
+  MEDIA_URL: "",
   SITE_NAME: "Aspiron Education",
   // Printed on the student's downloaded receipt (My purchases). Leave "" to hide a line. Fill in only real details.
   INVOICE: { address: "", gstin: "", email: "" },

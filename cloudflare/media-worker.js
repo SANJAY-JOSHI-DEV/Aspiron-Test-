@@ -1,0 +1,47 @@
+/* aspiron-media: public pictures (store item, banner, store poster, shown review photo) from Cloudflare instead of Supabase.
+   GET /m/<kind>/<id>/<version>  ->  the picture as "data:image/…" text, the same text public.cbt_media() gives.
+   Supabase is asked once; the answer is then kept in Workers KV (binding name: MEDIA). Free plan: at the daily limit the
+   Worker stops answering (no bill) and media.js asks Supabase as before.
+   Only what cbt_media already shows to everyone passes through here. Never add test questions, files or student data.
+   Set up: cloudflare/README.md. The key below is the public "publishable" key, the same as in config.js. */
+const SUPABASE_URL = 'https://klvvhbqkhbdzysgpykpr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_pt-b8kuOOsxyyAz277qsNA_q6e8D2G3';
+const SITES = ['https://aspironeducation.com', 'https://www.aspironeducation.com'];
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const ROUTE = new RegExp(`^/m/(?:(store|banner|review)/(${UUID})|(poster)/(1))/([0-9a-f]{12})$`, 'i');
+const DAY = 86400;
+
+export default {
+  async fetch(request, env, ctx) {
+    const origin = request.headers.get('Origin') || '';
+    const headers = { 'Vary': 'Origin', 'X-Content-Type-Options': 'nosniff', 'Content-Type': 'text/plain; charset=utf-8' };
+    if (SITES.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
+    const no = status => new Response('', { status, headers: { ...headers, 'Cache-Control': 'no-store' } });
+    if (request.method !== 'GET') return no(405);
+    const m = ROUTE.exec(new URL(request.url).pathname);
+    if (!m) return no(404);
+    const kind = (m[1] || m[3]).toLowerCase(), id = (m[2] || m[4]).toLowerCase(), v = m[5].toLowerCase();
+    // a review carries a student's photo: kept for a shorter time, so a removed one does not stay
+    const keep = (kind === 'review' ? 7 : 30) * DAY;
+    const ok = data => new Response(data, { headers: { ...headers, 'Cache-Control': `public, max-age=${keep}` } });
+    const key = `${kind}/${id}/${v}`;
+
+    let data = null;
+    try { data = await env.MEDIA.get(key); } catch (e) {}
+    if (data) return ok(data);
+
+    let j = null;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cbt_media`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_kind: kind, p_id: id })
+      });
+      if (r.ok) j = await r.json();
+    } catch (e) {}
+    // only the exact version asked for is given and kept: a made-up version code must not fill the store
+    if (!j || !j.ok || j.v !== v || typeof j.data !== 'string' || !/^data:image\//.test(j.data)) return no(404);
+    ctx.waitUntil(env.MEDIA.put(key, j.data, { expirationTtl: keep }).catch(() => {}));
+    return ok(j.data);
+  }
+};
