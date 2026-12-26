@@ -767,6 +767,7 @@ function xpDesc(x){
    ${LANGS.has(x.id)?`<div class="lgx">${I('globe')}<div><b>Available in English and हिंदी</b><span>Choose your medium when you buy — every test comes in that language. · खरीदते समय माध्यम चुनें, हर टेस्ट उसी भाषा में मिलेगा।</span></div></div>`:''}
    <div data-rvmini="${esc(x.id)}">${rvMini(x.id)}</div>
    <div class="xprice">${priceHtml(x)}<p>${I('shield')}Pay with any UPI app · every order has its own code</p></div>
+   ${giftNote(x)}
    ${B?bkSpecs(x,b):''}
    ${d?`<h4 class="xh">About this ${B?'book':'test series'}</h4><div class="xdesc">${esc(d)}</div>`:''}
    ${F.length?`<h4 class="xh">What you get</h4><ul class="feat">${F.map(f=>`<li>${I('check')}<span>${esc(f)}</span></li>`).join('')}</ul>`:''}`;
@@ -984,16 +985,21 @@ async function buy(id,lang,gift){
   scratchOr(payStep);
 }
 /* ---------- Free gift (v139, supabase_v139_free_gift.sql; Admin → Coupons & refer → Free gift): for a while a series brings
-   ONE more series free. Buy now opens this window: the series on top, the gifts below, each with its details; the student
-   adds one and goes on to pay. No extra call: the offers come with the store lists (kept 10 minutes) and everything shown is
+   other series free (v142: all of them, or as many as the admin allows). Buy now opens this window: the series on top, the
+   gifts below, each with its details; the student selects them and goes on to pay. No extra call: the offers come with the store lists (kept 10 minutes) and everything shown is
    already on the page. Only the choice is sent, once per order; the server checks it again. ---------- */
 let GIFTS={},GFT=null;
 function giftOf(id){
   const g=GIFTS[id],now=Date.now();if(!g||now<+g.starts||now>=+g.ends)return null;
   const L=(g.gifts||[]).map(i=>ST.items.find(x=>x.id===i)).filter(x=>x&&x.id!==id&&!OWNS.has(x.id));
-  return L.length?{label:String(g.label||'').trim()||'Free gift',ends:+g.ends,L}:null;
+  return L.length?{label:String(g.label||'').trim()||'Free gift',ends:+g.ends,L,max:g.pick===undefined?1:Math.min(+g.pick||L.length,L.length)}:null;   // no "pick" = supabase_v142 not run yet: one gift
 }
-const giftTag=x=>!OWNS.has(x.id)&&(x.buy_on!==false||x.prebook===true)&&giftOf(x.id)?`<div class="gf-tag">${I('gift')}<span>+ 1 series free</span></div>`:'';
+const gfIds=v=>String(v||'').split(',').filter(Boolean);
+const giftOn=x=>!OWNS.has(x.id)&&(x.buy_on!==false||x.prebook===true)?giftOf(x.id):null;
+const giftTag=x=>{const g=giftOn(x);return g?`<div class="gf-tag">${I('gift')}<span>+ ${g.max} series free</span></div>`:''};
+// the page of a series: which series come free with it, before Buy now
+function giftNote(x){const g=giftOn(x);return g?`<div class="gf-ln on gf-nt"><span class="gf-li">${I('gift')}</span><div class="grow"><small>${g.max<g.L.length?`Choose any ${g.max} free with this series`:`Free with this series till ${gfTill(g)}`}</small>${g.L.map(z=>`<b>${esc(z.title)}</b>`).join('')}</div></div>`:''}
+const gfTill=g=>esc(new Date(g.ends).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}));
 const gfImg=x=>`<span class="gf-im">${okImg(x.image)?`<img src="${esc(x.image)}" alt="">`:`<i class="phc c-${colOf(x)}">${I('target')}</i>`}</span>`;
 function gfMore(x){
   const d=String((XD[x.id]||{}).description||'').trim(),F=(x.features||[]).slice(0,8);
@@ -1001,29 +1007,41 @@ function gfMore(x){
 }
 function giftSheet(id,lang){
   const g=giftOf(id),x=ST.items.find(i=>i.id===id);if(!g||!x)return buy(id,lang,'');
-  GFT={id,lang,sel:ORD&&ORD.item===id&&g.L.some(z=>z.id===ORD.gift)?ORD.gift:''};
-  ovSet(modal({t:`Add your ${g.label}`,s:`Choose any one series, free · till ${esc(new Date(g.ends).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}`,cls:'gf',
+  GFT={id,lang,max:g.max,sel:ORD&&ORD.item===id?gfIds(ORD.gift).filter(i=>g.L.some(z=>z.id===i)).slice(0,g.max):[]};
+  const on=z=>GFT.sel.includes(z.id),n=g.max,all=n===g.L.length&&n>1;
+  ovSet(modal({t:`Add your ${g.label}`,s:`${n===1?'Choose any one series, free':all?`${n===2?'Both':`All ${n}`} are free with this series. Select the ones you want`:`Choose any ${n} series, free`} · till ${gfTill(g)}`,cls:'gf',
    body:`<div class="gf-main">${gfImg(x)}<div class="grow"><small>You are buying</small><b>${esc(x.title)}</b><span class="gf-p"><b>${inr(x.price)}</b>${offPct(x)?`<s>${inr(x.mrp)}</s>`:''}</span></div></div>
-    <div class="gf-plus" aria-hidden="true"><i>${I('plus')}</i></div>
-    <div class="gf-l">${g.L.map(z=>`<div class="gf-r${z.id===GFT.sel?' on':''}" data-gid="${esc(z.id)}"><div class="gf-t">${gfImg(z)}<div class="grow"><b>${esc(z.title)}</b><span class="gf-p"><em>Free</em>${+z.price>0?`<s>${inr(z.price)}</s>`:''}</span><button type="button" class="gf-dt" data-gdet aria-expanded="false">Details${I('cd')}</button></div>
-      <button type="button" class="gf-add" data-gadd="${esc(z.id)}" aria-pressed="${z.id===GFT.sel}"><span>${I('plus')}Add</span><span>${I('check')}Added</span></button></div><div class="gf-x" hidden>${gfMore(z)}</div></div>`).join('')}</div>`,
-   foot:`<button class="btn pri lg block" data-gpay${GFT.sel?'':' disabled'}><span>${GFT.sel?'Click here to pay':'Add a gift to continue'}</span>${I('next')}</button><button type="button" class="gf-no" data-gno>Continue without a gift</button>`}));
+    <div class="gf-plus"><i aria-hidden="true">${I('plus')}</i>${all?`<button type="button" class="gf-all" data-gall></button>`:''}</div>
+    <div class="gf-l">${g.L.map(z=>`<div class="gf-r${on(z)?' on':''}" data-gid="${esc(z.id)}"><div class="gf-t">${gfImg(z)}<div class="grow"><b>${esc(z.title)}</b><span class="gf-p"><em>Free</em>${+z.price>0?`<s>${inr(z.price)}</s>`:''}</span><button type="button" class="gf-dt" data-gdet aria-expanded="false">Details${I('cd')}</button></div>
+      <button type="button" class="gf-add" data-gadd="${esc(z.id)}" aria-pressed="${on(z)}"><span>${I('plus')}Select</span><span>${I('check')}Selected</span></button></div><div class="gf-x" hidden>${gfMore(z)}</div></div>`).join('')}</div>`,
+   foot:`<button class="btn pri lg block" data-gpay><span></span>${I('next')}</button><button type="button" class="gf-no" data-gno>Continue without a gift</button>`}));
+  giftDraw();
 }
 function giftPick(id){
-  if(!GFT)return;GFT.sel=GFT.sel===id?'':id;
-  $$('.gf-r').forEach(r=>{const on=r.dataset.gid===GFT.sel;r.classList.toggle('on',on);r.querySelector('.gf-add').setAttribute('aria-pressed',on)});
-  const b=$('[data-gpay]');if(b){b.disabled=!GFT.sel;b.querySelector('span').textContent=GFT.sel?'Click here to pay':'Add a gift to continue'}
+  if(!GFT)return;const S=GFT.sel,M=GFT.max;
+  if(S.includes(id))GFT.sel=S.filter(i=>i!==id);
+  else if(M===1)GFT.sel=[id];
+  else if(S.length>=M)return toast(`You can select ${M} free series. Take one off first.`,'gift');
+  else GFT.sel=S.concat(id);
+  giftDraw();
+}
+function giftAll(){if(!GFT)return;const ids=[...$$('.gf-r')].map(r=>r.dataset.gid);GFT.sel=GFT.sel.length===ids.length?[]:ids;giftDraw()}
+function giftDraw(){
+  const S=GFT.sel,n=S.length;
+  $$('.gf-r').forEach(r=>{const on=S.includes(r.dataset.gid);r.classList.toggle('on',on);r.querySelector('.gf-add').setAttribute('aria-pressed',on)});
+  const b=$('[data-gpay]');if(b){b.disabled=!n;b.querySelector('span').textContent=n?`Continue to payment${GFT.max>1?` · ${n} free`:''}`:`Select your free ${GFT.max>1?'series':'gift'}`}
+  const a=$('[data-gall]');if(a)a.textContent=n===GFT.max?'Clear all':`Select ${GFT.max===2?'both':`all ${GFT.max}`}`;
 }
 const giftGo=v=>{const g=GFT;GFT=null;if(g)buy(g.id,g.lang,v)};
 const giftWait=()=>sheet(1,`<div class="ld"><span class="spin"></span><span>Adding your gift…</span></div><div class="skel qrsk"></div>`,'',{k:'load',hero:`<small>Amount to pay</small><div class="ck-amt"><span class="ck-sk"></span></div><p class="ck-it">${esc(ORD.title)}</p>`});
 // the choice goes to the server, on this order. Not saved (no internet, offer over) → the pay page still opens and says so.
 async function giftSave(v){
-  const o=ORD,x=v?ST.items.find(i=>i.id===v):null;
+  const o=ORD,x=v?ST.items.find(i=>i.id===gfIds(v)[0]):null;
   if(!v&&!o.gift){o.gift='';o.gift_title='';return LSs('store_ord',o)}
   const r=await rpc('cbt_store_gift',{p_code:o.code,p_mobile:o.mobile,p_gift:v||''});
-  if(r.ok){o.gift=v||'';o.gift_title=v?(r.title||x&&x.title||''):''}
+  if(r.ok){o.gift=r.gift||v||'';o.gift_title=v?(r.title||x&&x.title||''):''}
   else if(v){
-    const end=r.error==='ended'||r.error==='gift'||r.error==='missing';if(end&&!o.gift)o.gift='';
+    const end=['ended','gift','many','missing'].includes(r.error);if(end&&!o.gift)o.gift='';
     toast(end?'This gift is not available any more.':r.error==='locked'?'The gift cannot be changed now: your payment details are already sent.':'The gift was not saved. Tap “Add your free gift” to try again.','alert','bad');
   }
   LSs('store_ord',o);
@@ -1031,8 +1049,9 @@ async function giftSave(v){
 // the gift on the pay page: what was added, or a way to add one while the offer runs
 function giftLine(){
   if(ORD.payer)return '';const g=giftOf(ORD.item);
-  if(ORD.gift)return `<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>Free gift added</small><b>${esc(ORD.gift_title)}</b></div>${g?`<button type="button" class="gf-ch" data-gopen>Change</button>`:''}</div>`;
-  return g?`<button type="button" class="gf-ln" data-gopen><span class="gf-li">${I('gift')}</span><span class="grow"><b>Add your free gift</b><small>Choose any one series, free</small></span>${I('cr')}</button>`:'';
+  const n=gfIds(ORD.gift).length,more=g?g.max-n:0;
+  if(n)return `<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>${n>1?`${n} free gifts added`:'Free gift added'}</small><b>${esc(ORD.gift_title)}</b></div>${g?`<button type="button" class="gf-ch" data-gopen>${more>0?`Add ${more} more`:'Change'}</button>`:''}</div>`;
+  return g?`<button type="button" class="gf-ln" data-gopen><span class="gf-li">${I('gift')}</span><span class="grow"><b>Add your free gift${g.max>1?'s':''}</b><small>${g.max>1?`${g.max} test series free with this order`:'Choose any one series, free'}</small></span>${I('cr')}</button>`:'';
 }
 /* ---------- scratch card (v60): a live code of the series, under a silver layer. The student scratches it, copies it,
    and pastes it in the coupon box on the next step. Scratching it all away (or most of it) bursts confetti. ---------- */
@@ -1316,7 +1335,7 @@ async function saveQr(){
 const preOrd=()=>{const x=ORD&&ST.items.find(i=>i.id===ORD.item);return !!x&&x.buy_on===false}
 const ordItem=()=>ORD&&ST.items.find(i=>i.id===ORD.item);
 const shipTxt=a=>a?[a.name,a.phone,a.line1,a.line2,`${a.city}, ${a.state} - ${a.pin}`].filter(Boolean).join(', '):'';
-function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${ORD.gift?`\nFree gift: ${ORD.gift_title}`:''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
+function tgText(){const x=ordItem(),bk=isBook(x);return `Payment done ✅\nOrder code: ${ORD.code}\n${bk?'Book':'Series'}: ${ORD.title}${bk?` (${bkPrint(x)?'Printed book':'PDF'})`:''}${preOrd()?' (Pre-booking)':''}${ORD.gift?`\nFree gift${gfIds(ORD.gift).length>1?'s':''}: ${ORD.gift_title}`:''}${bk&&bkPrint(x)&&ORD.ship?`\nDeliver to: ${shipTxt(ORD.ship)}`:''}${ORD.lang?`\nMedium: ${ORD.lang==='hi'?'Hindi (हिंदी)':'English'}`:''}${ORD.coupon_off||ORD.wallet_used?`\nPrice: ${inr(listP())}${ORD.coupon_off?`\nCoupon: ${ORD.coupon_code} (−${inr(ORD.coupon_off)})`:''}${ORD.wallet_used?`\nWallet used: ${inr(ORD.wallet_used)}`:''}`:''}\nAmount: ${inr(ORD.amount)}\nStudent name: ${ORD.name}\nMobile: ${ORD.mobile}\nPaid from account of: ${ORD.payer||'-'}\nUTR / Transaction ID: ${ORD.utr||'-'}\n📎 Payment screenshot attached`}
 /* step 2: who paid (account holder name) + UTR, saved with the order */
 function paidStep(){
   sheet(2,`<div class="fld"><label for="py">Name on the account you paid from <span class="req">*</span></label><div class="inp-wrap">${I('user')}<input class="inp" id="py" maxlength="60" autocomplete="off" value="${esc(ORD.payer||'')}" placeholder="As shown in your UPI app, e.g. Ramesh Kumar"></div><span class="hint">If a parent or friend paid, write their name.</span></div>
@@ -1468,7 +1487,7 @@ function supportUi(){
 function sumHtml(){
   const v=x=>x?esc(x):'<i class="nil">—</i>',bk=isBook(ordItem());
   return `<div class="sum">
-   <dl><div><dt>${bk?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.gift?`<div><dt>Free gift</dt><dd>${esc(ORD.gift_title)}</dd></div>`:''}${ORD.ship&&bk?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
+   <dl><div><dt>${bk?'Book':'Series name'}</dt><dd>${esc(ORD.title)}</dd></div>${ORD.gift?`<div><dt>Free gift${gfIds(ORD.gift).length>1?'s':''}</dt><dd>${esc(ORD.gift_title)}</dd></div>`:''}${ORD.ship&&bk?`<div><dt>Deliver to</dt><dd>${esc(shipTxt(ORD.ship))}</dd></div>`:''}${ORD.lang?`<div><dt>Medium</dt><dd>${ORD.lang==='hi'?'हिंदी':'English'}</dd></div>`:''}${ORD.coupon_off?`<div><dt>Coupon</dt><dd>${esc(ORD.coupon_code)} · −${inr(ORD.coupon_off)}</dd></div>`:''}${ORD.wallet_used?`<div><dt>Wallet used</dt><dd>${inr(ORD.wallet_used)}</dd></div>`:''}<div><dt>Amount</dt><dd>${inr(ORD.amount)}</dd></div></dl>
    <dl><div><dt>Student name</dt><dd>${v(ORD.name)}</dd></div><div><dt>Mobile no.</dt><dd>${esc(ORD.mobile)}</dd></div></dl>
    <dl><div><dt>Order code</dt><dd class="code">${esc(ORD.code)}</dd></div><div><dt>Paid from account of</dt><dd>${v(ORD.payer)}</dd></div><div><dt>UTR / Transaction ID</dt><dd class="code">${v(ORD.utr)}</dd></div></dl></div>`;
 }
@@ -1514,7 +1533,7 @@ function waitStep(S){
    hero=(t,ic,k)=>`${ic?`<span class="ck-big ${k||''}" aria-hidden="true">${I(ic)}</span>`:`<small>${via} opened</small>`}<div class="ck-t">${t}</div><p>Order <span class="code">${esc(ORD.code)}</span> · ${inr(ORD.amount)}</p>`;
   clearTimeout(POLL.t);
   if(st==='paid'){
-    sheet(3,`<div class="ck-ready"><span class="ck-th">${thumbOf(ORD.title)}</span><div class="grow"><b>${esc(ORD.title)}</b><small>${lg?lg+' · ':''}${bk?(pr?'Printed book':'PDF'):`active on ${esc(ORD.mobile)}`}</small></div></div>${ORD.gift?`<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>Your free gift</small><b>${esc(ORD.gift_title)}</b></div></div>`:''}
+    sheet(3,`<div class="ck-ready"><span class="ck-th">${thumbOf(ORD.title)}</span><div class="grow"><b>${esc(ORD.title)}</b><small>${lg?lg+' · ':''}${bk?(pr?'Printed book':'PDF'):`active on ${esc(ORD.mobile)}`}</small></div></div>${ORD.gift?`<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>Your free gift${gfIds(ORD.gift).length>1?'s':''}</small><b>${esc(ORD.gift_title)}</b></div></div>`:''}
      <ol class="ck-trk">${paidL}${sentL}${tkLi('ok','check','Payment checked','')}${tkLi('ok','check',last,'')}</ol>`,
      bk?`<button class="btn okg lg block" data-okbooks>${I('bookopen')}Open My books ${I('next')}</button>`:`<a class="btn okg lg block" href="./">Open in student app ${I('next')}</a>`,
      {k:'ok',only:1,okn:1,nic:'check',alldone:1,cls:'ck-ok',head:['Ready to start',`Approved${S.ok_at?' · '+dayT(S.ok_at):''}`,''],
@@ -1561,7 +1580,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$(PK))pol
 /* the store page: "Payment is being checked" (yellow), "Subscription approved" (green) or "Not approved" (red) for
    orders sent from this phone with this number; an approved series says "Bought" instead of Buy now */
 let OWNS=new Set();
-function ownSet(){const m=ME(),S=SENT();return new Set(Object.values(S).filter(o=>m&&o&&o.mobile===m.mobile&&o.st==='paid').flatMap(o=>[o.item,o.gift]).filter(Boolean))}
+function ownSet(){const m=ME(),S=SENT();return new Set(Object.values(S).filter(o=>m&&o&&o.mobile===m.mobile&&o.st==='paid').flatMap(o=>[o.item,...gfIds(o.gift)]).filter(Boolean))}
 function banList(){
   const m=ME(),S=SENT(),now=Date.now();if(!m)return [];
   return Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&!o.seen&&CODE_OK(c)&&(o.st==='paid'||o.st==='rejected'?now-(o.ok_at||o.at||0)<14*864e5:o.st==='pending'&&now-(o.at||0)<7*864e5))
@@ -1895,8 +1914,9 @@ document.addEventListener('click',e=>{
   else if('paidgo' in d)paidGo();
   else if('cpgo' in d)cpGo(t);
   else if(d.gadd)giftPick(d.gadd);
+  else if('gall' in d)giftAll();
   else if('gdet' in d){const w=t.closest('.gf-r'),b=w&&w.querySelector('.gf-x');if(b){const on=b.hidden;morph(w,()=>{b.hidden=!on;w.classList.toggle('open',on)});t.setAttribute('aria-expanded',on)}}
-  else if('gpay' in d){if(GFT&&GFT.sel)giftGo(GFT.sel)}
+  else if('gpay' in d){if(GFT&&GFT.sel.length)giftGo(GFT.sel.join(','))}
   else if('gno' in d)giftGo('');
   else if('gopen' in d){if(ORD)giftSheet(ORD.item,ORD.lang||undefined)}
   else if('scrnext' in d){const n=ORD&&ORD.scrNext;if(n){ORD.scrNext=null;n()}}

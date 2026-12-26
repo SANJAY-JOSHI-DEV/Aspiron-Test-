@@ -2250,3 +2250,7 @@ button.gf-ln{cursor:pointer}
 .ck-back{margin:0;text-align:center;font:500 12.5px/1.4 var(--font);color:var(--mut)}
 .ck-back b{color:var(--tx)}
 #ordbox .oban.open{display:none}   /* My orders has the order's own card */
+/* ---------- several free gifts with one order (v142) ---------- */
+.gf-all{flex:none;height:34px;padding:0 14px;border:1px solid var(--ok);border-radius:99px;background:none;color:var(--ok);font:650 13px/1 var(--font);cursor:pointer}
+.gf-nt{margin:14px 0 0;align-items:flex-start}
+.gf-nt b+b{margin-top:2px}
