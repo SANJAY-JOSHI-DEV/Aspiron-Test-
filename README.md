@@ -973,6 +973,12 @@ Never put the admin password or a secret / service_role key in `config.js` or an
 - Egress: no extra call. `cbt_store_gifts()` (about 200 bytes) took the place of `cbt_store_coupons_public()`, which nobody read, and is kept 10 minutes with the store lists (`store_cache3`). So a new or changed offer can take up to 10 minutes to show on a phone that has just opened the store.
 - Setup: run `supabase_v139_free_gift.sql` once after v138, then `supabase_v35_admin_team.sql` again; `supabase_check_installed.sql` shows row 63. Without it the store works as before. Tests: `tests/db/break_it.sql` 139a-139j, `tests/e2e/gift.js` (by hand).
 
+## Unfinished orders (`store.js`, no SQL)
+- Many students paid in the UPI app and never came back to *Payment done* (the phone often closes the page meanwhile). An order of the last 24 hours that is not finished now shows on Home: **Did you pay ₹…?** with *Yes, I have paid* (payment details) and *Pay now*; or *One step left* when only the chat message is missing. The Pay step says *Paid? Come back here and tap Payment done*.
+- If the server does not answer when the payment details are saved, the page tries once more, still lets the student send the chat message, and saves the details again later (`unsv` on `store_ord`). Before, they were lost for the admin.
+- After the chat opens the card says *WhatsApp opened, press Send there* (the page cannot know that the message was sent), with a big *Message not sent? Send again* button.
+- The Pay card was a little wider than a 360 px phone; fixed.
+
 ## Less egress, part 4: never the heavy list by accident (`media.js`)
 - Measured on the live database (function call counts only, no student data): the OLD heavy lists were still asked far more often than the light ones: `cbt_store` (about 600 KB, all store pictures) about 42,000 times against about 5,600 for `cbt_store_lite` (4 KB); `cbt_banners` (about 300 KB) 11,600 against 800. Cause: `light()` in `media.js` fell back to the heavy list on ANY failure of the light call (weak network, timeout, busy server), not only when the light function is not installed. The admin store list (`cbt_admin_store`, about 600 KB with pictures) was asked about 6,500 times (fixed in part 3).
 - Now the heavy list is asked ONLY when the light function answers 404 (not installed). On any other failure the last kept light copy is shown (or the page's normal error).
