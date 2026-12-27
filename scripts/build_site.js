@@ -5,7 +5,9 @@
 //      are here; a picture changed after this build still comes from Supabase until the next deploy.
 //      Review photos (students) and test pictures (paid) are NOT copied.
 // Uses only the public key of config.js. If Supabase does not answer, the build stops and Cloudflare keeps the old site;
-// ALLOW_NO_MEDIA=1 publishes without the pictures. No npm packages.
+// ALLOW_NO_MEDIA=1 publishes without the pictures.
+//   3. makes the scripts and styles smaller (spaces, comments, local names) with esbuild, one fixed version, downloaded by
+//      npx during the build. The repository keeps the readable files. If esbuild fails, the readable files are published.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { execFileSync } = require('child_process');
@@ -81,6 +83,19 @@ function putList(list) {
   }
 }
 
+const ESBUILD = 'esbuild@0.28.2';
+function minify(files) {
+  const L = files.filter(f => /\.(js|css)$/.test(f) && !f.startsWith('lib/') && !/\.min\./.test(f));
+  const size = () => L.reduce((n, f) => n + fs.statSync(path.join(OUT, f)).size, 0), was = size(), tmp = path.join(OUT, '.min');
+  try {   // no bundling: every file stays its own file and its global names stay as they are
+    execFileSync('npx', ['--yes', ESBUILD, ...L, '--minify', '--charset=utf8', '--log-level=error', '--outbase=.', '--outdir=.min'], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
+    for (const f of L) if (!fs.statSync(path.join(tmp, f)).size) throw new Error('empty ' + f);   // all or nothing
+    for (const f of L) fs.renameSync(path.join(tmp, f), path.join(OUT, f));
+    console.log(`minified: ${L.length} files, ${Math.round(was / 1024)} -> ${Math.round(size() / 1024)} KB`);
+  } catch (e) { console.log('WARNING: published without minifying: ' + String(e.stderr || e.message).slice(0, 400)); }
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 // the same addresses as before: /store and /store.html, / and /blog/ all answer directly (no redirect)
 function rules(files) {
   const L = [];
@@ -93,6 +108,13 @@ function rules(files) {
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=15552000
+  Content-Security-Policy: frame-ancestors 'self'
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/*.js
+  Cache-Control: public, max-age=86400
+/*.css
+  Cache-Control: public, max-age=86400
 /media/*
   Cache-Control: public, max-age=31536000, immutable
 https://:name.:sub.workers.dev/*
@@ -108,6 +130,6 @@ https://:name.:sub.workers.dev/*
     if (process.env.ALLOW_NO_MEDIA !== '1') throw e;
     console.log('WARNING: published without the store pictures: ' + e.message);
   }
-  putList(list); rules(files);
+  putList(list); minify(files); rules(files);
   console.log(`dist/ ready: ${files.length} files`);
 })().catch(e => { console.error('BUILD STOPPED: ' + e.message); process.exit(1); });

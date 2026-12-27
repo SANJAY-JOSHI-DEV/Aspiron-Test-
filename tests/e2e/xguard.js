@@ -60,7 +60,7 @@ async function rpcRoute(route) {
   const rows = async () => Number((await q(`select count(*) n from cbt_private.results r join cbt_private.students s on s.id=r.student_id where s.mobile='9000000002' and r.test_id=$1`, [TID]))[0].n);
   const clean = async () => { await q(`delete from cbt_private.results where test_id=$1`, [TID]); await q(`delete from cbt_private.sessions where test_id=$1`, [TID]); await q(`delete from cbt_private.rate_log`).catch(() => {}); };
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
-  const br = await chromium.launch();
+  const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const errs = [];
   const boot = async () => {
     const c = await br.newContext({ viewport: { width: 390, height: 844 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
@@ -124,6 +124,21 @@ async function rpcRoute(route) {
   ok(!(await p.$('#xgBlur')) && await p.evaluate(() => INTEST) && (await rows()) === 0, 'blur: coming back in time keeps the test');
   await p.evaluate(() => window.dispatchEvent(new Event('blur'))); await p.waitForTimeout(4800);
   ok((await rows()) === 1, 'blur: staying away more than the countdown submits the test');
+  await c.close();
+  // 7. a normal test (no live window): 3 warnings, the 4th time it is submitted once; Practice mode only warns
+  const away = async () => { await goHidden(p); await p.waitForTimeout(150); await goVisible(p); await p.waitForTimeout(350); return p.evaluate(() => (document.querySelector('.lvw') || {}).innerText || ''); };
+  await setT(false, false); await clean(); ({ c, p } = await boot()); await start(p);
+  const w = [await away(), await away(), await away()];
+  ok(/warning 1 of 3/.test(w[0]) && /warning 2 of 3/.test(w[1]) && /last warning/.test(w[2]) && (await rows()) === 0, 'leaving: warnings 1, 2 and the last one; nothing submitted yet');
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/warn3.png' });
+  await away(); await p.waitForTimeout(3000);
+  ok((await rows()) === 1 && await p.evaluate(() => !INTEST), 'leaving a 4th time submits the test once');
+  ok(/after 3 warnings/.test(await p.evaluate(() => document.body.innerText)), 'leaving: the student is told why');
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/warn4.png' });
+  await c.close();
+  await setT(false, true); await clean(); ({ c, p } = await boot()); await start(p);
+  for (let i = 0; i < 5; i++) await away();
+  ok((await rows()) === 0 && await p.evaluate(() => INTEST), 'practice mode: 5 times away, warnings only');
   await c.close();
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await q(`delete from cbt_private.results where test_id=$1`, [TID]); await q(`delete from cbt_private.sessions where test_id=$1`, [TID]);

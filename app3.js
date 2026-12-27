@@ -3,7 +3,7 @@ function instr(t,s){
   setApp(`<div class="wrap"><div class="ins card"><button class="btn ghost sm" onclick="route()">${ic('back')} Back</button>
   <h1 style="font-size:24px;margin-top:16px">${esc(t.title)}</h1><p class="mut" style="margin:4px 0 0">${esc(s.title||'')}</p>
   <div class="g3"><div><b>${t.questions}</b><span>Questions</span></div><div><b>${t.duration}</b><span>Minutes</span></div><div><b>+${t.correct} / −${t.wrong}</b><span>Marking</span></div></div>
-  <div class="stayw">${ic('info',18)}<span><b>Stay on this screen.</b> Once the test starts, do not switch apps, open another tab or lock your phone. You will get a warning each time you leave, and the timer keeps running.</span></div>
+  <div class="stayw">${ic('info',18)}<span><b>Stay on this screen.</b> Once the test starts, do not switch apps, open another tab or lock your phone. ${t.practice?'You will get a warning each time you leave':'You get 3 warnings; if you leave again, your test is submitted'}, and the timer keeps running.</span></div>
   <h3 style="font-size:15px;margin:6px 0">Read before you start</h3>
   <ul>
    <li>${ic('clock')}<span>The countdown timer is shown at the top right. It <b>never pauses</b> – even if you refresh or close the page. Your answers are also saved online as you go, so the test submits automatically with them when time ends, even if the app is closed.</span></li>
@@ -71,11 +71,29 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){LEFTNOW=onTestScreen();return}
   if(LEFTNOW){LEFTNOW=false;leaveWarn()}
 });
+// 3 warnings, then the 4th time the test is submitted with the answers so far. Not in Practice mode (warnings only), and a
+// live-window test is stricter (xguard.js submits it the first time).
+const LEAVE_MAX=3;
+function leaveOut(n){
+  if(n<=LEAVE_MAX||!INTEST||!P||!T||T.practice)return false;
+  const hi=T.lang==='hi',X=window.XG;
+  (async()=>{
+    if(X)X.noRev=true;                                        // no "review this series" prompt after this
+    try{closeModal();await finish(false)}catch(e){}
+    if(X)setTimeout(()=>{X.noRev=false},4000);
+    modal(`<div class="lvw"${hi?' lang="hi"':''}><div class="lvwi">${ic('info',24)}</div><h2>${hi?'टेस्ट submit हो गया':'Test submitted'}</h2>
+      <p>${hi?`${LEAVE_MAX} चेतावनी के बाद भी आप टेस्ट स्क्रीन से बाहर गए, इसलिए आपका टेस्ट अपने आप submit हो गया।`:`You left the test screen again after ${LEAVE_MAX} warnings, so your test was submitted automatically.`}</p>
+      <button class="btn block" onclick="closeModal()">OK</button></div>`);
+  })();
+  return true;
+}
 function leaveWarn(){
   const n=INTEST&&P?(P.leaves=(P.leaves||0)+1):0;   // counts only inside a running test; kept with the test progress
   if(n)saveProg();
+  if(leaveOut(n))return;
+  const pr=T&&T.practice,no=pr?`This is warning ${n}.`:n>=LEAVE_MAX?'This is your last warning.':`This is warning ${n} of ${LEAVE_MAX}.`;
   modal(`<div class="lvw"><div class="lvwi">${ic('info',24)}</div><h2>Please stay on this screen</h2>
-    <p>${n?`This is warning ${n}. You left the test screen while the test was running. Switching apps, opening other tabs or locking your phone is not allowed, and the timer keeps running.`:'Once you start the test, please stay on this screen. Do not switch apps, open other tabs or lock your phone during the test.'}</p>
+    <p>${n?`${no} You left the test screen while the test was running. ${pr?'':n>=LEAVE_MAX?'<b>If you leave once more, your test will be submitted.</b> ':`After ${LEAVE_MAX} warnings your test is submitted by itself. `}Do not switch apps, open other tabs or lock your phone; the timer keeps running.`:'Once you start the test, please stay on this screen. Do not switch apps, open other tabs or lock your phone during the test.'}</p>
     <button class="btn block" onclick="closeModal()">I understand, continue</button></div>`);
 }
 function run(){
