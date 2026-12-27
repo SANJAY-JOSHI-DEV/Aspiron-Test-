@@ -830,6 +830,11 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - The tests stay in Supabase. The copies are in the schema `cbt_pics` (not in the daily backup; made again by themselves). Without v143, or if a picture cannot be loaded, the app uses the old full answer.
 - Setup: run `supabase_v143_pics_from_cloudflare.sql` once after v142 (v35 not needed); `supabase_check_installed.sql` shows row 66. Tests: `tests/e2e/pics_cdn.js`, `tests/worker/media_worker.test.mjs`, checks 143a-143f in `tests/db/break_it.sql`.
 
+## Wallet orders: undo, reject, delete and approve (`supabase_v144_wallet_guard.sql`, `cx/m-orders.js`)
+- **Undo / Reject / Delete:** if the order opened a series the student still has (and no other approved order pays for it), the panel asks whether to close the series too (bought series + free gifts). Rejecting or deleting a wallet order puts the wallet money back.
+- **Approve:** an order that uses the wallet is marked paid first (the server checks the wallet there) and only then unlocked, so an order whose wallet money is already gone unlocks nothing.
+- Setup: run `supabase_v144_wallet_guard.sql` once after v143 (v35 not needed; run it again after re-running v53); `supabase_check_installed.sql` shows row 67. Tests: `break_it.sql` 144, `tests/e2e/wallet_close.js` (by hand).
+
 ## Hosting on Cloudflare (`wrangler.jsonc`, `scripts/build_site.js`)
 
 Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on every change to `main` Cloudflare runs

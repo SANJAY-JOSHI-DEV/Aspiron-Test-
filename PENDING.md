@@ -295,9 +295,6 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   Drive wala step pehle se hai (`RCLONE_CONFIG`, 90 din), par usme computer chahiye. *Phone wala tareeka:* apna OAuth client (Google Cloud Console, scope
   `drive.file`, "In production", warna token 7 din me khatam) + OAuth Playground se refresh token → 3 GitHub secrets, workflow unse rclone config banaye.
   Service account key kaam nahi karegi (personal Drive me uski apni jagah nahi hoti). `RESTORE.md` me "kept 90 days" bhi theek karna.
-- [ ] **9.6 🤖 Wallet: admin wale 2 raaste band karna** (26 Dec ko jaancha: student khud wallet ka paisa do baar kharch NAHI kar sakta).
-  1. Approve hua wallet order Delete karne par (ya Undo karke phir Reject karne par) paisa wallet me laut jaata hai, par series khuli rehti hai (haath se hatani padti hai).
-     *Chahiye:* us waqt panel pooche "series bhi band karein?".
-  2. Approve me series pehle khulti hai, order "paid" baad me hota hai. Wallet ka paisa kahin aur kharch ho chuka ho to server order rok deta hai,
-     par series khul chuki hoti hai. *Chahiye:* pehle wallet ki jaanch, phir unlock. Saath me `cbt_private.wallet_guard()` (v53): order seedha
-     rejected → paid ho to bhi roke (abhi balance −100 tak chala jaata hai; panel ke order card me aisa button nahi hai). Test `break_it.sql` me jodna.
+- [ ] **9.6 👤 Wallet ke 2 raaste band (code ho gaya, 27 Dec):** order Undo / Reject / Delete karte waqt panel ab poochta hai "series bhi band karein?",
+  aur wallet wala order pehle jaancha jaata hai, phir series khulti hai. *Baaki sirf:* Supabase → SQL Editor: `supabase_v144_wallet_guard.sql` ek baar chalao
+  (v143 ke baad; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 67 "ok".
