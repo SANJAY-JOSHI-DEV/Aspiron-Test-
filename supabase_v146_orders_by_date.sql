@@ -33,8 +33,9 @@ begin
         select jsonb_build_object('ok', true, 'range', true, 'count', (select count(*) from r), 'more', (select count(*) from r) > n + 2000,
           'totals', coalesce((select jsonb_object_agg(s, x) from (select s, jsonb_build_object('n', count(*), 'amount', coalesce(sum((w).amount), 0),
                      'coupon', coalesce(sum((w).coupon_off), 0), 'wallet', coalesce(sum((w).wallet_used), 0)) as x from r group by s) q), '{}'::jsonb),
-          'orders', coalesce((select jsonb_agg(jsonb_strip_nulls(to_jsonb(k.w)) order by k.at desc, k.code)
-                     from (select * from r order by at desc, code offset n limit 2000) k), '[]'::jsonb)));
+          'orders', coalesce((select jsonb_agg(k.j order by k.at desc, k.code)
+                     from (select z.at, z.code, (select jsonb_object_agg(key, value) from jsonb_each(to_jsonb(z.w) - 'ip') where value not in ('null', '""')) as j
+                             from (select * from r order by at desc, code offset n limit 2000) z) k), '[]'::jsonb)));
     end;
   end if;
 

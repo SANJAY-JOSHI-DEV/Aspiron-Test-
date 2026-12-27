@@ -68,10 +68,20 @@ S.find = async (q) => {
   const r = await AX.api.call('cbt_admin_store', 'get', { q }).catch(() => null);
   return r && r.ok && r.found ? r.orders || [] : [];
 };
+// v146: every order ever made (kept 10 minutes, read again after a change). null = supabase_v146 not run yet or no connection
+S.all = () => AX.cache.get('allorders', async () => {
+  let L = [], after = 0;
+  for (;;) { const r = await AX.api.call('cbt_admin_store', 'get', { range: { after } }).catch(() => null);
+    if (!r || !r.ok || !r.range) return { ok: false };
+    L = L.concat(r.orders || []); if (!r.more) return { ok: true, orders: L }; after += 2000; }
+}, 600000).then(r => r && r.ok ? r.orders : null);
+AX.on('orders:changed', x => { if (!(x && x.soft)) AX.cache.drop('allorders'); });
+// one row of the full-screen page (cx/chart.js)
+S.row = (o, v) => { const p = SEG_PILL[S.seg(o)]; return { at: ms(o.paid_at || o.created_at), v: v == null ? Number(o.amount) || 0 : v, a: Number(o.amount) || 0, k: o.item_title || 'Store order', n: o.name || 'Student', s: o.item_title, p: [p[0], p[1]], code: o.code }; };
 S.merge = (L, more) => { const have = new Set(L.map(x => x.code)); let n = 0; more.forEach(o => { if (!have.has(o.code)) { L.push(o); n++; } }); return n; };
 S.requests = D => (D.students || []).filter(s => s.status === 'pending').sort((a, b) => ms(b.created) - ms(a.created));
 // after any order / student change: every view that shows money follows at once
-S.changed = () => { ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)); AX.emit('data:changed'); AX.emit('orders:changed'); };
+S.changed = () => { ['allorders', 'store', 'payments', 'students'].forEach(k => AX.cache.drop(k)); AX.emit('data:changed'); AX.emit('orders:changed'); };
 
 /* ---------- message templates (exact texts that are known to work) ---------- */
 // the approval message: per test series (cx/amsg.js); sid = the series that is unlocked
@@ -544,7 +554,7 @@ AX.mod({
     ctx.head({ title: 'Orders', sub: 'Everyone who tapped Buy now on the store. Verify payments, unlock series and follow up with students who did not pay.', tabs: AX.money ? AX.money.tabs() : [], tab: 'orders', crumbTab: false,
       actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Store</a><button class="btn" data-act="csv">${icon('download', 16)} CSV</button><button class="btn" data-act="refresh">${icon('refresh', 16)} Refresh</button>` });
     const ph = document.getElementById('ax-ph');
-    if (ph) AX.act(ph, { refresh: b => UI.busy(b, async () => { await S.load(true); if (ctx.alive()) paint(); }), csv: () => csv() });
+    if (ph) AX.act(ph, { refresh: b => UI.busy(b, async () => { AX.cache.drop('allorders'); await S.load(true); if (ctx.alive()) { paint(); full(); } }), csv: () => csv() });
     const [D0, ML] = await Promise.all([S.load(true), AX.api.call('cbt_admin_lang', 'orders')]);
     if (ML && ML.ok) OLANG = ML.items || {};   // v41: medium chosen at Buy (English / हिंदी)
     if (!ctx.alive()) return;
@@ -559,7 +569,11 @@ AX.mod({
       const D = S.cur, c = counts(D), now = Date.now(), t0 = new Date().setHours(0, 0, 0, 0);
       const ver = D.orders.filter(o => S.seg(o) === 'verify'), paidT = D.orders.filter(o => S.seg(o) === 'done' && ms(o.paid_at || o.created_at) >= t0);
       const paid7 = D.orders.filter(o => S.seg(o) === 'done' && ms(o.created_at) >= now - 7 * DAY);
-      const kp = (seg, label, value, foot, tone, ic, hero) => h`<button class="kpi glass ${tone} ${hero ? 'hero' : ''} ${V.seg === seg ? 'on' : ''}" data-act="seg" data-seg="${seg}"><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
+      const kp = (seg, label, value, foot, tone, ic, hero) => h`<button ${seg === 'req' ? '' : raw('data-sheet="or-' + seg + '"')} class="kpi glass ${tone} ${hero ? 'hero' : ''} ${V.seg === seg ? 'on' : ''}" data-act="seg" data-seg="${seg}"><div class="k-l">${icon(ic, 16)}<span>${label}</span></div><div class="k-v">${value}</div><div class="k-f"><span>${foot}</span></div></button>`;
+      // a tap on a tile or a number opens its full-screen page: chart, any dates, every order with its time
+      const sh = (key, title, seg, money, range) => { AX.sheets[key] = () => ({ title, foot: 'Open this list', go: () => { V.d = 'all'; V.day = null; syncWhen(); setSeg(seg === 'pend' ? 'verify' : seg); $('oc-s').scrollIntoView({ block: 'nearest' }); },
+        body: UI.chart.pro({ id: key, money, list: true, range, height: 230, rows: S.cur.orders.filter(o => { const s = S.seg(o); return seg === 'all' || s === seg || (seg === 'pend' && (s === 'verify' || s === 'unpaid')); }).map(o => S.row(o, money ? null : 1)) }) }); };
+      sh('or-verify', 'Waiting to verify', 'verify', true, 'a'); sh('or-unpaid', 'Not paid yet', 'unpaid', false); sh('or-done', 'Collected', 'done', true); sh('or-all', 'All orders', 'all', false); sh('or-paid', 'Paid orders', 'done', false); sh('or-pend', 'Pending orders', 'pend', false); sh('or-rej', 'Rejected', 'rej', false);
       AX.set($('oc-k'), h`<div class="kpis oc-kpis">
         ${kp('verify', 'Waiting to verify', fmt.inr(ver.reduce((s, o) => s + (Number(o.amount) || 0), 0)), fmt.plural(ver.length, 'payment') + (ver.length ? ' · tap to check' : ' · all checked'), '', 'wallet', ver.length > 0)}
         ${kp('req', 'Access requests', c.req, D.students ? 'new students waiting' : 'needs Students access', 'gold', 'userPlus')}
@@ -569,8 +583,8 @@ AX.mod({
       $('oc-when').classList.toggle('hide', V.seg === 'req');
       { const [a, b] = fromTo(), R = D.orders.filter(o => { const t = ms(o.created_at); return t >= a && t < b; }), n = sg => R.filter(o => S.seg(o) === sg).length;
         const gross = R.filter(o => S.seg(o) === 'done').reduce((s, o) => s + (Number(o.amount) || 0), 0);
-        AX.set($('oc-sum'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Orders in this period"><span class="xs mut oc-sl">${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}${D.orders.length >= 300 ? ' · latest 300 orders + waiting payments' : ''}</span>
-          ${join([['Total Orders', fmt.num(R.length), ''], ['Paid', fmt.num(n('done')), 'ok'], ['Pending', fmt.num(n('verify') + n('unpaid')), 'warn'], ['Failed', fmt.num(n('rej')), 'bad'], ['Gross Revenue', fmt.inr(gross), '']], ([l, v, tn]) => h`<div><b class="num ${tn}">${v}</b><span>${l}</span></div>`)}
+        AX.set($('oc-sum'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Orders in this period"><span class="xs mut oc-sl">${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}${D.orders.length >= 300 && !D.full ? ' · latest 300 orders + waiting payments' : ''}</span>
+          ${join([['Total Orders', fmt.num(R.length), '', 'or-all'], ['Paid', fmt.num(n('done')), 'ok', 'or-paid'], ['Pending', fmt.num(n('verify') + n('unpaid')), 'warn', 'or-pend'], ['Failed', fmt.num(n('rej')), 'bad', 'or-rej'], ['Gross Revenue', fmt.inr(gross), '', 'or-done']], ([l, v, tn, k]) => h`<div data-sheet="${k}" role="button" tabindex="0"><b class="num ${tn}">${v}</b><span>${l}</span></div>`)}
           <div class="oc-na" data-tip="Refunds are not set up in this panel; nothing is counted here."><b class="num">—</b><span>Refunded</span></div></div>`); }
       AX.set($('oc-h'), HINT[V.seg] ? h`<div class="callout info sm oc-hint">${icon('info', 16)}<div>${HINT[V.seg]}</div></div>` : '');
       drawList();
@@ -606,8 +620,10 @@ AX.mod({
     $('oc-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.limit = 40; drawList(); older(V.q); }, 160));
     // the search also looks in the orders that are not in the list (older ones)
     const older = AX.u.debounce(async q => { if (V.seg === 'req' || q.trim().length < 4) return; const L = await S.find(q); if (ctx.alive() && V.q === q && S.cur && S.merge(S.cur.orders, L)) drawList(); }, 500);
-    const off = AX.on('orders:changed', async (x) => { if (!ctx.alive()) return off(); if (!(x && x.soft)) await S.load(false); if (ctx.alive()) paint(); });
-    paint();
+    const off = AX.on('orders:changed', async (x) => { if (!ctx.alive()) return off(); if (!(x && x.soft)) await S.load(false); if (ctx.alive()) { paint(); full(); } });
+    // the page opens with the newest orders at once, then every other order is added
+    const full = async () => { const D = S.cur, L = await S.all(); if (!L || !ctx.alive() || S.cur !== D) return; S.merge(D.orders, L); D.full = true; paint(); };
+    paint(); full();
     if (ctx.q.open) S.openOrder(ctx.q.open);
     function csv() {
       const D = S.cur; if (!D) return;
