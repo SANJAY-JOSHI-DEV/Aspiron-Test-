@@ -191,7 +191,7 @@ async function rpcRoute(route) {
       await page.goto(U('tests/s/' + BS)); await page.waitForSelector('.ts-tr'); await page.waitForTimeout(500);
       const tabsTxt = await page.$$eval('#ax-tabs a', a => a.map(x => x.textContent.replace(/\d+/g, '').trim()));
       const firstOk = await page.$eval('.ts-tr', e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; });
-      ok(JSON.stringify(tabsTxt) === '["Tests","Settings","Messages"]' && firstOk, tag + ' series page: tabs Tests / Settings / Messages, and the first test is on the first screen ' + JSON.stringify(tabsTxt) + ' ' + firstOk);
+      ok(JSON.stringify(tabsTxt) === '["Tests","Settings","Students","Messages"]' && firstOk, tag + ' series page: tabs Tests / Settings / Students / Messages, and the first test is on the first screen ' + JSON.stringify(tabsTxt) + ' ' + firstOk);
       ok((await page.$$eval('.ts-fold', a => a.length)) === 5 && (await page.$$eval('.ts-tr', a => a.length)) === 7 && (await page.$$('[data-act=newFolder]')).length === 1, tag + ' series page: every folder and test, New folder next to them');
       await sh('series_tests');
       // every visible piece of the trail must end before the search button, unless (phone) it sits on its own row below it
