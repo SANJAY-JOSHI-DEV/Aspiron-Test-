@@ -44,9 +44,7 @@ AX.mod({
     const V = { gm: 'new', s: 0, v: VIEWS.some(x => x[0] === AX.ls.get('hm_view', 'line')) ? AX.ls.get('hm_view', 'line') : 'line' };
     const setR = () => { if (phone()) { const n = nr(AX.ls.get('hm_grp', 'd')); V.g = n[0]; V.r = n[2]; } else { V.r = RANGES.some(x => x[0] === AX.ls.get('hm_rng', '30')) ? AX.ls.get('hm_rng', '30') : '30'; V.g = autoGran(V.r); } };
     setR();
-    const head = () => phone() ? ctx.head({ title: greet() + ', ' + first,
-      lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-      actions: h`<button class="btn hm-rf hm-rfn" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh">${icon('refresh', 16)}</button>` }) : ctx.head({ title: greet() + ', ' + first,
+    const head = () => phone() ? ctx.head({ title: 'Home', actions: h`<i class="hm-hh"></i>` }) : ctx.head({ title: greet() + ', ' + first,
       lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Here’s what’s happening across Aspiron Education today.',
       actions: h`<div class="seg hm-rng" role="radiogroup" aria-label="Date range">${join(RANGES, ([v, l]) => h`<button type="button" data-act="rng" data-v="${v}" class="${V.r === v ? 'on' : ''}" role="radio" aria-checked="${V.r === v ? 'true' : 'false'}">${l}</button>`)}</div>
         <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>
@@ -77,7 +75,9 @@ AX.mod({
     if (!ctx.alive()) return;
     const ms_ = ms;
 
-    const paint = () => {
+    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const paint = part => {
+      const an = !calm && (part === 'top' || !V.seen) ? 'an' : ''; V.seen = 1;
       const N = phone(); ctx.el.classList.toggle('hm-n', N);
       const now = Date.now(), R = +V.r, tB = N ? buckets(V.g, R) : null, from = N ? tB[0].a : now - R * DAY, prevFrom = N ? 2 * from - (new Date().setHours(0, 0, 0, 0) + DAY) : now - 2 * R * DAY;
       // the store answer holds the latest 300 orders; the phone page counts them all (V.all, read once, see loadAll)
@@ -180,11 +180,12 @@ AX.mod({
       const tNums = x => { const L = x.data.filter(d => d.value).reverse(), m = V.tn ? L.length : 6; return L.length ? h`<div class="hm-tn">${join(L.slice(0, m), d => h`<div><span>${d.label}</span><b class="num">${x.money ? fmt.inr(d.value) : fmt.num(d.value)}</b></div>`)}</div>${L.length > 6 ? h`<button type="button" class="btn ghost block hm-more" data-act="tn">${V.tn ? 'Show less' : 'Show all ' + L.length} ${icon(V.tn ? 'chevU' : 'chevD', 14)}</button>` : ''}` : h`<p class="hm-t0">Nothing in this time</p>`; };
       const tBody = x => x.wait ? UI.skeleton(3) : V.v === 'num' ? tNums(x) : V.v === 'bars' ? UI.chart.bars(x.data, { money: !!x.money, height: 200, foot: false, label: x.cap }) : UI.chart.line([{ name: x.tab, data: x.data }], { money: !!x.money, height: 200, compact: true, label: x.cap });
       V.s = Math.min(V.s, Math.max(0, T.length - 1)); V.n = T.length;
-      const top3 = () => T.length ? h`<section class="hm-top" aria-label="Revenue, orders and students">
-        ${T.length > 1 ? h`<div class="hm-tt" role="tablist">${join(T, (x, i) => h`<button type="button" role="tab" data-act="tsl" data-i="${i}" class="${i === V.s ? 'on' : ''}" aria-selected="${i === V.s ? 'true' : 'false'}">${x.tab}</button>`)}</div>` : ''}
+      const slides = () => h`${join(T, x => h`<div class="hm-sl"><div class="hm-si"><span class="c">${x.cap}</span><b class="v num">${x.val}</b><span class="s">${delta(x.d)}${x.sub}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;
+      const top3 = () => T.length ? h`<section class="hm-top ${an}" aria-label="Revenue, orders and students">
+        ${T.length > 1 ? h`<div class="hm-tt" role="tablist">${join(T, (x, i) => h`<button type="button" role="tab" data-act="tsl" data-i="${i}" class="${i === V.s ? 'on' : ''}" aria-selected="${i === V.s ? 'true' : 'false'}">${x.tab}</button>`)}<em class="hm-ul"></em></div>` : ''}
         <div class="hm-tw">${T.length > 1 ? h`<button type="button" class="hm-ta l" data-act="tmv" data-d="-1" aria-label="Previous">${icon('chevL', 20)}</button><button type="button" class="hm-ta r" data-act="tmv" data-d="1" aria-label="Next">${icon('chevR', 20)}</button>` : ''}
-        <div class="hm-car" id="hm-car">${join(T, x => h`<div class="hm-sl"><span class="c">${x.cap}</span><b class="v num">${x.val}</b><span class="s">${delta(x.d)}${x.sub}</span><div class="hm-tg">${tBody(x)}</div></div>`)}</div></div>
-        <div class="hm-tr"><span role="radiogroup" aria-label="Group by">${join(NR, ([g, l]) => h`<button type="button" role="radio" data-act="trg" data-v="${g}" class="${V.g === g ? 'on' : ''}" aria-checked="${V.g === g ? 'true' : 'false'}">${l}</button>`)}</span><i></i><span role="radiogroup" aria-label="Show as">${join(VIEWS, ([v, l, ic]) => h`<button type="button" role="radio" data-act="tvw" data-v="${v}" class="ic ${V.v === v ? 'on' : ''}" aria-checked="${V.v === v ? 'true' : 'false'}" aria-label="${l}" title="${l}">${icon(ic, 18)}</button>`)}</span></div></section>` : '';
+        <div class="hm-car" id="hm-car">${slides()}</div></div>
+        <div class="hm-tr"><span role="radiogroup" aria-label="Group by">${join(NR, ([g, l]) => h`<button type="button" role="radio" data-act="trg" data-v="${g}" class="${V.g === g ? 'on' : ''}" aria-checked="${V.g === g ? 'true' : 'false'}">${l}</button>`)}<em class="hm-pl"></em></span><i></i><span role="radiogroup" aria-label="Show as">${join(VIEWS, ([v, l, ic]) => h`<button type="button" role="radio" data-act="tvw" data-v="${v}" class="ic ${V.v === v ? 'on' : ''}" aria-checked="${V.v === v ? 'true' : 'false'}" aria-label="${l}" title="${l}">${icon(ic, 18)}</button>`)}<em class="hm-pl ic2"></em></span></div></section>` : '';
       // A — live: one slim bar. The tests open under it on a tap (one test: open from the start), so the page never starts with a wall of cards
       const liveRow = t => h`<a class="hm-lr" href="${canRes ? '#/live/' + encodeURIComponent(t.id) : '#/tests'}" data-lc="${t.id}">
         <span class="grow"><b class="ell" title="${t.title}">${t.title}</b><small class="ell">${(series.find(y => y.id === t.series_id) || {}).title || 'Test'}${t.closes_at ? ' · ends ' + fmt.time(t.closes_at) : ''}</small></span>
@@ -195,8 +196,11 @@ AX.mod({
         ${lOpen ? h`<div class="hm-ll">${join(liveNow.slice(0, 6), liveRow)}</div>${canRes ? h`<div class="hm-lf"><button class="btn sm ghost" data-act="lvref">${icon('refresh', 14)} Refresh</button><a class="btn sm ghost" href="#/live">Live monitor${liveNow.length > 6 ? ' · all ' + liveNow.length : ''} ${icon('chevR', 14)}</a></div>` : ''}` : ''}</section>`
         : a ? h`<section class="card hm-live"><${raw(canRes ? 'a href="#/live"' : 'div')} class="hm-lb"><span class="hm-off"></span><b>No live test</b>${nums}<span class="grow"></span>${canRes ? icon('chevR', 17) : ''}</${raw(canRes ? 'a' : 'div')}></section>` : '';
 
+      // another grouping or view: only the graph is drawn again, the strip glides
+      const car = document.getElementById('hm-car');
+      if (part === 'top' && N && car) { AX.set(car, slides()); car.scrollLeft = V.s * car.clientWidth; strip(); move(); return; }
       AX.set(ctx.el, h`
-        ${N ? h`${top3()}${T.length ? h`<div class="kpis hm-k" id="hm-kc" aria-live="polite">${V.K[V.s]}</div>` : ''}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
+        ${N ? h`${top3()}${T.length ? h`<div class="kpis hm-k ${an}" id="hm-kc" aria-live="polite">${V.K[V.s]}</div>` : ''}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
         ${liveBox}`}
         ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
         <div class="hm-g mt16">
@@ -217,12 +221,20 @@ AX.mod({
         </div>
         ${!o && !a && !K.length && !T.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
       loadLive(false, liveNow);
-      if (N) { wireTop(); if (short) loadAll(); }
+      if (N) { wireTop(); if (an) countUp(); if (short) loadAll(); }
     };
     const mark = () => { const i = V.s; ctx.el.querySelectorAll('.hm-tt button').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-selected', j === i ? 'true' : 'false'); }); ctx.el.querySelectorAll('.hm-ta').forEach(b => { b.disabled = b.dataset.d < 0 ? i <= 0 : i >= V.n - 1; }); };
-    const wireTop = () => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); c.addEventListener('scroll', () => { const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { V.s = i; mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) AX.set(k, h`${V.K[i]}`); } }, { passive: true }); };
+    const strip = () => ctx.el.querySelectorAll('.hm-tr span').forEach((sp, k) => { const L = [...sp.querySelectorAll('button')], i = L.findIndex(b => b.dataset.v === (k ? V.v : V.g)); L.forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-checked', j === i ? 'true' : 'false'); }); sp.querySelector('.hm-pl').style.transform = 'translateX(' + i * 100 + '%)'; });
+    // while a finger moves the pages: the line under the names goes along, the page that leaves fades and shrinks a little
+    const move = () => { const c = document.getElementById('hm-car'); if (!c) return; const p = c.scrollLeft / Math.max(1, c.clientWidth), B = [...ctx.el.querySelectorAll('.hm-tt button')], u = ctx.el.querySelector('.hm-ul');
+      if (u && B.length) { const m = i => { const b = B[Math.max(0, Math.min(B.length - 1, i))]; return b.offsetLeft + b.offsetWidth / 2; }, a = Math.floor(p); u.style.transform = 'translateX(' + (m(a) + (m(a + 1) - m(a)) * (p - a) - 10) + 'px)'; }
+      if (!calm) [...c.children].forEach((sl, i) => { const x = sl.firstElementChild; const d = Math.min(1, Math.abs(i - p)); x.style.opacity = 1 - d * .75; x.style.transform = 'scale(' + (1 - d * .07) + ')'; }); };
+    // the open number counts up once, when the page opens
+    const countUp = () => { const b = ctx.el.querySelectorAll('.hm-sl .v')[V.s]; if (!b) return; const end = b.textContent, n = +end.replace(/[^\d]/g, ''), rs = end.startsWith('₹'); if (!n) return; const t0 = performance.now(), D = 800;
+      const f = t => { if (!b.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - Math.pow(1 - k, 4), v = Math.round(n * e); b.textContent = k < 1 ? (rs ? fmt.inr(v) : fmt.num(v)) : end; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+    const wireTop = () => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); strip(); move(); let q = 0; c.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; move(); }); const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { V.s = i; mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) { k.classList.toggle('an', !calm); AX.set(k, h`${V.K[i]}`); } } }, { passive: true }); };
     const slide = i => { const c = document.getElementById('hm-car'); if (c) c.scrollTo({ left: Math.max(0, Math.min(V.n - 1, i)) * c.clientWidth, behavior: 'smooth' }); };
-    const loadAll = async () => { if (V.al || !AX.sto || !AX.sto.all) return; V.al = true; const L = await AX.sto.all().catch(() => null); V.al = false; if (!ctx.alive()) return; V.all = L || sto.orders || []; if (phone()) paint(); };
+    const loadAll = async () => { if (V.al || !AX.sto || !AX.sto.all) return; V.al = true; const [L] = await Promise.all([AX.sto.all().catch(() => null), new Promise(r => setTimeout(r, 1000))]); V.al = false; if (!ctx.alive()) return; V.all = L || sto.orders || []; if (phone()) paint(); };
     // live numbers: each live test once, from the cache the Live monitor uses (nothing is polled on Home)
     const fillLive = (t) => {
       const c = AX.live && AX.live.get(t.id), el = ctx.el.querySelector('[data-lc="' + t.id + '"]'); if (!c || !el) return;
@@ -235,17 +247,17 @@ AX.mod({
     paint();
     const handlers = {
       rng(b) { V.r = b.dataset.v; V.g = autoGran(V.r); AX.ls.set('hm_rng', V.r); head(); paint(); },
-      trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; paint(); },
-      tvw(b) { V.v = b.dataset.v; V.tn = false; AX.ls.set('hm_view', V.v); paint(); },
-      tsl(b) { slide(+b.dataset.i); }, tmv(b) { slide(V.s + +b.dataset.d); }, tn() { V.tn = !V.tn; paint(); },
-      lvo() { V.lo = !ctx.el.querySelector('.hm-live.on'); paint(); },
+      trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; paint('top'); },
+      tvw(b) { V.v = b.dataset.v; V.tn = false; AX.ls.set('hm_view', V.v); paint('top'); },
+      tsl(b) { slide(+b.dataset.i); }, tmv(b) { slide(V.s + +b.dataset.d); }, tn() { V.tn = !V.tn; paint('top'); },
+      lvo() { V.lo = !ctx.el.querySelector('.hm-live.on'); paint(); const l = ctx.el.querySelector('.hm-ll'); if (l && !calm) l.classList.add('an'); },
       am() { V.am = !V.am; paint(); },
       gran(b) { V.g = b.dataset.v; paint(); },
       gm(b) { V.gm = b.dataset.v; paint(); },
       async refresh(b) { await UI.busy(b, async () => { V.all = null; if (phone()) AX.cache.drop('allorders'); await load(true); if (ctx.alive()) { paint(); AX.refreshAttention && AX.refreshAttention(); UI.toast('Updated'); } }); },
       newTest() { if (AX.openTest) AX.openTest(null); else AX.go('tests'); },
       lvref() { loadLive(true); },
-      async ref(b) { await UI.busy(b, () => AX.refreshAttention()); },
+      async ref(b) { if (phone()) return handlers.refresh(b); await UI.busy(b, () => AX.refreshAttention()); },
       ord(b) { if (AX.openOrder) AX.openOrder(b.dataset.code); else AX.go('orders/all'); },
       // tap a bar: show that day's number above the chart
       pick(el) {
@@ -344,18 +356,25 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .hm-lbar i{display:block;height:100%;width:0;transition:width .6s var(--ease)}
 .hm-lbar .done{background:var(--ok)}.hm-lbar .writing{background:var(--grad-pri)}
 /* ---- phones, light theme only (.hm-n) ---- */
+.ph:has(.hm-hh){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .hm-top{margin:0 0 24px}
-.hm-tt{display:flex;justify-content:center;gap:4px;margin-bottom:14px}.hm-tt button{min-height:44px;padding:0 14px;border:0;background:none;color:var(--mut);font:550 14.5px var(--font);position:relative}.hm-tt .on{color:var(--tx);font-weight:650}.hm-tt .on:after{content:"";position:absolute;left:50%;bottom:6px;width:18px;height:3px;margin-left:-9px;border-radius:3px;background:var(--pri)}
+.hm-tt{display:flex;justify-content:center;gap:4px;margin-bottom:14px}.hm-tt button{min-height:44px;padding:0 14px;border:0;background:none;color:var(--mut);font:550 14.5px var(--font);position:relative}.hm-tt .on{color:var(--tx);font-weight:650}.hm-tt{position:relative}.hm-tt button{transition:color .2s var(--ease)}.hm-ul{position:absolute;left:0;bottom:6px;width:20px;height:3px;border-radius:3px;background:var(--pri)}
 .hm-tw{position:relative}.hm-car{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.hm-car::-webkit-scrollbar{display:none}
-.hm-sl{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;text-align:center}
+.hm-sl{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}.hm-si{display:flex;flex-direction:column;align-items:center;text-align:center}
 .hm-sl .c{font-size:14px;color:var(--tx-2)}.hm-sl .v{margin:4px 0 6px;font-size:50px;font-weight:650;line-height:1.1;letter-spacing:-.045em}.hm-sl .s{display:flex;align-items:center;gap:8px;min-height:22px;font-size:13px;color:var(--mut)}
 .hm-tg{width:100%;margin-top:18px;min-height:200px;text-align:left}.hm-t0{padding:76px 0;margin:0;text-align:center;color:var(--mut)}
 .hm-ta{position:absolute;z-index:2;top:22px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--tx-2)}.hm-ta.l{left:-4px}.hm-ta.r{right:-4px}.hm-ta[disabled]{opacity:.2}
+.hm-si{will-change:transform,opacity}
+@keyframes hm-up{from{opacity:0;transform:translateY(14px) scale(.98)}}@keyframes hm-draw{from{clip-path:inset(-20px 100% -20px -20px)}to{clip-path:inset(-20px -20px -20px -20px)}}@keyframes hm-grow{from{transform:scaleY(0)}}
+.hm-top.an .hm-tt,.hm-top.an .hm-tr{animation:hm-up .5s var(--ease) backwards}.hm-top.an .hm-tr{animation-delay:.12s}
+.hm-tg.an .lchart{animation:hm-draw .9s cubic-bezier(.4,0,.1,1) backwards}.hm-tg.an .bv{transform-origin:bottom;animation:hm-grow .5s cubic-bezier(.2,.9,.3,1) backwards}.hm-tg.an .hm-tn>div{animation:hm-up .35s var(--ease) backwards}
+.hm-k.an>*{animation:hm-up .42s cubic-bezier(.2,.9,.3,1) backwards}.hm-k.an>:nth-child(2){animation-delay:.05s}.hm-k.an>:nth-child(3){animation-delay:.1s}.hm-k.an>:nth-child(4){animation-delay:.15s}
+.hm-ll.an>*{animation:hm-up .3s var(--ease) backwards}
 .hm-tn>div{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px}.hm-tn b{font-weight:600}
 .hm-tr{display:flex;align-items:center;gap:4px;margin-top:18px;padding:4px;border-radius:999px;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .hm-tr span{display:flex}.hm-tr span:first-child{flex:1}.hm-tr i{width:1px;height:20px;background:var(--line-2)}
-.hm-tr button{flex:1;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--tx-2);font:550 13.5px var(--font)}.hm-tr .on{background:var(--ink);color:var(--on-ink)}
-.hm-tr .ic{flex:none;display:grid;place-items:center;width:44px;color:var(--mut)}.hm-tr .ic.on{background:var(--pri-soft);color:var(--pri)}
+.hm-tr button{flex:1;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--tx-2);font:550 13.5px var(--font)}.hm-tr span{position:relative}.hm-tr button{position:relative;z-index:1;transition:color .25s var(--ease)}.hm-tr .on{color:var(--on-ink)}.hm-pl{position:absolute;left:0;top:0;width:33.3333%;height:100%;border-radius:999px;background:var(--ink);transition:transform .38s cubic-bezier(.3,1.25,.5,1)}.hm-pl.ic2{background:var(--pri-soft)}
+.hm-tr .ic{flex:none;display:grid;place-items:center;width:44px;color:var(--mut)}.hm-tr .ic.on{color:var(--pri)}
 .hm-n .hm-k{gap:14px;margin-bottom:20px}
 .hm-n .hm-g{display:flex;flex-direction:column;align-items:stretch;gap:20px;margin-top:0}.hm-n .hm-col,.hm-n .hm-pair{display:contents}
 .hm-n #hm-pend{order:1}.hm-n #hm-rev{order:2}.hm-n #hm-ord{order:3}.hm-n #hm-ex{order:4}.hm-n #hm-gr{order:5}.hm-n #hm-att7{order:6}.hm-n #hm-top{order:7}.hm-n #hm-act{order:8}
