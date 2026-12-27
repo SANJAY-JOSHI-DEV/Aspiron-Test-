@@ -115,6 +115,15 @@ const clean = async () => {
     await row(NEW).locator('[data-act="adj"]').click(); await p.locator('.modal').getByText('− Remove money', { exact: true }).click(); await p.fill('#af [name="amount"]', '50'); await p.locator('.modal [data-act="ok"]').click(); await p.waitForTimeout(1200);
     ok(await bal(NEW) === 0, '14 admin: removed here');
     await row(NEW).locator('[data-act="hist"]').click(); await p.getByText('Orders paid with the wallet').waitFor(); ok(true, '15 admin: History opens');
+    // Store -> Add from your series: "Adding 1/1…" stands beside the turning circle, not inside it (27 Dec)
+    await q(`insert into cbt_private.series (title, is_free, active) select 'WL PICK SERIES', false, true where not exists (select 1 from cbt_private.series where title = 'WL PICK SERIES')`); await q(`delete from public.cbt_store_items where title = 'WL PICK SERIES'`);
+    await p.evaluate(() => { location.hash = '#/store/items'; }); await p.reload(); await p.waitForSelector('#ax-ph [data-act=pick]'); await p.click('#ax-ph [data-act=pick]'); await p.waitForSelector('#pk');
+    await p.evaluate(() => document.querySelectorAll('#pk .st-pk').forEach(l => { const on = l.innerText.includes('WL PICK SERIES'); l.querySelector('input[type=checkbox]').checked = on; if (on) l.querySelector('input[name^=pp_]').value = '0'; }));
+    await p.evaluate(() => { const f = AX.api.call; AX.api.call = async (...a) => { if (a[1] === 'save_item') await new Promise(r => setTimeout(r, 900)); return f(...a); }; });
+    await p.click('.modal [data-act=go]'); await p.waitForFunction(() => /Adding 1/.test((document.querySelector('.modal [data-act=go]') || {}).innerText || ''));
+    const sp = await p.evaluate(() => { const b = document.querySelector('.modal [data-act=go]'); return { in: b.querySelector('.spin').textContent, all: b.innerText.trim() }; }); await shot(p, 'adding');
+    ok(sp.in === '' && sp.all === 'Adding 1/1…', '14 store: the text beside the turning circle does not turn (' + JSON.stringify(sp) + ')');
+    await p.waitForSelector('#pk', { state: 'detached' }); await q(`delete from public.cbt_store_items where title = 'WL PICK SERIES'`); await q(`delete from cbt_private.series where title = 'WL PICK SERIES'`);
     ok(!errs.length, '16 no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'stopped: ' + e.message.split('\n').slice(0, 4).join(' ')); if (p) await shot(p, 'stop'); }
   await clean(); await br.close(); server.close(); await db.end();
