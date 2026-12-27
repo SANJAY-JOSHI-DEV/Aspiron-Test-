@@ -68,13 +68,35 @@ S.find = async (q) => {
   const r = await AX.api.call('cbt_admin_store', 'get', { q }).catch(() => null);
   return r && r.ok && r.found ? r.orders || [] : [];
 };
-// v146: every order ever made (kept 10 minutes, read again after a change). null = supabase_v146 not run yet or no connection
+// v149 (less egress): the orders stay on this phone, locked with a key that only the server gives after sign-in (the key is never
+// kept here); after that only new or changed orders are asked for. No storage or a broken copy: everything is read again.
+const VAULT = 'cx-orders-v1', VKEY = '/__cx/orders';
+const vkey = async k => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+const vread = async () => { try { const r = await (await caches.open(VAULT)).match(VKEY); if (!r) return null; const h = JSON.parse(r.headers.get('x-h') || 'null'), b = new Uint8Array(await r.arrayBuffer()); return h && b.length > 12 ? { h, b } : null; } catch (e) { return null; } };
+const vopen = async (V, k) => { try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: V.b.slice(0, 12) }, await vkey(k), V.b.slice(12)))); } catch (e) { return null; } };
+const vsave = async (h, G, k) => { try { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await vkey(k), new TextEncoder().encode(JSON.stringify(G)))), o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12);
+  await (await caches.open(VAULT)).put(VKEY, new Response(o, { headers: { 'x-h': JSON.stringify(h) } })); } catch (e) {} };
+S.forget = async () => { try { await caches.delete(VAULT); } catch (e) {} };
+// every order ever made (kept 10 minutes in memory, asked again after a change). null = supabase_v146 not run yet or no connection
 S.all = () => AX.cache.get('allorders', async () => {
-  let L = [], after = 0;
-  for (;;) { const r = await AX.api.call('cbt_admin_store', 'get', { range: { after } }).catch(() => null);
-    if (!r || !r.ok || !r.range) return { ok: false };
-    L = L.concat(r.orders || []); if (!r.more) return { ok: true, orders: L }; after += 2000; }
+  let V = await vread(), h = V ? V.h : {}, G = null, dirty = false;
+  for (let i = 0; i < 60; i++) {
+    const r = await AX.api.call('cbt_admin_store', 'get', { sync: h, range: { after: 0 } }).catch(() => null);
+    if (!r || !r.ok) return { ok: false };
+    if (!r.sync) return r.range ? pages(r) : { ok: false };   // supabase_v149 not run yet
+    if (!G) { if (V && !(G = await vopen(V, r.key))) { V = null; h = {}; continue; } G = G || {}; }
+    Object.keys(r.groups).forEach(b => { G[b] = r.groups[b].o; h[b] = r.groups[b].h; dirty = true; });
+    r.gone.forEach(b => { delete G[b]; delete h[b]; dirty = true; });
+    if (r.more) continue;
+    if (dirty) await vsave(h, G, r.key);
+    const at = o => ms(o.paid_at || o.created_at) || 0;
+    return { ok: true, orders: Object.values(G).flat().sort((a, b) => at(b) - at(a)) };
+  }
+  return { ok: false };
 }, 600000).then(r => r && r.ok ? r.orders : null);
+const pages = async r => { let L = r.orders || [], after = 0;
+  while (r.more) { after += 2000; r = await AX.api.call('cbt_admin_store', 'get', { range: { after } }).catch(() => null); if (!r || !r.ok || !r.range) return { ok: false }; L = L.concat(r.orders || []); }
+  return { ok: true, orders: L }; };
 AX.on('orders:changed', x => { if (!(x && x.soft)) AX.cache.drop('allorders'); });
 // one row of the full-screen page (cx/chart.js)
 S.row = (o, v, wc) => { const p = SEG_PILL[S.seg(o)], pay = Number(o.amount) || 0, a = pay + (wc || 0); return { at: ms(o.paid_at || o.created_at), v: v == null ? a : v, a, pay, k: o.item_title || 'Store order', n: o.name || 'Student', s: o.item_title, p: [p[0], p[1]], code: o.code, w: Number(o.wallet_used) || 0 }; };

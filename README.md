@@ -837,6 +837,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 ## Admin: full-screen pages of the Orders and Payments tiles (`cx/chart.js`, `supabase_v146_orders_by_date.sql`)
 - A tap on a tile (or a number in the Orders summary) opens a full-screen page: 1D … All or own dates, line / bars / running total / busiest hours / split / table + CSV, and every entry of that time with the exact second; an entry opens its order. A page is one line: `AX.sheets[key] = () => ({title, foot, go, body: UI.chart.pro({...})})` and `data-sheet="key"` on the tile.
 - `AX.sto.all()` loads every order (2000 at a time, kept 10 minutes in memory, read again after a change), so the cards count all orders. About 1.5 MB for 3000 orders before compression. Before v146 is run the pages show only the loaded orders, as before.
+- Less egress (`supabase_v149_orders_sync.sql`, once after v148; check row 72): the orders stay on the phone in Cache Storage `cx-orders-v1`, locked with AES-GCM. The key comes from the server after sign-in and is never kept, so without signing in the copy cannot be read; "Sign out" in the menu deletes it. The panel sends the fingerprints of its 256 groups of orders and gets only the groups that changed. Test: `break_it.sql` 149, `money_full.js` 19.
 - Setup: run v146 once after v145 (v35 not needed; again after re-running v138); check row 69. Tests: `break_it.sql` 146, `tests/e2e/money_full.js`.
 
 ## Admin → Wallets (`cx/m-wallets.js`, `supabase_v147_wallets.sql`)

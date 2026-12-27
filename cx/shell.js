@@ -364,7 +364,7 @@ function profile() {
         ${row('site', 'external', 'Open student website')}
       </div><button class="btn danger block mt16" data-close data-act="out">${icon('logout')} Sign out</button>`,
     onOpen(el) { AX.act(el, { edit: editProfile, pw: () => AX.go('team/security'), tfa: () => AX.go('settings'), dev: () => AX.go('team/sessions'), theme() { AX.theme.toggle(); drawNav(); },
-      set: () => AX.go('settings'), site: () => window.open('./', '_blank', 'noopener'), out: () => AX.signOut() }); } });
+      set: () => AX.go('settings'), site: () => window.open('./', '_blank', 'noopener'), out: () => { if (AX.sto && AX.sto.forget) AX.sto.forget(); AX.signOut(); } }); } });
 }
 function editProfile() {
   const p = PROF || {};

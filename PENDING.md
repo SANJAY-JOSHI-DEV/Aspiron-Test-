@@ -330,5 +330,6 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **9.9 👤 Admin → Wallets (27 Dec):** Supabase → SQL Editor: `supabase_v147_wallets.sql` ek baar chalao (v146 ke baad; v35 ki zarurat nahi). ✅ (27 Dec: v147 chal gaya; page live. Baaki sirf ASP-BB0C8 ka Check)
   *Check:* Admin → Wallets khule; "Bought without it" me ASP-BB0C8 → Check → bank me jitna aaya wahi chuno.
 
-- [ ] **9.10 👤 Wallet se diya paisa bhi kul jod me (27 Dec):** Supabase → SQL Editor: `supabase_v148_wallet_in_totals.sql` ek baar chalao (v147 ke baad; v35 ki zarurat nahi).
-  *Check:* `supabase_check_installed.sql` row 71 "ok"; Payments → Total collected → ASP-B64BB par ₹799.
+- [x] **9.10 👤 Wallet se diya paisa bhi kul jod me (27 Dec):** Supabase → SQL Editor: `supabase_v148_wallet_in_totals.sql` ek baar chalao (v147 ke baad; v35 ki zarurat nahi).
+  *Check:* `supabase_check_installed.sql` row 71 "ok"; Payments → Total collected → ASP-B64BB par ₹799. ✅ (27 Dec: v148 chal gaya; kul ₹1,88,460)
+- [ ] **9.11 👤 Orders/Payments ka data kam (27 Dec):** Supabase → SQL Editor: `supabase_v149_orders_sync.sql` ek baar chalao (v148 ke baad; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 72 "ok".
