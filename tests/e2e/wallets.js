@@ -88,7 +88,10 @@ const clean = async () => {
     await q(`delete from public.cbt_store_orders where item_id::text like 'cccccccc-0000-0000-0147-%'`);
     await q(`insert into public.cbt_store_orders (code, item_id, item_title, amount, list_price, name, mobile, status, payer, utr, paid_at) values ('WL-A', $1, 'Ranker 1', 799, 799, 'Rahul Sharma', $3, 'paid', 'R', 'UTR147901', now()), ('WL-B', $2, 'Ranker 2', 799, 799, 'New Kid', $4, 'pending', 'N', 'UTR147902', now())`, [IT(1), IT(2), MOB, NEW]);
     p = await page(() => { try { localStorage.setItem('adm_k', 'e2eKey2026'); } catch (e) {} });
-    await p.goto(BASE + 'cp-dt764twzf54s5m.html#/wallets'); await p.waitForSelector('#lg-p'); await p.fill('#lg-p', 'OwnerPass2026x'); await p.click('#lg-go'); await p.waitForSelector('#wl-l');
+    await p.goto(BASE + 'cp-dt764twzf54s5m.html#/orders'); await p.waitForSelector('#lg-p'); await p.fill('#lg-p', 'OwnerPass2026x'); await p.click('#lg-go'); await p.waitForSelector('#oc-k .kpi');
+    await shot(p, 'orders_tabs'); await p.locator('#ax-page a[href="#/wallets"]:visible, #ax-tabs a[href="#/wallets"]:visible').first().click(); await p.waitForSelector('#wl-l'); ok(true, '6b admin: Wallets opens from the row Orders / Payments / Wallets');
+    const lost = await p.evaluate(async () => { const t = await (await fetch('cx/shell.js')).text(), menu = t.slice(t.indexOf('const DEPTS'), t.indexOf('const DSUB')); return Object.values(AX.mods).filter(m => m.nav !== false && !menu.includes("'#/" + m.id + "'")).map(m => m.id); });
+    ok(!lost.length, '6c admin: every page is in the menu' + (lost.length ? ' (missing: ' + lost + ')' : ''));
     const row = m => p.locator('.wl').filter({ has: p.locator(`[data-m="${m}"]`) });
     let t = await row(MOB).innerText(), t2 = await row(NEW).innerText();
     ok(/₹699/.test(t) && /WL-A/.test(t) && /Not used on an order/.test(t) && /No login yet/.test(t2) && /WL-B/.test(t2), '7 admin: who has money, the order bought without it, and who has no login'); await shot(p, 'admin_wallets');

@@ -54,7 +54,7 @@ AX.mod({
   id: 'wallets', title: 'Wallets', short: 'Wallets', icon: 'wallet', group: 'Sales & billing', order: 17, perm: 'store',
   sub: 'Who has wallet money now, who used it, and who bought without using it.',
   async render(ctx) {
-    ctx.head({ title: 'Wallets', sub: 'Wallet money goes down by itself when a student uses it on an order. Add or remove money here at any time.',
+    ctx.head({ title: 'Wallets', tabs: AX.money ? AX.money.tabs() : [], tab: 'wallets', crumbTab: false, sub: 'Wallet money goes down by itself when a student uses it on an order. Add or remove money here at any time.',
       actions: can() ? h`<button class="btn pri" data-act="add">${icon('plus', 16)} Add or remove money</button>` : '' });
     const ph = document.getElementById('ax-ph'); if (ph) AX.act(ph, { add: () => AX.walletPut({}) });
     if (!W.d) AX.set(ctx.el, UI.skeleton(4));

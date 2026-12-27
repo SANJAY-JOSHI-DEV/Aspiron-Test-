@@ -67,7 +67,7 @@ function monthDays(rows, off) {
 }
 AX.money = { PMETH, PSHORT, isoDay, dayMs, build, load: money, err: payErr, chip, daily, monthDays };
 // Orders and Payments are two routes of one place: both pages show these tabs (only the ones this person may open)
-AX.money.tabs = (n) => { const T = [AX.can('store') && { id: 'orders', title: 'Orders', icon: 'cart', href: '#/orders', count: n || 0 }, AX.can('payments') && { id: 'payments', title: 'Payments', icon: 'wallet', href: '#/payments' }].filter(Boolean); return T.length > 1 ? T : []; };
+AX.money.tabs = (n) => { const T = [AX.can('store') && { id: 'orders', title: 'Orders', icon: 'cart', href: '#/orders', count: n || 0 }, AX.can('payments') && { id: 'payments', title: 'Payments', icon: 'rupee', href: '#/payments' }, AX.can('store') && AX.mods.wallets && { id: 'wallets', title: 'Wallets', icon: 'wallet', href: '#/wallets' }].filter(Boolean); return T.length > 1 ? T : []; };
 
 /* ---------- module state ---------- */
 const V = { seg: 'all', q: '', more: 0, ctx: null, D: null, day: null, mon: 0, sp: 'month', sv: null, src: 'all', meth: 'all', from: null, to: null, sort: 'new', L: [] };
