@@ -45,6 +45,7 @@ AX.act = (root, map, type = 'click') => {
 };
 const BUS = {};
 AX.on = (name, fn) => { (BUS[name] = BUS[name] || []).push(fn); return () => { BUS[name] = BUS[name].filter(f => f !== fn); }; };
+AX.sheets = {};   // full-screen pages of the tiles (cx/chart.js); here, so that Orders and Payments open even if chart.js did not load
 AX.emit = (name, data) => { (BUS[name] || []).slice().forEach(f => { try { f(data); } catch (e) { console.error(e); } }); };
 
 /* ---------- storage (never throws) ---------- */

@@ -151,7 +151,6 @@ document.addEventListener('pointerup', e => {
 document.addEventListener('pointerdown', scrub, { passive: true }); document.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons) scrub(e); }, { passive: true });
 
 /* The full-screen page of a money / order tile: AX.sheets[key] = () => ({title, foot: 'button text', go: fn, body}) and data-sheet="key" on the tile. */
-AX.sheets = {};
 AX.openSheet = k => { const S = AX.sheets[k] && AX.sheets[k](); if (!S) return false;
   UI.modal({ title: S.title, size: 'full', sheet: false, body: h`<div class="cp-full">${S.body}</div>`, foot: S.go ? h`<button class="btn pri block" id="cp-go">${S.foot}</button>` : null,
     onOpen(el, close) { const g = el.querySelector('#cp-go'); if (g) g.onclick = () => { close(); S.go(); }; } }); return true; };
