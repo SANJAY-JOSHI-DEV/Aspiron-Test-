@@ -88,7 +88,7 @@ function entries(x) {
   const { o, st, c } = x; if (!o.rows.some(r => r.n)) return '';
   const b = st.i == null ? null : c.D[st.i], L = (b ? c.inP.filter(r => r.at >= b.a && r.at < b.b) : c.inP).slice().sort((p, q) => q.at - p.at), m = st.m || 30;
   return h`<div class="cp-lh"><b>${b ? b.full : 'All in this time'}</b><span>${fmt.plural(L.length, 'entry', 'entries')}</span>${b ? h`<button type="button" class="btn xs ghost" data-cp="clr">${icon('x', 13)} Show all</button>` : ''}</div>
-    ${L.length ? h`<div class="cp-le">${join(L.slice(0, m), r => h`<button type="button" ${r.code ? raw('data-cp="open" data-code="' + AX.esc(r.code) + '"') : raw('disabled')}><span class="av" data-t="${(r.n || "S").charCodeAt(0) % 4}" aria-hidden="true">${(r.n || "S").trim().slice(0, 1).toUpperCase()}</span><span class="g"><b>${r.n || 'Student'}</b><small>${r.s || r.k || ''}</small><small class="w">${days(c.p) === 1 && !r.nt ? when(r).slice(dmy(r.at).length + 2) : when(r)}${r.code ? ' · ' + r.code : ''}</small></span><span class="e"><b>${num({ money: o.list || o.money }, o.list ? r.a : r.v)}</b>${r.p ? UI.pill(r.p[0], r.p[1]) : ''}</span></button>`)}</div>` : h`<p class="sm mut">Nothing here.</p>`}
+    ${L.length ? h`<div class="cp-le">${join(L.slice(0, m), r => h`<button type="button" ${r.code ? raw('data-cp="open" data-code="' + AX.esc(r.code) + '"') : raw('disabled')}><span class="av" data-t="${(r.n || "S").charCodeAt(0) % 4}" aria-hidden="true">${(r.n || "S").trim().slice(0, 1).toUpperCase()}</span><span class="g"><b>${r.n || 'Student'}</b><small>${r.s || r.k || ''}</small><small class="w">${days(c.p) === 1 && !r.nt ? when(r).slice(dmy(r.at).length + 2) : when(r)}${r.code ? ' · ' + r.code : ''}</small>${r.w && r.k !== 'Wallet' ? h`<small class="cp-wl">${fmt.inr(r.pay || 0)} paid + ${fmt.inr(r.w)} from wallet</small>` : ''}</span><span class="e"><b>${num({ money: o.list || o.money }, o.list ? r.a : r.v)}</b>${r.p ? UI.pill(r.p[0], r.p[1]) : ''}</span></button>`)}</div>` : h`<p class="sm mut">Nothing here.</p>`}
     ${L.length > m ? h`<button type="button" class="btn block" data-cp="more" style="margin-top:10px">Show more (${fmt.num(L.length - m)})</button>` : ''}`;
 }
 function html(x) {
@@ -108,7 +108,7 @@ function html(x) {
 }
 UI.chart.pro = o => {
   const id = 'cp' + AX.u.uid(), key = 'cx_cp_' + (o.id || 'x'), sv = AX.ls.get(key, null) || {};
-  o = Object.assign({}, o, { rows: (o.rows || []).filter(r => r && r.at > 0).map(r => ({ at: +r.at, v: +r.v || 0, k: r.k, nt: !!r.nt, n: r.n, s: r.s, p: r.p, a: +r.a || 0, code: r.code })) });
+  o = Object.assign({}, o, { rows: (o.rows || []).filter(r => r && r.at > 0).map(r => ({ at: +r.at, v: +r.v || 0, k: r.k, nt: !!r.nt, n: r.n, s: r.s, p: r.p, a: +r.a || 0, code: r.code, w: +r.w || 0, pay: +r.pay || 0 })) });
   [...CP].forEach(([k, x]) => { if (Date.now() - x.t > 60000 && !document.getElementById(k)) CP.delete(k); });
   const st = { r: o.range || (RNG.some(x => x[0] === sv.r) ? sv.r : 'm'), g: o.range ? null : sv.g || null, v: sv.v || 'line', cmp: !!sv.cmp, o: 0, i: null };
   const x = { o, st, key, t: Date.now() }; CP.set(id, x);

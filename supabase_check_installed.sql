@@ -295,5 +295,10 @@ union all
 select 70, 'supabase_v147_wallets.sql', case when coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_refer__core(text,text,jsonb)'),
     to_regprocedure('public.cbt_admin_refer(text,text,jsonb)'))), '') like '%v147%'
   then 'ok' else 'MISSING — run this file (after v146; again after re-running v52)' end
+union all
+-- v148: 'ok' when money paid from the wallet counts in Payments
+select 71, 'supabase_v148_wallet_in_totals.sql', case when coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_payments__core(text,text,jsonb)'),
+    to_regprocedure('public.cbt_admin_payments(text,text,jsonb)'))), '') like '%v148%'
+  then 'ok' else 'MISSING — run this file (after v147; again after re-running v29)' end
 ) x
 order by n;

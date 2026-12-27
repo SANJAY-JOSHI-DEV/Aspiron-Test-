@@ -3881,6 +3881,15 @@ reset role;
 select pg_temp.chk('147e every take is in the activity log; the helpers cannot be called from outside',
   exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_refer' and act = 'take' and result = '')
   and not has_function_privilege('anon', 'cbt_private.wallet_take(text,text)', 'execute') and not has_function_privilege('anon', 'cbt_private.wallet_list()', 'execute'));
+-- v148: W147-A is ₹100 by UPI + ₹699 of money put in by the owner; a referral reward is not money that came in
+update public.cbt_store_orders set amount = 100, wallet_used = 699, status = 'paid' where code = 'W147-A';
+select public.cbt_admin_payments(:'ow','get') as p1 \gset
+insert into cbt_private.wallet_txn (mobile, amount, kind) select mobile, 200, 'refer' from public.cbt_store_orders where code = 'W147-A';
+select public.cbt_admin_payments(:'ow','get') as p2 \gset
+select pg_temp.chk('148a the wallet part of an approved order is sent with the payments; referral rewards are taken off; other orders have no wallet part',
+  (select x->>'amount' = '100' and x->>'wallet' = '699' from jsonb_array_elements(:'p1'::jsonb->'orders') x where x->>'code' = 'W147-A')
+  and (select x->>'wallet' = '499' from jsonb_array_elements(:'p2'::jsonb->'orders') x where x->>'code' = 'W147-A')
+  and not exists (select 1 from jsonb_array_elements(:'p1'::jsonb->'orders') x join public.cbt_store_orders o on o.code = x->>'code' where x ? 'wallet' and coalesce(o.wallet_used, 0) = 0));
 delete from public.cbt_store_orders where code like 'W147-%'; delete from cbt_private.wallet_txn where mobile like '900001470%';
 
 -- ===== report =====
