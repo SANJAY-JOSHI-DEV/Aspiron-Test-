@@ -48,7 +48,7 @@ function overlay(cls, inner, opt) {
   ov.addEventListener('mousedown', e => { if (e.target === ov && !(opt && opt.sticky)) close(); });
   ov.addEventListener('click', e => { const b = e.target.closest('[data-close]'); if (b && ov.contains(b)) close(); });
   stack.push(item);
-  setTimeout(() => { const f = ov.querySelector('[autofocus],input:not([type=hidden]):not([disabled]),select,textarea,button.pri'); if (f && !isPhone()) f.focus(); }, 60);
+  setTimeout(() => { const f = ov.querySelector('[autofocus],input:not([type=hidden]):not([disabled]),select,textarea,button.pri'); if (f && !isPhone() && stack[stack.length - 1] === item && !ov.contains(document.activeElement)) f.focus(); }, 60);
   return item;
 }
 document.addEventListener('keydown', e => {

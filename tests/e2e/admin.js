@@ -126,6 +126,9 @@ async function rpcRoute(route) {
     await page.click('.pop button:has-text("PDF notes link")'); await page.waitForSelector('.modal #pdf-f');
     const opts = await page.$$eval('.modal #pdf-f option', a => a.map(x => x.textContent));
     ok(/Same as the test/.test(opts[0]) && opts.includes('Notes and PDFs') && /New folder/.test(opts[opts.length - 1]), tag + ' the PDF link window offers the Resources folders (' + opts.join('|') + ')');
+    // the first box of a window is focused a moment after it opens: never when another box is already in use (typed text went to the wrong box)
+    const foc = await page.evaluate(() => new Promise(r => { AX.ui.modal({ title: 'Focus', body: AX.h`<input id="fc-a"><input id="fc-b">` }); const b = document.querySelector('#fc-b'); b.focus(); setTimeout(() => { const id = document.activeElement.id; b.closest('.modal').querySelector('[data-close]').click(); r(id); }, 200); }));
+    ok(foc === 'fc-b', tag + ' an opening window does not take the focus from a box in use (' + foc + ')'); await page.waitForFunction(() => !document.querySelector('#fc-b'));
     // what happened on this step, printed only when it fails (it failed on the CI runner and never locally)
     const seen = [], onReq = r => { if (/cbt_admin_test_pdf/.test(r.url())) seen.push('sent ' + JSON.stringify((JSON.parse(r.postData() || '{}') || {}).p_data)); }, onRes = async r => { if (/cbt_admin_test_pdf/.test(r.url())) seen.push('answer ' + r.status() + ' ' + (await r.text().catch(() => '?')).slice(0, 160)); };
     page.on('request', onReq); page.on('response', onRes);

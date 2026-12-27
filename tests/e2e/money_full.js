@@ -92,6 +92,13 @@ async function rpcRoute(route) {
     for (const [k, n] of [['or-all', 447], ['or-unpaid', 400], ['or-paid', 40], ['or-rej', 7]]) { await tile(k); await range('a'); ok((await txt()).includes(n + ' entries'), tag + '15 ' + k + ': ' + n); if (k === 'or-all') await shot('or_all'); await shut(); }
     ok(ranges === 1, tag + '16 the full list was asked only once for both pages (' + ranges + ')');
   }
+    // chart.js missing or an old copy on the phone: Orders and Payments still open
+    const nc = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    await nc.addInitScript(() => { try { localStorage.setItem('adm_k', 'e2eKey2026'); } catch (e) {} });
+    await nc.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort()); await nc.route(SUPA + '/rest/v1/rpc/**', rpcRoute); await nc.route('**/cx/chart.js*', r => r.abort());
+    await nc.goto(BASE + 'cp-dt764twzf54s5m.html#/orders/all'); await nc.waitForSelector('#lg-p'); await nc.fill('#lg-p', 'OwnerPass2026x'); await nc.click('#lg-go'); const o1 = await nc.waitForSelector('#oc-k .kpi', { timeout: 9000 }).then(() => 1, () => 0);
+    await nc.evaluate(() => { location.hash = '#/payments'; }); await nc.waitForTimeout(3000);
+    ok(o1 && !/hit a problem/.test(await nc.innerText('#ax-page')), '18 without chart.js the Orders and Payments pages still open');
     ok(!errs.length, '17 no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   } catch (e) { console.log('FAIL stopped:', e.message.slice(0, 400)); fails++; }
   await q(`delete from public.cbt_store_orders where code like 'MF-%'`);

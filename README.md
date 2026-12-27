@@ -845,6 +845,9 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Store:** a signed-in student with wallet money chooses before the QR shows: use it, or pay in full. Not signed in: a line says to sign in to the app first; the balance is never shown by mobile number alone.
 - Setup: run v147 once after v146 (v35 not needed; again after re-running v52); check row 70. Tests: `break_it.sql` 147, `tests/e2e/wallets.js`.
 
+## `?v=` numbers
+A phone keeps `file.js?v=N` until N changes (`sw.js`), so a number must never be used again for other content, also not after a rollback. Check before a pull request: `python3 tests/asset_versions.py`.
+
 ## Leaving the test screen: 3 warnings (`app3.js` `leaveOut`, `app19.js` Hindi)
 - A normal test: warnings 1, 2 and "last warning"; the 4th time it is submitted with the answers so far and the student is told why. Practice mode: warnings only. A live-window test is submitted the first time (`xguard.js`, unchanged). Tests: `tests/e2e/xguard.js` part 7.
 
