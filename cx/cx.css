@@ -710,6 +710,9 @@ a.ov-c:hover{border-color:var(--line-2)}
   .cmdk{padding-top:env(safe-area-inset-top)}
   .ov:not(.sheetable){padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
   .ov:not(.sheetable) .modal{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))}
+  /* a side window (order, student, store item…) fills the phone screen: no gap around it, no half-round corners */
+  .ov.drawer-ov:not(.sheetable){padding:0}
+  .drawer-ov .drawer:not(.side){width:100%;border:0;border-radius:0;box-shadow:none}
 }
 @keyframes ax-sheet{from{transform:translateY(100%)}to{transform:none}}
 @keyframes ax-sheet-out{to{transform:translateY(100%)}}

@@ -20,7 +20,9 @@ const payErr = r => r.error === 'missing' ? 'Run supabase_v29_payments.sql in Su
 
 // build an index from the payments response: money of each student, one row list for the ledger
 function build(P, students) {
-  const list = (P && P.ok && P.payments) || [], orders = (P && P.ok && P.orders) || [];
+  const list = (P && P.ok && P.payments) || [];
+  // v148: the wallet part of an order is money that came in earlier: ₹100 by UPI + ₹699 from the wallet counts as ₹799
+  const orders = ((P && P.ok && P.orders) || []).map(o => +o.wallet > 0 ? Object.assign({}, o, { amount: (Number(o.amount) || 0) + +o.wallet, w: +o.wallet, pay: Number(o.amount) || 0 }) : o);
   const byId = new Map(), byMob = new Map(), stById = new Map(), stByMob = new Map();
   (students || []).forEach(s => { stById.set(s.id, s); stByMob.set(s.mobile, s); });
   list.forEach(p => { if (!byId.has(p.student_id)) byId.set(p.student_id, []); byId.get(p.student_id).push(p); });
@@ -32,7 +34,7 @@ function build(P, students) {
     return { man, sto, total, n: man.length + sto.length };
   };
   const rows = () => [
-    ...orders.map(o => { const s = stByMob.get(o.mobile); return { k: 'store', id: o.code, amount: Number(o.amount) || 0, at: dayMs(o.at), name: (s && s.name) || o.name || 'Buyer', mobile: o.mobile || '', sid: s && s.id, what: o.item_title || 'Store order', code: o.code }; }),
+    ...orders.map(o => { const s = stByMob.get(o.mobile); return { k: 'store', id: o.code, amount: Number(o.amount) || 0, at: dayMs(o.at), name: (s && s.name) || o.name || 'Buyer', mobile: o.mobile || '', sid: s && s.id, what: o.item_title || 'Store order', code: o.code, wallet: o.w || 0, pay: o.pay }; }),
     ...list.map(p => { const s = stById.get(p.student_id); return { k: Number(p.amount) === 0 || p.method === 'free' ? 'free' : 'man', id: p.id, amount: Number(p.amount) || 0, at: dayMs(p.paid_on), name: p.name || (s && s.name) || 'Deleted student', mobile: p.mobile || (s && s.mobile) || '', sid: s ? s.id : null, what: PSHORT[p.method] || p.method || '', method: p.method, note: p.note || '', p }; })
   ].sort((a, b) => (b.at || 0) - (a.at || 0));
   return { ok: !!(P && P.ok), missing: !!(P && P.error === 'missing'), error: P && !P.ok ? P : null, list, orders, of, rows };
@@ -94,14 +96,14 @@ const SORTS = { new: 'Newest first', old: 'Oldest first', hi: 'Amount: high to l
 const md10 = m => String(m || '').replace(/\D/g, '').slice(-10);
 // ST = AX.data.store() (all statuses, latest 300, then every order: full()) when the person may open Store; payments.orders (approved only, all of them) fills the rest
 function ledger(D, ST) {
-  const so = ST && ST.ok ? (ST.orders || []) : null, rows = [], seen = new Set();
+  const so = ST && ST.ok ? (ST.orders || []) : null, rows = [], seen = new Set(), WC = new Map((D.M.orders || []).filter(o => o.w).map(o => [o.code, o.w]));
   const byMob = new Map(); (D.students || []).forEach(s => { byMob.set(String(s.mobile), s); const k = md10(s.mobile); if (k.length === 10 && !byMob.has(k)) byMob.set(k, s); });
   const stOf = mob => byMob.get(String(mob)) || byMob.get(md10(mob)) || null;
   (so || []).forEach(o => {
     seen.add(o.code);
-    const sg = AX.sto.seg(o), amt = Number(o.amount) || 0, w = Number(o.wallet_used) || 0, s = stOf(o.mobile);
-    const method = sg === 'unpaid' ? '' : w > 0 && amt === 0 ? 'wallet' : (o.utr || o.payer) ? 'upi' : sg === 'done' ? 'manual' : '';
-    rows.push({ k: 'store', id: o.code, code: o.code, seg: sg === 'done' && !amt ? 'free' : sg, amount: amt, at: AX.fmt.ms(o.paid_at || o.created_at) || 0, name: (s && s.name) || o.name || 'Buyer', mobile: o.mobile || '', sid: s && s.id, what: o.item_title || 'Store order',
+    const sg = AX.sto.seg(o), pay = Number(o.amount) || 0, amt = pay + (sg === 'done' && WC.get(o.code) || 0), w = Number(o.wallet_used) || 0, s = stOf(o.mobile);
+    const method = sg === 'unpaid' ? '' : w > 0 && pay === 0 ? 'wallet' : (o.utr || o.payer) ? 'upi' : sg === 'done' ? 'manual' : '';
+    rows.push({ k: 'store', id: o.code, code: o.code, seg: sg === 'done' && !amt ? 'free' : sg, amount: amt, pay, at: AX.fmt.ms(o.paid_at || o.created_at) || 0, name: (s && s.name) || o.name || 'Buyer', mobile: o.mobile || '', sid: s && s.id, what: o.item_title || 'Store order',
       method, utr: o.utr || '', payer: o.payer || '', coupon: o.coupon_code || '', off: Number(o.coupon_off) || 0, wallet: w, note: o.note || '' });
   });
   (D.M.orders || []).forEach(o => { if (seen.has(o.code)) return; const s = stOf(o.mobile), amt = Number(o.amount) || 0;
@@ -538,7 +540,7 @@ function draw() {
       <div class="px-h-spark"><span class="px-h-l">Last 12 months</span>${UI.chart.spark(bars.map(b => b.value), { w: 280, h: 70 })}<span class="px-h-f">${best && best.value ? 'Best month · ' + best.short : 'No payments yet'}</span></div>
     </section>`);
   // a tap on a card opens its full-screen page: chart, any dates, every entry with its time
-  const mrow = x => ({ at: x.at, v: x.amount, a: x.amount, k: x.what || 'Added by hand', nt: x.k !== 'store', n: x.name, s: x.what, code: x.k === 'store' ? x.code : '', p: x.k === 'store' ? ['Store', 'info'] : ['Added by you', 'gold'] });
+  const mrow = x => ({ at: x.at, v: x.amount, a: x.amount, k: x.what || 'Added by hand', nt: x.k !== 'store', n: x.name, s: x.what, code: x.k === 'store' ? x.code : '', w: x.wallet, pay: x.pay, p: x.k === 'store' ? ['Store', 'info'] : ['Added by you', 'gold'] });
   const lrow = x => Object.assign(mrow(x), { p: pillOf(x) });
   const go = seg => () => { V.seg = seg; V.more = 0; draw(); lscroll(); };
   const sh = (key, title, rows, seg, x) => { AX.sheets[key] = () => ({ title, foot: 'Open the ledger', go: go(seg), body: UI.chart.pro(Object.assign({ id: key, money: true, height: 230, rows: rows() }, x || {})) }); };

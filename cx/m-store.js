@@ -484,7 +484,7 @@ function pickSeries() {
         let ord = nextOrd(), n = 0, warn = '';
         await UI.busy(btn, async () => {
           for (const s of sel) {
-            n++; btn.querySelector('span') && (btn.querySelector('span').textContent = 'Adding ' + n + '/' + sel.length + '…');
+            n++; btn.lastElementChild && (btn.lastElementChild.textContent = 'Adding ' + n + '/' + sel.length + '…');
             const a = auto(s), c = await seriesCover(s.id);
             const r = await AX.api.call('cbt_admin_store', 'save_item', { id: '', title: a.title, subtitle: a.subtitle, price: parseInt(v['pp_' + s.id], 10), mrp: '', badge: '', color: COLORS[(D().items.length + n - 1) % 6][0], series_id: s.id, sort_order: ord, active: true, features: a.features, image: c || '' });
             if (!r.ok) { UI.toast('Could not add ' + s.title + '. ' + AX.errText(r), { tone: 'bad' }); await refresh(); return; }
