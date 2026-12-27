@@ -1253,8 +1253,8 @@ async function promoBtn(v,btn){
 const walAsk=()=>!!(ORD&&!ORD.payer&&!ORD.wal_no&&+ORD.amount>0&&!+ORD.wallet_used&&WAL&&+WAL.balance>0);
 function walAskStep(){
   const b=+WAL.balance,a=+ORD.amount,u=Math.min(a,b);
-  sheet(1,`<div id="offer"><p class="center">${bigI('card','ok')}</p><p class="center lg b">You have ${inr(b)} in your wallet</p>
-   <p class="center sm mut mt4">Use it now and pay ${a-u?`only ${inr(a-u)}`:'nothing'} for this order.</p><div class="err center" id="cper" role="alert"></div></div>`,
+  sheet(1,`${giftLine()}<div id="offer">${offerHtml()}</div><p class="center">${bigI('card','ok')}</p><p class="center lg b">You have ${inr(b)} in your wallet</p>
+   <p class="center sm mut mt4">Use it now and pay ${a-u?`only ${inr(a-u)}`:'nothing'} for this order.</p>`,
    `<button class="btn pri lg block" data-walyes>${I('check')}Use my wallet · pay ${inr(a-u)}</button><button class="btn line2 lg block mt8" data-walno>Keep it · pay ${inr(a)} by UPI</button>`,
    {k:'wask',head:['Use your wallet?','Your choice for this order',''],hero:ckHero('Amount to pay')});
 }

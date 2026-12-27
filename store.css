@@ -928,6 +928,7 @@ html.anim .secs:not(.noanim) .sech{animation:rise .55s var(--out) backwards;anim
 .cpok{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-md);background:var(--ok-soft);border:1px dashed color-mix(in srgb,var(--ok) 55%,transparent);color:var(--tx);font-size:13.5px}
 .cpok>.i{color:var(--ok);flex:none}
 .walb{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--solid-2);color:var(--tx);cursor:pointer;font:inherit}
+.cko[data-k=wask] .walb{display:none}
 .walb .hic{width:34px;height:34px}
 .walb b{display:block;font-size:14px}
 .walb small{display:block;color:var(--mut);font-size:12px;margin-top:1px}
