@@ -68,6 +68,10 @@ const walk = (d, b = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap(e
       if (!files.includes(f)) lost.push(h + ' → ' + f);
     }
   }
+  const hd = fs.readFileSync(path.join(DIST, '_headers'), 'utf8');
+  ok(/Strict-Transport-Security/.test(hd) && /frame-ancestors 'self'/.test(hd) && /Permissions-Policy/.test(hd), 'the security headers are sent');
+  const v3 = fs.statSync(path.join(DIST, 'v3.js')).size, was = fs.statSync(path.join(ROOT, 'v3.js')).size;
+  ok(v3 > was / 2 && v3 < was * 0.95 && !files.some(f => f.startsWith('.min')), `the scripts are smaller (v3.js ${was} → ${v3}) and nothing extra is published`);
   ok(!lost.length, 'every file the pages use is in dist/ ' + lost.join(', '));
 
   if (!process.env.SITE) await new Promise(r => site.listen(PORT, '127.0.0.1', r));

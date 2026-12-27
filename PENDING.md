@@ -4,32 +4,30 @@ Shuru: 4 Nov 2026. Ek-ek task karke chalenge. Jo task ho jaye, uska `[ ]` badal 
 **Cloudflare par website 26 Dec 2026 se chal rahi hai (Phase 7).** Razorpay sabse aakhir me; analytics tabhi jab owner kahe.
 
 ## ⭐ Abhi kya baaki hai, isi order me (27 Dec 2026)
-**👤 Owner:**
-1. `supabase_v144_wallet_guard.sql` chalana (9.6)
-2. Purane backup hatane par haan / na, phir repo private (7.7)
-3. `supabase_check_installed.sql` ka result dikhana (1.44, 1.45, 1.46) + ek line ka check (1.32)
-4. Backup password 24+ akshar, aur 2FA codes ke saath kagaz par (1.42, 1.9)
-5. Dependabot security updates ON (1.41)
-6. Backup ka read-only login (1.7)
-7. Google Search Console (3.6)
-8. UptimeRobot (6.2)
-9. Free JEE series ki setting (1.44)
-10. Influencer codes, commission, check (PB.2–PB.4)
-11. PYQ: free chapters, limits, answer key, baaki papers (P.2–P.5)
-12. Notification email `VAPID_SUBJECT` (2.3), Google login ka check (4.3), header check computer se (1.30)
-13. 20–30 students ke saath practice launch (6.3)
-14. Razorpay KYC (4.1), sabse aakhir me
+**👤 Owner, abhi (is order me):**
+1. Free JEE series ki setting (1.44)
+2. Influencer codes, commission, check (PB.2–PB.4)
+3. PYQ: free chapters, limits, answer key, baaki papers (P.2–P.5)
+4. Notification email `VAPID_SUBJECT` (2.3), Google login ka check (4.3), header check computer se (1.30)
 
-**🤖 Claude:**
-1. Repo private hone ke baad deploy, backup aur site ki jaanch (7.7)
-2. 3 warning ke baad auto submit (9.1)
-3. Order code se student dhoondhna (9.2)
-4. Email ka design, phir logo (9.3, 9.4)
-5. Backup ki copy Google Drive me (9.5)
-6. App ki speed (5.3)
-7. Security headers + aakhri check (7.4, 7.6), CSP ka bada kaam (5.4)
-8. Analytics, jab owner kahe (7.5)
-9. Razorpay jodna, sabse aakhir me (4.2)
+**👤 Owner, baad me:**
+5. Purane backup hatane par haan / na, phir repo private (7.7)
+6. `supabase_check_installed.sql` ka result dikhana (1.44, 1.45, 1.46) + ek line ka check (1.32)
+7. Backup password 24+ akshar, aur 2FA codes ke saath kagaz par (1.42, 1.9)
+8. Dependabot security updates ON (1.41)
+9. Backup ka read-only login (1.7)
+10. Google Search Console (3.6)
+11. UptimeRobot (6.2)
+12. 20–30 students ke saath practice launch (6.3)
+13. Razorpay KYC (4.1), sabse aakhir me
+
+**🤖 Claude, baad me** (27 Dec ko ho gaye: 9.1, 9.2, 9.6, 5.3, 7.4, 7.6)**:**
+1. Student app ka CSP, bada kaam, thoda-thoda (5.4)
+2. Email ka design, phir logo (9.3, 9.4)
+3. Repo private hone ke baad deploy, backup aur site ki jaanch (7.7)
+4. Backup ki copy Google Drive me (9.5)
+5. Analytics, jab owner kahe (7.5)
+6. Razorpay jodna, sabse aakhir me (4.2)
 
 **Kaun karega:** 👤 Aap (owner) · 🤖 Claude (isi repo me code) · 👥 Dono milkar
 
@@ -282,7 +280,8 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **5.5 👤 Website par sirf zaruri files (scan 2026-12-01):** `_config.yml` ab `*.md`, `*.sql`, `tests/`, `scripts/`, `supabase/`, `security-audit/` ko website par publish nahi karta ✅ (7 Dec: GitHub ki live jaanch "live" hari)
   (repo me rehte hain). *Check (merge ke 5 minute baad):* `https://aspironeducation.com/PENDING.md` aur `https://aspironeducation.com/supabase_v35_admin_team.sql` dono "404" dikhayein,
   aur homepage, store, admin page normal khulein.
-- [ ] **5.3 🤖 Speed:** fonts 5 se 2, posters aur banners WebP me. pagespeed.web.dev ki report pehle aur baad me.
+- [x] **5.3 🤖 Speed:** ✅ (27 Dec) pehli baar khulne par lagbhag 200 KB kam download: Inter, Syne, DM Sans fonts hate (ab Geist + Hindi), JS / CSS files
+  Cloudflare build me chhoti hoti hain (`scripts/build_site.js`), aur phone unhe 1 din tak dobara nahi poochta. Store ki photos pehle se Cloudflare se aati hain.
 
 ## Phase 6: Launch se pehle
 - [x] **6.1 👤 Supabase Pro** (lagbhag $25/month, current price check kar lena): bade live test (500+ students) se pehle le lo. Spend cap ON rakhna. ✅ (26 Dec: ab Free plan par hai, 1.43 dekho)
@@ -296,10 +295,10 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **7.3 👥 DNS records:** ✅ (26 Dec: website Cloudflare Worker `aspiron` se chalti hai, abhi ki settings: README "Hosting on Cloudflare") *Purana plan:* `@` ke liye 4 A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
   `www` ke liye CNAME `sanjay-joshi-dev.github.io` (jis GitHub account par repo hai uska naam; ye sirf DNS ke andar rehta hai, kisi ko dikhta nahi). Pehle "DNS only" (grey cloud) rakhna. GitHub Pages me domain aur HTTPS check karo,
   phir proxy ON (orange cloud) aur SSL/TLS mode = Full.
-- [ ] **7.4 👥 Security headers:** `SECURITY_MAP.md` §11 wale headers, Rules → Transform Rules → Response headers me. (nosniff, X-Frame-Options, Referrer-Policy pehle se `_headers` se jaate hain.)
-  CSP `frame-ancestors` pehle ek hafta Report-Only rakhna. *Check:* securityheaders.com par grade A. R12 band.
+- [x] **7.4 🤖 Security headers:** ✅ (27 Dec) `scripts/build_site.js` ki `_headers` file se: nosniff, X-Frame-Options, Referrer-Policy, HSTS (6 mahine, sirf is
+  domain par), `frame-ancestors 'self'`, Permissions-Policy. Cloudflare me koi rule nahi banana.
 - [ ] **7.5 👤 Cloudflare Web Analytics ON** (sirf homepage aur store par). 🤖 CSP aur privacy notice update karega.
-- [ ] **7.6 🤖 Aakhri check:** `scripts/check-exposed.sh` ka live check aur saare tests green. README aur SECURITY docs update.
+- [x] **7.6 🤖 Aakhri check:** ✅ (27 Dec) `scripts/check-exposed.sh` ka live check aur saare tests green. README aur SECURITY docs update.
 - [ ] **7.7 👥 Repo private karna:** 👤 pehle haan / na: GitHub par 16 Dec 2026 aur usse purane backup hatayein? (17 Dec se aage wale rahenge; Free plan me
   private repo ko 500 MB jagah aur 2,000 Actions minute / mahina milte hain). Haan ke baad 🤖 hatayega → 👤 repo Settings → Change visibility → Private →
   🤖 deploy, raat ka backup aur site jaanchega.
@@ -308,14 +307,9 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **8.1 Play Store app:** PWABuilder → Android package → Google Play Console ($25, ek baar ka) → `.well-known/assetlinks.json`.
 
 ## Phase 9: Baad me karna hai (26 Dec 2026 ko likha)
-- [ ] **9.1 🤖 Test me 3 warning ke baad auto submit:** owner ne DEMO test me dekha ki screen se bahar jaane par 6th, 7th, 8th warning
-  aati rehti hai aur test submit nahi hota. Chahiye: 3 warning tak chetavni, uske baad test apne aap submit.
-  *Wajah:* `leaveWarn()` (`app3.js`) sirf ginti (`P.leaves`) badhata hai, koi limit nahi hai. Live window wale test par alag niyam hai
-  (`xguard.js`: pehli baar bahar jaate hi submit). *Badalna hoga:* `leaveWarn()`, aur "har baar warning" wala text (`app3.js`, `app19.js`, Hindi + English).
-  *Pehle owner se poochna:* 3rd warning par submit ho ya 4th baar bahar jaane par; aur practice test par bhi lage ya nahi.
-- [ ] **9.2 🤖 Admin → Students ke search me order code se bhi dhoondhna** (jaise `ASP-8515E` ya sirf `8515E`): abhi wahan sirf naam aur
-  mobile se milta hai, order code sirf Orders / Payments ke search me chalta hai. *Badalna hoga:* `cx/m-students.js` (list ka filter aur upar wala search):
-  order ke mobile se student milana.
+- [x] **9.1 🤖 Test me 3 warning ke baad auto submit:** ✅ (27 Dec) 3 warning tak chetavni, chauthi baar bahar jaane par test apne aap submit (`leaveOut()` in
+  `app3.js`, English + Hindi). Practice mode me sirf warning. Live test ka niyam pehle jaisa: pehli baar me hi submit (`xguard.js`).
+- [x] **9.2 🤖 Admin → Students ke search me order code:** ✅ (27 Dec) `ASP-8515E` ya sirf `8515E`; upar wale search me bhi.
 - [ ] **9.3 🤝 Email ka design theek karna** ("Reset your password" aur baaki login wali emails: confirm, magic link): owner ne 26 Dec ko Gmail (dark mode)
   me dekha ki logo halka / dhundhla lagta hai aur design adhura lagta hai (text, button aur neeche wali line chipki hui hain). Chahiye: saaf logo, sahi
   jagah, light aur dark dono me achha, English + Hindi. *Kahan:* template repo me nahi hai: Supabase → Authentication → Emails → Templates
@@ -326,6 +320,6 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   Drive wala step pehle se hai (`RCLONE_CONFIG`, 90 din), par usme computer chahiye. *Phone wala tareeka:* apna OAuth client (Google Cloud Console, scope
   `drive.file`, "In production", warna token 7 din me khatam) + OAuth Playground se refresh token → 3 GitHub secrets, workflow unse rclone config banaye.
   Service account key kaam nahi karegi (personal Drive me uski apni jagah nahi hoti). `RESTORE.md` me "kept 90 days" bhi theek karna.
-- [ ] **9.6 👤 Wallet ke 2 raaste band (code ho gaya, 27 Dec):** order Undo / Reject / Delete karte waqt panel ab poochta hai "series bhi band karein?",
-  aur wallet wala order pehle jaancha jaata hai, phir series khulti hai. *Baaki sirf:* Supabase → SQL Editor: `supabase_v144_wallet_guard.sql` ek baar chalao
+- [x] **9.6 👤 Wallet ke 2 raaste band:** ✅ (27 Dec: SQL owner ne chala di) order Undo / Reject / Delete karte waqt panel ab poochta hai "series bhi band karein?",
+  aur wallet wala order pehle jaancha jaata hai, phir series khulti hai. SQL: `supabase_v144_wallet_guard.sql`
   (v143 ke baad; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 67 "ok".

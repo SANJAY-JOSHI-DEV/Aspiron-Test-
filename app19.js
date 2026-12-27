@@ -73,7 +73,7 @@ const TX={
   star:'Tap <b>★</b> to save a question for revision and <b>⚑</b> to report a mistake in it.',
   back:'You <b>cannot go back</b> to earlier questions once you move ahead.',free:'You can move freely between questions and change answers any time before you submit.',
   prac:'<b>Practice mode:</b> the correct answer and solution show right after you pick an option. A checked answer cannot be changed.',
-  stay:'Stay on this screen',stayT:'Do not switch apps, open another tab or lock the phone during the test. Each time you leave you get a warning, and the timer keeps running.',
+  stay:'Stay on this screen',stayT:'Do not switch apps, open another tab or lock the phone during the test. You get <b>3 warnings</b>; if you leave again, your test is submitted by itself. The timer keeps running.',stayP:'Do not switch apps, open another tab or lock the phone. Each time you leave you get a warning, and the timer keeps running.',
   rules:'Live test',nav:'Moving between questions',live1:'Live till',live2:'no new start after that.',res:'Your <b>result, rank and answer key</b> show after',first:'Only your <b>first attempt</b> counts for the rank.',
   nv:'Not visited',na:'Not answered',an:'Answered',mk:'Marked',am:'Answered & marked (counts)',
   decl:'I have read all the instructions. I will stay on this screen and I am ready to begin.',start:'Start test now',startP:'Start practice',opens:'Opens in',closed:'Closed',result:'result'},
@@ -86,7 +86,7 @@ const TX={
   star:'<b>★</b> से प्रश्न को revision के लिए सेव करें और <b>⚑</b> से प्रश्न में गलती की रिपोर्ट करें।',
   back:'आगे बढ़ने के बाद आप <b>पिछले प्रश्नों पर वापस नहीं जा सकते</b>।',free:'Submit करने से पहले आप किसी भी प्रश्न पर जा सकते हैं और उत्तर बदल सकते हैं।',
   prac:'<b>Practice mode:</b> विकल्प चुनते ही सही उत्तर और हल दिख जाएगा। जाँचा गया उत्तर बदला नहीं जा सकता।',
-  stay:'इसी स्क्रीन पर रहें',stayT:'टेस्ट के दौरान दूसरा ऐप या टैब न खोलें और फोन लॉक न करें। हर बार बाहर जाने पर चेतावनी मिलेगी और टाइमर चलता रहेगा।',
+  stay:'इसी स्क्रीन पर रहें',stayT:'टेस्ट के दौरान दूसरा ऐप या टैब न खोलें और फोन लॉक न करें। <b>3 चेतावनी</b> मिलेंगी; उसके बाद बाहर जाने पर टेस्ट अपने आप submit हो जाएगा। टाइमर चलता रहता है।',stayP:'दूसरा ऐप या टैब न खोलें और फोन लॉक न करें। हर बार बाहर जाने पर चेतावनी मिलेगी और टाइमर चलता रहेगा।',
   rules:'लाइव टेस्ट',nav:'प्रश्नों के बीच जाना',live1:'लाइव',live2:'तक; उसके बाद नया attempt शुरू नहीं होगा।',res:'आपका <b>रिज़ल्ट, रैंक और उत्तर कुंजी</b> इसके बाद दिखेगी:',first:'रैंक में केवल आपका <b>पहला attempt</b> गिना जाएगा।',
   nv:'नहीं देखा',na:'उत्तर नहीं दिया',an:'उत्तर दिया',mk:'चिह्नित',am:'उत्तर दिया व चिह्नित (गिना जाएगा)',
   decl:'मैंने सभी निर्देश पढ़ लिए हैं। मैं इसी स्क्रीन पर रहूँगा/रहूँगी और टेस्ट शुरू करने के लिए तैयार हूँ।',start:'टेस्ट शुरू करें',startP:'Practice शुरू करें',opens:'खुलेगा',closed:'बंद',result:'रिज़ल्ट'}
@@ -123,7 +123,7 @@ function instr(t,s){
   const bBack=n=>`<button class="btn ghost" onclick="insStep(${n})">${ic('back')} ${NX[1]}</button>`,bNext=n=>`<button class="btn" onclick="insStep(${n})">${NX[0]} ${ic('right')}</button>`;
   const overview=medPick+(livePts?grp('calendar',X.rules,livePts):'')+grp(t.lock_back?'lock':'info',X.nav,[t.lock_back?X.back:X.free,...(t.practice?[X.prac]:[]),...(bi&&!need?[X.lockMed]:[])]);
   const strict=!t.practice&&(t.result_at||t.closes_at)&&srvNow()<(t.result_at||t.closes_at);   // a live-window attempt: see xguard.js
-  const stayTx=strict?(m==='hi'?'Back दबाने, दूसरा ऐप खोलने, कॉल उठाने या फोन लॉक करने पर आपका टेस्ट <b>अपने आप submit हो जाएगा</b>। लाइव टेस्ट में कॉपी करना और स्क्रीनशॉट लेना मना है।':'If you press Back, switch apps, take a call or lock the phone, your test is <b>submitted automatically</b>. Copying and screenshots are not allowed in a live test.'):X.stayT;
+  const stayTx=strict?(m==='hi'?'Back दबाने, दूसरा ऐप खोलने, कॉल उठाने या फोन लॉक करने पर आपका टेस्ट <b>अपने आप submit हो जाएगा</b>। लाइव टेस्ट में कॉपी करना और स्क्रीनशॉट लेना मना है।':'If you press Back, switch apps, take a call or lock the phone, your test is <b>submitted automatically</b>. Copying and screenshots are not allowed in a live test.'):t.practice?X.stayP:X.stayT;
   const rulesP=grp('clock',X.timer,PT.timer)+grp('info',X.stay,[stayTx]);
   const guideP=grp('grid',X.pal,[X.palT],palLg)+grp('check',X.btn,PT.btn);
   const decl=`<label class="chk decl"><input type="checkbox" id="dc" ${need?'disabled':''} onchange="$('#sb').disabled=!this.checked||${off?'true':'false'}"><span class="sm">${need?TX.en.choose+' · '+TX.hi.choose:X.decl}</span></label>`;
@@ -141,9 +141,9 @@ window.insGo=id=>{const t=CAT&&CAT.tests.find(x=>x.id===id);if(!t)return;
   const sid=t.series_id,bi=serBi(sid)||testHi(t.id),m=medOf(sid),L=langFor(t),hi=m==='hi',resume=!!(t.in_progress||getProg(id)),can2=bi&&m&&testHi(t.id)&&!resume;
   const ST=!t.practice&&(t.result_at||t.closes_at)&&srvNow()<(t.result_at||t.closes_at);
   const T=hi?{ttl:'शुरू करने से पहले',med:'माध्यम',note:'माध्यम आप एक बार ही चुन सकते हैं। टेस्ट शुरू होने के बाद इसे बदला नहीं जा सकता।',fixed:'यह टेस्ट इसी माध्यम में चलेगा।',
-      wt:'इस स्क्रीन से बाहर न जाएँ',wx:ST?'Back, दूसरा ऐप, कॉल या फोन लॉक करने पर टेस्ट अपने आप submit हो जाएगा।':'Back दबाने, ऐप बदलने या फोन लॉक करने पर हर बार चेतावनी मिलेगी। टाइमर कभी नहीं रुकता।',go:resume?'टेस्ट जारी रखें':'ठीक है, शुरू करें',no:'रद्द करें'}
+      wt:'इस स्क्रीन से बाहर न जाएँ',wx:ST?'Back, दूसरा ऐप, कॉल या फोन लॉक करने पर टेस्ट अपने आप submit हो जाएगा।':t.practice?'ऐप बदलने या फोन लॉक करने पर हर बार चेतावनी मिलेगी। टाइमर कभी नहीं रुकता।':'ऐप बदलने या फोन लॉक करने पर 3 चेतावनी मिलेंगी, चौथी बार टेस्ट अपने आप submit हो जाएगा। टाइमर कभी नहीं रुकता।',go:resume?'टेस्ट जारी रखें':'ठीक है, शुरू करें',no:'रद्द करें'}
     :{ttl:'Before you start',med:'Medium',note:'You can choose the medium only once. It cannot be changed after the test starts.',fixed:'This test continues in the same medium.',
-      wt:'Do not leave this screen',wx:ST?'Back, another app, a call or locking the phone submits your test automatically.':'Pressing Back, switching apps or locking the phone gives you a warning each time. The timer never stops.',go:resume?'Resume test':'Got it, start the test',no:'Cancel'};
+      wt:'Do not leave this screen',wx:ST?'Back, another app, a call or locking the phone submits your test automatically.':t.practice?'Switching apps or locking the phone gives you a warning each time. The timer never stops.':'Switching apps or locking the phone: 3 warnings, the 4th time your test is submitted. The timer never stops.',go:resume?'Resume test':'Got it, start the test',no:'Cancel'};
   window.__pm={id,sid,sel:L,cur:L};
   const seg=can2?`<div class="pm-seg" role="radiogroup" aria-label="${T.med}"><button role="radio" class="${L==='en'?'on':''}" data-l="en" aria-checked="${L==='en'}" onclick="pmPick('en')">English</button><button role="radio" class="${L==='hi'?'on':''}" data-l="hi" aria-checked="${L==='hi'}" onclick="pmPick('hi')">हिंदी</button></div>`:`<span class="pm-one">${LNAME[L]}</span>`;
   modal(`<div class="pm-h"><span class="pm-i">${ic('info',22)}</span><div><h2>${T.ttl}</h2><small>${esc(t.title)}</small></div></div>
@@ -175,8 +175,10 @@ window.pmGo=async()=>{const P=window.__pm;if(!P)return;closeModal();
 {const _lw=leaveWarn;leaveWarn=function(){
   if(!(T&&T.lang==='hi'&&INTEST&&P))return _lw.apply(this,arguments);
   const n=P.leaves=(P.leaves||0)+1;saveProg();
+  if(leaveOut(n))return;
+  const pr=T.practice,last=n>=LEAVE_MAX;
   modal(`<div class="lvw" lang="hi"><div class="lvwi">${ic('info',24)}</div><h2>कृपया इसी स्क्रीन पर रहें</h2>
-    <p>यह चेतावनी ${n} है। टेस्ट चलते समय आप स्क्रीन से बाहर गए। दूसरा ऐप या टैब खोलना या फोन लॉक करना मना है, और टाइमर चलता रहता है।</p>
+    <p>${pr?`यह चेतावनी ${n} है।`:last?'यह आखिरी चेतावनी है।':`यह ${LEAVE_MAX} में से चेतावनी ${n} है।`} टेस्ट चलते समय आप स्क्रीन से बाहर गए। ${pr?'':last?'<b>अब एक बार और बाहर गए तो आपका टेस्ट submit हो जाएगा।</b> ':`${LEAVE_MAX} चेतावनी के बाद टेस्ट अपने आप submit हो जाता है। `}दूसरा ऐप या टैब खोलना या फोन लॉक करना मना है, और टाइमर चलता रहता है।</p>
     <button class="btn block" onclick="closeModal()">समझ गया, जारी रखें</button></div>`);
 }}
 

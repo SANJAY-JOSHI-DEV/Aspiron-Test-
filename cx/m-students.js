@@ -85,9 +85,16 @@ function segTest(k, s) {
 }
 const members = () => V.D.students.filter(s => s.status !== 'pending');
 const pending = () => V.D.students.filter(s => s.status === 'pending').sort((a, b) => (b.created || 0) - (a.created || 0));
+// "ASP-8515E", "8515E" or the start with ASP ("ASP-8515") → the mobiles of those orders (needs Store access; none = empty set)
+function byOrder(q, orders) {
+  const u = q.trim().toUpperCase(), pre = /^ASP-?/.test(u), c = u.replace(/^ASP-?/, '');
+  if (!/^[A-Z0-9]{4,12}$/.test(c) || !(pre || c.length === 5 || (/\d/.test(c) && /[A-Z]/.test(c)))) return new Set();
+  return new Set((orders || []).filter(o => { const x = String(o.code || '').toUpperCase().replace(/^ASP-/, ''); return c.length >= 5 ? x === c : x.startsWith(c); }).map(o => AX.sto.m10(o.mobile)));
+}
 function shown() {
   const q = V.q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
-  let L = members().filter(s => segTest(V.s, s) && (V.b === 'all' || (s.access || []).includes(V.b)) && (!q || nameOf(s).toLowerCase().includes(q) || (qd && String(s.mobile).includes(qd))));
+  const oc = byOrder(q, V.D.orders);
+  let L = members().filter(s => segTest(V.s, s) && (V.b === 'all' || (s.access || []).includes(V.b)) && (!q || nameOf(s).toLowerCase().includes(q) || (qd && !/[a-z]/.test(q) && String(s.mobile).includes(qd)) || oc.has(AX.sto.m10(s.mobile))));
   const P = V.D.perf, avg = (s, d) => { const p = P.get(s.mobile); return p ? p.avg : d; };
   const cmp = {
     new: (a, b) => (b.created || 0) - (a.created || 0), name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
@@ -347,8 +354,8 @@ AX.mod({
   },
   async search(q) {
     const r = await AX.data.students(); if (!r.ok) return [];
-    const qd = q.replace(/\D/g, '');
-    return (r.students || []).filter(s => nameOf(s).toLowerCase().includes(q) || (qd.length >= 3 && String(s.mobile).includes(qd))).slice(0, 8)
+    const qd = q.replace(/\D/g, ''), st = AX.can('store') && byOrder(q, [{ code: q }]).size ? await AX.data.store() : null, oc = byOrder(q, st && st.ok ? st.orders : []);
+    return (r.students || []).filter(s => nameOf(s).toLowerCase().includes(q) || (qd.length >= 3 && !/[a-z]/.test(q) && String(s.mobile).includes(qd)) || oc.has(AX.sto.m10(s.mobile))).slice(0, 8)
       .map(s => ({ g: 'Students', title: nameOf(s), sub: fmt.mobile(s.mobile) + ' · ' + seenTxt(s), icon: 'user', go: '#/students/' + s.id, tag: s.status === 'pending' ? 'Request' : s.status === 'blocked' ? 'Blocked' : '', tone: s.status === 'pending' ? 'gold' : 'bad' }));
   },
   async attention() {
@@ -456,7 +463,7 @@ function drawDirectory(keepTools) {
   const D = V.D, c = counts(), req = pending().length;
   if (!keepTools || !document.getElementById('sx-q')) {
     AX.set(body, h`<div class="kpis sx-k" id="sx-k"></div><div id="sx-rq"></div>
-      <div class="sx-tools"><div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="sx-q" type="search" value="${V.q}" placeholder="Search name or mobile…" autocomplete="off" aria-label="Search students"></div>
+      <div class="sx-tools"><div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="sx-q" type="search" value="${V.q}" placeholder="Search name, mobile or order code…" autocomplete="off" aria-label="Search students"></div>
         <select class="inp" id="sx-o" aria-label="Sort">${join([['new', 'Newest first'], ['name', 'Name A–Z'], ['seen', 'Last seen'], ['tests', 'Most tests'], ['hi', 'Highest score'], ['lo', 'Lowest score']].concat(D.payOk ? [['money', 'Paid the most']] : []), ([v, l]) => h`<option value="${v}" ${V.o === v ? raw('selected') : ''}>${l}</option>`)}</select>
         ${D.paid.length ? h`<select class="inp" id="sx-b" aria-label="Batch"><option value="all">All batches</option>${join(D.paid, x => h`<option value="${x.id}" ${V.b === x.id ? raw('selected') : ''}>${x.title} (${members().filter(s => (s.access || []).includes(x.id)).length})</option>`)}</select>` : ''}</div>
       <div class="chips" id="sx-seg" style="margin-bottom:14px"></div>

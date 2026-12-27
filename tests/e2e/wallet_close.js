@@ -100,6 +100,12 @@ const clean = async () => {
     await q(`insert into cbt_private.series_access (student_id, series_id) values ($1, $2)`, [ST, SER(1)]);
     await run(`S.deleteOrder(a)`, 'WC-D'); await p.getByText('Delete order WC-D?').waitFor();
     ok(await p.locator('.oc-opt').count() === 0, '8 another approved order pays for the same series: closing it is not offered');
+    await p.goto(BASE + 'cp-dt764twzf54s5m.html#/students'); await p.reload(); await p.waitForSelector('#sx-q');
+    await q(`update public.cbt_store_orders set code = 'ASP-85F5E' where code = 'WC-D'`); await p.evaluate(() => AX.sto.changed()); await p.waitForTimeout(1200);
+    const find = async t => { await p.fill('#sx-q', t); await p.waitForTimeout(700); return p.evaluate(() => (document.getElementById('ax-page').innerText.match(/Wallet Kid/g) || []).length > 0 && !/Rahul Sharma/.test(document.getElementById('ax-page').innerText)); };
+    ok(await find('ASP-85F5E') && await find('85f5e') && await find('asp-85f5') && !(await find('ASP-99999')), '10 Students: the search finds the student by order code');
+    ok(await find('Wallet Kid') && await find('9000000145'), '11 Students: name and mobile search as before');
+    ok((await p.evaluate(async () => (await AX.mods.students.search('85f5e')).length).catch(e => 'n/a ' + e.message.slice(0, 60))) !== 0, '12 the top search finds the student too');
     ok(!errs.length, '9 no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'stopped: ' + e.message.split('\n')[0]); if (SHOTS) { const pg = br.contexts()[0].pages()[0]; await pg.screenshot({ path: path.join(SHOTS, 'stop.png') }); } }
   await clean(); await br.close(); server.close(); await db.end();

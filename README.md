@@ -830,6 +830,9 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - The tests stay in Supabase. The copies are in the schema `cbt_pics` (not in the daily backup; made again by themselves). Without v143, or if a picture cannot be loaded, the app uses the old full answer.
 - Setup: run `supabase_v143_pics_from_cloudflare.sql` once after v142 (v35 not needed); `supabase_check_installed.sql` shows row 66. Tests: `tests/e2e/pics_cdn.js`, `tests/worker/media_worker.test.mjs`, checks 143a-143f in `tests/db/break_it.sql`.
 
+## Leaving the test screen: 3 warnings (`app3.js` `leaveOut`, `app19.js` Hindi)
+- A normal test: warnings 1, 2 and "last warning"; the 4th time it is submitted with the answers so far and the student is told why. Practice mode: warnings only. A live-window test is submitted the first time (`xguard.js`, unchanged). Tests: `tests/e2e/xguard.js` part 7.
+
 ## Wallet orders: undo, reject, delete and approve (`supabase_v144_wallet_guard.sql`, `cx/m-orders.js`)
 - **Undo / Reject / Delete:** if the order opened a series the student still has (and no other approved order pays for it), the panel asks whether to close the series too (bought series + free gifts). Rejecting or deleting a wallet order puts the wallet money back.
 - **Approve:** an order that uses the wallet is marked paid first (the server checks the wallet there) and only then unlocked, so an order whose wallet money is already gone unlocks nothing.
@@ -845,6 +848,10 @@ Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on 
   about 0.7 MB each). A picture changed in the admin panel comes from Supabase until the next deploy (Cloudflare → the
   Worker → Deployments → retry the last build puts it in the files). Prices and lists are always live.
 - Student review photos and test pictures (paid) are not copied.
+- **Smaller files:** the build shrinks the scripts and styles with esbuild (one fixed version, by `npx`; global names stay). The repository keeps
+  the readable files. If esbuild fails, the readable files are published. Phones keep `.js` / `.css` for a day, so **always raise `?v=`** in the page when
+  a file changes (as before).
+- Security headers are in `_headers`, written by the build (`SECURITY_MAP.md` §11).
 - If Supabase does not answer, the build stops and the old site stays; `ALLOW_NO_MEDIA=1` publishes without pictures.
 - GitHub Pages still works as before (there `STATIC` is empty; pictures come from the picture Worker below).
 - **Picture Worker** (`cloudflare/`, `MEDIA_URL` in `config.js`): a second Worker, `aspiron-media`, keeps the store, banner, poster and
