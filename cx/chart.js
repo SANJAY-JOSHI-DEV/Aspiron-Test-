@@ -95,13 +95,12 @@ function html(x) {
   const { o, st } = x, c = x.c = calc(o, st), noSplit = !o.rows.some(r => r.k), i = st.i != null && c.D[st.i] ? st.i : null, d = i == null ? null : c.D[i];
   const V = VIEW.filter(v => !(v[0] === 'split' && noSplit) && !(v[0] === 'total' && o.agg && o.agg !== 'sum') && !(v[0] === 'when' && o.agg === 'last')); if (!V.some(v => v[0] === st.v)) st.v = 'line';
   const step = !['a', 'c'].includes(st.r), chart = ['line', 'bars', 'total'].includes(st.v);
-  const sub = !chart && c.inP.length, ic3 = V.filter(v => ['bars', 'line', 'table'].includes(v[0])).sort((a, b) => 'blt'.indexOf(a[0][0]) - 'blt'.indexOf(b[0][0])), etc = V.find(v => v[0] === st.v && !ic3.includes(v));   // table, busiest and split: the bars stay on top, the rows come below
+  const sub = !chart && c.inP.length;   // table, busiest and split: the bars stay on top, the rows come below
   return h`<div class="cp-c">${o.title ? h`<div class="cp-t">${o.title}</div>` : ''}
       <div class="cp-r" role="group" aria-label="Time">${join(RNG, ([k, t]) => h`<button type="button" data-cp="r" data-v="${k}" class="${st.r === k ? 'on' : ''}">${t}</button>`)}<button type="button" data-cp="r" data-v="c" class="${st.r === 'c' ? 'on' : ''}" aria-label="Choose dates">${icon('calendar', 16)}</button></div>
       ${st.r === 'c' ? h`<div class="cp-d"><label>From<input type="date" class="inp" data-cpd="a" value="${iso(c.p.a)}" max="${iso(Date.now())}"></label><label>To<input type="date" class="inp" data-cpd="b" value="${iso(c.p.b - 1)}" max="${iso(Date.now())}"></label></div>` : ''}
       <div class="cp-n">${step ? h`<button type="button" data-cp="back" aria-label="Earlier">${icon('chevL', 18)}</button>` : ''}<span class="cp-w">${d ? d.full : (days(c.p) === 1 ? dmy(c.p.a) : (new Date(c.p.a).getFullYear() === new Date(c.p.b - 1).getFullYear() ? dm : dmy)(c.p.a) + ' to ' + dmy(c.p.b - 1))}</span>${step ? h`<button type="button" data-cp="next" aria-label="Later" ${st.o ? '' : raw('disabled')}>${icon('chevR', 18)}</button>` : ''}<button type="button" class="by" data-cp="grp">By ${(GRP.find(q => q[0] === c.g) || GRP[1])[1].toLowerCase()}${icon('chevD', 14)}</button></div>
-      <div class="cp-a"><div><div class="cp-v"><b>${!d && !c.inP.length && o.agg === 'avg' ? '—' : num(o, d ? d.value : c.tot)}</b>${d && st.cmp && c.prev.length ? h`<span>before ${num(o, d.prev)}</span>` : ''}</div><div class="cp-q">${o.agg === 'last' ? '' : fmt.plural(d ? d.n : c.inP.length, 'entry', 'entries')}</div></div>
-        <div class="cp-x" role="group" aria-label="View">${join(ic3, v => h`<button type="button" data-cp="see" data-v="${v[0]}" class="${st.v === v[0] ? 'on' : ''}" aria-label="${v[1]}" aria-pressed="${st.v === v[0] ? 'true' : 'false'}">${icon(v[2], 18)}</button>`)}<button type="button" data-cp="view" class="${etc ? 'on' : ''}" aria-label="More views">${icon(etc ? etc[2] : 'more', 18)}</button></div></div>
+      <div class="cp-a"><div><div class="cp-v"><b>${!d && !c.inP.length && o.agg === 'avg' ? '—' : num(o, d ? d.value : c.tot)}</b>${d && st.cmp && c.prev.length ? h`<span>before ${num(o, d.prev)}</span>` : ''}</div><div class="cp-q">${o.agg === 'last' ? '' : fmt.plural(d ? d.n : c.inP.length, 'entry', 'entries')}</div></div></div>
       <div class="cp-b" ${chart ? raw('data-scrub') : ''}>${view(o, chart ? st : Object.assign({}, st, { v: 'bars' }), c)}</div></div>
     ${sub ? h`<div class="cp-g">${view(o, st, c)}</div>` : ''}
     <div class="cp-l">${entries(x)}</div>`;
@@ -114,6 +113,8 @@ UI.chart.pro = o => {
   const x = { o, st, key, t: Date.now() }; CP.set(id, x);
   return h`<div class="cp" id="${id}">${html(x)}</div>`;
 };
+// the views, from the three dots at the top
+const views = (b, el, x) => { const st = x.st; UI.menu(b, VIEW.filter(v => !(v[0] === 'split' && !x.o.rows.some(r => r.k)) && !(v[0] === 'total' && x.o.agg && x.o.agg !== 'sum') && !(v[0] === 'when' && x.o.agg === 'last')).map(([k, t, ic]) => ({ label: t, icon: st.v === k ? 'check' : ic, fn: () => { st.v = k; st.i = null; draw(el, x); } })).concat(['line', 'total'].includes(st.v) && x.c.prev.length ? [{ label: st.cmp ? 'Stop comparing' : 'Compare with the period before', icon: 'refresh', fn: () => { st.cmp = !st.cmp; draw(el, x); } }] : [])); };
 const csv = x => { const L = [['Period', word(x.o), 'Entries']].concat(x.c.D.filter(d => !d.future).map(d => [d.full, Math.round(d.value * 100) / 100, d.n])), u = URL.createObjectURL(new Blob(['\ufeff' + L.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' })), l = document.createElement('a'); l.href = u; l.download = (x.o.id || 'chart') + '.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
 const get = t => { const el = t.closest && t.closest('.cp'); return el && CP.has(el.id) ? [el, CP.get(el.id)] : null; };
 const draw = (el, x) => { const { r, g, v, cmp } = x.st; AX.ls.set(x.key, { r: r === 'c' ? 'm' : r, g, v, cmp }); AX.set(el, html(x)); };
@@ -127,10 +128,8 @@ document.addEventListener('click', e => {
   if (a === 'r') { if (b.dataset.v === 'c') { const p = period(x.o, st); st.a = p.a; st.b = Math.min(p.b - 1, Date.now()); } st.r = b.dataset.v; st.o = 0; st.i = null; st.g = null; }
   else if (a === 'back') { st.o = (st.o || 0) + 1; st.i = null; } else if (a === 'next') { st.o = Math.max(0, (st.o || 0) - 1); st.i = null; }
   else if (a === 'row') { st.i = st.i === +b.dataset.i ? null : +b.dataset.i; draw(el, x); if (st.i != null) el.querySelector('.cp-l').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); return; }
-  else if (a === 'see') { st.v = b.dataset.v; st.i = null; }
   else if (a === 'z') st.z = !st.z;
   else if (a === 'grp') return UI.menu(b, x.c.G.map(([k, t]) => ({ label: 'By ' + t.toLowerCase(), icon: x.c.g === k ? 'check' : 'calendar', fn: () => { st.g = k; st.i = null; draw(el, x); } })));
-  else if (a === 'view') return UI.menu(b, VIEW.filter(v => !(v[0] === 'split' && !x.o.rows.some(r => r.k)) && !(v[0] === 'total' && x.o.agg && x.o.agg !== 'sum') && !(v[0] === 'when' && x.o.agg === 'last')).map(([k, t, ic]) => ({ label: t, icon: st.v === k ? 'check' : ic, fn: () => { st.v = k; st.i = null; draw(el, x); } })).concat(['line', 'total'].includes(st.v) && x.c.prev.length ? [{ label: st.cmp ? 'Stop comparing' : 'Compare with the period before', icon: 'refresh', fn: () => { st.cmp = !st.cmp; draw(el, x); } }] : []));
   draw(el, x);
 }, true);
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.cpd; if (!k) return; const q = get(e.target); if (!q || !e.target.value) return; const st = q[1].st, t = +new Date(e.target.value + 'T00:00'); if (!t) return; st[k] = t; if (st.a > st.b) st[k === 'a' ? 'b' : 'a'] = t; st.i = null; draw(...q); });
@@ -156,7 +155,8 @@ document.addEventListener('pointerdown', scrub, { passive: true }); document.add
 AX.openSheet = k => { const S = AX.sheets[k] && AX.sheets[k](); if (!S) return false;
   UI.modal({ title: S.title, size: 'full', sheet: false, body: h`<div class="cp-full">${S.body}</div>`, foot: S.go ? h`<button class="btn pri block" id="cp-go">${S.foot}</button>` : null,
     onOpen(el, close) { const x = el.querySelector('.m-h [data-close]'); if (x) { AX.set(x, icon('arrowL', 21)); x.setAttribute('aria-label', 'Back'); x.classList.add('cp-bk'); x.parentElement.prepend(x);
-        const d = document.createElement('button'); d.type = 'button'; d.className = 'cp-csv'; d.setAttribute('aria-label', 'Download CSV'); AX.set(d, icon('download', 19)); d.onclick = () => csv(CP.get(el.querySelector('.cp').id)); x.parentElement.append(d); }
+        const d = document.createElement('button'); d.type = 'button'; d.className = 'cp-csv'; d.setAttribute('aria-label', 'Download CSV'); AX.set(d, icon('download', 19)); d.onclick = () => csv(CP.get(el.querySelector('.cp').id)); x.parentElement.append(d);
+        const v = document.createElement('button'); v.type = 'button'; v.className = 'cp-csv cp-dots'; v.setAttribute('aria-label', 'Change the view'); AX.set(v, icon('moreV', 19)); v.onclick = () => { const c = el.querySelector('.cp'); views(v, c, CP.get(c.id)); }; x.parentElement.append(v); }
       const g = el.querySelector('#cp-go'); if (g) g.onclick = () => { close(); S.go(); }; } }); return true; };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-sheet]'); if (b && AX.openSheet(b.dataset.sheet)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
@@ -173,8 +173,7 @@ html[data-theme="dark"] .ov .modal.full{background:linear-gradient(165deg,var(--
 .cp-r{display:flex;gap:2px;padding:4px;margin-bottom:12px;border-radius:99px;background:color-mix(in srgb,var(--tx) 6%,transparent)}.cp-r button{flex:1;min-width:0;height:36px;padding:0;border:0;border-radius:99px;background:none;color:var(--tx-2);font:550 12.5px var(--font);display:grid;place-items:center;transition:background-color .18s var(--ease),color .18s var(--ease)}.cp-r button.on{background:var(--ink);color:var(--on-ink)}
 .cp-d{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.cp-d label{font-size:12px;color:var(--mut)}.cp-d .inp{margin-top:4px;width:100%}
 .cp-b{min-height:150px}.cp-b[data-scrub]{touch-action:pan-y}.cp .pt.at .cross{opacity:1;stroke:var(--tx-2)}.cp .pt.at circle{r:5}
-.modal.full>.m-h{align-items:center;gap:12px;padding-left:18px;padding-right:18px}
-.cp-x{display:flex;flex:none;gap:2px;padding:4px;border-radius:99px;background:color-mix(in srgb,var(--tx) 6%,transparent)}.cp-x button{display:grid;place-items:center;width:40px;height:38px;border:0;border-radius:99px;background:none;color:var(--tx-2)}.cp-x button.on{background:var(--solid);color:var(--tx);box-shadow:0 1px 3px rgba(20,16,50,.14)}
+.modal.full>.m-h{align-items:center;gap:8px;padding-left:18px;padding-right:18px}
 .cp-z{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--tx-2);font:550 13px var(--font)}
 .cp-sub{font-size:13px;font-weight:600;margin:4px 0 8px}.cp-hb+.cp-sub{margin-top:16px}.cp-hb>div{display:grid;grid-template-columns:minmax(74px,34%) 1fr auto;align-items:center;gap:10px;min-height:30px;font-size:12.5px}.cp-hb i{height:9px;border-radius:9px;background:color-mix(in srgb,var(--tx) 7%,transparent);overflow:hidden}.cp-hb u{display:block;height:100%;border-radius:9px;background:var(--pri)}.cp-hb b{font-weight:600;font-variant-numeric:tabular-nums}
 .cp-tb button{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:0 12px;width:100%;padding:11px 0 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--tx);font:inherit;font-size:14px;text-align:left}.cp-tb button:first-child{border-top:0}.cp-tb small{font-size:12px;color:var(--mut)}.cp-tb b{min-width:58px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
@@ -183,7 +182,7 @@ html[data-theme="dark"] .ov .modal.full{background:linear-gradient(165deg,var(--
 .cp-c .cp-r{margin:0}.cp-c .cp-r button{height:38px;font-size:13px}.cp-d{margin:12px 0 0}
 .cp-n{display:flex;align-items:center;margin:8px 0 0 -10px}.cp-n button{display:grid;place-items:center;width:40px;height:44px;border:0;border-radius:99px;background:none;color:var(--tx);font:550 13.5px var(--font)}.cp-n button[disabled]{opacity:.28}.cp-n .cp-w{font-size:14px;font-weight:550;color:var(--tx)}.cp-n .cp-w:first-child{margin-left:10px}.cp-n .by{display:flex;align-items:center;gap:4px;width:auto;margin-left:auto;padding:0 0 0 10px;color:var(--tx-2)}
 .cp-a{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 16px}.cp-q{font-size:13px;color:var(--mut)}
-.m-h .ibtn.cp-bk,.cp-csv{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--tx) 6%,transparent);color:var(--tx)}
+.cp-bk+.grow{padding-left:4px}.m-h .ibtn.cp-bk,.cp-csv{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--tx) 6%,transparent);color:var(--tx)}
 .cp-le .av{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;font-size:15px;font-weight:650;color:var(--tx);background:var(--p-lav)}.cp-le .av[data-t="1"]{background:var(--p-grn)}.cp-le .av[data-t="2"]{background:var(--ok-soft)}.cp-le .av[data-t="3"]{background:color-mix(in srgb,var(--pri) 16%,transparent)}
 .cp-no{display:grid;place-items:center;align-content:center;gap:5px;min-height:170px;color:var(--mut);font-size:13px}.cp-no b{color:var(--tx)}
 @media (prefers-reduced-motion:reduce){.cp-r button{transition:none}}
