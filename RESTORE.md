@@ -1,7 +1,7 @@
 # Restore — getting the data back
 
 Backups: every night at 3 AM (India) `db-backup.yml` saves the whole database (`public` + `cbt_private`), locked with
-`BACKUP_PASSWORD` (AES-256), as a GitHub Actions artifact kept 90 days (Actions → Database backup → a run → Artifacts).
+`BACKUP_PASSWORD` (AES-256), as a GitHub Actions artifact kept 10 days (Actions → Database backup → a run → Artifacts).
 Restore test: `restore-drill.yml` restores the newest backup into a throw-away database on the 1st of every month and
 fails loudly if students, series, tests or the sign-in function are missing. Run it now: Actions → Backup restore drill → Run workflow.
 
