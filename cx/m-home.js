@@ -150,6 +150,9 @@ AX.mod({
         ${canRes ? h`<div class="hm-lnums"><span><b data-lcn="writing">–</b><em>Writing</em></span><span><b data-lcn="done">–</b><em>Submitted</em></span><span><b data-lcn="waiting">–</b><em>Not started</em></span></div><div class="hm-lbar"><i class="done" data-lcb="done"></i><i class="writing" data-lcb="writing"></i></div>` : ''}</a>`;
       const liveBox = liveNow.length ? h`<div class="hm-livebox"><div class="hm-lhead"><span class="live-dot"></span><b class="hm-ln">Live now</b><span class="mut sm hm-lc2">${fmt.plural(liveNow.length, 'test')}<span class="hm-lsr"> · ${fmt.plural(new Set(liveNow.map(t => t.series_id)).size, 'series', 'series')}</span></span><span class="grow"></span>${canRes ? h`<button class="btn xs ghost" data-act="lvref" title="Refresh the numbers" aria-label="Refresh the live numbers">${icon('refresh', 13)}</button><a class="btn xs ghost" href="#/live">Live monitor ${icon('chevR', 13)}</a>` : ''}</div><div class="hm-lg" data-c="${liveNow.length}">${join(liveNow.slice(0, 6), liveCard)}</div>${liveNow.length > 6 ? h`<div class="row center mt8"><a class="btn xs" href="#/live">+${liveNow.length - 6} more in Live monitor ${icon('chevR', 13)}</a></div>` : ''}</div>` : '';
 
+      // the money of today, large and in the middle (like the full-screen money page)
+      const day0 = sumIn(money, +t0, now + 1, r => r.amount || 0), day1 = sumIn(money, +t0 - DAY, +t0, r => r.amount || 0);
+      const payTop = () => canStore || canPay ? h`<a class="hm-pay" href="${canPay ? '#/payments' : '#/store'}"><span>Collected today</span><b class="num">${fmt.inr(day0)}</b><small>Yesterday ${fmt.inr(day1)}</small></a>` : '';
       // A — live: one slim bar. The tests open under it on a tap (one test: open from the start), so the page never starts with a wall of cards
       const liveRow = t => h`<a class="hm-lr" href="${canRes ? '#/live/' + encodeURIComponent(t.id) : '#/tests'}" data-lc="${t.id}">
         <span class="grow"><b class="ell" title="${t.title}">${t.title}</b><small class="ell">${(series.find(y => y.id === t.series_id) || {}).title || 'Test'}${t.closes_at ? ' · ends ' + fmt.time(t.closes_at) : ''}</small></span>
@@ -161,7 +164,7 @@ AX.mod({
         : a ? h`<section class="card hm-live"><${raw(canRes ? 'a href="#/live"' : 'div')} class="hm-lb"><span class="hm-off"></span><b>No live test</b>${nums}<span class="grow"></span>${canRes ? icon('chevR', 17) : ''}</${raw(canRes ? 'a' : 'div')}></section>` : '';
 
       AX.set(ctx.el, h`
-        ${N ? liveBar() : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
+        ${N ? h`${payTop()}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
         ${liveBox}`}
         ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
         <div class="hm-g mt16">
@@ -302,6 +305,8 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .hm-lbar i{display:block;height:100%;width:0;transition:width .6s var(--ease)}
 .hm-lbar .done{background:var(--ok)}.hm-lbar .writing{background:var(--grad-pri)}
 /* ---- phones, light theme only (.hm-n) ---- */
+.hm-pay{display:flex;flex-direction:column;align-items:center;margin:2px 0 26px;padding:6px 0;color:var(--tx);text-align:center;text-decoration:none!important}
+.hm-pay span{font-size:14px;font-weight:500;color:var(--tx-2)}.hm-pay b{margin:4px 0 6px;font-size:50px;font-weight:650;line-height:1.1;letter-spacing:-.045em}.hm-pay small{font-size:13px;color:var(--mut)}
 .ph:has(.hm-rngm){flex-wrap:nowrap;margin:4px 0 18px}.ph:has(.hm-rngm) .pt{flex:1 1 0}.ph:has(.hm-rngm) .pa{width:auto;flex-wrap:nowrap}.ph:has(.hm-rngm) h1{font-size:18.5px}.ph:has(.hm-rngm) .pt .ph-lead{font-size:12.5px;white-space:nowrap}
 .ph .pa .btn.hm-rngm{white-space:nowrap}.ph .pa .btn.hm-rngm.ico{width:auto;padding:0 12px;gap:6px;border-radius:999px;font-size:13px}.ph .pa .btn.hm-rngm.ico .bl{position:static;width:auto;height:auto;clip:auto;overflow:visible}
 .hm-n .hm-k{gap:14px;margin-bottom:20px}
