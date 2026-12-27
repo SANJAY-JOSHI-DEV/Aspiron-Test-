@@ -1545,6 +1545,7 @@ function waitStep(S){
    lastS=bk?(pr?'We post it after approval':'Books → My books on this phone'):`Opens in the student app on ${esc(ORD.mobile)}`,
    hero=(t,ic,k)=>`${ic?`<span class="ck-big ${k||''}" aria-hidden="true">${I(ic)}</span>`:`<small>${via} opened</small>`}<div class="ck-t">${t}</div><p>Order <span class="code">${esc(ORD.code)}</span> · ${inr(ORD.amount)}</p>`;
   clearTimeout(POLL.t);
+  if(st!=='pending')banHide(ORD.code);   // the card itself is the notice
   if(st==='paid'){
     sheet(3,`<div class="ck-ready"><span class="ck-th">${thumbOf(ORD.title)}</span><div class="grow"><b>${esc(ORD.title)}</b><small>${lg?lg+' · ':''}${bk?(pr?'Printed book':'PDF'):`active on ${esc(ORD.mobile)}`}</small></div></div>${ORD.gift?`<div class="gf-ln on"><span class="gf-li">${I('gift')}</span><div class="grow"><small>Your free gift${gfIds(ORD.gift).length>1?'s':''}</small><b>${esc(ORD.gift_title)}</b></div></div>`:''}
      <ol class="ck-trk">${paidL}${sentL}${tkLi('ok','check','Payment checked','')}${tkLi('ok','check',last,'')}</ol>`,
@@ -1594,17 +1595,33 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$(PK))pol
    orders sent from this phone with this number; an approved series says "Bought" instead of Buy now */
 let OWNS=new Set();
 function ownSet(){const m=ME(),S=SENT();return new Set(Object.values(S).filter(o=>m&&o&&o.mobile===m.mobile&&o.st==='paid').flatMap(o=>[o.item,...gfIds(o.gift)]).filter(Boolean))}
-function banList(){
+/* 27 Dec: a notice is news, not a fixture. Approved / Not approved shows during ONE visit (once it was really on the
+   screen, the next opening of the store does not show it again); every notice has an X. What was hidden or seen stays in
+   My orders (all = true), except an approval: that series says "Bought". A waiting or refused order is not shown when the
+   same series was bought with another order. A new answer of the server (sentNew) shows again, once. */
+let SHOWN=[];
+function banList(all){
   const m=ME(),S=SENT(),now=Date.now();if(!m)return [];
-  return Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&!o.seen&&CODE_OK(c)&&(o.st==='paid'||o.st==='rejected'?now-(o.ok_at||o.at||0)<14*864e5:o.st==='pending'&&now-(o.at||0)<7*864e5))
+  return Object.entries(S).filter(([c,o])=>o&&o.mobile===m.mobile&&CODE_OK(c)&&(!o.seen||(all?o.st!=='paid':SHOWN.includes(c)))&&(o.st==='paid'||!OWNS.has(o.item))
+    &&(o.st==='paid'||o.st==='rejected'?now-(o.ok_at||o.at||0)<14*864e5:o.st==='pending'&&now-(o.at||0)<7*864e5))
    .sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,3);
 }
+let banT=0;
+function banSeen(){
+  clearTimeout(banT);
+  banT=setTimeout(()=>{if(document.hidden)return;
+    $$('.oban[data-bc]').forEach(b=>{const c=b.dataset.bc,o=SENT()[c],r=b.getBoundingClientRect();
+      if(o&&!o.seen&&(o.st==='paid'||o.st==='rejected')&&r.height>0&&r.bottom>0&&r.top<innerHeight&&!$('.ov')){SHOWN.push(c);sentSet(c,{seen:1})}})},2500);
+}
+function banHide(c){SHOWN=SHOWN.filter(x=>x!==c);sentSet(c,{seen:1})}
 // an order of the last 24 hours that was not finished (often: the student paid in the UPI app and the phone closed this page)
-const openOrd=()=>{const o=LOADED===1?lastOrd():null;return o&&!SENT()[o.code]&&+o.amount>0?o:null};
+const openOrd=()=>{const o=LOADED===1?lastOrd():null;return o&&!SENT()[o.code]&&+o.amount>0&&!ordOver(o)&&!LSg('store_ox',{})[o.code]?o:null};
+// this order is not needed any more: the same series was bought, or its payment is being checked, with another order
+const ordOver=o=>OWNS.has(o.item)||Object.entries(SENT()).some(([c,x])=>x&&c!==o.code&&x.mobile===o.mobile&&x.item===o.item&&x.st==='pending'&&Date.now()-(x.at||0)<7*864e5);
 function openHtml(){
   const o=openOrd();if(!o)return '';
   return `<div class="oban open"><span class="ob-i">${I('receipt')}</span><div class="grow"><b>${o.payer?'One step left: send us the message':`Did you pay ${inr(o.amount)}?`}</b><small>${esc(o.title)}</small>
-   <div class="ob-b">${o.payer?`<button type="button" class="btn pri sm" data-oresume="msg">Send message ${I('next')}</button>`:`<button type="button" class="btn pri sm" data-oresume="paid">Yes, I have paid</button><button type="button" class="btn line sm" data-oresume="pay">Pay now</button>`}</div></div></div>`;
+   <div class="ob-b">${o.payer?`<button type="button" class="btn pri sm" data-oresume="msg">Send message ${I('next')}</button>`:`<button type="button" class="btn pri sm" data-oresume="paid">Yes, I have paid</button><button type="button" class="btn line sm" data-oresume="pay">Pay now</button>`}</div></div><button type="button" class="ob-x" data-obx="${esc(o.code)}" aria-label="Hide">${I('x')}</button></div>`;
 }
 // back into the checkout of that order, at the step that is left
 function ordResume(k){
@@ -1612,13 +1629,14 @@ function ordResume(k){
   ORD=o;IT=ST.items.find(i=>i.id===o.item)||null;if(k==='msg'&&o.payer)return vStep();
   payStep();if(k==='paid')setTimeout(()=>{if($('.cko')&&ORD===o)paidStep()},RM?0:260);
 }
-function banHtml(){
-  return openHtml()+banList().map(([c,o])=>{const bk=isBook(ST.items.find(i=>i.id===o.item)),t=esc(o.title||'');
-    if(o.st==='paid')return `<div class="oban ok"><span class="ob-i">${I('check')}</span><div class="grow"><b>${bk?'Order approved':'Subscription approved'}</b><small>${t}</small></div>${bk?`<button class="ob-go" data-okbooks data-banx="${c}">Open</button>`:`<a class="ob-go" href="./" data-banx="${c}">Open</a>`}<button class="ob-x" data-banx="${c}" aria-label="Hide">${I('x')}</button></div>`;
-    if(o.st==='rejected')return `<button type="button" class="oban bad" data-sentv="${c}"><span class="ob-i">${I('alert')}</span><span class="grow"><b>Payment not approved</b><small>${t} · tap to message support</small></span>${I('cr')}</button>`;
-    return `<button type="button" class="oban pend" data-sentv="${c}"><span class="ob-i">${I('clock')}</span><span class="grow"><b>Payment is being checked</b><small>${t} · <span class="code">${esc(c)}</span> · ${inr(o.amount)}</small></span>${I('cr')}</button>`}).join('');
+function banHtml(all){
+  return openHtml()+banList(all).map(([c,o])=>{const bk=isBook(ST.items.find(i=>i.id===o.item)),t=esc(o.title||'');
+    if(o.st==='paid')return `<div class="oban ok" data-bc="${c}"><span class="ob-i">${I('check')}</span><div class="grow"><b>${bk?'Order approved':'Subscription approved'}</b><small>${t}</small></div>${bk?`<button class="ob-go" data-okbooks data-banx="${c}">Open</button>`:`<a class="ob-go" href="./" data-banx="${c}">Open</a>`}<button class="ob-x" data-banx="${c}" aria-label="Hide">${I('x')}</button></div>`;
+    if(o.st==='rejected')return `<div class="oban bad" data-bc="${c}"><button type="button" class="ob-m" data-sentv="${c}"><span class="ob-i">${I('alert')}</span><span class="grow"><b>Payment not approved</b><small>${t} · tap to message support</small></span>${all?I('cr'):''}</button>${all?'':obX(c)}</div>`;
+    return `<div class="oban pend" data-bc="${c}"><button type="button" class="ob-m" data-sentv="${c}"><span class="ob-i">${I('clock')}</span><span class="grow"><b>Payment is being checked</b><small>${t} · <span class="code">${esc(c)}</span> · ${inr(o.amount)}</small></span>${all?I('cr'):''}</button>${all?'':obX(c)}</div>`}).join('');
 }
-function banDraw(){const h=banHtml();$$('.obans').forEach(b=>{b.innerHTML=h;b.hidden=!h})}
+const obX=c=>`<button type="button" class="ob-x" data-banx="${c}" aria-label="Hide">${I('x')}</button>`;
+function banDraw(){$$('.obans').forEach(b=>{const h=banHtml(!!b.closest('#ordbox'));b.innerHTML=h;b.hidden=!h});banSeen()}
 // open the Waiting / Approved card of an order from the banner
 function sentOpen(code){
   const S=SENT()[code];if(!S)return;const o=LSg('store_ord',null);
@@ -1633,8 +1651,25 @@ async function sentCheck(){
     if(!r.ok&&r.error==='missing')break;
     if(r.ok){if(sentNew(c,r.status))ch=true}else if(r.error==='order'){sentSet(c,{st:'gone'});ch=true}
   }
+  OWNS=ownSet();if(await openCheck())ch=true;
   OWNS=ownSet();banDraw();if(ch&&LOADED===1)draw(false);
 }
+// the order behind "Did you pay …?": the admin may have approved, refused or removed it, or the student bought the same
+// series with another order. The second is asked only with the student app's own sign-in on this phone (nobody else's
+// purchases are told to a stranger who types a number).
+async function openCheck(){
+  const o=openOrd();if(!o)return false;
+  const r=await rpc('cbt_store_order_status',{p_code:o.code,p_mobile:o.mobile});
+  if(r.ok&&(r.status==='paid'||r.status==='rejected')){sentSet(o.code,{item:o.item,title:o.title,amount:+o.amount,mobile:o.mobile,lang:o.lang||'',gift:o.gift||'',gift_title:o.gift_title||'',via:'wa',at:o.at,st:r.status,ok_at:Date.now()});return true}
+  if(!r.ok&&r.error==='order'){obHide(o.code);return true}
+  const a=appAuth(o.mobile);if(!a)return false;
+  const l=await rpc('cbt_my_orders',{p_mobile:o.mobile,p_code:a.p_auth,p_device:a.p_device});
+  const b=l&&l.ok&&(l.orders||[]).find(x=>x.title===o.title&&CODE_OK(x.code));if(!b)return false;
+  if(!SENT()[b.code])sentSet(b.code,{item:o.item,title:o.title,amount:+b.amount,mobile:o.mobile,via:'wa',at:+b.at,st:'paid',ok_at:+b.at,seen:Date.now()-b.at>3*864e5});
+  return true;
+}
+// the 12 newest hidden order codes are kept
+function obHide(c){LSs('store_ox',Object.fromEntries([[c,Date.now()],...Object.entries(LSg('store_ox',{}))].slice(0,12)))}
 /* Edit (small box over the summary): name, mobile, account holder, UTR. Series and order code stay as they are.
    A new name / mobile updates the order on the server (a new mobile gets its own order code, like Buy now). */
 function editBox(){
@@ -1691,7 +1726,7 @@ const ordHtml=o=>`<div class="card ord"><div class="card-h"><span class="hic gol
 function ordDraw(){
   const box=$('#ordbox'),m=ME();if(!box||!m)return;
   const o=LOADED===1?lastOrd():null,bk=bkReach()?bkMineHtml():'';
-  box.innerHTML=`<div class="obans">${banHtml()}</div>${o&&!SENT()[o.code]?ordHtml(o):''}${bk}
+  box.innerHTML=`<div class="obans">${banHtml(true)}</div>${o&&!SENT()[o.code]&&!ordOver(o)?ordHtml(o):''}${bk}
    <a class="card opapp" href="./"><span class="hic">${I('layers')}</span><span class="grow"><b>My test series</b><small>Bought test series open in the student app</small></span><span class="btn line sm">Open app</span></a>
    ${!o&&!bkList().length?`<div class="ordnone"><p>No orders on this phone yet.</p><a class="btn pri" href="#" data-go="home">${I('compass')}Browse test series</a></div>`:''}`;
 }
@@ -1917,8 +1952,9 @@ document.addEventListener('click',e=>{
   else if('rcv' in d){const x=$('.ck-rcx');if(x){const on=x.hidden;morph(t.closest('.ck-st'),()=>{x.hidden=!on});t.textContent=on?'Hide':'View';t.setAttribute('aria-expanded',on)}}
   else if(d.oresume)ordResume(d.oresume);
   else if(d.sentv)sentOpen(d.sentv);
-  else if(d.banx&&!('okbooks' in d)){sentSet(d.banx,{seen:1});if(t.tagName!=='A')banDraw()}
-  else if('okbooks' in d){e.preventDefault();if(d.banx)sentSet(d.banx,{seen:1});closeSheet();go('books');banDraw()}
+  else if(d.obx){obHide(d.obx);banDraw()}
+  else if(d.banx&&!('okbooks' in d)){banHide(d.banx);if(t.tagName!=='A')banDraw()}
+  else if('okbooks' in d){e.preventDefault();if(d.banx)banHide(d.banx);closeSheet();go('books');banDraw()}
   else if('saveqr' in d)saveQr();
   else if('verify' in d){try{navigator.clipboard.writeText(tgText()).catch(()=>{})}catch(_){}sentMark(d.verify)}
   else if('edit' in d)editBox();
