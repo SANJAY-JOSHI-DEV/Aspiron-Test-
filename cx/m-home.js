@@ -12,6 +12,9 @@ const ms = t => AX.fmt.ms(t) || 0;
 
 const RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '12 months']];
 const GRAN = [['d', 'Daily'], ['w', 'Weekly'], ['m', 'Monthly']];
+// phones, light: the one strip under the number on top — how to group, and how to show it
+const NR = [['d', 'Daily', '30', 'Last 30 days'], ['w', 'Weekly', '84', 'Last 12 weeks'], ['m', 'Monthly', '365', 'Last 12 months']], nr = g => NR.find(x => x[0] === g) || NR[0];
+const VIEWS = [['line', 'Graph', 'activity'], ['bars', 'Bars', 'bars'], ['num', 'Numbers', 'list']];
 const autoGran = r => r === '365' ? 'm' : r === '90' ? 'w' : 'd';
 // time buckets that end today: daily (max 90), weekly (rolling 7 days), monthly (calendar months)
 function buckets(g, days) {
@@ -38,12 +41,12 @@ AX.mod({
   async render(ctx) {
     const me = AX.session.me || {};
     const first = String(me.name || 'Owner').split(' ')[0];
-    const V = { r: RANGES.some(x => x[0] === AX.ls.get('hm_rng', '30')) ? AX.ls.get('hm_rng', '30') : '30', g: null, gm: 'new' };
-    V.g = autoGran(V.r);
+    const V = { gm: 'new', s: 0, v: VIEWS.some(x => x[0] === AX.ls.get('hm_view', 'line')) ? AX.ls.get('hm_view', 'line') : 'line' };
+    const setR = () => { if (phone()) { const n = nr(AX.ls.get('hm_grp', 'd')); V.g = n[0]; V.r = n[2]; } else { V.r = RANGES.some(x => x[0] === AX.ls.get('hm_rng', '30')) ? AX.ls.get('hm_rng', '30') : '30'; V.g = autoGran(V.r); } };
+    setR();
     const head = () => phone() ? ctx.head({ title: greet() + ', ' + first,
       lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-      actions: h`<button class="btn hm-rngm" data-act="rngm" aria-haspopup="menu" aria-label="Date range">${icon('calendar', 15)} ${(RANGES.find(x => x[0] === V.r) || RANGES[1])[1]} ${icon('chevD', 14)}</button>
-        <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh">${icon('refresh', 16)}</button>` }) : ctx.head({ title: greet() + ', ' + first,
+      actions: h`<button class="btn hm-rf hm-rfn" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh">${icon('refresh', 16)}</button>` }) : ctx.head({ title: greet() + ', ' + first,
       lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Here’s what’s happening across Aspiron Education today.',
       actions: h`<div class="seg hm-rng" role="radiogroup" aria-label="Date range">${join(RANGES, ([v, l]) => h`<button type="button" data-act="rng" data-v="${v}" class="${V.r === v ? 'on' : ''}" role="radio" aria-checked="${V.r === v ? 'true' : 'false'}">${l}</button>`)}</div>
         <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>
@@ -76,8 +79,10 @@ AX.mod({
 
     const paint = () => {
       const N = phone(); ctx.el.classList.toggle('hm-n', N);
-      const now = Date.now(), R = +V.r, from = now - R * DAY, prevFrom = now - 2 * R * DAY;
-      const orders = sto && sto.ok ? (sto.orders || []) : [];
+      const now = Date.now(), R = +V.r, tB = N ? buckets(V.g, R) : null, from = N ? tB[0].a : now - R * DAY, prevFrom = N ? 2 * from - (new Date().setHours(0, 0, 0, 0) + DAY) : now - 2 * R * DAY;
+      // the store answer holds the latest 300 orders; the phone page counts them all (V.all, read once, see loadAll)
+      const short = N && sto && sto.ok && !V.all && (sto.orders || []).length >= 300;
+      const orders = sto && sto.ok ? (N && V.all) || sto.orders || [] : [];
       const paid = orders.filter(x => x.status === 'paid');
       // all money received (approved orders + payments added by hand) by the day it was paid — same as the Payments page
       const money = pay && pay.ok ? AX.money.build(pay, []).rows().map(x => ({ at: x.at, amount: x.amount })) : paid.map(x => ({ at: ms_(x.paid_at || x.created_at), amount: Number(x.amount) || 0 }));
@@ -92,24 +97,21 @@ AX.mod({
       const soon = tests.filter(t => t.active && t.opens_at && ms_(t.opens_at) > now).sort((x, y) => ms_(x.opens_at) - ms_(y.opens_at));
       const done = tests.filter(t => t.active && t.closes_at && ms_(t.closes_at) <= now);
       const resWait = tests.filter(t => t.result_at && ms_(t.result_at) > now && (!t.opens_at || ms_(t.opens_at) <= now));
-      const RL = (RANGES.find(x => x[0] === V.r) || [0, ''])[1];
+      const RL = N ? nr(V.g)[3] : (RANGES.find(x => x[0] === V.r) || [0, ''])[1];
 
       // B — six KPIs (only those this user may see; no made-up numbers)
       const K = [];
       const kStu = () => {
-      if (canStu || o) { const tot = students ? students.length : o ? o.students : null, nw = students ? regs.filter(r => r.at >= from).length : null, nwP = students ? regs.filter(r => r.at >= prevFrom && r.at < from).length : null;
-        K.push(UI.kpi({ hero: !N, label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
+      if (!N && (canStu || o)) { const tot = students ? students.length : o ? o.students : null, nw = students ? regs.filter(r => r.at >= from).length : null, nwP = students ? regs.filter(r => r.at >= prevFrom && r.at < from).length : null;
+        K.push(UI.kpi({ hero: true, label: 'Total Students', value: tot == null ? '—' : fmt.num(tot), icon: 'users', go: canStu ? '#/students' : null, delta: nw != null ? pctCh(nw, nwP) : null, foot: nw != null ? '+' + fmt.num(nw) + ' new · ' + RL : '' })); }
       if (o) K.push(UI.kpi({ label: 'Active Students', value: fmt.num(o.active7), icon: 'activity', tone: 'info', go: canStu ? '#/students' : null, foot: 'last 7 days · ' + AX.fmt.pct(o.active7, o.students) + ' of all' }));
       };
-      // phone: money first; series and doubts are in Examinations and Needs your attention
+      // phone: revenue is in the graph on top, doubts are in Needs your attention
       if (!N) kStu();
-      if (canStore || canPay) K.push(UI.kpi({ hero: N, label: N ? 'Revenue' : 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
-      if (canStore) K.push(UI.kpi({ label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
-      if (N) kStu(); else {
-      if (cat && cat.ok) K.push(UI.kpi({ label: 'Active Test Series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/tests' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
-      if (doubts != null) K.push(UI.kpi({ label: 'Pending Doubts', value: fmt.num(doubts), icon: 'msg', tone: doubts ? 'warn' : '', go: '#/doubts?f=open', foot: doubts ? 'waiting for an answer' : 'all answered' }));
-      }
-
+      if (!N && (canStore || canPay)) K.push(UI.kpi({ label: 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
+      if (!N && canStore) K.push(UI.kpi({ label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
+      if (!N && cat && cat.ok) K.push(UI.kpi({ label: 'Active Test Series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/tests' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
+      if (!N && doubts != null) K.push(UI.kpi({ label: 'Pending Doubts', value: fmt.num(doubts), icon: 'msg', tone: doubts ? 'warn' : '', go: '#/doubts?f=open', foot: doubts ? 'waiting for an answer' : 'all answered' }));
       // C — revenue
       const revCard = () => { const B = buckets(V.g, R), D = fill(B, money, r => r.amount || 0);
         return h`<div class="hm-big"><b class="num">${fmt.inr(rev)}</b>${delta(pctCh(rev, revPrev))}<span class="mut sm">${RL}${revPrev ? ' · previous ' + fmt.inr(revPrev) : ''}</span></div>
@@ -122,7 +124,7 @@ AX.mod({
           ${UI.chart.line(V.gm === 'total' ? [{ name: 'Total students', data: cum }] : [{ name: 'New registrations', data: nw }], { height: 190, legend: true, label: 'Student growth' })}`; };
       // E — orders
       const inR = orders.filter(x => oAt(x) >= from), seg = x => x.status === 'paid' ? 'done' : x.status === 'rejected' ? 'rej' : 'pend';
-      const ordCard = () => h`<div class="hm-stats">${join([['Total', inR.length, ''], [N ? 'Paid' : 'Completed', inR.filter(x => seg(x) === 'done').length, 'ok'], ['Pending', inR.filter(x => seg(x) === 'pend').length, 'warn'], ['Failed', inR.filter(x => seg(x) === 'rej').length, 'bad']], ([l, v, tn]) => h`<div><b class="num ${tn}">${fmt.num(v)}</b><span>${l}</span></div>`)}</div>
+      const ordCard = () => h`${N ? '' : h`<div class="hm-stats">${join([['Total', inR.length, ''], ['Completed', inR.filter(x => seg(x) === 'done').length, 'ok'], ['Pending', inR.filter(x => seg(x) === 'pend').length, 'warn'], ['Failed', inR.filter(x => seg(x) === 'rej').length, 'bad']], ([l, v, tn]) => h`<div><b class="num ${tn}">${fmt.num(v)}</b><span>${l}</span></div>`)}</div>`}
         <div class="list hm-ol">${orders.length ? join(orders.slice().sort((x, y) => oAt(y) - oAt(x)).slice(0, 5), x => h`<button type="button" class="li click" data-act="ord" data-code="${x.code}"><div class="grow"><div class="t ell">${x.name || 'Student'}</div><div class="s ell">${x.item_title || ''} · ${fmt.ago(oAt(x))}</div></div><b class="num sm">${fmt.inr(x.amount)}</b>${UI.pill(seg(x) === 'done' ? 'Paid' : seg(x) === 'rej' ? 'Failed' : oSeg(x) === 'verify' ? 'To verify' : 'Pending', seg(x) === 'done' ? 'ok' : seg(x) === 'rej' ? 'bad' : 'gold')}</button>`) : UI.empty({ icon: 'cart', title: 'No orders yet' })}</div>`;
       // F — examinations
       const testRow = (t, kind) => h`<a class="li click" href="#/tests" style="color:var(--tx);text-decoration:none" data-act="test" data-id="${t.id}">
@@ -150,9 +152,39 @@ AX.mod({
         ${canRes ? h`<div class="hm-lnums"><span><b data-lcn="writing">–</b><em>Writing</em></span><span><b data-lcn="done">–</b><em>Submitted</em></span><span><b data-lcn="waiting">–</b><em>Not started</em></span></div><div class="hm-lbar"><i class="done" data-lcb="done"></i><i class="writing" data-lcb="writing"></i></div>` : ''}</a>`;
       const liveBox = liveNow.length ? h`<div class="hm-livebox"><div class="hm-lhead"><span class="live-dot"></span><b class="hm-ln">Live now</b><span class="mut sm hm-lc2">${fmt.plural(liveNow.length, 'test')}<span class="hm-lsr"> · ${fmt.plural(new Set(liveNow.map(t => t.series_id)).size, 'series', 'series')}</span></span><span class="grow"></span>${canRes ? h`<button class="btn xs ghost" data-act="lvref" title="Refresh the numbers" aria-label="Refresh the live numbers">${icon('refresh', 13)}</button><a class="btn xs ghost" href="#/live">Live monitor ${icon('chevR', 13)}</a>` : ''}</div><div class="hm-lg" data-c="${liveNow.length}">${join(liveNow.slice(0, 6), liveCard)}</div>${liveNow.length > 6 ? h`<div class="row center mt8"><a class="btn xs" href="#/live">+${liveNow.length - 6} more in Live monitor ${icon('chevR', 13)}</a></div>` : ''}</div>` : '';
 
-      // the money of today, large and in the middle (like the full-screen money page)
-      const day0 = sumIn(money, +t0, now + 1, r => r.amount || 0), day1 = sumIn(money, +t0 - DAY, +t0, r => r.amount || 0);
-      const payTop = () => canStore || canPay ? h`<a class="hm-pay" href="${canPay ? '#/payments' : '#/store'}"><span>Collected today</span><b class="num">${fmt.inr(day0)}</b><small>Yesterday ${fmt.inr(day1)}</small></a>` : '';
+      // the top: Revenue, Orders and Students side by side (swipe, the names or the arrows), one strip of dates and views under them
+      // the number is the total of all time; the graph and the line under it are the days, weeks or months picked in the strip
+      const T = [], cntO = (a0, b0) => orders.filter(x => oAt(x) >= a0 && oAt(x) < b0).length;
+      if (canStore || canPay) T.push({ tab: 'Revenue', cap: 'Total revenue', val: fmt.inr(money.reduce((t, r) => t + (r.amount || 0), 0)), d: pctCh(rev, revPrev), sub: RL + ' ' + fmt.inr(rev), money: true, data: N ? fill(tB, money, r => r.amount || 0) : [] });
+      if (canStore) T.push({ tab: 'Orders', cap: 'Total orders', val: short ? '…' : fmt.num(orders.length), d: short ? null : pctCh(cntO(from, now + 1), cntO(prevFrom, from)), sub: short ? 'Counting all orders' : RL + ' ' + fmt.num(cntO(from, now + 1)), wait: short, data: N ? fill(tB, orders.map(x => ({ at: oAt(x) })), () => 1) : [] });
+      if (students) { const nw = a0 => b0 => regs.filter(r => r.at >= a0 && r.at < b0).length; T.push({ tab: 'Students', cap: 'Total students', val: fmt.num(students.length), d: pctCh(nw(from)(now + 1), nw(prevFrom)(from)), sub: RL + ' +' + fmt.num(nw(from)(now + 1)), data: N ? fill(tB, regs, () => 1) : [] }); }
+      // the four cards under the strip belong to the open slide
+      const day = d => +t0 - d * DAY, m0 = +new Date(t0.getFullYear(), t0.getMonth(), 1), m1 = +new Date(t0.getFullYear(), t0.getMonth() - 1, 1), amt = (a0, b0) => sumIn(money, a0, b0, r => r.amount || 0), end = now + 1;
+      const kc = (label, value, ic, foot, go, o) => UI.kpi(Object.assign({ label, value, icon: ic, foot, go }, o));
+      const cards = { Revenue: () => { const go = canPay ? '#/payments' : '#/store', n = money.filter(r => r.amount > 0); return [
+          kc('Collected today', fmt.inr(amt(+t0, end)), 'rupee', 'yesterday ' + fmt.inr(amt(day(1), +t0)), go, { hero: true }),
+          kc('Last 7 days', fmt.inr(amt(day(6), end)), 'calendar', 'before that ' + fmt.inr(amt(day(13), day(6))), go),
+          kc('This month', fmt.inr(amt(m0, end)), 'chart', 'last month ' + fmt.inr(amt(m1, m0)), go),
+          kc('Average payment', fmt.inr(n.length ? Math.round(n.reduce((t, r) => t + r.amount, 0) / n.length) : 0), 'activity', fmt.num(n.length) + ' payments', go)]; },
+        Orders: () => { const c = f => short ? '…' : fmt.num(orders.filter(f).length), pc = f => short || !orders.length ? '' : AX.fmt.pct(orders.filter(f).length, orders.length) + ' of all'; return [
+          kc('Orders today', fmt.num(todayO), 'cart', 'yesterday ' + fmt.num(yestO), '#/orders/all', { hero: true }),
+          kc('Paid', c(x => oSeg(x) === 'done'), 'checkCircle', pc(x => oSeg(x) === 'done'), '#/orders/all'),
+          kc('To verify', c(x => oSeg(x) === 'verify'), 'clock', 'payment sent, check it', '#/orders/verify'),
+          kc('Not paid yet', c(x => oSeg(x) === 'unpaid'), 'info', short ? '' : c(x => oSeg(x) === 'rej') + ' rejected', '#/orders/all')]; },
+        Students: () => { const nw = (a0, b0) => regs.filter(r => r.at >= a0 && r.at < b0).length, ask = stu.students.filter(x => x.status === 'pending').length; return [
+          kc('New today', fmt.num(nw(+t0, end)), 'userPlus', 'yesterday ' + fmt.num(nw(day(1), +t0)), '#/students', { hero: true }),
+          kc('New this month', fmt.num(nw(m0, end)), 'calendar', 'last month ' + fmt.num(nw(m1, m0)), '#/students'),
+          o ? kc('Active students', fmt.num(o.active7), 'activity', 'last 7 days · ' + AX.fmt.pct(o.active7, o.students), '#/students') : null,
+          kc('Access requests', fmt.num(ask), 'users', ask ? 'waiting for a code' : 'none waiting', '#/students/requests')].filter(Boolean); } };
+      V.K = T.map(x => cards[x.tab]());
+      const tNums = x => { const L = x.data.filter(d => d.value).reverse(), m = V.tn ? L.length : 6; return L.length ? h`<div class="hm-tn">${join(L.slice(0, m), d => h`<div><span>${d.label}</span><b class="num">${x.money ? fmt.inr(d.value) : fmt.num(d.value)}</b></div>`)}</div>${L.length > 6 ? h`<button type="button" class="btn ghost block hm-more" data-act="tn">${V.tn ? 'Show less' : 'Show all ' + L.length} ${icon(V.tn ? 'chevU' : 'chevD', 14)}</button>` : ''}` : h`<p class="hm-t0">Nothing in this time</p>`; };
+      const tBody = x => x.wait ? UI.skeleton(3) : V.v === 'num' ? tNums(x) : V.v === 'bars' ? UI.chart.bars(x.data, { money: !!x.money, height: 200, foot: false, label: x.cap }) : UI.chart.line([{ name: x.tab, data: x.data }], { money: !!x.money, height: 200, compact: true, label: x.cap });
+      V.s = Math.min(V.s, Math.max(0, T.length - 1)); V.n = T.length;
+      const top3 = () => T.length ? h`<section class="hm-top" aria-label="Revenue, orders and students">
+        ${T.length > 1 ? h`<div class="hm-tt" role="tablist">${join(T, (x, i) => h`<button type="button" role="tab" data-act="tsl" data-i="${i}" class="${i === V.s ? 'on' : ''}" aria-selected="${i === V.s ? 'true' : 'false'}">${x.tab}</button>`)}</div>` : ''}
+        <div class="hm-tw">${T.length > 1 ? h`<button type="button" class="hm-ta l" data-act="tmv" data-d="-1" aria-label="Previous">${icon('chevL', 20)}</button><button type="button" class="hm-ta r" data-act="tmv" data-d="1" aria-label="Next">${icon('chevR', 20)}</button>` : ''}
+        <div class="hm-car" id="hm-car">${join(T, x => h`<div class="hm-sl"><span class="c">${x.cap}</span><b class="v num">${x.val}</b><span class="s">${delta(x.d)}${x.sub}</span><div class="hm-tg">${tBody(x)}</div></div>`)}</div></div>
+        <div class="hm-tr"><span role="radiogroup" aria-label="Group by">${join(NR, ([g, l]) => h`<button type="button" role="radio" data-act="trg" data-v="${g}" class="${V.g === g ? 'on' : ''}" aria-checked="${V.g === g ? 'true' : 'false'}">${l}</button>`)}</span><i></i><span role="radiogroup" aria-label="Show as">${join(VIEWS, ([v, l, ic]) => h`<button type="button" role="radio" data-act="tvw" data-v="${v}" class="ic ${V.v === v ? 'on' : ''}" aria-checked="${V.v === v ? 'true' : 'false'}" aria-label="${l}" title="${l}">${icon(ic, 18)}</button>`)}</span></div></section>` : '';
       // A — live: one slim bar. The tests open under it on a tap (one test: open from the start), so the page never starts with a wall of cards
       const liveRow = t => h`<a class="hm-lr" href="${canRes ? '#/live/' + encodeURIComponent(t.id) : '#/tests'}" data-lc="${t.id}">
         <span class="grow"><b class="ell" title="${t.title}">${t.title}</b><small class="ell">${(series.find(y => y.id === t.series_id) || {}).title || 'Test'}${t.closes_at ? ' · ends ' + fmt.time(t.closes_at) : ''}</small></span>
@@ -164,15 +196,15 @@ AX.mod({
         : a ? h`<section class="card hm-live"><${raw(canRes ? 'a href="#/live"' : 'div')} class="hm-lb"><span class="hm-off"></span><b>No live test</b>${nums}<span class="grow"></span>${canRes ? icon('chevR', 17) : ''}</${raw(canRes ? 'a' : 'div')}></section>` : '';
 
       AX.set(ctx.el, h`
-        ${N ? h`${payTop()}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
+        ${N ? h`${top3()}${T.length ? h`<div class="kpis hm-k" id="hm-kc" aria-live="polite">${V.K[V.s]}</div>` : ''}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
         ${liveBox}`}
         ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
         <div class="hm-g mt16">
           <div class="hm-col">
-          ${canStore || canPay ? card('hm-rev', 'Revenue', 'chart', revCard(), h`<div class="seg sm" role="radiogroup" aria-label="Group by">${join(GRAN, ([v, l]) => h`<button type="button" data-act="gran" data-v="${v}" class="${V.g === v ? 'on' : ''}" role="radio" aria-checked="${V.g === v ? 'true' : 'false'}">${l}</button>`)}</div>`, 'hm-revc') : ''}
+          ${!N && (canStore || canPay) ? card('hm-rev', 'Revenue', 'chart', revCard(), h`<div class="seg sm" role="radiogroup" aria-label="Group by">${join(GRAN, ([v, l]) => h`<button type="button" data-act="gran" data-v="${v}" class="${V.g === v ? 'on' : ''}" role="radio" aria-checked="${V.g === v ? 'true' : 'false'}">${l}</button>`)}</div>`, 'hm-revc') : ''}
             <div class="hm-pair">
-          ${canStu ? card('hm-gr', 'Student growth', 'users', grCard(), h`<div class="seg sm">${join([['new', 'New'], ['total', 'Total']], ([v, l]) => h`<button type="button" data-act="gm" data-v="${v}" class="${V.gm === v ? 'on' : ''}">${l}</button>`)}</div>`) : ''}
-          ${canStore ? card('hm-ord', 'Orders overview', 'cart', ordCard(), h`<a class="btn xs ghost" href="#/orders/all">View all ${icon('chevR', 13)}</a>`) : ''}
+          ${!N && canStu ? card('hm-gr', 'Student growth', 'users', grCard(), h`<div class="seg sm">${join([['new', 'New'], ['total', 'Total']], ([v, l]) => h`<button type="button" data-act="gm" data-v="${v}" class="${V.gm === v ? 'on' : ''}">${l}</button>`)}</div>`) : ''}
+          ${canStore ? card('hm-ord', N ? 'Latest orders' : 'Orders overview', 'cart', ordCard(), h`<a class="btn xs ghost" href="#/orders/all">View all ${icon('chevR', 13)}</a>`) : ''}
             </div>
           ${a || orders.length ? card('hm-act', 'Recent activity', 'activity', actCard(), '') : ''}
           ${o && (o.top || []).length ? card('hm-top', 'Most attempted tests', 'trophy', h`<div class="list">${join(o.top.slice(0, 5), (t, i) => h`<div class="li ${canRes ? 'click' : ''}" data-act="ana" data-id="${t.id}"><span class="av sm" style="--c:${['#6366f1', '#94a3b8', '#b45309', '#14b8a6', '#8b5cf6'][i]}">${i + 1}</span><div class="grow"><div class="t ell">${t.title}</div><div class="s">${fmt.num(t.students)} students · ${fmt.num(t.attempts)} attempts</div></div><div style="width:90px"><div class="bar-meter"><i style="width:${Math.round(t.avg_pct || 0)}%"></i></div><div class="xs mut mt4" style="text-align:right">${t.avg_pct == null ? '—' : Math.round(t.avg_pct) + '% avg'}</div></div></div>`)}</div>`) : ''}
@@ -183,9 +215,14 @@ AX.mod({
           ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : '') : ''}
           </div>
         </div>
-        ${!o && !a && !K.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
+        ${!o && !a && !K.length && !T.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
       loadLive(false, liveNow);
+      if (N) { wireTop(); if (short) loadAll(); }
     };
+    const mark = () => { const i = V.s; ctx.el.querySelectorAll('.hm-tt button').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-selected', j === i ? 'true' : 'false'); }); ctx.el.querySelectorAll('.hm-ta').forEach(b => { b.disabled = b.dataset.d < 0 ? i <= 0 : i >= V.n - 1; }); };
+    const wireTop = () => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); c.addEventListener('scroll', () => { const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { V.s = i; mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) AX.set(k, h`${V.K[i]}`); } }, { passive: true }); };
+    const slide = i => { const c = document.getElementById('hm-car'); if (c) c.scrollTo({ left: Math.max(0, Math.min(V.n - 1, i)) * c.clientWidth, behavior: 'smooth' }); };
+    const loadAll = async () => { if (V.al || !AX.sto || !AX.sto.all) return; V.al = true; const L = await AX.sto.all().catch(() => null); V.al = false; if (!ctx.alive()) return; V.all = L || sto.orders || []; if (phone()) paint(); };
     // live numbers: each live test once, from the cache the Live monitor uses (nothing is polled on Home)
     const fillLive = (t) => {
       const c = AX.live && AX.live.get(t.id), el = ctx.el.querySelector('[data-lc="' + t.id + '"]'); if (!c || !el) return;
@@ -198,12 +235,14 @@ AX.mod({
     paint();
     const handlers = {
       rng(b) { V.r = b.dataset.v; V.g = autoGran(V.r); AX.ls.set('hm_rng', V.r); head(); paint(); },
-      rngm(b) { UI.menu(b, RANGES.map(([v, l]) => ({ label: l, icon: V.r === v ? 'check' : 'calendar', fn: () => { V.r = v; V.g = autoGran(v); AX.ls.set('hm_rng', v); head(); paint(); } }))); },
+      trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; paint(); },
+      tvw(b) { V.v = b.dataset.v; V.tn = false; AX.ls.set('hm_view', V.v); paint(); },
+      tsl(b) { slide(+b.dataset.i); }, tmv(b) { slide(V.s + +b.dataset.d); }, tn() { V.tn = !V.tn; paint(); },
       lvo() { V.lo = !ctx.el.querySelector('.hm-live.on'); paint(); },
       am() { V.am = !V.am; paint(); },
       gran(b) { V.g = b.dataset.v; paint(); },
       gm(b) { V.gm = b.dataset.v; paint(); },
-      async refresh(b) { await UI.busy(b, async () => { await load(true); if (ctx.alive()) { paint(); AX.refreshAttention && AX.refreshAttention(); UI.toast('Updated'); } }); },
+      async refresh(b) { await UI.busy(b, async () => { V.all = null; if (phone()) AX.cache.drop('allorders'); await load(true); if (ctx.alive()) { paint(); AX.refreshAttention && AX.refreshAttention(); UI.toast('Updated'); } }); },
       newTest() { if (AX.openTest) AX.openTest(null); else AX.go('tests'); },
       lvref() { loadLive(true); },
       async ref(b) { await UI.busy(b, () => AX.refreshAttention()); },
@@ -221,7 +260,7 @@ AX.mod({
     // the header (range, refresh, quick buttons) stays when the page is redrawn in place: one listener, the latest handlers
     PH = handlers; const ph = document.getElementById('ax-ph'); if (ph && !ph.__hm) { ph.__hm = 1; AX.act(ph, new Proxy({}, { get: (o, k) => PH && PH[k] })); }
     // turned to dark / a wider window: draw the page that belongs there
-    let was = phone(); const flip = () => { if (!ctx.alive()) { MQ.removeEventListener('change', flip); mo.disconnect(); ctx.el.classList.remove('hm-n'); return; } if (phone() !== was) { was = phone(); head(); paint(); } };
+    let was = phone(); const flip = () => { if (!ctx.alive()) { MQ.removeEventListener('change', flip); mo.disconnect(); ctx.el.classList.remove('hm-n'); return; } if (phone() !== was) { was = phone(); setR(); head(); paint(); } };
     const mo = new MutationObserver(flip); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); MQ.addEventListener('change', flip);
     const off = AX.on('attention', list => { if (!ctx.alive()) return off(); const box = document.getElementById('hm-att'); if (box) AX.set(box, pendHtml(list, phone())); });
   }
@@ -305,10 +344,18 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .hm-lbar i{display:block;height:100%;width:0;transition:width .6s var(--ease)}
 .hm-lbar .done{background:var(--ok)}.hm-lbar .writing{background:var(--grad-pri)}
 /* ---- phones, light theme only (.hm-n) ---- */
-.hm-pay{display:flex;flex-direction:column;align-items:center;margin:2px 0 26px;padding:6px 0;color:var(--tx);text-align:center;text-decoration:none!important}
-.hm-pay span{font-size:14px;font-weight:500;color:var(--tx-2)}.hm-pay b{margin:4px 0 6px;font-size:50px;font-weight:650;line-height:1.1;letter-spacing:-.045em}.hm-pay small{font-size:13px;color:var(--mut)}
-.ph:has(.hm-rngm){flex-wrap:nowrap;margin:4px 0 18px}.ph:has(.hm-rngm) .pt{flex:1 1 0}.ph:has(.hm-rngm) .pa{width:auto;flex-wrap:nowrap}.ph:has(.hm-rngm) h1{font-size:18.5px}.ph:has(.hm-rngm) .pt .ph-lead{font-size:12.5px;white-space:nowrap}
-.ph .pa .btn.hm-rngm{white-space:nowrap}.ph .pa .btn.hm-rngm.ico{width:auto;padding:0 12px;gap:6px;border-radius:999px;font-size:13px}.ph .pa .btn.hm-rngm.ico .bl{position:static;width:auto;height:auto;clip:auto;overflow:visible}
+.hm-top{margin:0 0 24px}
+.hm-tt{display:flex;justify-content:center;gap:4px;margin-bottom:14px}.hm-tt button{min-height:44px;padding:0 14px;border:0;background:none;color:var(--mut);font:550 14.5px var(--font);position:relative}.hm-tt .on{color:var(--tx);font-weight:650}.hm-tt .on:after{content:"";position:absolute;left:50%;bottom:6px;width:18px;height:3px;margin-left:-9px;border-radius:3px;background:var(--pri)}
+.hm-tw{position:relative}.hm-car{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.hm-car::-webkit-scrollbar{display:none}
+.hm-sl{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;text-align:center}
+.hm-sl .c{font-size:14px;color:var(--tx-2)}.hm-sl .v{margin:4px 0 6px;font-size:50px;font-weight:650;line-height:1.1;letter-spacing:-.045em}.hm-sl .s{display:flex;align-items:center;gap:8px;min-height:22px;font-size:13px;color:var(--mut)}
+.hm-tg{width:100%;margin-top:18px;min-height:200px;text-align:left}.hm-t0{padding:76px 0;margin:0;text-align:center;color:var(--mut)}
+.hm-ta{position:absolute;z-index:2;top:22px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--tx-2)}.hm-ta.l{left:-4px}.hm-ta.r{right:-4px}.hm-ta[disabled]{opacity:.2}
+.hm-tn>div{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px}.hm-tn b{font-weight:600}
+.hm-tr{display:flex;align-items:center;gap:4px;margin-top:18px;padding:4px;border-radius:999px;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.hm-tr span{display:flex}.hm-tr span:first-child{flex:1}.hm-tr i{width:1px;height:20px;background:var(--line-2)}
+.hm-tr button{flex:1;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--tx-2);font:550 13.5px var(--font)}.hm-tr .on{background:var(--ink);color:var(--on-ink)}
+.hm-tr .ic{flex:none;display:grid;place-items:center;width:44px;color:var(--mut)}.hm-tr .ic.on{background:var(--pri-soft);color:var(--pri)}
 .hm-n .hm-k{gap:14px;margin-bottom:20px}
 .hm-n .hm-g{display:flex;flex-direction:column;align-items:stretch;gap:20px;margin-top:0}.hm-n .hm-col,.hm-n .hm-pair{display:contents}
 .hm-n #hm-pend{order:1}.hm-n #hm-rev{order:2}.hm-n #hm-ord{order:3}.hm-n #hm-ex{order:4}.hm-n #hm-gr{order:5}.hm-n #hm-att7{order:6}.hm-n #hm-top{order:7}.hm-n #hm-act{order:8}
