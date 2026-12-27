@@ -840,6 +840,12 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - Less egress (`supabase_v149_orders_sync.sql`, once after v148; check row 72): the orders stay on the phone in Cache Storage `cx-orders-v1`, locked with AES-GCM. The key comes from the server after sign-in and is never kept, so without signing in the copy cannot be read; "Sign out" in the menu deletes it. The panel sends the fingerprints of its 256 groups of orders and gets only the groups that changed. Test: `break_it.sql` 149, `money_full.js` 19.
 - Setup: run v146 once after v145 (v35 not needed; again after re-running v138); check row 69. Tests: `break_it.sql` 146, `tests/e2e/money_full.js`.
 
+## Store: the notices at the top (`store.js` `banList`, `openCheck`, 27 Dec)
+
+- Every notice ("Did you pay …?", "Payment is being checked", "Subscription approved", "Payment not approved") has an X. Approved and not approved show during one visit only; My orders keeps the waiting and refused ones.
+- "Did you pay …?" is not shown when the same series was bought, or is being checked, with another order. When the student app is signed in on this phone with the same number, the store asks `cbt_my_orders`; without the sign-in nothing about other orders is told (a stranger could type any number). One small call, only while such an order is open.
+- Test: `tests/e2e/store_banner.js`. No SQL.
+
 ## Admin → Wallets (`cx/m-wallets.js`, `supabase_v147_wallets.sql`)
 - One list of every wallet: money left, used, in an open order, and **Bought without it** (an order made after the money came that did not use it). Add / remove money, history, and **Make login** for a number without an account (such a number cannot see its wallet).
 - **Approve** asks when the student has wallet money that the order does not use: how much came in the bank? "₹100 came" takes the rest from the wallet (`cbt_admin_refer` 'take': order total = UPI part + wallet part), "the full amount came" leaves it.

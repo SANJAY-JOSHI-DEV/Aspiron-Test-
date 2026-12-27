@@ -2186,6 +2186,10 @@ html[data-theme=dark] .ck-pill{background:#3A3B42;box-shadow:none}
 .ob-go{flex:none;height:36px;padding:0 15px;border:0;border-radius:var(--r-pill);background:#46C88C;color:#06341a;font:700 13px/36px var(--font);text-decoration:none;cursor:pointer}
 .ob-x{flex:none;width:32px;height:32px;margin-left:-4px;border:0;border-radius:50%;display:grid;place-items:center;background:none;color:rgba(255,255,255,.7);cursor:pointer}
 .ob-x .i{width:15px;height:15px}
+.oban.bad .ob-x,.oban.pend .ob-x,.oban.open .ob-x{color:inherit;opacity:.65}
+.oban.bad,.oban.pend{cursor:default}
+.ob-m{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.ob-m>.i{width:16px;height:16px;flex:none;opacity:.55}
 .sc-own{display:inline-flex;align-items:center;gap:5px;font:700 13.5px/1 var(--font);color:var(--ok)}
 .sc-own .i{width:15px;height:15px;stroke-width:2.6}
 @media (prefers-reduced-motion:reduce){.oban,.tk-d{animation:none!important}}
