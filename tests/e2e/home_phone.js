@@ -1,0 +1,95 @@
+// Admin home on phones (light theme): totals of revenue, orders and students side by side, the strip, the cards that follow, the live
+// bar. Computers and the dark theme keep the earlier page. By hand (not in CI):  PGDATABASE=e2e node tests/e2e/home_phone.js
+const { chromium } = require('playwright');
+const { Client } = require('pg');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..', '..'), PORT = +process.env.E2E_PORT || 8790, BASE = `http://127.0.0.1:${PORT}/`;
+const SUPA = /SUPABASE_URL:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'))[1];
+const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const SHOTS = process.env.SHOTS || '';
+const db = new Client();
+const q = async (sql, args) => (await db.query(sql, args)).rows;
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
+const server = http.createServer((req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const f = path.join(ROOT, p === '/' ? 'index.html' : p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('404'); }
+  let body = fs.readFileSync(f);
+  if (p === '/cp-dt764twzf54s5m.html') { const s = body.toString(), a = s.indexOf('<script>(function(){'), b = s.indexOf('</script>', a); body = Buffer.from(s.slice(0, a) + s.slice(b + 9)); }   // test only: no admin key gate
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(body);
+});
+async function rpcRoute(route) {
+  const req = route.request(), fn = req.url().split('/rpc/')[1].split('?')[0];
+  if (/cbt_admin[23]/.test(fn) && /overview/.test(req.postData()||'')) return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,active7:210,students:416,week:120,top:[],days:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>({d,n:[8,34,39,17,21,17,7][i]}))})});
+  if (/cbt_admin[23]/.test(fn) && /activity/.test(req.postData()||'')) return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,writing:5,online:12,items:[]})});
+  if (!/^[a-z0-9_]+$/.test(fn)) return route.fulfill({ status: 400, body: '{}' });
+  let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) {}
+  const keys = Object.keys(body).filter(k => /^p_[a-z0-9_]+$/.test(k));
+  const vals = keys.map(k => body[k] === null || body[k] === undefined ? null : typeof body[k] === 'object' ? JSON.stringify(body[k]) : String(body[k]));
+  try {
+    const r = await q(`select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`, vals);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r[0].r) });
+  } catch (e) {
+    if (!/does not exist/.test(e.message)) console.log('SQL ERROR in', fn, ':', e.message);
+    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: e.message }) });
+  }
+}
+
+(async () => {
+  await db.connect();
+  await q(`select set_config('request.headers', '{"x-real-ip":"4.4.4.46","user-agent":"e2e"}', false)`);
+  await q(`delete from cbt_private.admin_totp; delete from cbt_private.admin_fails; delete from cbt_private.admin_sessions`);
+  await q(`update cbt_private.settings set value = encode(sha256(convert_to('aspiron-admin:e2eKey2026', 'UTF8')), 'hex') where key = 'admin_gate'`);
+  await q(`delete from public.cbt_store_orders`);
+  const Y=[[8.2,799],[9.1,799],[10.1,799],[10.4,799],[10.8,799],[11.3,799],[13.1,799],[13.3,499],[13.9,499],[16.5,799],[18.2,199],[20.3,799],[21.6,699]], N=['Aarav S','Diya P','Kabir M','Isha R','Rohan K','Meera J','Vihaan T','Anaya G','Arjun B','Sara D','Dev N','Tara V','Yash L'];
+  for (let i=0;i<13;i++) await q(`insert into public.cbt_store_orders (code,item_title,amount,name,mobile,status,payer,utr,paid_at,created_at) select 'DM-'||$1::int,$2,$3::int,$4,'90000146'||(10+$1::int),'paid','P','UTRD'||$1::int,t,t from (select (date_trunc('day',now() at time zone 'Asia/Kolkata')-interval '1 day'+$5::float8*interval '1 hour') at time zone 'Asia/Kolkata' t) z`,[i,i%3?'NEET RANKERS TEST SERIES':'NEET ASPIRON TEST SERIES',Y[i][1],N[i],Y[i][0]]);
+  for (const [i,n,v] of [[1,'Aarav S',799],[2,'Diya P',799],[3,'Kabir M',499]]) await q(`insert into public.cbt_store_orders (code,item_title,amount,name,mobile,status,payer,utr,paid_at,created_at) values ('DT-'||$1::int,'NEET RANKERS TEST SERIES',$2::int,$3,'90000147'||(10+$1::int),'paid','P','UTRT'||$1::int,now()-$1::int*interval '9 minutes',now()-$1::int*interval '9 minutes')`,[i,v,n]);
+  await q(`insert into public.cbt_store_orders (code,item_title,amount,name,mobile,status,payer,utr,paid_at,created_at) select 'DX-'||i,'NEET RANKERS TEST SERIES',case when i%3=0 then 499 else 799 end,'Student '||i,'9'||lpad(i::text,9,'0'),case when i%9=0 then 'pending' else 'paid' end,'P','UTRX'||i,t,t from (select i, now()-interval '2 days'-((i*37%331)+(i*13%24)/24.0)*interval '1 day'*(i%5+1)/5.0 t from generate_series(1,420) i) z`);
+  await q(`insert into cbt_private.students (name,mobile,status,salt,code_hash,created_at) select 'S'||i,'8'||lpad(i::text,9,'0'),'approved','x','x',now()-((i*29%300)*(i%4+1)/4.0)*interval '1 day' from generate_series(1,240) i`);
+  // four live tests and two that come later
+  await q(`do $$ declare s1 uuid; s2 uuid; now_ bigint:=(extract(epoch from now())*1000)::bigint; st uuid[]; begin
+select id into s1 from cbt_private.series order by title limit 1; select id into s2 from cbt_private.series order by title desc limit 1;
+insert into cbt_private.tests(series_id,title,opens_at,closes_at,active,duration) values
+(s1,'PRO TEST 15 - STRUCTURE ORGANISATION IN ANIMAL',now_-3600000,now_+7200000,true,60),(s2,'CUMULATIVE TEST 03',now_-3600000,now_+7200000,true,60),(s1,'MEGA TEST 04',now_-3600000,now_+9000000,true,180),(s2,'ULTRA TEST 02',now_-3600000,now_+9000000,true,200),
+(s1,'PRO TEST 09 - ELECTROCHEMISTRY',now_+86400000,now_+126400000,true,60),(s2,'CUMULATIVE TEST 04',now_+186400000,now_+206400000,true,60);
+end $$;`);
+  await new Promise(r => server.listen(PORT, '127.0.0.1', r));
+  const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), errs = [];
+  try { for (const [w, hh, theme] of [[412, 915, 'light'], [412, 915, 'dark'], [1366, 900, 'light']]) {
+    const tag = w + ' ' + theme + ': ', p = await (await br.newContext({ viewport: { width: w, height: hh }, deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'Asia/Kolkata' })).newPage();
+    p.on('pageerror', e => errs.push(e.message));
+    await p.addInitScript(t => { try { localStorage.setItem('adm_k', 'e2eKey2026'); localStorage.setItem('cx_th2', '1'); localStorage.setItem('cx_theme', JSON.stringify(t)); } catch (e) {} }, theme);
+    await p.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
+    let ranges = 0; await p.route(SUPA + '/rest/v1/rpc/**', r => { if (/"range"/.test(r.request().postData() || '')) ranges++; return rpcRoute(r); });
+    await p.goto(BASE + 'cp-dt764twzf54s5m.html'); await p.waitForSelector('#lg-p'); await p.fill('#lg-p', 'OwnerPass2026x'); await p.click('#lg-go'); await p.waitForSelector('#ax-page');
+    const shot = n => SHOTS ? p.screenshot({ path: path.join(SHOTS, `${n}_${w}_${theme}.png`) }) : null;
+    const full = () => p.locator('.modal.full'), txt = () => full().innerText(), shut = async () => { await p.locator('.modal.full [data-close]').first().click(); await p.waitForTimeout(300); };
+    const tile = async k => { await p.locator(`[data-sheet="${k}"]`).first().click(); await full().waitFor({ timeout: 5000 }); await p.waitForTimeout(400); };
+    const range = async v => { await p.locator(`.modal.full [data-cp="r"][data-v="${v}"]`).click(); await p.waitForTimeout(150); };
+
+    await p.waitForSelector('.hm-g .card h3',{timeout:9000}).catch(()=>{}); await p.waitForTimeout(1800);
+    if (SHOTS) await p.screenshot({path:path.join(SHOTS,`home_${w}_${theme}.png`),fullPage:true});
+    if ((w!==412||theme==='dark')) ok(await p.locator('.hm-lc').count()===4 && await p.locator('.hm-live,.hm-n').count()===0, tag+'the page is as before');
+    if (w===412 && theme==='dark') { await p.evaluate(()=>AX.theme.set('light')); await p.waitForTimeout(500); ok(await p.locator('.hm-live').count()===1, 'turning to light draws the phone page'); await p.evaluate(()=>AX.theme.set('dark')); await p.waitForTimeout(500); ok(await p.locator('.hm-live,.hm-n').count()===0, 'back to dark draws the old page'); }
+    if (w===412 && theme==='light') {
+      ok(await p.locator('.hm-lr').count()===0 && /4 tests live/.test(await p.innerText('.hm-lb')), tag+'live tests are one closed bar');
+      await p.click('.hm-lb'); await p.waitForTimeout(900); ok(await p.locator('.hm-lr').count()===4, tag+'tap opens the four tests'); await p.evaluate(()=>document.querySelectorAll('.hm-lr').forEach((r,i)=>{r.querySelector('[data-lcn=writing]').textContent=[3,1,0,1][i];r.querySelector('[data-lcn=done]').textContent=[3,1,6,2][i]})); await shot('open'); await p.click('.hm-lb'); await p.waitForTimeout(200); ok(await p.locator('.hm-lr').count()===0, tag+'tap closes');
+      { const g = await p.locator('#ax-ph').boundingBox(); ok(!g || g.height <= 2, tag+'no greeting and no refresh button on top'); }
+      ok(await p.evaluate(() => { const u = document.querySelector('.hm-ul').getBoundingClientRect(), b = document.querySelector('.hm-tt .on').getBoundingClientRect(); return Math.abs(u.x + u.width / 2 - b.x - b.width / 2) < 3; }), tag+'the line is under the open name');
+      const car = () => p.evaluate(() => { const c = document.getElementById('hm-car'); return Math.round(c.scrollLeft / c.clientWidth); });
+      ok(/Total revenue/.test(await p.innerText('.hm-sl >> nth=0')) && (await p.innerText('.hm-sl >> nth=0')).replace(/,/g,'').includes('₹'+(await q(`select sum(amount)::int s from public.cbt_store_orders where status='paid'`))[0].s), tag+'top: the total of all payments');
+      await p.click('.hm-ta.r'); await p.waitForTimeout(900); ok(await car()===1 && /Orders/.test(await p.innerText('.hm-tt .on')), tag+'arrow: orders'); ok(await p.evaluate(() => { const b = document.querySelectorAll('.hm-sl .v')[1].getBoundingClientRect(); return Math.abs(b.x + b.width / 2 - innerWidth / 2) < 2; }), tag+'the page stops exactly in the middle'); ok(/Orders today/.test(await p.innerText('#hm-kc')) && !/Collected/.test(await p.innerText('#hm-kc')), tag+'the cards change to orders'); ok((await p.innerText('.hm-sl >> nth=1')).includes((await q(`select count(*)::int s from public.cbt_store_orders`))[0].s), tag+'all orders are counted, not only 300'); await shot('s2');
+      await p.click('.hm-tt button:nth-child(3)'); await p.waitForTimeout(900); ok(await car()===2, tag+'name: students'); ok(/Access requests/.test(await p.innerText('#hm-kc')), tag+'the cards change to students'); await shot('s3');
+      await p.evaluate(() => { document.getElementById('hm-car').scrollLeft = 0; }); await p.waitForTimeout(500); ok(/Revenue/.test(await p.innerText('.hm-tt .on')), tag+'swipe back marks Revenue');
+      for (const g of ['Weekly','Monthly','Daily']) { await p.click('.hm-tr >> text='+g); await p.waitForTimeout(300); ok((await p.innerText('.hm-tr .on >> nth=0'))===g && await p.locator('#hm-car .hm-sl').count()===3, tag+g); }
+      await p.click('.hm-tr [data-v=bars]'); await p.waitForTimeout(300); await shot('bars'); await p.click('.hm-tr [data-v=num]'); await p.waitForTimeout(300); await shot('num'); ok(/₹2,097/.test(await p.innerText('.hm-tn')), tag+'numbers'); await p.click('.hm-tr [data-v=line]'); await p.waitForTimeout(300);
+      if (await p.locator('#hm-act .hm-more').count()) { const n=await p.locator('#hm-act .li').count(); await p.click('#hm-act .hm-more'); await p.waitForTimeout(200); ok(await p.locator('#hm-act .li').count()>n, tag+'show more activity'); }
+      ok(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)), tag+'nothing wider than the screen'); }
+    }
+    ok(!errs.length, '17 no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  } catch (e) { console.log('FAIL stopped:', e.message.slice(0, 400)); fails++; }
+  await q(`delete from public.cbt_store_orders where code like 'MF-%'`);
+  await br.close(); server.close(); await db.end();
+  console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
+})();
