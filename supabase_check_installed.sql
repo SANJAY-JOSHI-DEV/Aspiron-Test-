@@ -280,5 +280,10 @@ union all
 -- v144: 'ok' when a wallet order that was rejected is checked before it is approved again
 select 67, 'supabase_v144_wallet_guard.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.wallet_guard()')), '') like '%v144%'
   then 'ok' else 'MISSING — run this file (after v143)' end
+union all
+-- v145: 'ok' when Admin -> Orders shows every waiting payment, not only those of the latest 300 orders
+select 68, 'supabase_v145_orders_not_hidden.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
+    pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%v145%'
+  then 'ok' else 'MISSING — run this file (after v144; again after re-running v138)' end
 ) x
 order by n;

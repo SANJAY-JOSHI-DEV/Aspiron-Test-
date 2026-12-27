@@ -62,6 +62,13 @@ S.dupUtr = (o, L) => { const u = String(o.utr || '').trim(); return !!u && (L ||
 S.offerTwin = (o, L) => +o.coupon_off || +o.wallet_used ? null : (L || []).find(x => x.code !== o.code && (+x.coupon_off > 0 || +x.wallet_used > 0) && m10(x.mobile) === m10(o.mobile)
   && x.item_id === o.item_id && Math.abs(AX.fmt.ms(x.created_at) - AX.fmt.ms(o.created_at)) < 2 * 864e5) || null;
 S.paidTwin = (o, L) => (L || []).find(x => x.code !== o.code && x.status === 'paid' && m10(x.mobile) === m10(o.mobile) && x.item_id === o.item_id) || null;
+// v145: any order, old ones too (the list has the latest 300 + every waiting payment). Before supabase_v145 is run: nothing extra.
+S.find = async (q) => {
+  q = String(q || '').trim(); if (q.length < 3 || !AX.can('store')) return [];
+  const r = await AX.api.call('cbt_admin_store', 'get', { q }).catch(() => null);
+  return r && r.ok && r.found ? r.orders || [] : [];
+};
+S.merge = (L, more) => { const have = new Set(L.map(x => x.code)); let n = 0; more.forEach(o => { if (!have.has(o.code)) { L.push(o); n++; } }); return n; };
 S.requests = D => (D.students || []).filter(s => s.status === 'pending').sort((a, b) => ms(b.created) - ms(a.created));
 // after any order / student change: every view that shows money follows at once
 S.changed = () => { ['store', 'payments', 'students'].forEach(k => AX.cache.drop(k)); AX.emit('data:changed'); AX.emit('orders:changed'); };
@@ -132,6 +139,7 @@ S.openBy = (o, D) => {
 };
 // asks; null = cancelled, else { close } (close = what to close, or null)
 S.askClose = async (o, D, t) => {
+  if (D && S.openBy(o, D)) S.merge(D.orders, await S.find(m10(o.mobile)));   // an older approved order may pay for the same series
   const op = S.openBy(o, D);
   if (!op) return (await UI.confirm({ title: t.title, text: t.text, yes: t.yes, tone: t.tone })) ? { close: null } : null;
   const what = op.names.join(' + ');
@@ -459,7 +467,8 @@ S.openOrder = async (code) => {
   code = String(code || '').trim().toUpperCase();
   const D = S.cur && S.cur.orders.some(x => x.code === code) ? S.cur : await S.load(false);
   if (!D.ok) return UI.err(D);
-  if (!D.orders.some(x => x.code === code)) return UI.toast('Order ' + code + ' is not in the latest 300 orders.', { tone: 'warn' });
+  if (!D.orders.some(x => x.code === code)) S.merge(D.orders, await S.find(code));
+  if (!D.orders.some(x => x.code === code)) return UI.toast('Order ' + code + ' was not found.', { tone: 'warn' });
   let off = null;
   const paint = (api) => {
     const o = S.cur.orders.find(x => x.code === code); if (!o) return api.close();
@@ -560,7 +569,7 @@ AX.mod({
       $('oc-when').classList.toggle('hide', V.seg === 'req');
       { const [a, b] = fromTo(), R = D.orders.filter(o => { const t = ms(o.created_at); return t >= a && t < b; }), n = sg => R.filter(o => S.seg(o) === sg).length;
         const gross = R.filter(o => S.seg(o) === 'done').reduce((s, o) => s + (Number(o.amount) || 0), 0);
-        AX.set($('oc-sum'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Orders in this period"><span class="xs mut oc-sl">${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}${D.orders.length >= 300 ? ' · latest 300 orders' : ''}</span>
+        AX.set($('oc-sum'), V.seg === 'req' ? '' : h`<div class="oc-sum" aria-label="Orders in this period"><span class="xs mut oc-sl">${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}${D.orders.length >= 300 ? ' · latest 300 orders + waiting payments' : ''}</span>
           ${join([['Total Orders', fmt.num(R.length), ''], ['Paid', fmt.num(n('done')), 'ok'], ['Pending', fmt.num(n('verify') + n('unpaid')), 'warn'], ['Failed', fmt.num(n('rej')), 'bad'], ['Gross Revenue', fmt.inr(gross), '']], ([l, v, tn]) => h`<div><b class="num ${tn}">${v}</b><span>${l}</span></div>`)}
           <div class="oc-na" data-tip="Refunds are not set up in this panel; nothing is counted here."><b class="num">—</b><span>Refunded</span></div></div>`); }
       AX.set($('oc-h'), HINT[V.seg] ? h`<div class="callout info sm oc-hint">${icon('info', 16)}<div>${HINT[V.seg]}</div></div>` : '');
@@ -594,7 +603,9 @@ AX.mod({
       }
     });
     const syncWhen = () => AX.set($('oc-when'), h`${icon('calendar', 16)} <span>${V.d === 'day' && V.day ? fmt.day(V.day) : D_LABEL[V.d]}</span>${icon('chevD', 15)}`);
-    $('oc-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.limit = 40; drawList(); }, 160));
+    $('oc-q').addEventListener('input', AX.u.debounce(e => { V.q = e.target.value; V.limit = 40; drawList(); older(V.q); }, 160));
+    // the search also looks in the orders that are not in the list (older ones)
+    const older = AX.u.debounce(async q => { if (V.seg === 'req' || q.trim().length < 4) return; const L = await S.find(q); if (ctx.alive() && V.q === q && S.cur && S.merge(S.cur.orders, L)) drawList(); }, 500);
     const off = AX.on('orders:changed', async (x) => { if (!ctx.alive()) return off(); if (!(x && x.soft)) await S.load(false); if (ctx.alive()) paint(); });
     paint();
     if (ctx.q.open) S.openOrder(ctx.q.open);
@@ -607,7 +618,9 @@ AX.mod({
   },
   async search(q) {
     const r = await AX.data.store(); if (!r || !r.ok) return [];
-    return (r.orders || []).filter(o => [o.code, o.mobile, o.name, o.utr, o.payer].join(' ').toLowerCase().includes(q)).slice(0, 8)
+    const hit = () => (r.orders || []).filter(o => [o.code, o.mobile, o.name, o.utr, o.payer].join(' ').toLowerCase().includes(q));
+    if (!hit().length && q.trim().length >= 4) S.merge(r.orders || (r.orders = []), await S.find(q));
+    return hit().slice(0, 8)
       .map(o => { const p = SEG_PILL[S.seg(o)]; return { g: 'Orders', title: (o.name || 'Student') + ' · ' + o.code, sub: (o.item_title || '') + ' · ' + fmt.inr(o.amount) + (o.utr ? ' · UTR ' + o.utr : ''), icon: 'cart', tag: p[0].split(' ·')[0], tone: p[1], go: '#/orders/all?open=' + encodeURIComponent(o.code), run: () => S.openOrder(o.code) }; });
   },
   async attention() {

@@ -830,6 +830,10 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - The tests stay in Supabase. The copies are in the schema `cbt_pics` (not in the daily backup; made again by themselves). Without v143, or if a picture cannot be loaded, the app uses the old full answer.
 - Setup: run `supabase_v143_pics_from_cloudflare.sql` once after v142 (v35 not needed); `supabase_check_installed.sql` shows row 66. Tests: `tests/e2e/pics_cdn.js`, `tests/worker/media_worker.test.mjs`, checks 143a-143f in `tests/db/break_it.sql`.
 
+## Admin → Orders: which orders are loaded (`supabase_v145_orders_not_hidden.sql`)
+- The panel loads the latest 300 orders + every payment waiting for a check (any age) + what was approved in the last 8 days. Before v145 a payment made on an older order did not show. The search (Orders, Students, top search) asks the server for older orders by code, mobile, UTR or name.
+- Setup: run it once after v144 (v35 not needed; run it again after re-running v138); `supabase_check_installed.sql` shows row 68. Tests: `break_it.sql` 145, `tests/e2e/wallet_close.js` 13–15.
+
 ## Leaving the test screen: 3 warnings (`app3.js` `leaveOut`, `app19.js` Hindi)
 - A normal test: warnings 1, 2 and "last warning"; the 4th time it is submitted with the answers so far and the student is told why. Practice mode: warnings only. A live-window test is submitted the first time (`xguard.js`, unchanged). Tests: `tests/e2e/xguard.js` part 7.
 

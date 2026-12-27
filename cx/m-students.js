@@ -91,6 +91,11 @@ function byOrder(q, orders) {
   if (!/^[A-Z0-9]{4,12}$/.test(c) || !(pre || c.length === 5 || (/\d/.test(c) && /[A-Z]/.test(c)))) return new Set();
   return new Set((orders || []).filter(o => { const x = String(o.code || '').toUpperCase().replace(/^ASP-/, ''); return c.length >= 5 ? x === c : x.startsWith(c); }).map(o => AX.sto.m10(o.mobile)));
 }
+// an old order code is not in the loaded orders: ask the server (v145), then draw again
+async function olderOrder(q) {
+  if (!AX.can('store') || !byOrder(q, [{ code: q }]).size || byOrder(q, V.D.orders).size) return;
+  const L = await AX.sto.find(q.trim()); if (V.q === q && V.D && AX.sto.merge(V.D.orders, L)) { drawList(); drawSegs(); }
+}
 function shown() {
   const q = V.q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
   const oc = byOrder(q, V.D.orders);
@@ -354,7 +359,8 @@ AX.mod({
   },
   async search(q) {
     const r = await AX.data.students(); if (!r.ok) return [];
-    const qd = q.replace(/\D/g, ''), st = AX.can('store') && byOrder(q, [{ code: q }]).size ? await AX.data.store() : null, oc = byOrder(q, st && st.ok ? st.orders : []);
+    const qd = q.replace(/\D/g, ''), st = AX.can('store') && byOrder(q, [{ code: q }]).size ? await AX.data.store() : null, own = st && st.ok ? st.orders || [] : [];
+    let oc = byOrder(q, own); if (st && !oc.size) oc = byOrder(q, await AX.sto.find(q.trim()));
     return (r.students || []).filter(s => nameOf(s).toLowerCase().includes(q) || (qd.length >= 3 && !/[a-z]/.test(q) && String(s.mobile).includes(qd)) || oc.has(AX.sto.m10(s.mobile))).slice(0, 8)
       .map(s => ({ g: 'Students', title: nameOf(s), sub: fmt.mobile(s.mobile) + ' · ' + seenTxt(s), icon: 'user', go: '#/students/' + s.id, tag: s.status === 'pending' ? 'Request' : s.status === 'blocked' ? 'Blocked' : '', tone: s.status === 'pending' ? 'gold' : 'bad' }));
   },
@@ -439,7 +445,7 @@ function wire(ctx) {
     approveMany: b => approveMany(b.dataset.all ? pending().map(s => s.id) : [...V.rsel], b),
     rejectMany: () => reject([...V.rsel])
   });
-  el.addEventListener('input', AX.u.debounce(e => { if (e.target.id === 'sx-q') { V.q = e.target.value; V.more = 0; drawList(); drawSegs(); }
+  el.addEventListener('input', AX.u.debounce(e => { if (e.target.id === 'sx-q') { V.q = e.target.value; V.more = 0; drawList(); drawSegs(); olderOrder(V.q); }
     if (e.target.id === 'sx-eq') { V.eq = e.target.value; V.emore = 0; drawEnrol(); const i = document.getElementById('sx-eq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }, 160));
   el.addEventListener('change', e => {
     if (e.target.id === 'sx-o') { V.o = e.target.value; drawList(); }

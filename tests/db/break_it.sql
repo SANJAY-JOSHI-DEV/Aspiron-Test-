@@ -3819,6 +3819,22 @@ select pg_temp.chk('144b with the money back in the wallet it can be approved (n
 delete from public.cbt_store_orders where code in ('WG144A','WG144B');
 delete from cbt_private.wallet_txn where note = 'test 144';
 
+-- ===== v145: a waiting payment of an old order is never hidden from the admin =====
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, created_at)
+  select 'OL145-' || g, 'Filler', 10, 'Filler', '9000014500', 'pending', now() + interval '1 minute' from generate_series(1, 320) g;
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, payer, utr, paid_at, created_at) values
+  ('ASP-W145A','Old, paid now',799,'Late Payer','9000014501','pending','Late','UTR145001',now(),now() - interval '40 days'),
+  ('ASP-W145B','Old, not paid',799,'Never Paid','9000014502','pending','','',null,now() - interval '40 days'),
+  ('ASP-W145C','Approved long ago',799,'Old Buyer','9000014503','paid','Old','UTR145003',now() - interval '39 days',now() - interval '40 days');
+create temp table g145 as select public.cbt_admin_store(:'ow','get','{}') as r;
+select pg_temp.chk('145a an old order that is paid now is in the list; old unpaid and long approved ones are not',
+  (select r->'orders' @> '[{"code":"ASP-W145A"}]' and not r->'orders' @> '[{"code":"ASP-W145B"}]' and not r->'orders' @> '[{"code":"ASP-W145C"}]' and jsonb_array_length(r->'orders') >= 301 from g145));
+select pg_temp.chk('145b any old order is found by code, short code, mobile, UTR and name',
+  (select bool_and(public.cbt_admin_store(:'ow','get',jsonb_build_object('q',q))->'orders'->0->>'code' = 'ASP-W145C') from unnest(array['asp-w145c','W145C','9000014503','utr145003','old buy']) q));
+select pg_temp.chk('145c a pattern is plain text, and a wrong password finds nothing',
+  jsonb_array_length(public.cbt_admin_store(:'ow','get','{"q":"%%%"}')->'orders') = 0 and coalesce(public.cbt_admin_store('wrong','get','{"q":"W145C"}')->>'ok','') <> 'true');
+delete from public.cbt_store_orders where code like 'OL145-%' or code like 'ASP-W145%';
+
 -- ===== report =====
 \t off
 \a
