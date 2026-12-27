@@ -71,6 +71,11 @@ async function rpcRoute(route) {
     ok((await txt()).includes('₹2,699') && /41 entries/.test(await txt()), tag + '4 All: ₹2,000 coupons + ₹699 wallet in 41 entries');
     ok(/\d{1,2}:\d\d:\d\d/.test(await p.locator('.cp-le .w').first().innerText()), tag + '5 the list shows the time with seconds');
     await shot('pay_off_all');
+    ok(await p.locator('.modal.full .m-h > :first-child').getAttribute('aria-label') === 'Back' && await p.locator('.modal.full .cp-v em, .modal.full .cp-s').count() === 0, tag + '5b back button at the left; no percentage, no totals box');
+    await p.click('.cp-dots'); await p.waitForTimeout(250); await p.getByText('Table', { exact: true }).last().click(); await p.waitForTimeout(250);
+    ok(await p.locator('.cp-tb button').count() > 0 && await p.locator('.cp-b .bc').count() > 0, tag + '5c three dots: Table, with the bars still on top');
+    { const dl = p.waitForEvent('download', { timeout: 5000 }); await p.locator('.cp-csv').first().click(); ok(/\.csv$/.test((await dl).suggestedFilename()), tag + '5d the download button gives the CSV'); }
+    await p.click('.cp-dots'); await p.waitForTimeout(250); await p.getByText('Line', { exact: true }).last().click(); await p.waitForTimeout(250);
     await range('m'); const mTot = await p.locator('.cp-v b').first().innerText();
     ok(mTot === '₹1,699', tag + '6 1M: 20 coupons + the ₹699 wallet (' + mTot + ')');
     if (theme === 'light' && w < 500) { const box = await p.locator('.cp-b svg').boundingBox(); await p.mouse.click(box.x + box.width * .45, box.y + 80); await p.waitForTimeout(200);

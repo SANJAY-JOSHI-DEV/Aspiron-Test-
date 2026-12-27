@@ -3,7 +3,7 @@
    rows: [{at: ms, v: number, nt: true = only the day is known, k: 'name (optional, for the "Split" view)',
           n: 'student', s: 'line below', p: [pill text, tone], code: 'order code'}] (with n: the entries are listed under the chart, with the exact time); agg: 'sum' (default) · 'avg' · 'last' (a level, e.g. storage)
    The viewer picks the time (today … custom dates), steps back and forward, the grouping (hour … month), and the view:
-   line, bars, running total, busiest days and hours, split by name, table + CSV. The choice is kept per chart on this device.
+   line, bars, running total, busiest days and hours, split by name, table; CSV of any of them. The choice is kept per chart on this device.
    Only draws the rows it is given: it never asks the server for anything.
    ===================================================================== */
 (function () {
@@ -74,7 +74,8 @@ function view(o, st, c) {
     const M = new Map(); c.inP.forEach(r => { const k = r.k || 'Other'; if (!M.has(k)) M.set(k, []); M.get(k).push(r); });
     const L = [...M].map(([t, R]) => ({ t, v: agg(o, R) })).sort((x, y) => y.v - x.v); return hbars(o, L.slice(0, 20), L.length ? L[0].v : 0);
   }
-  if (V === 'table') return h`<div class="cp-tb">${join(c.D.slice().filter(d => !d.future).reverse(), d => h`<div class="${d.n ? '' : 'z'}"><span>${d.full}</span><b>${num(o, d.value)}</b></div>`)}</div><button type="button" class="btn sm block" data-cp="csv" style="margin-top:10px">${icon('download', 15)} Download CSV</button>`;
+  if (V === 'table') { const L = c.D.map((d, i) => Object.assign({ i }, d)).filter(d => !d.future).reverse(), Z = o.agg === 'last' ? 0 : L.filter(d => !d.n).length;
+    return h`<div class="cp-tb">${join(L.filter(d => st.z || d.n || !Z), d => h`<button type="button" data-cp="row" data-i="${d.i}" class="${d.n ? '' : 'z'} ${st.i === d.i ? 'on' : ''}" ${d.n ? '' : raw('disabled')}><span>${days(c.p) === 1 && c.g === 'hour' ? d.full.replace(/^[^,]*, /, '') : d.full}</span><small>${d.n ? fmt.plural(d.n, 'entry', 'entries') : ''}</small><b>${num(o, d.value)}</b></button>`)}</div>${Z ? h`<button type="button" class="cp-z" data-cp="z" aria-expanded="${st.z ? 'true' : 'false'}">${st.z ? 'Hide' : 'Show'} ${Z} empty ${Z === 1 ? c.g : c.g + 's'}${icon(st.z ? 'chevU' : 'chevD', 13)}</button>` : ''}`; }
   if (V === 'bars') return UI.chart.bars(c.D.map(d => ({ label: d.label, value: Math.round(d.value), title: d.full + ': ' + num(o, d.value) })), { money: o.money, height: H, foot: false, tip: false, pick: true, act: '_cp', sel: st.i == null ? -1 : st.i, label: o.title });
   let D = c.D.filter(d => !d.future); if (!D.length) D = c.D.slice(0, 1);
   if (V === 'total') { let s = 0, q = 0; D = D.map(d => Object.assign({}, d, { value: (s += d.value), prev: (q += d.prev) })); }
@@ -87,23 +88,22 @@ function entries(x) {
   const { o, st, c } = x; if (!o.rows.some(r => r.n)) return '';
   const b = st.i == null ? null : c.D[st.i], L = (b ? c.inP.filter(r => r.at >= b.a && r.at < b.b) : c.inP).slice().sort((p, q) => q.at - p.at), m = st.m || 30;
   return h`<div class="cp-lh"><b>${b ? b.full : 'All in this time'}</b><span>${fmt.plural(L.length, 'entry', 'entries')}</span>${b ? h`<button type="button" class="btn xs ghost" data-cp="clr">${icon('x', 13)} Show all</button>` : ''}</div>
-    ${L.length ? h`<div class="cp-le">${join(L.slice(0, m), r => h`<button type="button" ${r.code ? raw('data-cp="open" data-code="' + AX.esc(r.code) + '"') : raw('disabled')}><span class="g"><b>${r.n || 'Student'}</b><small>${r.s || r.k || ''}</small><small class="w">${when(r)}${r.code ? ' · ' + r.code : ''}</small>${r.w && r.k !== 'Wallet' ? h`<small class="wl">${fmt.inr(r.pay || 0)} paid + ${fmt.inr(r.w)} from wallet</small>` : ''}</span><span class="e"><b>${num({ money: o.list || o.money }, o.list ? r.a : r.v)}</b>${r.p ? UI.pill(r.p[0], r.p[1]) : ''}</span></button>`)}</div>` : h`<p class="sm mut">Nothing here.</p>`}
+    ${L.length ? h`<div class="cp-le">${join(L.slice(0, m), r => h`<button type="button" ${r.code ? raw('data-cp="open" data-code="' + AX.esc(r.code) + '"') : raw('disabled')}><span class="av" data-t="${(r.n || "S").charCodeAt(0) % 4}" aria-hidden="true">${(r.n || "S").trim().slice(0, 1).toUpperCase()}</span><span class="g"><b>${r.n || 'Student'}</b><small>${r.s || r.k || ''}</small><small class="w">${days(c.p) === 1 && !r.nt ? when(r).slice(dmy(r.at).length + 2) : when(r)}${r.code ? ' · ' + r.code : ''}</small>${r.w && r.k !== 'Wallet' ? h`<small class="cp-wl">${fmt.inr(r.pay || 0)} paid + ${fmt.inr(r.w)} from wallet</small>` : ''}</span><span class="e"><b>${num({ money: o.list || o.money }, o.list ? r.a : r.v)}</b>${r.p ? UI.pill(r.p[0], r.p[1]) : ''}</span></button>`)}</div>` : h`<p class="sm mut">Nothing here.</p>`}
     ${L.length > m ? h`<button type="button" class="btn block" data-cp="more" style="margin-top:10px">Show more (${fmt.num(L.length - m)})</button>` : ''}`;
 }
 function html(x) {
   const { o, st } = x, c = x.c = calc(o, st), noSplit = !o.rows.some(r => r.k), i = st.i != null && c.D[st.i] ? st.i : null, d = i == null ? null : c.D[i];
   const V = VIEW.filter(v => !(v[0] === 'split' && noSplit) && !(v[0] === 'total' && o.agg && o.agg !== 'sum') && !(v[0] === 'when' && o.agg === 'last')); if (!V.some(v => v[0] === st.v)) st.v = 'line';
-  const past = c.D.filter(q => !q.future), W = past.filter(q => q.n), best = W.reduce((m, q) => !m || q.value > m.value ? q : m, null), low = W.reduce((m, q) => !m || q.value < m.value ? q : m, null);
   const step = !['a', 'c'].includes(st.r), chart = ['line', 'bars', 'total'].includes(st.v);
-  return h`<div class="cp-h"><div class="grow">${o.title ? h`<div class="cp-t">${o.title}</div>` : ''}<div class="cp-v"><b>${!d && !c.inP.length && o.agg === 'avg' ? '—' : num(o, d ? d.value : c.tot)}</b>${d ? (st.cmp && c.prev.length ? h`<span>before ${num(o, d.prev)}</span>` : '') : c.ch != null ? h`<em class="${c.ch >= 0 ? 'up' : 'down'}">${c.ch >= 0 ? '▲' : '▼'} ${Math.abs(c.ch)}%</em>` : ''}</div>
-      <div class="cp-w">${d ? d.full + (o.agg === 'last' ? '' : ' · ' + fmt.plural(d.n, 'entry', 'entries')) : (days(c.p) === 1 ? dmy(c.p.a) : (new Date(c.p.a).getFullYear() === new Date(c.p.b - 1).getFullYear() ? dm : dmy)(c.p.a) + ' to ' + dmy(c.p.b - 1))}</div></div>
-      ${step ? h`<button type="button" class="ibtn sm" data-cp="back" aria-label="Earlier">${icon('chevL', 17)}</button><button type="button" class="ibtn sm" data-cp="next" aria-label="Later" ${st.o ? '' : raw('disabled')}>${icon('chevR', 17)}</button>` : ''}</div>
-    <div class="cp-r" role="group" aria-label="Time">${join(RNG, ([k, t]) => h`<button type="button" data-cp="r" data-v="${k}" class="${st.r === k ? 'on' : ''}">${t}</button>`)}<button type="button" data-cp="r" data-v="c" class="${st.r === 'c' ? 'on' : ''}" aria-label="Choose dates">${icon('calendar', 15)}</button></div>
-    ${st.r === 'c' ? h`<div class="cp-d"><label>From<input type="date" class="inp" data-cpd="a" value="${iso(c.p.a)}" max="${iso(Date.now())}"></label><label>To<input type="date" class="inp" data-cpd="b" value="${iso(c.p.b - 1)}" max="${iso(Date.now())}"></label></div>` : ''}
-    <div class="cp-b" ${chart ? raw('data-scrub') : ''}>${view(o, st, c)}</div>
-    <div class="cp-x"><button type="button" data-cp="view">${icon((V.find(v => v[0] === st.v) || V[0])[2], 15)}${(V.find(v => v[0] === st.v) || V[0])[1]}${icon('chevD', 13)}</button>${chart || st.v === 'table' ? h`<button type="button" data-cp="grp">By ${(GRP.find(q => q[0] === c.g) || GRP[1])[1].toLowerCase()}${icon('chevD', 13)}</button>` : ''}${['line', 'total'].includes(st.v) && c.prev.length ? h`<button type="button" data-cp="cmp" class="${st.cmp ? 'on' : ''}" aria-pressed="${st.cmp ? 'true' : 'false'}">Compare</button>` : ''}</div>
-    <div class="cp-s"><div><small>${word(o)}</small><b>${num(o, c.tot)}</b></div>${o.agg === 'last' ? '' : h`<div><small>${o.agg === 'avg' ? 'Entries' : 'Average per ' + c.g}</small><b>${o.agg === 'avg' ? fmt.num(c.inP.length) : num(o, c.tot / Math.max(1, past.length))}</b></div>`}
-      <div><small>Highest</small><b>${best ? num(o, best.value) : '—'}</b><small>${best ? best.label : ''}</small></div><div><small>Lowest</small><b>${low ? num(o, low.value) : '—'}</b><small>${low ? low.label : ''}</small></div></div>
+  const sub = !chart && c.inP.length;   // table, busiest and split: the bars stay on top, the rows come below
+  return h`<div class="cp-c">${o.title ? h`<div class="cp-t">${o.title}</div>` : ''}
+      <div class="cp-v"><b>${!d && !c.inP.length && o.agg === 'avg' ? '—' : num(o, d ? d.value : c.tot)}</b>${d && st.cmp && c.prev.length ? h`<span>before ${num(o, d.prev)}</span>` : ''}</div>
+      <div class="cp-n">${step ? h`<button type="button" data-cp="back" aria-label="Earlier">${icon('chevL', 18)}</button>` : ''}<span class="cp-w">${d ? d.full : (days(c.p) === 1 ? dmy(c.p.a) : (new Date(c.p.a).getFullYear() === new Date(c.p.b - 1).getFullYear() ? dm : dmy)(c.p.a) + ' to ' + dmy(c.p.b - 1))}</span>${step ? h`<button type="button" data-cp="next" aria-label="Later" ${st.o ? '' : raw('disabled')}>${icon('chevR', 18)}</button>` : ''}</div>
+      <div class="cp-r" role="group" aria-label="Time">${join(RNG, ([k, t]) => h`<button type="button" data-cp="r" data-v="${k}" class="${st.r === k ? 'on' : ''}">${t}</button>`)}<button type="button" data-cp="r" data-v="c" class="${st.r === 'c' ? 'on' : ''}" aria-label="Choose dates">${icon('calendar', 16)}</button></div>
+      ${st.r === 'c' ? h`<div class="cp-d"><label>From<input type="date" class="inp" data-cpd="a" value="${iso(c.p.a)}" max="${iso(Date.now())}"></label><label>To<input type="date" class="inp" data-cpd="b" value="${iso(c.p.b - 1)}" max="${iso(Date.now())}"></label></div>` : ''}
+      <div class="cp-a"><div class="cp-q">${o.agg === 'last' ? '' : fmt.plural(d ? d.n : c.inP.length, 'entry', 'entries')}</div><button type="button" class="by" data-cp="grp">By ${(GRP.find(q => q[0] === c.g) || GRP[1])[1].toLowerCase()}${icon('chevD', 14)}</button></div>
+      <div class="cp-b" ${chart ? raw('data-scrub') : ''}>${view(o, chart ? st : Object.assign({}, st, { v: 'bars' }), c)}</div></div>
+    ${sub ? h`<div class="cp-g">${view(o, st, c)}</div>` : ''}
     <div class="cp-l">${entries(x)}</div>`;
 }
 UI.chart.pro = o => {
@@ -114,6 +114,9 @@ UI.chart.pro = o => {
   const x = { o, st, key, t: Date.now() }; CP.set(id, x);
   return h`<div class="cp" id="${id}">${html(x)}</div>`;
 };
+// the views, from the three dots at the top
+const views = (b, el, x) => { const st = x.st; UI.menu(b, VIEW.filter(v => !(v[0] === 'split' && !x.o.rows.some(r => r.k)) && !(v[0] === 'total' && x.o.agg && x.o.agg !== 'sum') && !(v[0] === 'when' && x.o.agg === 'last')).map(([k, t, ic]) => ({ label: t, icon: st.v === k ? 'check' : ic, fn: () => { st.v = k; st.i = null; draw(el, x); } })).concat(['line', 'total'].includes(st.v) && x.c.prev.length ? [{ label: st.cmp ? 'Stop comparing' : 'Compare with the period before', icon: 'refresh', fn: () => { st.cmp = !st.cmp; draw(el, x); } }] : [])); };
+const csv = x => { const L = [['Period', word(x.o), 'Entries']].concat(x.c.D.filter(d => !d.future).map(d => [d.full, Math.round(d.value * 100) / 100, d.n])), u = URL.createObjectURL(new Blob(['\ufeff' + L.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' })), l = document.createElement('a'); l.href = u; l.download = (x.o.id || 'chart') + '.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
 const get = t => { const el = t.closest && t.closest('.cp'); return el && CP.has(el.id) ? [el, CP.get(el.id)] : null; };
 const draw = (el, x) => { const { r, g, v, cmp } = x.st; AX.ls.set(x.key, { r: r === 'c' ? 'm' : r, g, v, cmp }); AX.set(el, html(x)); };
 document.addEventListener('click', e => {
@@ -125,10 +128,9 @@ document.addEventListener('click', e => {
   st.m = 0; if (a === 'clr') { st.i = null; return draw(el, x); }
   if (a === 'r') { if (b.dataset.v === 'c') { const p = period(x.o, st); st.a = p.a; st.b = Math.min(p.b - 1, Date.now()); } st.r = b.dataset.v; st.o = 0; st.i = null; st.g = null; }
   else if (a === 'back') { st.o = (st.o || 0) + 1; st.i = null; } else if (a === 'next') { st.o = Math.max(0, (st.o || 0) - 1); st.i = null; }
-  else if (a === 'cmp') st.cmp = !st.cmp;
+  else if (a === 'row') { st.i = st.i === +b.dataset.i ? null : +b.dataset.i; draw(el, x); if (st.i != null) el.querySelector('.cp-l').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); return; }
+  else if (a === 'z') st.z = !st.z;
   else if (a === 'grp') return UI.menu(b, x.c.G.map(([k, t]) => ({ label: 'By ' + t.toLowerCase(), icon: x.c.g === k ? 'check' : 'calendar', fn: () => { st.g = k; st.i = null; draw(el, x); } })));
-  else if (a === 'view') return UI.menu(b, VIEW.filter(v => !(v[0] === 'split' && !x.o.rows.some(r => r.k)) && !(v[0] === 'total' && x.o.agg && x.o.agg !== 'sum') && !(v[0] === 'when' && x.o.agg === 'last')).map(([k, t, ic]) => ({ label: t, icon: st.v === k ? 'check' : ic, fn: () => { st.v = k; st.i = null; draw(el, x); } })));
-  else if (a === 'csv') { const L = [['Period', word(x.o), 'Entries']].concat(x.c.D.filter(d => !d.future).map(d => [d.full, Math.round(d.value * 100) / 100, d.n])), u = URL.createObjectURL(new Blob(['\ufeff' + L.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' })), l = document.createElement('a'); l.href = u; l.download = (x.o.id || 'chart') + '.csv'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); return; }
   draw(el, x);
 }, true);
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.cpd; if (!k) return; const q = get(e.target); if (!q || !e.target.value) return; const st = q[1].st, t = +new Date(e.target.value + 'T00:00'); if (!t) return; st[k] = t; if (st.a > st.b) st[k === 'a' ? 'b' : 'a'] = t; st.i = null; draw(...q); });
@@ -140,7 +142,7 @@ function scrub(e) {
   P.forEach((p, j) => p.classList.toggle('at', j === i)); const [el, x] = q, d = x.c.D[i]; if (!d) return;
   let v = d.value; if (x.st.v === 'total') v = x.c.D.slice(0, i + 1).reduce((s, y) => s + y.value, 0);
   el.querySelector('.cp-v').innerHTML = AX.html(h`<b>${num(x.o, v)}</b>${x.st.cmp && x.c.prev.length ? h`<span>before ${num(x.o, x.st.v === 'total' ? x.c.D.slice(0, i + 1).reduce((s, y) => s + y.prev, 0) : d.prev)}</span>` : ''}`);
-  el.querySelector('.cp-w').textContent = d.full + (x.o.agg === 'last' ? '' : ' · ' + fmt.plural(d.n, 'entry', 'entries'));
+  el.querySelector('.cp-w').textContent = d.full; el.querySelector('.cp-q').textContent = x.o.agg === 'last' ? '' : fmt.plural(d.n, 'entry', 'entries');
 }
 // the finger is lifted: the list below shows the entries of that point
 document.addEventListener('pointerup', e => {
@@ -153,7 +155,10 @@ document.addEventListener('pointerdown', scrub, { passive: true }); document.add
 /* The full-screen page of a money / order tile: AX.sheets[key] = () => ({title, foot: 'button text', go: fn, body}) and data-sheet="key" on the tile. */
 AX.openSheet = k => { const S = AX.sheets[k] && AX.sheets[k](); if (!S) return false;
   UI.modal({ title: S.title, size: 'full', sheet: false, body: h`<div class="cp-full">${S.body}</div>`, foot: S.go ? h`<button class="btn pri block" id="cp-go">${S.foot}</button>` : null,
-    onOpen(el, close) { const g = el.querySelector('#cp-go'); if (g) g.onclick = () => { close(); S.go(); }; } }); return true; };
+    onOpen(el, close) { const x = el.querySelector('.m-h [data-close]'); if (x) { AX.set(x, icon('arrowL', 21)); x.setAttribute('aria-label', 'Back'); x.classList.add('cp-bk'); x.parentElement.prepend(x);
+        const d = document.createElement('button'); d.type = 'button'; d.className = 'cp-csv'; d.setAttribute('aria-label', 'Download CSV'); AX.set(d, icon('download', 19)); d.onclick = () => csv(CP.get(el.querySelector('.cp').id)); x.parentElement.append(d);
+        const v = document.createElement('button'); v.type = 'button'; v.className = 'cp-csv cp-dots'; v.setAttribute('aria-label', 'Change the view'); AX.set(v, icon('moreV', 19)); v.onclick = () => { const c = el.querySelector('.cp'); views(v, c, CP.get(c.id)); }; x.parentElement.append(v); }
+      const g = el.querySelector('#cp-go'); if (g) g.onclick = () => { close(); S.go(); }; } }); return true; };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-sheet]'); if (b && AX.openSheet(b.dataset.sheet)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 AX.css('chart-pro', `
@@ -162,19 +167,25 @@ AX.css('chart-pro', `
 html[data-theme="dark"] .ov .modal.full{background:linear-gradient(165deg,var(--p-lav),transparent 45%,var(--p-grn)),var(--solid)}
 .modal.full>.m-h{padding-top:max(16px,env(safe-area-inset-top))}.modal.full>.m-h,.modal.full>.m-f,.modal.full .cp-full{width:100%;max-width:900px;margin-left:auto;margin-right:auto}.modal.full>.m-h,.modal.full>.m-f{background:transparent}@media (min-width:948px){.modal.full>.m-h{padding-left:0;padding-right:0}.modal.full>.m-f{padding-left:0;padding-right:0}}.modal.full>.m-f{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 .cp-lh{display:flex;align-items:center;gap:8px;margin:20px 0 8px;font-size:13px}.cp-lh b{font-size:15px;font-weight:600}.cp-lh span{color:var(--mut)}.cp-lh .btn{margin-left:auto}
-.cp-le{border-radius:16px;overflow:hidden;background:var(--solid)}.cp-le button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;border:0;border-top:1px solid var(--line);background:none;color:var(--tx);font:inherit;text-align:left}.cp-le button:first-child{border-top:0}
+.cp-le button{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--tx);font:inherit;text-align:left}.cp-le button:first-child{border-top:0}
 .cp-le .g{flex:1;min-width:0}.cp-le .g b{display:block;font-size:14.5px;font-weight:600}.cp-le small{display:block;font-size:12.5px;color:var(--tx-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cp-le .w{color:var(--mut)}.cp-le .e{display:grid;justify-items:end;gap:4px;flex:none}.cp-le .e b{font-weight:600;font-variant-numeric:tabular-nums}
-.cp{min-width:0}.cp-h{display:flex;align-items:flex-start;gap:6px;margin-bottom:12px}.cp-t{font-size:15px;font-weight:600;margin-bottom:2px}
+.cp{min-width:0}.cp-t{font-size:15px;font-weight:600;margin-bottom:2px}
 .cp-v{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px;min-height:36px}.cp-v b{font-size:29px;font-weight:600;letter-spacing:-.035em;line-height:1.2;font-variant-numeric:tabular-nums lining-nums}.cp-v span,.cp-w{font-size:12.5px;color:var(--mut)}
-.cp-v em{font-style:normal;font-size:12px;font-weight:650;padding:2px 8px;border-radius:99px}.cp-v em.up{color:var(--ok);background:var(--ok-soft)}.cp-v em.down{color:var(--bad);background:var(--bad-soft)}
-.cp-h .ibtn[disabled]{opacity:.35}
 .cp-r{display:flex;gap:2px;padding:4px;margin-bottom:12px;border-radius:99px;background:color-mix(in srgb,var(--tx) 6%,transparent)}.cp-r button{flex:1;min-width:0;height:36px;padding:0;border:0;border-radius:99px;background:none;color:var(--tx-2);font:550 12.5px var(--font);display:grid;place-items:center;transition:background-color .18s var(--ease),color .18s var(--ease)}.cp-r button.on{background:var(--ink);color:var(--on-ink)}
 .cp-d{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.cp-d label{font-size:12px;color:var(--mut)}.cp-d .inp{margin-top:4px;width:100%}
 .cp-b{min-height:150px}.cp-b[data-scrub]{touch-action:pan-y}.cp .pt.at .cross{opacity:1;stroke:var(--tx-2)}.cp .pt.at circle{r:5}
-.cp-x{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.cp-x button{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 13px;border:1px solid var(--line-2);border-radius:99px;background:var(--mglass);color:var(--tx);font:550 13px var(--font)}.cp-x button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
-.cp-s{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:14px;border-radius:16px;overflow:hidden;background:var(--line)}.cp-s>div{padding:10px 12px;background:var(--solid)}.cp-s small{display:block;font-size:11.5px;color:var(--mut)}.cp-s b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.modal.full>.m-h{align-items:center;gap:8px;padding-left:18px;padding-right:18px}
+.cp-z{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--tx-2);font:550 13px var(--font)}
 .cp-sub{font-size:13px;font-weight:600;margin:4px 0 8px}.cp-hb+.cp-sub{margin-top:16px}.cp-hb>div{display:grid;grid-template-columns:minmax(74px,34%) 1fr auto;align-items:center;gap:10px;min-height:30px;font-size:12.5px}.cp-hb i{height:9px;border-radius:9px;background:color-mix(in srgb,var(--tx) 7%,transparent);overflow:hidden}.cp-hb u{display:block;height:100%;border-radius:9px;background:var(--pri)}.cp-hb b{font-weight:600;font-variant-numeric:tabular-nums}
-.cp-tb{max-height:300px;overflow:auto}.cp-tb>div{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-top:1px solid var(--line);font-size:13px}.cp-tb>div:first-child{border:0}.cp-tb .z{color:var(--faint)}
+.cp-tb button{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:0 12px;width:100%;padding:11px 0 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--tx);font:inherit;font-size:14px;text-align:left}.cp-tb button:first-child{border-top:0}.cp-tb small{font-size:12px;color:var(--mut)}.cp-tb b{min-width:58px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.cp-tb .z{color:var(--mut)}.cp-tb .on span{font-weight:650}
+.cp-g{margin-top:14px}
+.cp-c .cp-r{margin:0}.cp-c .cp-r button{height:38px;font-size:13px}.cp-d{margin:12px 0 0}
+.cp-c .cp-v{justify-content:center;margin-top:6px;text-align:center}.cp-c .cp-v b{font-size:48px;line-height:1.1;letter-spacing:-.045em}
+.cp-n{display:flex;align-items:center;justify-content:center;gap:2px;margin:0 0 12px}.cp-n button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--tx)}.cp-n button[disabled]{opacity:.28}.cp-n .cp-w{min-width:104px;text-align:center;font-size:14.5px;font-weight:550;color:var(--tx-2)}.cp-n .cp-w:only-child{padding:12px 0}
+.cp-a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:6px 0 8px}.cp-a .by{display:flex;align-items:center;gap:4px;height:44px;margin-left:auto;padding:0 0 0 12px;border:0;background:none;color:var(--tx);font:550 13.5px var(--font)}.cp-q{font-size:13px;color:var(--mut)}
+.cp-bk+.grow{padding-left:4px}.m-h .ibtn.cp-bk,.cp-csv{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--tx) 6%,transparent);color:var(--tx)}
+.cp-le .av{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;font-size:15px;font-weight:650;color:var(--tx);background:var(--p-lav)}.cp-le .av[data-t="1"]{background:var(--p-grn)}.cp-le .av[data-t="2"]{background:var(--ok-soft)}.cp-le .av[data-t="3"]{background:color-mix(in srgb,var(--pri) 16%,transparent)}
 .cp-no{display:grid;place-items:center;align-content:center;gap:5px;min-height:170px;color:var(--mut);font-size:13px}.cp-no b{color:var(--tx)}
 @media (prefers-reduced-motion:reduce){.cp-r button{transition:none}}
 `);
