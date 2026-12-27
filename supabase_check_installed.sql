@@ -290,5 +290,10 @@ union all
 select 69, 'supabase_v146_orders_by_date.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
     pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%v146%'
   then 'ok' else 'MISSING — run this file (after v145; again after re-running v138)' end
+union all
+-- v147: 'ok' when Admin -> Wallets works
+select 70, 'supabase_v147_wallets.sql', case when coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_refer__core(text,text,jsonb)'),
+    to_regprocedure('public.cbt_admin_refer(text,text,jsonb)'))), '') like '%v147%'
+  then 'ok' else 'MISSING — run this file (after v146; again after re-running v52)' end
 ) x
 order by n;

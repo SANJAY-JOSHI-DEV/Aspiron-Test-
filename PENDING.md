@@ -327,3 +327,5 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   `supabase_v145_orders_not_hidden.sql` ek baar chalao (v144 ke baad; v35 ki zarurat nahi). *Check:* Orders → Payment done me dono order dikhein; `supabase_check_installed.sql` row 68 "ok".
 - [ ] **9.8 👤 Orders aur Payments ke poori-screen page (27 Dec):** Supabase → SQL Editor: `supabase_v146_orders_by_date.sql` ek baar chalao (v145 ke baad; v35 ki zarurat nahi).
   *Check:* Payments → Wallet & coupons me saare order gine jayein (27 Dec ko ₹7,450+); `supabase_check_installed.sql` row 69 "ok".
+- [ ] **9.9 👤 Admin → Wallets (27 Dec):** Supabase → SQL Editor: `supabase_v147_wallets.sql` ek baar chalao (v146 ke baad; v35 ki zarurat nahi).
+  *Check:* Admin → Wallets khule; "Bought without it" me ASP-BB0C8 → Check → bank me jitna aaya wahi chuno.

@@ -3854,6 +3854,35 @@ select pg_temp.chk('146d no limit = everything; wrong password and strange dates
   and coalesce(public.cbt_admin_store('wrong','get','{"range":{}}')->>'ok','') <> 'true' and public.cbt_admin_store(:'ow','get','{"range":{"from":"x; drop"}}')->>'ok' = 'true');
 delete from public.cbt_store_orders where code like 'R146-%';
 
+-- ===== v147: wallets: who has money, who used it, who paid without it =====
+insert into cbt_private.wallet_txn (mobile, amount, kind, note, at) values ('9000014701', 699, 'admin', 't', now() - interval '3 hours'), ('9000014702', 100, 'admin', 't', now() - interval '3 hours');
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, payer, utr, paid_at, created_at, wallet_used) values
+  ('W147-A', 'R', 799, 'Missed', '9000014701', 'paid', 'P', 'UTR147001', now() - interval '1 hour', now() - interval '2 hours', 0),
+  ('W147-B', 'R', 699, 'Missed', '9000014701', 'paid', 'P', 'UTR147002', now() - interval '5 hours', now() - interval '6 hours', 0),
+  ('W147-C', 'R', 0, 'Used', '9000014702', 'paid', 'Wallet balance', '', now() - interval '1 hour', now() - interval '1 hour', 100),
+  ('W147-D', 'R', 799, 'Missed', '9000014701', 'pending', '', '', null, now(), 0);
+set role anon;
+create temp table g147 as select x from jsonb_array_elements(public.cbt_admin_refer(:'ow','get','{"wallets":true}')->'wallets') x;
+select pg_temp.chk('147a the list: money left, money used, and only the order made after the money that did not use it',
+  (select x @> '{"put":699,"used":0,"balance":699}' and jsonb_array_length(x->'missed') = 1 and x->'missed'->0->>'code' = 'W147-A' from g147 where x->>'mobile' = '9000014701')
+  and (select x @> '{"put":100,"used":100,"balance":0,"missed":[]}' from g147 where x->>'mobile' = '9000014702'));
+select pg_temp.chk('147b nobody else reads the list or takes money; more than the wallet, an unpaid order and strange input are refused',
+  coalesce(public.cbt_admin_refer('wrong','get','{"wallets":true}')->>'ok', '') <> 'true' and public.cbt_admin_refer(:'smt','take','{"code":"W147-A"}')->>'error' = 'forbidden'
+  and public.cbt_admin_refer(:'ow','take','{"code":"W147-A","use":"700"}')->>'error' = 'too_much' and public.cbt_admin_refer(:'ow','take','{"code":"W147-D"}')->>'error' = 'order'
+  and public.cbt_admin_refer(:'ow','take','{"code":"W147-A","use":"-5"}')->>'error' = 'amount' and public.cbt_admin_refer(:'ow','take','{}')->>'error' = 'order');
+select public.cbt_admin_refer(:'ow','take','{"code":"w147-a"}') as t1 \gset
+select public.cbt_admin_refer(:'ow','take','{"code":"W147-B"}') as t2 \gset
+select public.cbt_admin_refer(:'ow','take','{"code":"W147-A"}') as t3 \gset
+select pg_temp.chk('147c taken: the order is 100 by UPI + 699 from the wallet, the wallet is empty and cannot be used again',
+  :'t1'::jsonb @> '{"ok":true,"amount":100,"wallet_used":699,"was":0,"balance":0}' and :'t2'::jsonb @> '{"wallet_used":0,"amount":699,"balance":0}' and :'t3'::jsonb @> '{"wallet_used":699,"amount":100}');
+select public.cbt_admin_refer(:'ow','take','{"code":"W147-A","use":"0"}') as t4 \gset
+select pg_temp.chk('147d undone: the money is back in the wallet and the order is as before', :'t4'::jsonb @> '{"amount":799,"wallet_used":0,"balance":699}');
+reset role;
+select pg_temp.chk('147e every take is in the activity log; the helpers cannot be called from outside',
+  exists (select 1 from cbt_private.admin_audit where fn = 'cbt_admin_refer' and act = 'take' and result = '')
+  and not has_function_privilege('anon', 'cbt_private.wallet_take(text,text)', 'execute') and not has_function_privilege('anon', 'cbt_private.wallet_list()', 'execute'));
+delete from public.cbt_store_orders where code like 'W147-%'; delete from cbt_private.wallet_txn where mobile like '900001470%';
+
 -- ===== report =====
 \t off
 \a

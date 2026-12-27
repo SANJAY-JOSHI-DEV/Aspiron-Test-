@@ -127,8 +127,9 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(!(await p.$('[data-wal]')), 'wallet: not offered without the student app sign-in');
   await q(`insert into cbt_private.students(name,mobile,status,salt,code_hash,devices) values ('Aman Gupta','9822200002','approved','sa',cbt_private.hash_code('sa','AMAN2222'),'{dev-aman0002}') on conflict do nothing`);
   await p.evaluate(() => { localStorage.setItem('cbt_auth', JSON.stringify({ mobile: '9822200002', code: 'AMAN2222', name: 'Aman Gupta' })); localStorage.setItem('cbt_dev', JSON.stringify('dev-aman0002')); });
-  await p.evaluate(() => { WAL = null; payStep(); }); await p.waitForSelector('[data-wal]');
-  await p.click('[data-wal]'); await p.waitForSelector('[data-walgo]');
+  await p.evaluate(() => { WAL = null; payStep(); }); await p.waitForSelector('[data-walyes]');   // v147: asked before the QR shows
+  ok(!(await p.$('.qrw')) && /₹450 in your wallet/.test(await p.textContent('.ov')) && /pay ₹0/.test(await p.textContent('[data-walyes]')), 'wallet: with the sign-in the student is asked before the QR shows');
+  await p.click('[data-walyes]'); await p.waitForSelector('[data-walgo]');
   const wo = (await q(`select amount, wallet_used, coupon_off from public.cbt_store_orders where mobile='9822200002' order by created_at desc limit 1`))[0];
   ok(wo.amount === 0 && wo.wallet_used === 400 && wo.coupon_off === 99, 'wallet: pays the rest of the order (₹0 left to pay)');
   await p.click('[data-close]'); await p.waitForTimeout(500); await p.evaluate(() => go('refer')); await p.waitForTimeout(1500);
