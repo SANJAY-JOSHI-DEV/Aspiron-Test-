@@ -3,7 +3,7 @@
    rows: [{at: ms, v: number, nt: true = only the day is known, k: 'name (optional, for the "Split" view)',
           n: 'student', s: 'line below', p: [pill text, tone], code: 'order code'}] (with n: the entries are listed under the chart, with the exact time); agg: 'sum' (default) · 'avg' · 'last' (a level, e.g. storage)
    The viewer picks the time (today … custom dates), steps back and forward, the grouping (hour … month), and the view:
-   line, bars, running total, busiest days and hours, split by name, table + CSV. The choice is kept per chart on this device.
+   line, bars, running total, busiest days and hours, split by name, table; CSV of any of them. The choice is kept per chart on this device.
    Only draws the rows it is given: it never asks the server for anything.
    ===================================================================== */
 (function () {
@@ -74,7 +74,8 @@ function view(o, st, c) {
     const M = new Map(); c.inP.forEach(r => { const k = r.k || 'Other'; if (!M.has(k)) M.set(k, []); M.get(k).push(r); });
     const L = [...M].map(([t, R]) => ({ t, v: agg(o, R) })).sort((x, y) => y.v - x.v); return hbars(o, L.slice(0, 20), L.length ? L[0].v : 0);
   }
-  if (V === 'table') return h`<div class="cp-tb">${join(c.D.slice().filter(d => !d.future).reverse(), d => h`<div class="${d.n ? '' : 'z'}"><span>${d.full}</span><b>${num(o, d.value)}</b></div>`)}</div><button type="button" class="btn sm block" data-cp="csv" style="margin-top:10px">${icon('download', 15)} Download CSV</button>`;
+  if (V === 'table') { const L = c.D.filter(d => !d.future).reverse(), Z = o.agg === 'last' ? 0 : L.filter(d => !d.n).length;
+    return h`<div class="cp-tb">${join(L.filter(d => st.z || d.n || !Z), d => h`<div class="${d.n ? '' : 'z'}"><span>${d.full}</span><b>${num(o, d.value)}</b></div>`)}</div>${Z ? h`<button type="button" class="cp-z" data-cp="z" aria-expanded="${st.z ? 'true' : 'false'}">${st.z ? 'Hide' : 'Show'} ${Z} empty ${Z === 1 ? c.g : c.g + 's'}${icon(st.z ? 'chevU' : 'chevD', 13)}</button>` : ''}`; }
   if (V === 'bars') return UI.chart.bars(c.D.map(d => ({ label: d.label, value: Math.round(d.value), title: d.full + ': ' + num(o, d.value) })), { money: o.money, height: H, foot: false, tip: false, pick: true, act: '_cp', sel: st.i == null ? -1 : st.i, label: o.title });
   let D = c.D.filter(d => !d.future); if (!D.length) D = c.D.slice(0, 1);
   if (V === 'total') { let s = 0, q = 0; D = D.map(d => Object.assign({}, d, { value: (s += d.value), prev: (q += d.prev) })); }
@@ -93,17 +94,14 @@ function entries(x) {
 function html(x) {
   const { o, st } = x, c = x.c = calc(o, st), noSplit = !o.rows.some(r => r.k), i = st.i != null && c.D[st.i] ? st.i : null, d = i == null ? null : c.D[i];
   const V = VIEW.filter(v => !(v[0] === 'split' && noSplit) && !(v[0] === 'total' && o.agg && o.agg !== 'sum') && !(v[0] === 'when' && o.agg === 'last')); if (!V.some(v => v[0] === st.v)) st.v = 'line';
-  const past = c.D.filter(q => !q.future), W = past.filter(q => q.n), best = W.reduce((m, q) => !m || q.value > m.value ? q : m, null), low = W.reduce((m, q) => !m || q.value < m.value ? q : m, null);
   const step = !['a', 'c'].includes(st.r), chart = ['line', 'bars', 'total'].includes(st.v);
-  return h`<div class="cp-h"><div class="grow">${o.title ? h`<div class="cp-t">${o.title}</div>` : ''}<div class="cp-v"><b>${!d && !c.inP.length && o.agg === 'avg' ? '—' : num(o, d ? d.value : c.tot)}</b>${d ? (st.cmp && c.prev.length ? h`<span>before ${num(o, d.prev)}</span>` : '') : c.ch != null ? h`<em class="${c.ch >= 0 ? 'up' : 'down'}">${c.ch >= 0 ? '▲' : '▼'} ${Math.abs(c.ch)}%</em>` : ''}</div>
+  return h`<div class="cp-h"><div class="grow">${o.title ? h`<div class="cp-t">${o.title}</div>` : ''}<div class="cp-v"><b>${!d && !c.inP.length && o.agg === 'avg' ? '—' : num(o, d ? d.value : c.tot)}</b>${d ? (st.cmp && c.prev.length ? h`<span>before ${num(o, d.prev)}</span>` : '') : ''}</div>
       <div class="cp-w">${d ? d.full + (o.agg === 'last' ? '' : ' · ' + fmt.plural(d.n, 'entry', 'entries')) : (days(c.p) === 1 ? dmy(c.p.a) : (new Date(c.p.a).getFullYear() === new Date(c.p.b - 1).getFullYear() ? dm : dmy)(c.p.a) + ' to ' + dmy(c.p.b - 1))}</div></div>
       ${step ? h`<button type="button" class="ibtn sm" data-cp="back" aria-label="Earlier">${icon('chevL', 17)}</button><button type="button" class="ibtn sm" data-cp="next" aria-label="Later" ${st.o ? '' : raw('disabled')}>${icon('chevR', 17)}</button>` : ''}</div>
     <div class="cp-r" role="group" aria-label="Time">${join(RNG, ([k, t]) => h`<button type="button" data-cp="r" data-v="${k}" class="${st.r === k ? 'on' : ''}">${t}</button>`)}<button type="button" data-cp="r" data-v="c" class="${st.r === 'c' ? 'on' : ''}" aria-label="Choose dates">${icon('calendar', 15)}</button></div>
     ${st.r === 'c' ? h`<div class="cp-d"><label>From<input type="date" class="inp" data-cpd="a" value="${iso(c.p.a)}" max="${iso(Date.now())}"></label><label>To<input type="date" class="inp" data-cpd="b" value="${iso(c.p.b - 1)}" max="${iso(Date.now())}"></label></div>` : ''}
+    <div class="cp-x"><button type="button" data-cp="view">${icon((V.find(v => v[0] === st.v) || V[0])[2], 15)}${(V.find(v => v[0] === st.v) || V[0])[1]}${icon('chevD', 13)}</button>${chart || st.v === 'table' ? h`<button type="button" data-cp="grp">By ${(GRP.find(q => q[0] === c.g) || GRP[1])[1].toLowerCase()}${icon('chevD', 13)}</button>` : ''}${['line', 'total'].includes(st.v) && c.prev.length ? h`<button type="button" data-cp="cmp" class="${st.cmp ? 'on' : ''}" aria-pressed="${st.cmp ? 'true' : 'false'}">Compare</button>` : ''}<button type="button" data-cp="csv" class="csv" aria-label="Download CSV">${icon('download', 15)}CSV</button></div>
     <div class="cp-b" ${chart ? raw('data-scrub') : ''}>${view(o, st, c)}</div>
-    <div class="cp-x"><button type="button" data-cp="view">${icon((V.find(v => v[0] === st.v) || V[0])[2], 15)}${(V.find(v => v[0] === st.v) || V[0])[1]}${icon('chevD', 13)}</button>${chart || st.v === 'table' ? h`<button type="button" data-cp="grp">By ${(GRP.find(q => q[0] === c.g) || GRP[1])[1].toLowerCase()}${icon('chevD', 13)}</button>` : ''}${['line', 'total'].includes(st.v) && c.prev.length ? h`<button type="button" data-cp="cmp" class="${st.cmp ? 'on' : ''}" aria-pressed="${st.cmp ? 'true' : 'false'}">Compare</button>` : ''}</div>
-    <div class="cp-s"><div><small>${word(o)}</small><b>${num(o, c.tot)}</b></div>${o.agg === 'last' ? '' : h`<div><small>${o.agg === 'avg' ? 'Entries' : 'Average per ' + c.g}</small><b>${o.agg === 'avg' ? fmt.num(c.inP.length) : num(o, c.tot / Math.max(1, past.length))}</b></div>`}
-      <div><small>Highest</small><b>${best ? num(o, best.value) : '—'}</b><small>${best ? best.label : ''}</small></div><div><small>Lowest</small><b>${low ? num(o, low.value) : '—'}</b><small>${low ? low.label : ''}</small></div></div>
     <div class="cp-l">${entries(x)}</div>`;
 }
 UI.chart.pro = o => {
@@ -125,6 +123,7 @@ document.addEventListener('click', e => {
   st.m = 0; if (a === 'clr') { st.i = null; return draw(el, x); }
   if (a === 'r') { if (b.dataset.v === 'c') { const p = period(x.o, st); st.a = p.a; st.b = Math.min(p.b - 1, Date.now()); } st.r = b.dataset.v; st.o = 0; st.i = null; st.g = null; }
   else if (a === 'back') { st.o = (st.o || 0) + 1; st.i = null; } else if (a === 'next') { st.o = Math.max(0, (st.o || 0) - 1); st.i = null; }
+  else if (a === 'z') st.z = !st.z;
   else if (a === 'cmp') st.cmp = !st.cmp;
   else if (a === 'grp') return UI.menu(b, x.c.G.map(([k, t]) => ({ label: 'By ' + t.toLowerCase(), icon: x.c.g === k ? 'check' : 'calendar', fn: () => { st.g = k; st.i = null; draw(el, x); } })));
   else if (a === 'view') return UI.menu(b, VIEW.filter(v => !(v[0] === 'split' && !x.o.rows.some(r => r.k)) && !(v[0] === 'total' && x.o.agg && x.o.agg !== 'sum') && !(v[0] === 'when' && x.o.agg === 'last')).map(([k, t, ic]) => ({ label: t, icon: st.v === k ? 'check' : ic, fn: () => { st.v = k; st.i = null; draw(el, x); } })));
@@ -153,7 +152,8 @@ document.addEventListener('pointerdown', scrub, { passive: true }); document.add
 /* The full-screen page of a money / order tile: AX.sheets[key] = () => ({title, foot: 'button text', go: fn, body}) and data-sheet="key" on the tile. */
 AX.openSheet = k => { const S = AX.sheets[k] && AX.sheets[k](); if (!S) return false;
   UI.modal({ title: S.title, size: 'full', sheet: false, body: h`<div class="cp-full">${S.body}</div>`, foot: S.go ? h`<button class="btn pri block" id="cp-go">${S.foot}</button>` : null,
-    onOpen(el, close) { const g = el.querySelector('#cp-go'); if (g) g.onclick = () => { close(); S.go(); }; } }); return true; };
+    onOpen(el, close) { const x = el.querySelector('.m-h [data-close]'); if (x) { AX.set(x, icon('arrowL', 21)); x.setAttribute('aria-label', 'Back'); x.classList.add('cp-bk'); x.parentElement.prepend(x); }
+      const g = el.querySelector('#cp-go'); if (g) g.onclick = () => { close(); S.go(); }; } }); return true; };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-sheet]'); if (b && AX.openSheet(b.dataset.sheet)) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 AX.css('chart-pro', `
@@ -166,15 +166,16 @@ html[data-theme="dark"] .ov .modal.full{background:linear-gradient(165deg,var(--
 .cp-le .g{flex:1;min-width:0}.cp-le .g b{display:block;font-size:14.5px;font-weight:600}.cp-le small{display:block;font-size:12.5px;color:var(--tx-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cp-le .w{color:var(--mut)}.cp-le .e{display:grid;justify-items:end;gap:4px;flex:none}.cp-le .e b{font-weight:600;font-variant-numeric:tabular-nums}
 .cp{min-width:0}.cp-h{display:flex;align-items:flex-start;gap:6px;margin-bottom:12px}.cp-t{font-size:15px;font-weight:600;margin-bottom:2px}
 .cp-v{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px;min-height:36px}.cp-v b{font-size:29px;font-weight:600;letter-spacing:-.035em;line-height:1.2;font-variant-numeric:tabular-nums lining-nums}.cp-v span,.cp-w{font-size:12.5px;color:var(--mut)}
-.cp-v em{font-style:normal;font-size:12px;font-weight:650;padding:2px 8px;border-radius:99px}.cp-v em.up{color:var(--ok);background:var(--ok-soft)}.cp-v em.down{color:var(--bad);background:var(--bad-soft)}
 .cp-h .ibtn[disabled]{opacity:.35}
 .cp-r{display:flex;gap:2px;padding:4px;margin-bottom:12px;border-radius:99px;background:color-mix(in srgb,var(--tx) 6%,transparent)}.cp-r button{flex:1;min-width:0;height:36px;padding:0;border:0;border-radius:99px;background:none;color:var(--tx-2);font:550 12.5px var(--font);display:grid;place-items:center;transition:background-color .18s var(--ease),color .18s var(--ease)}.cp-r button.on{background:var(--ink);color:var(--on-ink)}
 .cp-d{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.cp-d label{font-size:12px;color:var(--mut)}.cp-d .inp{margin-top:4px;width:100%}
 .cp-b{min-height:150px}.cp-b[data-scrub]{touch-action:pan-y}.cp .pt.at .cross{opacity:1;stroke:var(--tx-2)}.cp .pt.at circle{r:5}
-.cp-x{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.cp-x button{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 13px;border:1px solid var(--line-2);border-radius:99px;background:var(--mglass);color:var(--tx);font:550 13px var(--font)}.cp-x button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
-.cp-s{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin-top:14px;border-radius:16px;overflow:hidden;background:var(--line)}.cp-s>div{padding:10px 12px;background:var(--solid)}.cp-s small{display:block;font-size:11.5px;color:var(--mut)}.cp-s b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.modal.full>.m-h{align-items:center;gap:8px;padding-left:10px}.m-h .ibtn.cp-bk{margin:0;width:44px;height:44px;flex:none}
+.cp-x{display:flex;gap:7px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}.cp-x::-webkit-scrollbar{display:none}.cp-x button{flex:none;white-space:nowrap}.cp-x .csv{margin-left:auto}
+.cp-z{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--tx-2);font:550 13px var(--font)}
+.cp-x button{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 13px;border:1px solid var(--line-2);border-radius:99px;background:var(--mglass);color:var(--tx);font:550 13px var(--font)}.cp-x button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 .cp-sub{font-size:13px;font-weight:600;margin:4px 0 8px}.cp-hb+.cp-sub{margin-top:16px}.cp-hb>div{display:grid;grid-template-columns:minmax(74px,34%) 1fr auto;align-items:center;gap:10px;min-height:30px;font-size:12.5px}.cp-hb i{height:9px;border-radius:9px;background:color-mix(in srgb,var(--tx) 7%,transparent);overflow:hidden}.cp-hb u{display:block;height:100%;border-radius:9px;background:var(--pri)}.cp-hb b{font-weight:600;font-variant-numeric:tabular-nums}
-.cp-tb{max-height:300px;overflow:auto}.cp-tb>div{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-top:1px solid var(--line);font-size:13px}.cp-tb>div:first-child{border:0}.cp-tb .z{color:var(--faint)}
+.cp-tb>div{display:flex;justify-content:space-between;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:14px}.cp-tb b{font-weight:600;font-variant-numeric:tabular-nums}.cp-tb>div:first-child{border:0}.cp-tb .z{color:var(--faint)}
 .cp-no{display:grid;place-items:center;align-content:center;gap:5px;min-height:170px;color:var(--mut);font-size:13px}.cp-no b{color:var(--tx)}
 @media (prefers-reduced-motion:reduce){.cp-r button{transition:none}}
 `);
