@@ -50,7 +50,7 @@ AX.mod({
         <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>
         <span class="hm-qa">${AX.can('content', 'manage') ? h`<button class="btn" data-act="newTest">${icon('plus', 16)} New test</button>` : ''}${AX.can('store') ? h`<a class="btn pri" href="#/orders/verify">${icon('checkCircle', 16)} Verify payments</a>` : ''}</span>` });
     head();
-    AX.set(ctx.el, h`<div id="hm-live"></div>${UI.skeleton(6, 'kpi')}<div class="hm-g mt16"><div class="card">${UI.skeleton(5)}</div><div class="card">${UI.skeleton(5)}</div></div>`);
+    AX.set(ctx.el, phone() ? h`<div class="hm-sk" aria-busy="true"><i class="skel" style="width:210px;height:16px"></i><i class="skel" style="width:190px;height:48px"></i><i class="skel" style="width:150px;height:14px"></i><i class="skel" style="width:100%;height:190px"></i><i class="skel" style="width:100%;height:52px;border-radius:999px"></i></div>${UI.skeleton(4, 'kpi')}` : h`<div id="hm-live"></div>${UI.skeleton(6, 'kpi')}<div class="hm-g mt16"><div class="card">${UI.skeleton(5)}</div><div class="card">${UI.skeleton(5)}</div></div>`);
 
     const canStore = AX.can('store'), canRes = AX.can('results'), canStu = AX.can('students');
     const canPay = AX.can('payments') && AX.money;
@@ -161,26 +161,27 @@ AX.mod({
       // the four cards under the strip belong to the open slide
       const day = d => +t0 - d * DAY, m0 = +new Date(t0.getFullYear(), t0.getMonth(), 1), m1 = +new Date(t0.getFullYear(), t0.getMonth() - 1, 1), amt = (a0, b0) => sumIn(money, a0, b0, r => r.amount || 0), end = now + 1;
       const kc = (label, value, ic, foot, go, o) => UI.kpi(Object.assign({ label, value, icon: ic, foot, go }, o));
+      const D14 = Array(14).fill(0).map((_, i) => 13 - i), mini = f => h`<i class="hm-sp">${UI.chart.spark(D14.map(d => f(day(d), d ? day(d - 1) : end)), { w: 120, h: 40, color: 'currentColor', fill: 'none' })}</i>`, meter = (n, all) => h`<i class="hm-mt"><i style="width:${all ? Math.min(100, n * 100 / all) : 0}%"></i></i>`;
       const cards = { Revenue: () => { const go = canPay ? '#/payments' : '#/store', n = money.filter(r => r.amount > 0); return [
-          kc('Collected today', fmt.inr(amt(+t0, end)), 'rupee', 'yesterday ' + fmt.inr(amt(day(1), +t0)), go, { hero: true }),
+          kc('Collected today', fmt.inr(amt(+t0, end)), 'rupee', h`yesterday ${fmt.inr(amt(day(1), +t0))}${mini(amt)}`, go, { hero: true }),
           kc('Last 7 days', fmt.inr(amt(day(6), end)), 'calendar', 'before that ' + fmt.inr(amt(day(13), day(6))), go),
           kc('This month', fmt.inr(amt(m0, end)), 'chart', 'last month ' + fmt.inr(amt(m1, m0)), go),
           kc('Average payment', fmt.inr(n.length ? Math.round(n.reduce((t, r) => t + r.amount, 0) / n.length) : 0), 'activity', fmt.num(n.length) + ' payments', go)]; },
         Orders: () => { const c = f => short ? '…' : fmt.num(orders.filter(f).length), pc = f => short || !orders.length ? '' : AX.fmt.pct(orders.filter(f).length, orders.length) + ' of all'; return [
-          kc('Orders today', fmt.num(todayO), 'cart', 'yesterday ' + fmt.num(yestO), '#/orders/all', { hero: true }),
-          kc('Paid', c(x => oSeg(x) === 'done'), 'checkCircle', pc(x => oSeg(x) === 'done'), '#/orders/all'),
+          kc('Orders today', fmt.num(todayO), 'cart', h`yesterday ${fmt.num(yestO)}${mini(cntO)}`, '#/orders/all', { hero: true }),
+          kc('Paid', c(x => oSeg(x) === 'done'), 'checkCircle', h`${pc(x => oSeg(x) === 'done')}${short ? '' : meter(orders.filter(x => oSeg(x) === 'done').length, orders.length)}`, '#/orders/all'),
           kc('To verify', c(x => oSeg(x) === 'verify'), 'clock', 'payment sent, check it', '#/orders/verify'),
           kc('Not paid yet', c(x => oSeg(x) === 'unpaid'), 'info', short ? '' : c(x => oSeg(x) === 'rej') + ' rejected', '#/orders/all')]; },
         Students: () => { const nw = (a0, b0) => regs.filter(r => r.at >= a0 && r.at < b0).length, ask = stu.students.filter(x => x.status === 'pending').length; return [
-          kc('New today', fmt.num(nw(+t0, end)), 'userPlus', 'yesterday ' + fmt.num(nw(day(1), +t0)), '#/students', { hero: true }),
+          kc('New today', fmt.num(nw(+t0, end)), 'userPlus', h`yesterday ${fmt.num(nw(day(1), +t0))}${mini(nw)}`, '#/students', { hero: true }),
           kc('New this month', fmt.num(nw(m0, end)), 'calendar', 'last month ' + fmt.num(nw(m1, m0)), '#/students'),
-          o ? kc('Active students', fmt.num(o.active7), 'activity', 'last 7 days · ' + AX.fmt.pct(o.active7, o.students), '#/students') : null,
+          o ? kc('Active students', fmt.num(o.active7), 'activity', h`last 7 days · ${AX.fmt.pct(o.active7, o.students)}${meter(o.active7, o.students)}`, '#/students') : null,
           kc('Access requests', fmt.num(ask), 'users', ask ? 'waiting for a code' : 'none waiting', '#/students/requests')].filter(Boolean); } };
       V.K = T.map(x => cards[x.tab]());
       const tNums = x => { const L = x.data.filter(d => d.value).reverse(), m = V.tn ? L.length : 6; return L.length ? h`<div class="hm-tn">${join(L.slice(0, m), d => h`<div><span>${d.label}</span><b class="num">${x.money ? fmt.inr(d.value) : fmt.num(d.value)}</b></div>`)}</div>${L.length > 6 ? h`<button type="button" class="btn ghost block hm-more" data-act="tn">${V.tn ? 'Show less' : 'Show all ' + L.length} ${icon(V.tn ? 'chevU' : 'chevD', 14)}</button>` : ''}` : h`<p class="hm-t0">Nothing in this time</p>`; };
       const tBody = x => x.wait ? UI.skeleton(3) : V.v === 'num' ? tNums(x) : V.v === 'bars' ? UI.chart.bars(x.data, { money: !!x.money, height: 200, foot: false, label: x.cap }) : UI.chart.line([{ name: x.tab, data: x.data }], { money: !!x.money, height: 200, compact: true, label: x.cap });
       V.s = Math.min(V.s, Math.max(0, T.length - 1)); V.n = T.length;
-      const slides = () => h`${join(T, x => h`<div class="hm-sl"><div class="hm-si"><span class="c">${x.cap}</span><b class="v num">${x.val}</b><span class="s">${delta(x.d)}${x.sub}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;
+      const slides = () => h`${join(T, x => h`<div class="hm-sl" data-t="${x.tab}"><div class="hm-si"><span class="c">${x.cap}</span><b class="v num">${x.val}</b><span class="s">${delta(x.d)}${x.sub}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;
       const top3 = () => T.length ? h`<section class="hm-top ${an}" aria-label="Revenue, orders and students">
         ${T.length > 1 ? h`<div class="hm-tt" role="tablist">${join(T, (x, i) => h`<button type="button" role="tab" data-act="tsl" data-i="${i}" class="${i === V.s ? 'on' : ''}" aria-selected="${i === V.s ? 'true' : 'false'}">${x.tab}</button>`)}<em class="hm-ul"></em></div>` : ''}
         <div class="hm-tw">${T.length > 1 ? h`<button type="button" class="hm-ta l" data-act="tmv" data-d="-1" aria-label="Previous">${icon('chevL', 20)}</button><button type="button" class="hm-ta r" data-act="tmv" data-d="1" aria-label="Next">${icon('chevR', 20)}</button>` : ''}
@@ -198,7 +199,7 @@ AX.mod({
 
       // another grouping or view: only the graph is drawn again, the strip glides
       const car = document.getElementById('hm-car');
-      if (part === 'top' && N && car) { AX.set(car, slides()); car.scrollLeft = V.s * car.clientWidth; strip(); move(); return; }
+      if (part === 'top' && N && car) { AX.set(car, slides()); car.scrollLeft = V.s * car.clientWidth; strip(); dress(V.how || 'draw'); V.how = ''; move(); return; }
       AX.set(ctx.el, h`
         ${N ? h`${top3()}${T.length ? h`<div class="kpis hm-k ${an}" id="hm-kc" aria-live="polite">${V.K[V.s]}</div>` : ''}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
         ${liveBox}`}
@@ -221,20 +222,52 @@ AX.mod({
         </div>
         ${!o && !a && !K.length && !T.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
       loadLive(false, liveNow);
-      if (N) { wireTop(); if (an) countUp(); if (short) loadAll(); }
+      if (N) { wireTop(an); reveal(); if (short) loadAll(); }
     };
     const mark = () => { const i = V.s; ctx.el.querySelectorAll('.hm-tt button').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-selected', j === i ? 'true' : 'false'); }); ctx.el.querySelectorAll('.hm-ta').forEach(b => { b.disabled = b.dataset.d < 0 ? i <= 0 : i >= V.n - 1; }); };
     const strip = () => ctx.el.querySelectorAll('.hm-tr span').forEach((sp, k) => { const L = [...sp.querySelectorAll('button')], i = L.findIndex(b => b.dataset.v === (k ? V.v : V.g)); L.forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-checked', j === i ? 'true' : 'false'); }); sp.querySelector('.hm-pl').style.transform = 'translateX(' + i * 100 + '%)'; });
     // while a finger moves the pages: the line under the names goes along, the page that leaves fades and shrinks a little
-    const move = () => { const c = document.getElementById('hm-car'); if (!c) return; const p = c.scrollLeft / Math.max(1, c.clientWidth), B = [...ctx.el.querySelectorAll('.hm-tt button')], u = ctx.el.querySelector('.hm-ul');
-      if (u && B.length) { const m = i => { const b = B[Math.max(0, Math.min(B.length - 1, i))]; return b.offsetLeft + b.offsetWidth / 2; }, a = Math.floor(p); u.style.transform = 'translateX(' + (m(a) + (m(a + 1) - m(a)) * (p - a) - 10) + 'px)'; }
-      if (!calm) [...c.children].forEach((sl, i) => { const x = sl.firstElementChild; const d = Math.min(1, Math.abs(i - p)); x.style.opacity = 1 - d * .75; x.style.transform = 'scale(' + (1 - d * .07) + ')'; }); };
-    // the open number counts up once, when the page opens
-    const countUp = () => { const b = ctx.el.querySelectorAll('.hm-sl .v')[V.s]; if (!b) return; const end = b.textContent, n = +end.replace(/[^\d]/g, ''), rs = end.startsWith('₹'); if (!n) return; const t0 = performance.now(), D = 800;
-      const f = t => { if (!b.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - Math.pow(1 - k, 4), v = Math.round(n * e); b.textContent = k < 1 ? (rs ? fmt.inr(v) : fmt.num(v)) : end; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
-    const wireTop = () => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); strip(); move(); let q = 0; c.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; move(); }); const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { V.s = i; mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) { k.classList.toggle('an', !calm); AX.set(k, h`${V.K[i]}`); } } }, { passive: true }); };
+    const AC = { Revenue: '#6B52C9', Orders: '#2F67D1', Students: '#12805C' }, tabs = () => [...ctx.el.querySelectorAll('.hm-sl')].map(x => AC[x.dataset.t]);
+    const move = () => { const c = document.getElementById('hm-car'); if (!c) return; const p = c.scrollLeft / Math.max(1, c.clientWidth), B = [...ctx.el.querySelectorAll('.hm-tt button')], u = ctx.el.querySelector('.hm-ul'), a = Math.max(0, Math.floor(p)), C = tabs(), top = ctx.el.querySelector('.hm-top');
+      if (u && B.length) { const m = i => { const b = B[Math.max(0, Math.min(B.length - 1, i))]; return b.offsetLeft + b.offsetWidth / 2; }; u.style.transform = 'translateX(' + (m(a) + (m(a + 1) - m(a)) * (p - a) - 10) + 'px) scaleX(' + (1 + Math.sin(Math.PI * (p - a)) * 1.1) + ')'; }
+      // each page has its own colour; it blends into the next one under the finger
+      if (top && C[a]) top.style.setProperty('--ac', p - a > .002 && C[a + 1] ? 'color-mix(in oklab,' + C[a + 1] + ' ' + Math.round((p - a) * 100) + '%,' + C[a] + ')' : C[a]);
+      if (!calm) [...c.children].forEach((sl, i) => { const x = sl.firstElementChild, o = i - p, d = Math.min(1, Math.abs(o)); x.style.opacity = 1 - d * .75; x.style.transform = 'scale(' + (1 - d * .07) + ')'; x.querySelector('.v').style.transform = d ? 'translateX(' + (o * 70).toFixed(1) + 'px)' : '';
+        if (d < .92 && V.fresh && V.fresh[i]) { const f = V.fresh[i]; V.fresh[i] = 0; draw(sl); if (f > 1) roll(sl.querySelector('.v')); } }); };
+    // the graph: a soft shadow under the line and a live dot on its last point; drawn by hand once, and bent into the next shape when Daily / Weekly / Monthly changes
+    const parts = sl => { const g = sl && sl.querySelector('svg.lchart'); return g ? { g, area: g.querySelector('path[fill^=url]'), line: g.querySelector('path[stroke]:not(.hm-sh)'), sh: g.querySelector('.hm-sh'), dot: g.querySelector('.hm-dot') } : null; };
+    const sample = path => { const L = path.getTotalLength(), P = []; for (let i = 0; i <= 260; i++) { const q = path.getPointAtLength(L * i / 260); P.push([q.x, q.y]); } const a = P[0][0], b = P[260][0], O = []; let k = 0; for (let i = 0; i <= 110; i++) { const x = a + (b - a) * i / 110; while (k < 259 && P[k + 1][0] < x) k++; const [x0, y0] = P[k], [x1, y1] = P[k + 1]; O.push([x, y0 + (y1 - y0) * Math.max(0, Math.min(1, (x - x0) / ((x1 - x0) || 1)))]); } return O; };
+    const tween = (ms, f, done) => { const t0 = performance.now(), step = () => { const k = Math.min(1, (performance.now() - t0) / ms); if (f(k) === false) return; if (k < 1) requestAnimationFrame(step); else if (done) done(); }; requestAnimationFrame(step); };
+    const draw = sl => { const P = parts(sl); if (!P || calm) return; const L = P.line.getTotalLength(), E = 'cubic-bezier(.45,.05,.15,1)';
+      [P.line, P.sh].forEach(x => x.animate([{ strokeDasharray: L + ' ' + L, strokeDashoffset: L }, { strokeDasharray: L + ' ' + L, strokeDashoffset: 0 }], { duration: 1150, easing: E }));
+      P.area.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: 1 }], { duration: 1400, easing: 'ease-out' }); [P.dot, ...P.g.querySelectorAll('.pt circle')].forEach(x => x.animate([{ opacity: 0 }, { opacity: 0, offset: .85 }, { opacity: 1 }], { duration: 1250 })); };
+    const dress = how => { const S = [...ctx.el.querySelectorAll('.hm-sl')], old = V.P; V.P = null; V.fresh = S.map(() => calm ? 0 : how === 'open' ? 2 : how === 'draw' ? 1 : 0);
+      S.forEach((sl, i) => { const g = sl.querySelector('svg.lchart'), line = g && g.querySelector('path[stroke]'); if (!line) return; const ns = 'http://www.w3.org/2000/svg', sh = line.cloneNode(); sh.setAttribute('class', 'hm-sh'); line.before(sh);
+        const m = /(-?[\d.]+) (-?[\d.]+)$/.exec(line.getAttribute('d')); const d = document.createElementNS(ns, 'g'); d.setAttribute('class', 'hm-dot'); d.innerHTML = '<circle class="r" cx="' + m[1] + '" cy="' + m[2] + '" r="5"/><circle class="c" cx="' + m[1] + '" cy="' + m[2] + '" r="4.5"/>'; g.append(d); });
+      const P = parts(S[V.s]); if (!P) return; const to = sample(P.line); V.P = to;
+      if (how !== 'morph' || calm || !old) return;
+      const D = P.line.getAttribute('d'), A = P.area.getAttribute('d'), base = /([\d.]+)Z$/.exec(A)[1], lbl = P.g.querySelectorAll('text');
+      lbl.forEach(x => x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420 })); [P.dot, ...P.g.querySelectorAll('.pt circle')].forEach(x => x.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: 760 }));
+      const put = k => { const e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, d = 'M' + to.map((q, i) => (old[i][0] + (q[0] - old[i][0]) * e).toFixed(1) + ' ' + (old[i][1] + (q[1] - old[i][1]) * e).toFixed(1)).join('L'); P.line.setAttribute('d', d); P.sh.setAttribute('d', d); P.area.setAttribute('d', d + 'L' + to[110][0] + ' ' + base + 'L' + to[0][0] + ' ' + base + 'Z'); };
+      put(0); tween(620, k => P.g.isConnected ? put(k) : false, () => { P.line.setAttribute('d', D); P.sh.setAttribute('d', D); P.area.setAttribute('d', A); }); };
+    // hold a finger on the graph: the big number becomes that day's, and follows the finger
+    const hold = () => { const c = document.getElementById('hm-car'); if (!c) return; let tm = 0, H = null, x0 = 0, y0 = 0;
+      const at = x => { const r = H.g.getBoundingClientRect(), n = H.pt.length, fx = (x - r.left) * 350 / r.width, i = Math.max(0, Math.min(n - 1, Math.round((fx - 40) / (296 / Math.max(1, n - 1))))); if (i === H.i) return; H.i = i; const e = H.pt[i], ci = e.querySelector('circle'), [d, v] = e.dataset.tip.split(' · '), X = ci.getAttribute('cx'), Y = ci.getAttribute('cy');
+        H.cap.textContent = d; H.v.textContent = v; H.m.innerHTML = '<line x1="' + X + '" x2="' + X + '" y1="8" y2="174"/><circle cx="' + X + '" cy="' + Y + '" r="6"/>'; if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) {} };
+      const off = () => { clearTimeout(tm); if (!H) return; H.cap.textContent = H.c0; H.v.textContent = H.v0; H.sl.classList.remove('hm-hold'); H.m.remove(); H = null; };
+      c.addEventListener('touchstart', e => { off(); const g = e.target.closest && e.target.closest('svg.lchart'); if (!g || e.touches.length > 1) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+        tm = setTimeout(() => { const sl = g.closest('.hm-sl'), v = sl.querySelector('.v'), cap = sl.querySelector('.c'); if (v._end) { v.textContent = v._end; v._end = ''; } const m = document.createElementNS('http://www.w3.org/2000/svg', 'g'); m.setAttribute('class', 'hm-m'); g.append(m); H = { g, sl, v, cap, m, v0: v.textContent, c0: cap.textContent, pt: [...g.querySelectorAll('.pt')], i: -1 }; sl.classList.add('hm-hold'); at(x0); }, 240); }, { passive: true });
+      c.addEventListener('touchmove', e => { const t = e.touches[0]; if (H) { e.preventDefault(); at(t.clientX); } else if (Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0) > 8) clearTimeout(tm); }, { passive: false });
+      c.addEventListener('touchend', e => { if (H) e.preventDefault(); off(); }, { passive: false }); c.addEventListener('touchcancel', off); c.addEventListener('contextmenu', e => { if (e.target.closest('svg.lchart')) e.preventDefault(); }); };
+    // cards further down come up softly the first time they are seen
+    const reveal = () => { if (calm || V.rv || !window.IntersectionObserver) return; V.rv = 1; const io = new IntersectionObserver(L => L.forEach(x => { if (!x.isIntersecting) return; io.unobserve(x.target); if (x.boundingClientRect.top > innerHeight * .6) x.target.animate([{ opacity: 0, transform: 'translateY(26px) scale(.975)' }, { opacity: 1, transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.2,.85,.25,1)' }); }), { threshold: .04 }); ctx.el.querySelectorAll('.hm-g .card').forEach(x => io.observe(x)); };
+    // the digits roll into place like a counter; the plain text stands there again when they stop
+    const roll = b => { if (!b || calm || b._end) return; const end = b.textContent; if (!/\d/.test(end)) return; b._end = end; b.setAttribute('aria-label', end); const n = end.replace(/\D/g, '').length; let k = 0;
+      b.innerHTML = [...end].map(ch => /\d/.test(ch) ? '<i class="hm-od" aria-hidden="true"><i style="--d:' + ch + ';--t:' + (700 + 420 * k++ / Math.max(1, n - 1)) + 'ms"><u>0</u><u>1</u><u>2</u><u>3</u><u>4</u><u>5</u><u>6</u><u>7</u><u>8</u><u>9</u></i></i>' : '<i aria-hidden="true">' + ch + '</i>').join('');
+      setTimeout(() => { if (b._end) { b.textContent = b._end; b._end = ''; b.removeAttribute('aria-label'); } }, 1200); };
+    const wireTop = an => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); strip(); dress(an ? 'open' : ''); move(); hold(); let q = 0; c.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; move(); }); const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { const dir = i > V.s ? 1 : -1; V.s = i; V.P = null; { const P = parts(c.children[i]); if (P) V.P = sample(P.line); } mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) { k.classList.toggle('an', !calm); k.style.setProperty('--dx', dir * 46 + 'px'); AX.set(k, h`${V.K[i]}`); } } }, { passive: true }); };
     const slide = i => { const c = document.getElementById('hm-car'); if (c) c.scrollTo({ left: Math.max(0, Math.min(V.n - 1, i)) * c.clientWidth, behavior: 'smooth' }); };
-    const loadAll = async () => { if (V.al || !AX.sto || !AX.sto.all) return; V.al = true; const [L] = await Promise.all([AX.sto.all().catch(() => null), new Promise(r => setTimeout(r, 1000))]); V.al = false; if (!ctx.alive()) return; V.all = L || sto.orders || []; if (phone()) paint(); };
+    const loadAll = async () => { if (V.al || !AX.sto || !AX.sto.all) return; V.al = true; const [L] = await Promise.all([AX.sto.all().catch(() => null), new Promise(r => setTimeout(r, 1500))]); V.al = false; if (!ctx.alive()) return; V.all = L || sto.orders || []; if (phone()) paint(); };
     // live numbers: each live test once, from the cache the Live monitor uses (nothing is polled on Home)
     const fillLive = (t) => {
       const c = AX.live && AX.live.get(t.id), el = ctx.el.querySelector('[data-lc="' + t.id + '"]'); if (!c || !el) return;
@@ -247,10 +280,12 @@ AX.mod({
     paint();
     const handlers = {
       rng(b) { V.r = b.dataset.v; V.g = autoGran(V.r); AX.ls.set('hm_rng', V.r); head(); paint(); },
-      trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; paint('top'); },
+      trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; V.how = 'morph'; paint('top'); },
       tvw(b) { V.v = b.dataset.v; V.tn = false; AX.ls.set('hm_view', V.v); paint('top'); },
       tsl(b) { slide(+b.dataset.i); }, tmv(b) { slide(V.s + +b.dataset.d); }, tn() { V.tn = !V.tn; paint('top'); },
-      lvo() { V.lo = !ctx.el.querySelector('.hm-live.on'); paint(); const l = ctx.el.querySelector('.hm-ll'); if (l && !calm) l.classList.add('an'); },
+      lvo() { const el = ctx.el.querySelector('.hm-live'), open = !el.classList.contains('on'), h0 = el.offsetHeight, go = () => { V.lo = open; paint(); }, E = { duration: 340, easing: 'cubic-bezier(.3,.9,.25,1)' }; if (calm) return go();
+        if (open) { go(); const n = ctx.el.querySelector('.hm-live'), l = n.querySelector('.hm-ll'); if (l) l.classList.add('an'); n.animate([{ height: h0 + 'px' }, { height: n.offsetHeight + 'px' }], E); }
+        else { el.classList.remove('on'); el.animate([{ height: h0 + 'px' }, { height: '54px' }], Object.assign({ fill: 'forwards' }, E, { duration: 260 })).onfinish = go; } },
       am() { V.am = !V.am; paint(); },
       gran(b) { V.g = b.dataset.v; paint(); },
       gm(b) { V.gm = b.dataset.v; paint(); },
@@ -365,10 +400,27 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .hm-tg{width:100%;margin-top:18px;min-height:200px;text-align:left}.hm-t0{padding:76px 0;margin:0;text-align:center;color:var(--mut)}
 .hm-ta{position:absolute;z-index:2;top:22px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--tx-2)}.hm-ta.l{left:-4px}.hm-ta.r{right:-4px}.hm-ta[disabled]{opacity:.2}
 .hm-si{will-change:transform,opacity}
-@keyframes hm-up{from{opacity:0;transform:translateY(14px) scale(.98)}}@keyframes hm-draw{from{clip-path:inset(-20px 100% -20px -20px)}to{clip-path:inset(-20px -20px -20px -20px)}}@keyframes hm-grow{from{transform:scaleY(0)}}
+@keyframes hm-up{from{opacity:0;transform:translateY(14px) scale(.98)}}@keyframes hm-grow{from{transform:scaleY(0)}}
+/* own colour of the open page, and a soft light behind the number */
+.hm-top{--ac:#6B52C9;position:relative}.hm-top:before{content:"";position:absolute;z-index:-1;inset:-110px -16px auto;height:560px;pointer-events:none;background:radial-gradient(49% 46% at 50% 46%,color-mix(in srgb,color-mix(in srgb,var(--ac) 42%,#fff) 62%,transparent),transparent);animation:hm-br 7s ease-in-out infinite alternate}
+.hm-tr{--pri:var(--ac);--pri-soft:color-mix(in srgb,var(--ac) 13%,#fff)}.hm-ul{background:var(--ac)}
+.hm-sl{--pri:#6B52C9}.hm-sl[data-t=Orders]{--pri:#2F67D1}.hm-sl[data-t=Students]{--pri:#12805C}
+@keyframes hm-br{from{transform:scale(.94);opacity:.75}to{transform:scale(1.08) translateY(8px);opacity:1}}
+.hm-sl svg.lchart{overflow:visible;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.hm-sl .lchart path[stroke]{stroke-width:2.6}.hm-sl .lchart .hm-sh{stroke-width:7;opacity:.13;transform:translateY(7px)}
+.ax-page.enter .hm-n .hm-sl .chart,.ax-page.enter .hm-n .hm-k .chart{animation:none}
+.hm-dot .c{fill:var(--pri);stroke:#fff;stroke-width:2.5}.hm-dot .r{fill:var(--pri);transform-box:fill-box;transform-origin:center;animation:hm-pu 2.2s ease-out infinite}.hm-dot,.hm-m{pointer-events:none}@keyframes hm-pu{0%{transform:scale(1);opacity:.45}80%,100%{transform:scale(3.6);opacity:0}}
+.hm-m line{stroke:var(--pri);stroke-width:1.2;opacity:.5}.hm-m circle{fill:var(--pri);stroke:#fff;stroke-width:3}.hm-sl .c,.hm-sl .s{transition:color .2s,opacity .2s}.hm-hold .s,.hm-hold .hm-dot{opacity:0}.hm-hold .c{color:var(--pri);font-weight:600}
+.hm-sl .v{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}.hm-sl .v>i{font-style:normal}.hm-od{display:inline-block;height:1.1em;overflow:hidden;vertical-align:bottom;-webkit-mask:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(transparent,#000 14%,#000 86%,transparent)}.hm-od>i{display:block;font-style:normal;transform:translateY(calc(var(--d) * -1.1em));animation:hm-od var(--t) cubic-bezier(.16,.9,.2,1) backwards}.hm-od u{display:block;height:1.1em;line-height:1.1;text-decoration:none}@keyframes hm-od{from{transform:translateY(0)}}
+.hm-n .kpi{overflow:hidden;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}.hm-n a.kpi:active{transform:scale(.96)}.hm-tr button:active{transform:scale(.94)}
+.hm-sp{position:absolute;right:0;bottom:0;width:52%;height:44px;color:#B9A9FF;opacity:.75;-webkit-mask:linear-gradient(90deg,transparent,#000 45%);mask:linear-gradient(90deg,transparent,#000 45%)}.hm-sp svg{width:100%;height:100%;display:block}
+.hm-mt{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(10,10,10,.06)}.hm-mt i{display:block;height:100%;border-radius:0 4px 4px 0;background:currentColor;opacity:.55}.hm-k.an .hm-mt i{transform-origin:left;animation:hm-gx .9s .2s cubic-bezier(.2,.9,.3,1) backwards}@keyframes hm-gx{from{transform:scaleX(0)}}
+.hm-k.an .hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.16) 50%,transparent 60%);transform:translateX(100%);animation:hm-sn 1.1s .35s ease-out backwards}@keyframes hm-sn{from{transform:translateX(-100%)}}
+.hm-sk{display:flex;flex-direction:column;align-items:center;gap:16px;margin:16px 0 24px}.hm-sk i{display:block;margin:0}
+@keyframes hm-cd{from{opacity:0;transform:translate(var(--dx,0),12px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){.hm-top:before,.hm-dot .r{animation:none}.hm-dot .r{opacity:0}}
 .hm-top.an .hm-tt,.hm-top.an .hm-tr{animation:hm-up .5s var(--ease) backwards}.hm-top.an .hm-tr{animation-delay:.12s}
-.hm-tg.an .lchart{animation:hm-draw .9s cubic-bezier(.4,0,.1,1) backwards}.hm-tg.an .bv{transform-origin:bottom;animation:hm-grow .5s cubic-bezier(.2,.9,.3,1) backwards}.hm-tg.an .hm-tn>div{animation:hm-up .35s var(--ease) backwards}
-.hm-k.an>*{animation:hm-up .42s cubic-bezier(.2,.9,.3,1) backwards}.hm-k.an>:nth-child(2){animation-delay:.05s}.hm-k.an>:nth-child(3){animation-delay:.1s}.hm-k.an>:nth-child(4){animation-delay:.15s}
+.hm-tg.an .bv{transform-origin:bottom;animation:hm-grow .5s cubic-bezier(.2,.9,.3,1) backwards}.hm-tg.an .hm-tn>div{animation:hm-up .35s var(--ease) backwards}
+.hm-k.an>*{animation:hm-cd .5s cubic-bezier(.2,1.1,.3,1) backwards}.hm-k.an>:nth-child(2){animation-delay:.05s}.hm-k.an>:nth-child(3){animation-delay:.1s}.hm-k.an>:nth-child(4){animation-delay:.15s}
 .hm-ll.an>*{animation:hm-up .3s var(--ease) backwards}
 .hm-tn>div{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px}.hm-tn b{font-weight:600}
 .hm-tr{display:flex;align-items:center;gap:4px;margin-top:18px;padding:4px;border-radius:999px;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
