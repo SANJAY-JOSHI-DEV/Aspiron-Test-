@@ -1,14 +1,42 @@
 # Pending kaam: task list (Aspiron Education)
 
 Shuru: 4 Nov 2026. Ek-ek task karke chalenge. Jo task ho jaye, uska `[ ]` badal kar `[x]` kar do.
-**Cloudflare sabse aakhir me (Phase 7).**
+**Cloudflare par website 26 Dec 2026 se chal rahi hai (Phase 7).** Razorpay sabse aakhir me; analytics tabhi jab owner kahe.
+
+## ⭐ Abhi kya baaki hai, isi order me (27 Dec 2026)
+**👤 Owner:**
+1. `supabase_v144_wallet_guard.sql` chalana (9.6)
+2. Purane backup hatane par haan / na, phir repo private (7.7)
+3. `supabase_check_installed.sql` ka result dikhana (1.44, 1.45, 1.46) + ek line ka check (1.32)
+4. Backup password 24+ akshar, aur 2FA codes ke saath kagaz par (1.42, 1.9)
+5. Dependabot security updates ON (1.41)
+6. Backup ka read-only login (1.7)
+7. Google Search Console (3.6)
+8. UptimeRobot (6.2)
+9. Free JEE series ki setting (1.44)
+10. Influencer codes, commission, check (PB.2–PB.4)
+11. PYQ: free chapters, limits, answer key, baaki papers (P.2–P.5)
+12. Notification email `VAPID_SUBJECT` (2.3), Google login ka check (4.3), header check computer se (1.30)
+13. 20–30 students ke saath practice launch (6.3)
+14. Razorpay KYC (4.1), sabse aakhir me
+
+**🤖 Claude:**
+1. Repo private hone ke baad deploy, backup aur site ki jaanch (7.7)
+2. 3 warning ke baad auto submit (9.1)
+3. Order code se student dhoondhna (9.2)
+4. Email ka design, phir logo (9.3, 9.4)
+5. Backup ki copy Google Drive me (9.5)
+6. App ki speed (5.3)
+7. Security headers + aakhri check (7.4, 7.6), CSP ka bada kaam (5.4)
+8. Analytics, jab owner kahe (7.5)
+9. Razorpay jodna, sabse aakhir me (4.2)
 
 **Kaun karega:** 👤 Aap (owner) · 🤖 Claude (isi repo me code) · 👥 Dono milkar
 
 **Ye order kyon:**
 - Naam, logo aur email sabse pehle chahiye, kyunki legal pages, homepage aur payment gateway teeno me lagte hain.
 - Legal pages ke bina Razorpay / Cashfree approve nahi karte.
-- Cloudflare aakhir me, taaki DNS ek hi baar shift ho aur saare records (email, Search Console) ek saath copy ho jayein.
+- (Purana plan) Cloudflare aakhir me, taaki DNS ek hi baar shift ho aur saare records (email, Search Console) ek saath copy ho jayein.
 
 **Har 🤖 task ke baad:** Claude branch par push karega → aap PR merge karoge → yahan tick.
 
@@ -129,7 +157,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Check:* bina `#k=` wale link se sign-in "no admin key" bole; naye link se sign-in ho jaaye. Poore steps: `supabase_v35_admin_team.sql` ki comment.
 - [x] **1.40 🔒 2-step login sab jagah:** GitHub, Supabase, dono Gmail, Namecheap, Telegram, Resend, Zoho. Admin → Team & access → owner ka 2-step ON + "Require two-step sign-in" for team. ✅ (7 Dec: GitHub, Supabase, Gmail, Namecheap, Telegram, admin panel, Resend, Zoho admin@ - sab ON. `support@` mailbox ka bhi ek baar dekh lena)
 - [ ] **1.41 🔒 GitHub settings (free):** ✅ 7 Dec: `main` protected (delete + force push band). Baaki sirf: Settings → Code security → **Dependabot security updates** ON (secret scanning + push protection pehle se ON hain).
-- [ ] **1.42 🔒 Backup password:** GitHub → Settings → Secrets → `BACKUP_PASSWORD` kam se kam 24 random akshar ho (sirf kagaz par). Phir Actions → **Backup restore drill** → Run workflow → hara aaye.
+- [ ] **1.42 🔒 Backup password:** GitHub → Settings → Secrets → `BACKUP_PASSWORD` kam se kam 24 random akshar ho (sirf kagaz par). Phir Actions → **Backup restore drill** → Run workflow → hara aaye. (1 Dec wala drill hara tha; password badlo to dobara chalao.)
 - [ ] **1.46 💰 Admin panel ka egress kam (Free plan se pehle, 21 Dec):** Supabase → SQL Editor, isi order me: `supabase_v133_review_photos.sql` (agar 1.45 abhi baaki hai) → `supabase_v138_admin_light_store.sql` → `supabase_v35_admin_team.sql`.
   *Check:* `supabase_check_installed.sql` me row 60 aur row 62 "ok". Admin → Store kholo: photos dikhni chahiye (pehli baar ek-ek karke aati hain, phir phone me rehti hain). Ek item Edit → Save karo: photo wahi rahe.
   Free plan par jaane se pehle: Admin → **Storage** me Database **500 MB se kam** hona chahiye (Free plan ki limit).
@@ -140,7 +168,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   3. Admin → Store → JEE series wala item → **Price = 0** → Save. Students ko "Free" aur **"Enrol free"** dikhega. Koi bhi student (NEET, JEE, koi bhi class) khud tap karke enrol kar sakta hai; bina enrol kiye kisi ko nahi milti. "Show for" sirf ye tay karta hai ki store me kahan dikhe.
   4. Ya hath se: Test studio → series → **Students** tab → Exam = JEE → **Select all shown** → **Give access** (Remove access se wapas).
   Free enrolment Admin → Orders me ₹0 "Free enrolment" order ban kar dikhta hai (paise me nahi gina jata). Agar kisi se access hatana ho to Students tab se Remove karo, aur store item hide/inactive kar do warna wo dobara Enrol free dabakar le sakta hai.
-- [ ] **1.43 💰 7 din baad (14 Dec ke aas-paas):** Supabase → Reports → **Egress** aur **Edge Functions** ke numbers 🤖 ko bhejo. Egress mahine me 5 GB se kaafi kam ho to Free plan par wapas aane ka faisla (lagbhag ₹2,100-2,300/mahina bachat; Free me 1 hafta use na ho to project ruk jaata hai, daily backup nahi). `security-audit/2026-12-07/FIX_LIST_STATUS.md`
+- [ ] **1.43 💰 Egress par nazar:** (26 Dec: project Free plan par hai: 5 GB egress / 0.5 GB database; is cycle me 1.888 GB laga, 21 Jan tak chalega. Tasveerein ab Cloudflare se aati hain, v143.) *Purana note:* Supabase → Reports → **Egress** aur **Edge Functions** ke numbers 🤖 ko bhejo. Egress mahine me 5 GB se kaafi kam ho to Free plan par wapas aane ka faisla (lagbhag ₹2,100-2,300/mahina bachat; Free me 1 hafta use na ho to project ruk jaata hai, daily backup nahi). `security-audit/2026-12-07/FIX_LIST_STATUS.md`
 - [ ] **1.32 👤 Ek chhota check (Mistakes → "Mastered"):** student app `cbt_mistake_done` function bulata hai, jo repo ki kisi SQL file me nahi hai (shuru wale base setup me hogi).
   SQL Editor: `select to_regprocedure('public.cbt_mistake_done(text,text,text,uuid,integer,boolean)');` → naam aaye = theek, tick kar do. `null` aaye = Claude ko batao (Mistakes me "Mark as mastered" kaam nahi karega).
 - [ ] **1.30 Header-spoofing check (A26-05):** apne computer se ek baar (password ya key nahi lagti, request pehle hi refuse hoti hai):
@@ -257,7 +285,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [ ] **5.3 🤖 Speed:** fonts 5 se 2, posters aur banners WebP me. pagespeed.web.dev ki report pehle aur baad me.
 
 ## Phase 6: Launch se pehle
-- [x] **6.1 👤 Supabase Pro** (lagbhag $25/month, current price check kar lena): bade live test (500+ students) se pehle le lo. Spend cap ON rakhna. ✅ (Pro chal raha hai; wapas Free ka faisla 1.43 me)
+- [x] **6.1 👤 Supabase Pro** (lagbhag $25/month, current price check kar lena): bade live test (500+ students) se pehle le lo. Spend cap ON rakhna. ✅ (26 Dec: ab Free plan par hai, 1.43 dekho)
 - [ ] **6.2 👤 UptimeRobot (free):** `https://aspironeducation.com/` aur `store.html` monitor karo, alert email / Telegram par.
 - [ ] **6.3 👥 Practice launch:** 20–30 students ke saath poora flow chala kar dekho: live test → result → payment → notification.
 
@@ -268,10 +296,13 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **7.3 👥 DNS records:** ✅ (26 Dec: website Cloudflare Worker `aspiron` se chalti hai, abhi ki settings: README "Hosting on Cloudflare") *Purana plan:* `@` ke liye 4 A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
   `www` ke liye CNAME `sanjay-joshi-dev.github.io` (jis GitHub account par repo hai uska naam; ye sirf DNS ke andar rehta hai, kisi ko dikhta nahi). Pehle "DNS only" (grey cloud) rakhna. GitHub Pages me domain aur HTTPS check karo,
   phir proxy ON (orange cloud) aur SSL/TLS mode = Full.
-- [ ] **7.4 👥 Security headers:** `SECURITY_MAP.md` §11 wale headers, Rules → Transform Rules → Response headers me.
+- [ ] **7.4 👥 Security headers:** `SECURITY_MAP.md` §11 wale headers, Rules → Transform Rules → Response headers me. (nosniff, X-Frame-Options, Referrer-Policy pehle se `_headers` se jaate hain.)
   CSP `frame-ancestors` pehle ek hafta Report-Only rakhna. *Check:* securityheaders.com par grade A. R12 band.
 - [ ] **7.5 👤 Cloudflare Web Analytics ON** (sirf homepage aur store par). 🤖 CSP aur privacy notice update karega.
 - [ ] **7.6 🤖 Aakhri check:** `scripts/check-exposed.sh` ka live check aur saare tests green. README aur SECURITY docs update.
+- [ ] **7.7 👥 Repo private karna:** 👤 pehle haan / na: GitHub par 16 Dec 2026 aur usse purane backup hatayein? (17 Dec se aage wale rahenge; Free plan me
+  private repo ko 500 MB jagah aur 2,000 Actions minute / mahina milte hain). Haan ke baad 🤖 hatayega → 👤 repo Settings → Change visibility → Private →
+  🤖 deploy, raat ka backup aur site jaanchega.
 
 ## Phase 8: Optional
 - [ ] **8.1 Play Store app:** PWABuilder → Android package → Google Play Console ($25, ek baar ka) → `.well-known/assetlinks.json`.
