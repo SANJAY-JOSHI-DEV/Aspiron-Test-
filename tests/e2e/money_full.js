@@ -102,6 +102,16 @@ async function rpcRoute(route) {
     await tile('or-done'); await range('a'); { const t = await txt(); ok(t.includes('Total collected') && t.includes('₹30,460') && t.includes('₹50 paid + ₹699 from wallet') && /Added by you/.test(t), tag + '15b Orders: Total collected counts the payments added by hand, like the Payments page'); } await shot('or_done'); await shut();
     await q(`delete from public.cbt_payments where note = 'MF hand'`); await q(`delete from cbt_private.students where mobile = '9000014699'`); await p.evaluate(() => AX.cache.drop('payments'));
     ok(ranges === 1, tag + '16 the full list was asked only once for both pages (' + ranges + ')');
+    // v149: the second opening asks only for what changed; the kept copy is locked and "Sign out" deletes it
+    { const got = []; p.on('response', async r => { if (/"sync"/.test(r.request().postData() || '')) { try { const t = await r.text(); got.push([t.length, Object.keys(JSON.parse(t).groups || {}).length]); } catch (e) {} } });
+      const again = async () => { got.length = 0; await p.goto(BASE + 'cp-dt764twzf54s5m.html#/orders/all'); await p.reload(); await p.waitForSelector('#oc-k .kpi'); await p.waitForFunction(() => /447/.test((document.querySelector('#oc-sum') || {}).textContent || '')); await p.waitForTimeout(300); return got.slice(); };
+      const g1 = await again(); ok(g1.length === 1 && g1[0][1] === 0 && g1[0][0] < 400, tag + '19 opened again: all 447 orders, only ' + JSON.stringify(g1) + ' came from the server');
+      await q(`update public.cbt_store_orders set name = 'New name' where code = 'MF-U5'`); const g2 = await again();
+      ok(g2.length === 1 && g2[0][1] === 1 && await p.evaluate(async () => (await AX.sto.all()).find(o => o.code === 'MF-U5').name) === 'New name', tag + '20 one order changed: only its group came ' + JSON.stringify(g2));
+      const kept = await p.evaluate(async () => new TextDecoder().decode(await (await (await caches.open('cx-orders-v1')).match('/__cx/orders')).arrayBuffer())); ok(kept.length > 1000 && !/MF-U|90000146|New name/.test(kept), tag + '21 the copy on the phone cannot be read');
+      await p.evaluate(async () => { const c = await caches.open('cx-orders-v1'), r = await c.match('/__cx/orders'), b = new Uint8Array(await r.arrayBuffer()); b[40] ^= 1; await c.put('/__cx/orders', new Response(b, { headers: { 'x-h': r.headers.get('x-h') } })); });
+      const g3 = await again(); ok(g3.length === 2 && g3[1][1] > 50, tag + '22 a broken copy: everything is read again');
+      await p.evaluate(() => AX.sto.forget()); ok(!await p.evaluate(() => caches.has('cx-orders-v1')), tag + '23 forget deletes the copy'); await q(`update public.cbt_store_orders set name = 'Unpaid 5' where code = 'MF-U5'`); }
   }
     // chart.js missing or an old copy on the phone: Orders and Payments still open
     const nc = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage();

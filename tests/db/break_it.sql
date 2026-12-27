@@ -3892,6 +3892,32 @@ select pg_temp.chk('148a the wallet part of an approved order is sent with the p
   and not exists (select 1 from jsonb_array_elements(:'p1'::jsonb->'orders') x join public.cbt_store_orders o on o.code = x->>'code' where x ? 'wallet' and coalesce(o.wallet_used, 0) = 0));
 delete from public.cbt_store_orders where code like 'W147-%'; delete from cbt_private.wallet_txn where mobile like '900001470%';
 
+-- ===== v149: only the orders that changed =====
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, ip) select 'S149-' || g, 'S149', 1, 'S', '9000014901', 'pending', '1.2.3.4' from generate_series(1, 2500) g;
+set role anon;
+select public.cbt_admin_store(:'ow','get','{"sync":{}}') as a1 \gset
+create temp table s149 (b text primary key, h text, o jsonb);
+insert into s149 select key, value->>'h', value->'o' from jsonb_each(:'a1'::jsonb->'groups');
+select public.cbt_admin_store(:'ow','get', jsonb_build_object('sync', (select jsonb_object_agg(b, h) from s149))) as a2 \gset
+insert into s149 select key, value->>'h', value->'o' from jsonb_each(:'a2'::jsonb->'groups');
+select public.cbt_admin_store(:'ow','get', jsonb_build_object('sync', (select jsonb_object_agg(b, h) from s149))) as a3 \gset
+select public.cbt_admin_store('wrong','get','{"sync":{}}') as aw \gset
+select public.cbt_admin_store(:'ow','get','{"sync":{"x":1,"999":"a","0":{"a":[1]}}}') as ax \gset
+reset role;
+select pg_temp.chk('149a the first time every order comes, in two parts, without the ip; then nothing', :'a1'::jsonb->>'more' = 'true' and :'a2'::jsonb->>'more' = 'false'
+  and (select count(*) from s149, jsonb_array_elements(o)) = (select count(*) from public.cbt_store_orders) and not exists (select 1 from s149, jsonb_array_elements(o) x where x ? 'ip')
+  and :'a3'::jsonb->'groups' = '{}'::jsonb and :'a3'::jsonb->'gone' = '[]'::jsonb and length(:'a3') < 300);
+select pg_temp.chk('149b a stranger gets nothing; strange input is no problem; nobody outside reads the key',
+  :'aw'::jsonb->>'ok' is distinct from 'true' and not (:'aw'::jsonb ? 'key') and :'ax'::jsonb->>'ok' = 'true' and :'ax'::jsonb->'gone' @> '["x","999"]'
+  and not has_table_privilege('anon', 'cbt_private.sync_key', 'select') and not has_table_privilege('authenticated', 'cbt_private.sync_key', 'select'));
+update public.cbt_store_orders set note = 'changed' where code = 'S149-7'; delete from public.cbt_store_orders where code = 'S149-8';
+set role anon;
+select public.cbt_admin_store(:'ow','get', jsonb_build_object('sync', (select jsonb_object_agg(b, h) from s149))) as a4 \gset
+reset role;
+select pg_temp.chk('149c after a change and a deletion only their groups come, with the new content',
+  (select count(*) from jsonb_object_keys(:'a4'::jsonb->'groups')) between 1 and 2 and :'a4' like '%"note": "changed"%' and :'a4' not like '%"S149-8"%');
+delete from public.cbt_store_orders where code like 'S149-%';
+
 -- ===== report =====
 \t off
 \a

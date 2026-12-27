@@ -300,5 +300,10 @@ union all
 select 71, 'supabase_v148_wallet_in_totals.sql', case when coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_payments__core(text,text,jsonb)'),
     to_regprocedure('public.cbt_admin_payments(text,text,jsonb)'))), '') like '%v148%'
   then 'ok' else 'MISSING — run this file (after v147; again after re-running v29)' end
+union all
+-- v149: 'ok' when Orders and Payments ask only for new or changed orders
+select 72, 'supabase_v149_orders_sync.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
+    pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%v149%'
+  then 'ok' else 'MISSING — run this file (after v148; again after re-running v138 + v146)' end
 ) x
 order by n;
