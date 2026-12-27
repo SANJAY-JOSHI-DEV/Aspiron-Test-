@@ -14,12 +14,12 @@ const DEPTS = [
   ['Students', 'users', [['All students', '#/students'], ['Verification', '#/students/verify'], ['Access requests', '#/students/requests'], ['Segments', '#/students/segments'], ['Access check', '#/access'], ['Deletion requests', '#/delreq']]],
   ['Content', 'book', [['Test studio', '#/tests'], ['Calendar', '#/tests/calendar'], ['Question bank', '#/qbank'], ['PYQ bank', '#/pyq'], ['Flash cards', '#/flash'], ['Question of the day', '#/qotd']]],
   ['Exams', 'live', [['Live monitor', '#/live'], ['Results', '#/results'], ['Analytics', '#/results/overview'], ['Question reports', '#/reports'], ['Integrity', '#/integrity']]],
-  ['Sales', 'store', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Store', '#/store'], ['Tests page', '#/look'], ['Series page', '#/seriespage'], ['Plans', '#/plans'], ['Coupons & refer', '#/offers'], ['Promotions', '#/promos']]],
+  ['Sales', 'store', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Wallets', '#/wallets'], ['Store', '#/store'], ['Tests page', '#/look'], ['Series page', '#/seriespage'], ['Plans', '#/plans'], ['Coupons & refer', '#/offers'], ['Promotions', '#/promos']]],
   ['Messages', 'megaphone', [['Broadcasts', '#/messages'], ['Push', '#/messages/push'], ['Doubts', '#/doubts'], ['Reviews', '#/reviews'], ['Test feedback', '#/testfb'], ['Social', '#/social']]],
   ['Admin', 'settings', [['Team', '#/team'], ['Roles', '#/team/roles'], ['Activity log', '#/team/activity'], ['Security', '#/team/alerts'], ['Storage', '#/storage'], ['Billing & costs', '#/billing'], ['Settings', '#/settings']]]
 ];
 const DSUB = { 'Home': 'Dashboard and what needs you', 'Students': 'Students, verification, access', 'Content': 'Tests, questions, PYQs, cards',
-  'Exams': 'Live tests, results, reports, integrity', 'Sales': 'Orders, payments, store, plans, coupons', 'Messages': 'Notices, push, doubts, reviews', 'Admin': 'Team, security, storage, settings' };
+  'Exams': 'Live tests, results, reports, integrity', 'Sales': 'Orders, payments, wallets, store, coupons', 'Messages': 'Notices, push, doubts, reviews', 'Admin': 'Team, security, storage, settings' };
 const modOf = go => go && go[0] === '#' ? go.slice(2).split(/[/?]/)[0] : '';
 const itemOk = it => it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])]));
 // the sections this user can see: only those with at least one allowed page
