@@ -81,6 +81,7 @@ async function rpcRoute(route) {
     ok((await p.locator('.cp-v b').first().innerText()) === '₹849', tag + '8 own dates: 3 days = ₹150 + ₹699');
     ok(await p.evaluate(() => document.querySelector('.modal.full .m-b').scrollWidth <= innerWidth), tag + '9 nothing is wider than the screen');
     await p.locator('.cp-le [data-cp="open"]').first().click(); await p.waitForTimeout(500);
+    if (w < 700) { const b = await p.locator('.drawer').last().evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom, parseFloat(getComputedStyle(e).borderTopLeftRadius)].map(Math.round).join(); }); ok(b === '0,0,0,0,0', tag + '10a on a phone the order fills the screen, no gap at the sides (' + b + ')'); await shot('order'); }
     ok(/Order MF-P1[012]/.test(await p.locator('.drawer').last().innerText()), tag + '10 a row opens the order'); await p.locator('.drawer [data-close]').last().click(); await p.waitForTimeout(300);
     await shut();
     await tile('pay-all'); await range('a'); ok((await txt()).includes('₹29,960') && (await txt()).includes('₹50 paid + ₹699 from wallet'), tag + '11 Total collected: ₹29,960; ₹50 by UPI + ₹699 from the wallet counts as ₹749'); await shot('pay_all'); await shut();

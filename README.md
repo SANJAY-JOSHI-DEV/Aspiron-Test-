@@ -845,6 +845,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - **Store:** a signed-in student with wallet money chooses before the QR shows: use it, or pay in full. Not signed in: a line says to sign in to the app first; the balance is never shown by mobile number alone.
 - Setup: run v147 once after v146 (v35 not needed; again after re-running v52); check row 70. Tests: `break_it.sql` 147, `tests/e2e/wallets.js`.
 - Totals (`supabase_v148_wallet_in_totals.sql`, once after v147; check row 71): an order of ₹100 by UPI + ₹699 from the wallet counts as ₹799 in Orders and Payments. Refer & earn rewards are not counted. Orders → Collected also counts the payments added by hand. Test: `break_it.sql` 148.
+- On a phone a side window (`UI.drawer`: order, student, store item…) fills the whole screen (27 Dec); test: `money_full.js` 10a.
 
 ## `?v=` numbers
 A phone keeps `file.js?v=N` until N changes (`sw.js`), so a number must never be used again for other content, also not after a rollback. Check before a pull request: `python3 tests/asset_versions.py`.
