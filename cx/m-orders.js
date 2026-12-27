@@ -118,6 +118,38 @@ S.choose = (o) => new Promise(res => {
   });
 });
 
+/* ---------- v144: an order is undone / rejected / deleted: close what it opened too ---------- */
+S.walletWhy = o => 'This order uses ' + fmt.inr(o.wallet_used) + ' from the wallet. If that money was already used on another order, reject this one or ask for the rest by UPI. If not, check the internet and try again';
+S.walletMsg = o => `Hi ${firstName(o.name)}! Your order ${o.code} for *${o.item_title || 'your series'}* is not complete yet: the ${fmt.inr(o.wallet_used)} from your wallet could not be used for it.\n\nPlease reply here and we will help you finish it.\n— ${SITE()}`;
+// the series this order opened (bought + free gifts) that the student still has and no other approved order pays for
+S.openBy = (o, D) => {
+  if (!D || !D.students || !S.canApprove()) return null;
+  const st = D.students.find(s => m10(s.mobile) === m10(o.mobile)); if (!st) return null;
+  const ids = x => [x.item_id, ...S.giftsOf(x)].map(id => (D.items.find(i => i.id === id) || {}).series_id).filter(Boolean);
+  const other = new Set((D.orders || []).filter(x => x.code !== o.code && x.status === 'paid' && m10(x.mobile) === m10(o.mobile)).flatMap(ids));
+  const L = [...new Set(ids(o))].filter(id => (st.access || []).includes(id) && !other.has(id));
+  return L.length ? { st, ids: L, names: L.map(id => (D.items.find(i => i.series_id === id) || {}).title || 'Series') } : null;
+};
+// asks; null = cancelled, else { close } (close = what to close, or null)
+S.askClose = async (o, D, t) => {
+  const op = S.openBy(o, D);
+  if (!op) return (await UI.confirm({ title: t.title, text: t.text, yes: t.yes, tone: t.tone })) ? { close: null } : null;
+  const what = op.names.join(' + ');
+  const v = await S.choose({ title: t.title, sub: (o.name || 'Student') + ' · ' + o.code,
+    text: h`${t.short} ${+o.wallet_used > 0 ? h`<b>${fmt.inr(o.wallet_used)}</b> of this order was paid from the wallet${t.back ? ' and goes back to the wallet' : ''}. ` : ''}The student still has <b>${what}</b>.`,
+    options: [{ v: 'close', icon: 'lock', label: t.yes + ' and close the series', sub: 'The student can no longer open ' + what + '. Their results stay.', rec: true },
+      { v: 'keep', icon: 'unlock', label: t.yes + ', keep the series open', sub: +o.wallet_used > 0 && t.back ? 'The student keeps the series and also gets the wallet money back.' : 'The student keeps the series.', tone: 'warn' }] });
+  return v ? { close: v === 'close' ? op : null } : null;
+};
+S.closeSeries = async (op) => {
+  if (!op) return true;
+  let bad = 0;
+  for (const id of op.ids) { const r = await AX.api.admin('grant', { student_id: op.st.id, series_id: id, on: false }); if (!r.ok) bad++; }
+  S.changed();
+  if (bad) UI.toast('Could not close the series. Remove it on the student’s page.', { tone: 'bad', ms: 7000 });
+  return !bad;
+};
+
 /* ---------- approve & unlock ---------- */
 S.canApprove = () => AX.can('store', 'manage') && AX.can('students', 'manage');
 S.approve = async (code) => {
@@ -165,6 +197,18 @@ S.approve = async (code) => {
     if (ch === 'keep') ok('Existing account — current code kept');
     else { const r = await AX.api.admin('student_code', { id: st.id }); if (r.ok && r.code) { acc = r.code; ok('New access code made'); } else warn('Could not make a new code — the current code still works'); }
   }
+  // v144: an order that uses the wallet is marked paid FIRST: the server checks the wallet there. If that money was already
+  // used on another order nothing is unlocked. If the unlock fails after it, the order goes back to “Payment done”.
+  const wal = +o.wallet_used > 0;
+  if (wal) {
+    const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
+    if (!r.ok) {
+      warn('Could not mark the order paid, so nothing was unlocked'); warn(S.walletWhy(o));
+      S.changed();
+      return S.doneSheet({ title: 'Not approved', name: o.name, mobile: o.mobile, code: o.code, steps, acc, msg: S.walletMsg(o) });
+    }
+    ok('Wallet checked, order marked paid');
+  }
   let unlocked = !sid, gift = '';
   if (sid && st) {
     const r = await AX.api.admin('grant', { student_id: st.id, series_id: sid, on: true });
@@ -181,7 +225,13 @@ S.approve = async (code) => {
     if (r.ok) { given.push(t); ok('Free gift unlocked: ' + t); } else { unlocked = false; warn('Could not unlock the free gift “' + t + '” — tap Approve again'); }
   }
   gift = given.join(' + ');
-  if (unlocked) {
+  if (wal) {
+    if (unlocked) o.status = 'paid';
+    else {
+      const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'pending' });
+      warn(r.ok ? 'Order left as “Payment done” so you can try again' : 'The order is marked paid but the series is not unlocked — unlock it in Students');
+    }
+  } else if (unlocked) {
     const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
     if (r.ok) { o.status = 'paid'; ok('Order marked paid'); } else warn('Could not mark the order paid — tap Approve again');
   } else warn('Order left as “Payment done” so you can try again');
@@ -225,10 +275,12 @@ S.doneSheet = ({ title, name, mobile, code, steps, acc, msg, sub, onClose }) => 
 S.setStatus = async (code, status, opt = {}) => {
   const D = S.cur; const o = D && D.orders.find(x => x.code === code); const before = o ? o.status : 'pending';
   const r = await AX.api.call('cbt_admin_store', 'order_status', { code, status });
-  if (!r.ok) return UI.err(r);
+  if (!r.ok) { UI.err(r); return false; }
   if (o) o.status = status;
+  if (opt.close) { const c = await S.closeSeries(opt.close); if (c) UI.toast((opt.msg || 'Saved') + ' · series closed'); return true; }
   S.changed();
   UI.toast(opt.msg || 'Saved', opt.undo === false ? {} : { action: { label: 'Undo', fn: () => S.setStatus(code, before, { msg: 'Change undone', undo: false }) } });
+  return true;
 };
 
 /* ---------- access requests (pending students) ---------- */
@@ -276,13 +328,15 @@ AX.editOrderAmount = code => S.editAmount(code);
 S.deleteOrder = async (code) => {
   if (!AX.can('store', 'manage')) return UI.toast('Needs full access to Store & orders.', { tone: 'warn' });
   const o = S.cur && S.cur.orders.find(x => x.code === code); if (!o) return;
-  const paid = o.status === 'paid';
-  if (!(await UI.confirm({ title: 'Delete order ' + o.code + '?', tone: 'danger', yes: 'Delete order',
-    text: (o.name || 'Student') + ' · ' + (o.item_title || '') + ' · ' + fmt.inr(o.amount) + '. The order is removed for good.' + (paid ? ' Its payment stops counting in Payments and totals. The series stays unlocked — remove it on the student’s page if needed.' : '') }))) return;
+  const paid = o.status === 'paid', full = (o.name || 'Student') + ' · ' + (o.item_title || '') + ' · ' + fmt.inr(o.amount) + '. The order is removed for good.' + (paid ? ' Its payment stops counting in Payments and totals.' : '');
+  const a = await S.askClose(paid || +o.wallet_used > 0 ? o : Object.assign({}, o, { item_id: null, gift_item: null, gift_items: null }), S.cur, { title: 'Delete order ' + o.code + '?', tone: 'danger', yes: 'Delete order', short: 'The order is removed for good.', back: o.status !== 'rejected',
+    text: full + (paid && !S.canApprove() ? ' The series stays unlocked: it can be removed on the student’s page.' : '') });
+  if (!a) return;
   const r = await AX.api.call('cbt_admin_edit', 'order_delete', { code: o.code });
   if (!r.ok) return UI.err(r.error === 'action' ? { ok: false, error: 'missing' } : r, 'supabase_v44_edit_details.sql');
   S.cur.orders = S.cur.orders.filter(x => x.code !== o.code);
-  UI.toast('Order ' + o.code + ' deleted'); S.changed();
+  if (await S.closeSeries(a.close)) UI.toast('Order ' + o.code + ' deleted' + (a.close ? ' · series closed' : ''));
+  S.changed();
 };
 AX.deleteOrder = code => S.deleteOrder(code);
 
@@ -367,16 +421,26 @@ function cardActs(root, after) {
     },
     async reject(el) {
       const o = find(el.dataset.code); if (!o) return;
-      if (!(await UI.confirm({ title: 'Reject this payment?', tone: 'danger', yes: 'Reject',
-        text: h`The payment of <b>${fmt.inr(o.amount)}</b> from <b>${o.name || 'the student'}</b> is marked as not matched. Nothing is unlocked. You can undo it from the order.` }))) return;
-      await S.setStatus(o.code, 'rejected', { msg: 'Order rejected' }); if (after) after();
+      const t = { title: 'Reject this payment?', tone: 'danger', yes: 'Reject', short: 'The payment is marked as not matched.', back: true,
+        text: h`The payment of <b>${fmt.inr(o.amount)}</b> from <b>${o.name || 'the student'}</b> is marked as not matched. Nothing is unlocked. You can undo it from the order.` };
+      const a = +o.wallet_used > 0 ? await S.askClose(o, S.cur, t) : (await UI.confirm(t)) ? { close: null } : null;
+      if (!a) return;
+      await S.setStatus(o.code, 'rejected', { msg: 'Order rejected', close: a.close }); if (after) after();
     },
-    remove: el => S.setStatus(el.dataset.code, 'rejected', { msg: 'Removed from “Not paid yet”' }).then(after),
+    async remove(el) {
+      const o = find(el.dataset.code); if (!o) return;
+      let a = { close: null };
+      if (+o.wallet_used > 0 && S.openBy(o, S.cur)) a = await S.askClose(o, S.cur, { title: 'Remove this order?', yes: 'Remove', short: 'The order leaves “Not paid yet”.', back: true });
+      if (!a) return;
+      await S.setStatus(o.code, 'rejected', { msg: 'Removed from “Not paid yet”', close: a.close }); if (after) after();
+    },
     async undo(el) {
       const o = find(el.dataset.code); if (!o) return;
-      if (o.status === 'paid' && !(await UI.confirm({ title: 'Move this order back to pending?', yes: 'Undo approval',
-        text: 'The payment stops counting. The series stays unlocked and the access code does not change — remove the series on the student’s page if needed.' }))) return;
-      await S.setStatus(o.code, 'pending', { msg: 'Moved back to pending', undo: false }); if (after) after();
+      let a = { close: null };
+      if (o.status === 'paid') a = await S.askClose(o, S.cur, { title: 'Move this order back to pending?', yes: 'Undo approval', short: 'The payment stops counting. The access code does not change.',
+        text: 'The payment stops counting. The access code does not change.' + (S.canApprove() ? '' : ' The series stays unlocked: it can be removed on the student’s page.') });
+      if (!a) return;
+      await S.setStatus(o.code, 'pending', { msg: 'Moved back to pending', undo: false, close: a.close }); if (after) after();
     },
     login(el) { const o = find(el.dataset.code); if (o) AX.u.copy(S.stuMsg({ sid: S.sidOf(o), name: o.name, title: S.titleOf(o), order: o.code, mobile: o.mobile })).then(x => UI.toast(x ? 'Login message copied — add the access code before sending' : 'Copy failed')); },
     student: el => S.openStudent(el.dataset.m),

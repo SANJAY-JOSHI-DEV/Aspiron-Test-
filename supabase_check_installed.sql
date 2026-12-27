@@ -276,5 +276,9 @@ union all
 select 66, 'supabase_v143_pics_from_cloudflare.sql', case when to_regprocedure('public.cbt_lite(text,jsonb)') is not null
   and to_regprocedure('public.cbt_pic(text)') is not null and to_regclass('cbt_pics.pics') is not null
   then 'ok' else 'MISSING — run this file (after v142)' end
+union all
+-- v144: 'ok' when a wallet order that was rejected is checked before it is approved again
+select 67, 'supabase_v144_wallet_guard.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.wallet_guard()')), '') like '%v144%'
+  then 'ok' else 'MISSING — run this file (after v143)' end
 ) x
 order by n;

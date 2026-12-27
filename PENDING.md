@@ -291,3 +291,10 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   (Claude HTML banayega, owner paste karega).
 - [ ] **9.4 🤝 Email ke upar gol photo me Aspiron ka logo** (abhi Gmail sirf "A" dikhata hai). *Muft tareeka pehle:* bhejne wale pate
   ka Google account banakar uski photo me logo lagana (Gmail me dikhne ki guarantee nahi). *BIMI* ke liye certificate kharidna padta hai: owner se pooche bina nahi.
+- [ ] **9.5 🤝 Raat wale backup ki doosri copy Google Drive me** (muft, 15 GB, card nahi; file `BACKUP_PASSWORD` se lock rehti hai). `db-backup.yml` me
+  Drive wala step pehle se hai (`RCLONE_CONFIG`, 90 din), par usme computer chahiye. *Phone wala tareeka:* apna OAuth client (Google Cloud Console, scope
+  `drive.file`, "In production", warna token 7 din me khatam) + OAuth Playground se refresh token → 3 GitHub secrets, workflow unse rclone config banaye.
+  Service account key kaam nahi karegi (personal Drive me uski apni jagah nahi hoti). `RESTORE.md` me "kept 90 days" bhi theek karna.
+- [ ] **9.6 👤 Wallet ke 2 raaste band (code ho gaya, 27 Dec):** order Undo / Reject / Delete karte waqt panel ab poochta hai "series bhi band karein?",
+  aur wallet wala order pehle jaancha jaata hai, phir series khulti hai. *Baaki sirf:* Supabase → SQL Editor: `supabase_v144_wallet_guard.sql` ek baar chalao
+  (v143 ke baad; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 67 "ok".

@@ -3803,6 +3803,22 @@ select pg_temp.chk('143f rights: the copies are closed, students call only cbt_l
 delete from cbt_pics.pics where h in (select md5(pic) from p143 union select md5(pdf) from p143);
 update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
 
+-- ===== v144: a rejected wallet order approved again is checked (wallet_guard) =====
+insert into cbt_private.wallet_txn (mobile, amount, kind, note) values ('9000000144', 100, 'admin', 'test 144');
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, wallet_used) values
+  ('WG144A','A',0,'Wal','9000000144','rejected',100), ('WG144B','B',0,'Wal','9000000144','paid',100);
+do $$ declare ok boolean := false; begin
+  begin update public.cbt_store_orders set status = 'paid' where code = 'WG144A';
+  exception when others then ok := sqlerrm like 'wallet_overdrawn%'; end;
+  perform pg_temp.chk('144a rejected -> paid is stopped when the wallet money went to another order', ok and cbt_private.wallet_balance('9000000144') = 0);
+end $$;
+update public.cbt_store_orders set status = 'rejected' where code = 'WG144B';
+update public.cbt_store_orders set status = 'paid' where code = 'WG144A';
+select pg_temp.chk('144b with the money back in the wallet it can be approved (normal use)',
+  (select status = 'paid' from public.cbt_store_orders where code = 'WG144A') and cbt_private.wallet_balance('9000000144') = 0);
+delete from public.cbt_store_orders where code in ('WG144A','WG144B');
+delete from cbt_private.wallet_txn where note = 'test 144';
+
 -- ===== report =====
 \t off
 \a
