@@ -3835,6 +3835,25 @@ select pg_temp.chk('145c a pattern is plain text, and a wrong password finds not
   jsonb_array_length(public.cbt_admin_store(:'ow','get','{"q":"%%%"}')->'orders') = 0 and coalesce(public.cbt_admin_store('wrong','get','{"q":"W145C"}')->>'ok','') <> 'true');
 delete from public.cbt_store_orders where code like 'OL145-%' or code like 'ASP-W145%';
 
+-- ===== v146: all orders of a period, exact totals =====
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, payer, utr, coupon_code, coupon_off, paid_at, created_at)
+  select 'R146-' || g, 'R', 100, 'R', '9000014600', case when g <= 2100 then 'pending' when g <= 2105 then 'rejected' else 'paid' end,
+         case when g > 2100 then 'P' else '' end, '', case when g > 2105 then 'C' end, case when g > 2105 then 50 else 0 end,
+         case when g > 2100 then '2020-01-05 10:00+00'::timestamptz end, '2020-01-02 10:00+00'::timestamptz + g * interval '1 second' from generate_series(1, 2110) g;
+create temp table g146 as select public.cbt_admin_store(:'ow','get','{"range":{"from":1577836800000,"to":1580515200000}}') a,
+  public.cbt_admin_store(:'ow','get','{"range":{"from":1577836800000,"to":1580515200000,"after":2000}}') b,
+  public.cbt_admin_store(:'ow','get','{"range":{"from":1578182400000,"to":1578268800000}}') d;
+select pg_temp.chk('146a totals cover all orders of the period, also past the first 2000',
+  (select a->'count' = '2110' and a->'totals'->'unpaid'->'n' = '2100' and a->'totals'->'rejected'->'n' = '5' and a->'totals'->'paid' @> '{"n":5,"amount":500,"coupon":250}' from g146));
+select pg_temp.chk('146b two pages give every order once',
+  (select a->'more' = 'true' and b->'more' = 'false' and jsonb_array_length(a->'orders') = 2000 and jsonb_array_length(b->'orders') = 110
+     and (select count(distinct x->>'code') from jsonb_array_elements((a->'orders') || (b->'orders')) x) = 2110 from g146));
+select pg_temp.chk('146c one day: the day of the payment counts', (select d->'count' = '10' and not d->'totals' ? 'unpaid' from g146));
+select pg_temp.chk('146d no limit = everything; wrong password and strange dates are safe',
+  (public.cbt_admin_store(:'ow','get','{"range":{}}')->>'count')::int = (select count(*) from public.cbt_store_orders)
+  and coalesce(public.cbt_admin_store('wrong','get','{"range":{}}')->>'ok','') <> 'true' and public.cbt_admin_store(:'ow','get','{"range":{"from":"x; drop"}}')->>'ok' = 'true');
+delete from public.cbt_store_orders where code like 'R146-%';
+
 -- ===== report =====
 \t off
 \a

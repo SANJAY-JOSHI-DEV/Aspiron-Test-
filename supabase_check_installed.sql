@@ -285,5 +285,10 @@ union all
 select 68, 'supabase_v145_orders_not_hidden.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
     pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%v145%'
   then 'ok' else 'MISSING — run this file (after v144; again after re-running v138)' end
+union all
+-- v146: 'ok' when Orders and Payments can load every order of a period
+select 69, 'supabase_v146_orders_by_date.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
+    pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%v146%'
+  then 'ok' else 'MISSING — run this file (after v145; again after re-running v138)' end
 ) x
 order by n;
