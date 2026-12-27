@@ -63,7 +63,7 @@ async function rpcRoute(route) {
 
     await page.goto(U('payments')); await page.waitForSelector('.px-row:not(.hd)'); await page.waitForTimeout(700);
     ok(!errs.length && !(await ovf()), tag + ' payments renders, no errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
-    ok((await page.$$('#ax-tabs a')).length === 2, tag + ' header tabs Orders | Payments');
+    ok((await page.$$('#ax-tabs a')).length === 3, tag + ' header tabs Orders | Payments | Wallets');
     ok((await page.$$('#px-kp .kpi')).length === 5, tag + ' five KPI cards');
     const cnt = async seg => +(await page.textContent(`#px-seg [data-v=${seg}] em`));
     ok(await cnt('verify') === 2 && await cnt('rej') === 1 && await cnt('unpaid') === 1, tag + ' status chips count orders (2 to verify, 1 rejected, 1 not paid)');
@@ -94,7 +94,7 @@ async function rpcRoute(route) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
     await page.goto(U('orders/verify')); await page.waitForSelector('.oc', { timeout: 5000 }); await page.waitForTimeout(500);
-    ok((await page.$$('#ax-tabs a')).length === 2 && !errs.length && !(await ovf()), tag + ' orders: tabs, no errors, no overflow' + (errs.length ? ': ' + errs.join(' | ') : ''));
+    ok((await page.$$('#ax-tabs a')).length === 3 && !errs.length && !(await ovf()), tag + ' orders: tabs, no errors, no overflow' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await shot('orders_verify');
     // reject asks first
     await page.click('[data-act=reject] >> nth=0'); await page.waitForTimeout(300);

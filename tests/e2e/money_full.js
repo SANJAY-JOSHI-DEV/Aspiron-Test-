@@ -45,6 +45,8 @@ async function rpcRoute(route) {
     select 'MF-P' || g, case when g % 2 = 0 then 'JEE Series' else 'NEET Series' end, 749, 'Paid ' || g, '9000014601', 'paid', 'P', 'UTRP' || g, 'SAVE50', 50, now() - g * interval '1 day', now() - g * interval '1 day' - interval '1 hour' from generate_series(10, 49) g`);
   await q(`insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, payer, utr, paid_at, created_at)
     select 'MF-R' || g, 'NEET Series', 200, 'Rejected ' || g, '9000014602', 'rejected', 'R', 'UTRR' || g, now() - (20 + g) * interval '1 day', now() - (20 + g) * interval '1 day' from generate_series(1, 7) g`);
+  // MF-P10: the same ₹749 paid as ₹50 by UPI + ₹699 from the wallet; every total stays the same
+  await q(`update public.cbt_store_orders set amount = 50, wallet_used = 699 where code = 'MF-P10'`);
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
   const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), errs = [];
   try { for (const [w, hh, theme] of [[390, 844, 'light'], [390, 844, 'dark'], [1280, 860, 'light']]) {
@@ -66,30 +68,33 @@ async function rpcRoute(route) {
     await tile('pay-off'); await range('a');
     const b = await full().boundingBox();
     ok(b.x === 0 && b.y === 0 && b.width === w && b.height === hh, tag + '3 the page is full screen');
-    ok((await txt()).includes('₹2,000') && /40 entries/.test(await txt()), tag + '4 All: ₹2,000 in 40 entries');
+    ok((await txt()).includes('₹2,699') && /41 entries/.test(await txt()), tag + '4 All: ₹2,000 coupons + ₹699 wallet in 41 entries');
     ok(/\d{1,2}:\d\d:\d\d/.test(await p.locator('.cp-le .w').first().innerText()), tag + '5 the list shows the time with seconds');
     await shot('pay_off_all');
     await range('m'); const mTot = await p.locator('.cp-v b').first().innerText();
-    ok(mTot === '₹1,000', tag + '6 1M: 20 orders, ₹1,000 (' + mTot + ')');
+    ok(mTot === '₹1,699', tag + '6 1M: 20 coupons + the ₹699 wallet (' + mTot + ')');
     if (theme === 'light' && w < 500) { const box = await p.locator('.cp-b svg').boundingBox(); await p.mouse.click(box.x + box.width * .45, box.y + 80); await p.waitForTimeout(200);
       ok(/1 entry|0 entries/.test(await p.locator('.cp-lh').innerText()) && await p.locator('.cp-l [data-cp="clr"]').count() === 1, tag + '7 a tap on the chart lists only that day'); await shot('pay_off_day');
       await p.locator('.cp-l [data-cp="clr"]').click(); }
     await range('c'); const dts = p.locator('.modal.full input[type=date]'); const d = n => { const t = new Date(Date.now() + 198e5 - n * 864e5); return t.toISOString().slice(0, 10); };
     await dts.nth(0).fill(d(12)); await p.waitForTimeout(100); await p.locator('.modal.full input[type=date]').nth(1).fill(d(10)); await p.waitForTimeout(200);
-    ok((await p.locator('.cp-v b').first().innerText()) === '₹150', tag + '8 own dates: 3 days = ₹150');
+    ok((await p.locator('.cp-v b').first().innerText()) === '₹849', tag + '8 own dates: 3 days = ₹150 + ₹699');
     ok(await p.evaluate(() => document.querySelector('.modal.full .m-b').scrollWidth <= innerWidth), tag + '9 nothing is wider than the screen');
     await p.locator('.cp-le [data-cp="open"]').first().click(); await p.waitForTimeout(500);
     ok(/Order MF-P1[012]/.test(await p.locator('.drawer').last().innerText()), tag + '10 a row opens the order'); await p.locator('.drawer [data-close]').last().click(); await p.waitForTimeout(300);
     await shut();
-    await tile('pay-all'); await range('a'); ok((await txt()).includes('₹29,960'), tag + '11 Total collected: ₹29,960'); await shot('pay_all'); await shut();
+    await tile('pay-all'); await range('a'); ok((await txt()).includes('₹29,960') && (await txt()).includes('₹50 paid + ₹699 from wallet'), tag + '11 Total collected: ₹29,960; ₹50 by UPI + ₹699 from the wallet counts as ₹749'); await shot('pay_all'); await shut();
     await tile('pay-rej'); await range('a'); ok(/7 entries/.test(await txt()), tag + '12 Rejected: 7 entries');
     await p.click('#cp-go'); await p.waitForTimeout(400); ok(await p.locator('.modal.full').count() === 0 && await p.locator('#px-list .px-row:not(.hd)').count() === 7, tag + '13 the button opens the ledger with those 7');
     await shot('payments');
 
+    await q(`delete from public.cbt_payments where note = 'MF hand'`); await q(`insert into cbt_private.students (name, mobile, status) select 'MF Hand', '9000014699', 'approved' where not exists (select 1 from cbt_private.students where mobile = '9000014699')`); await q(`insert into public.cbt_payments (student_id, amount, paid_on, method, note) select id, 500, current_date - 1, 'upi', 'MF hand' from cbt_private.students where mobile = '9000014699'`); await p.evaluate(() => AX.cache.drop('payments'));
     await p.goto(BASE + 'cp-dt764twzf54s5m.html#/orders/all'); await p.waitForSelector('#oc-k .kpi'); await p.waitForTimeout(1200);
     const sum = await p.textContent('#oc-sum');
     ok(/447/.test(sum) && /29,960/.test(sum) && !/latest 300/.test(sum), tag + '14 Orders: all 447 orders and ₹29,960');
     for (const [k, n] of [['or-all', 447], ['or-unpaid', 400], ['or-paid', 40], ['or-rej', 7]]) { await tile(k); await range('a'); ok((await txt()).includes(n + ' entries'), tag + '15 ' + k + ': ' + n); if (k === 'or-all') await shot('or_all'); await shut(); }
+    await tile('or-done'); await range('a'); { const t = await txt(); ok(t.includes('Total collected') && t.includes('₹30,460') && t.includes('₹50 paid + ₹699 from wallet') && /Added by you/.test(t), tag + '15b Orders: Total collected counts the payments added by hand, like the Payments page'); } await shot('or_done'); await shut();
+    await q(`delete from public.cbt_payments where note = 'MF hand'`); await q(`delete from cbt_private.students where mobile = '9000014699'`); await p.evaluate(() => AX.cache.drop('payments'));
     ok(ranges === 1, tag + '16 the full list was asked only once for both pages (' + ranges + ')');
   }
     // chart.js missing or an old copy on the phone: Orders and Payments still open
