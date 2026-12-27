@@ -190,6 +190,8 @@ S.approve = async (code) => {
   if (S.dupUtr(o, D.orders) && !(await UI.confirm({ title: 'This UTR is also in another order', tone: 'danger', yes: 'Approve anyway',
     text: h`UTR <b class="mono">${o.utr}</b> appears in another order too. Check the payment carefully in your bank / UPI app before you approve.` }))) return;
 
+  if (AX.walletAsk && !(await AX.walletAsk(o))) return;   // v147: wallet money left while this order does not use it
+
   const steps = []; let acc = null;
   const ok = t => steps.push({ t, tone: 'ok' }), warn = t => steps.push({ t, tone: 'bad' });
   const sr = await AX.data.students(true);
@@ -269,6 +271,7 @@ async function approveBook(o, bk, D) {
     text: 'The student will see “Approved · the PDF is being added” until you add the PDF link in Store → Items → Edit. Approve now?' }))) return;
   if (pr && !ship && !(await UI.confirm({ title: 'No delivery address yet', yes: 'Approve anyway',
     text: 'The student has not written a delivery address for this printed book. Ask for the full address and PIN code in the message. Approve now?' }))) return;
+  if (AX.walletAsk && !(await AX.walletAsk(o))) return;
   const steps = [];
   const r = await AX.api.call('cbt_admin_store', 'order_status', { code: o.code, status: 'paid' });
   if (r.ok) { o.status = 'paid'; steps.push({ t: 'Order marked paid', tone: 'ok' }); steps.push({ t: pr ? (ship ? 'Post the book to the address in the message' : 'Ask the student for the delivery address') : bk.file ? 'The PDF now opens in the store → Books → My books' : 'Add the PDF link in Store → Items → Edit', tone: pr || bk.file ? 'ok' : 'bad' }); }

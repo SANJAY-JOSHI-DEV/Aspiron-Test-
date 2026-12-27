@@ -1136,8 +1136,9 @@ function payStep(){
   if(!upiOk())return sheet(1,`${bigI('alert','bad')}<p class="sm mut center">Please message support. Do not pay anywhere else.</p>`,`<a class="btn tg lg block" target="_blank" rel="noopener" href="${esc(tgLink(''))}">${I('tg')}Message support</a>`,
    {k:'paused',hero:`<small>Payment</small><div class="ck-t">Payment is paused</div>`,head:['Payment is paused','For your safety','']});
   const s=ST.settings,mob=isMob();
-  if(OFFER!==false&&!ORD.payer&&!WAL)walLoad().then(()=>{if($('#offer')&&(OFFER===false||(WAL&&WAL.balance>0)))offerUi()});
+  if(OFFER!==false&&!ORD.payer&&!WAL)walLoad().then(()=>{if(walAsk()&&$('#offer'))return walAskStep();if($('#offer')&&(OFFER===false||WAL))offerUi()});
   if(+ORD.amount===0)return walletPaidStep();
+  if(walAsk())return walAskStep();
   const a=inr(ORD.amount),T=[['qr','qr','Scan QR'],['id','phone','UPI ID']];
   sheet(1,`${giftLine()}<div id="offer">${offerHtml()}</div>
    <div class="ck-pay" data-tab="${PAYTAB}" style="--n:${T.length}">
@@ -1190,13 +1191,14 @@ function priceSplit(){
 function offerHtml(){
   if(OFFER===false||ORD.payer)return '';
   const bal=WAL?(+WAL.balance||0):0,used=+ORD.wallet_used||0,can=bal+used;
-  const box=CPN||PCN;
-  if(!box&&!ORD.coupon_code&&!ORD.promo_uc&&can<=0)return '';
+  const box=CPN||PCN,si=!!(WAL&&WAL.signin)&&!used;
+  if(!box&&!ORD.coupon_code&&!ORD.promo_uc&&can<=0&&!si)return '';
   return `<div class="offer">
    ${ORD.promo_uc&&ORD.promo_uc!==ORD.coupon_code?`<div class="cpok"><span class="cpk">${I('check')}</span><span class="grow"><b class="code">${esc(ORD.promo_uc)}</b><small>Code added</small></span></div>`:''}
    ${!box&&!ORD.coupon_code?'':ORD.coupon_code?`<div class="cpok"><span class="cpk">${I('check')}</span><span class="grow"><b class="code">${esc(ORD.coupon_code)}</b><small>Applied · you save ${inr(ORD.coupon_off)}</small></span><button type="button" class="cpx" data-cpx>Remove</button></div>`
     :`<div class="cpn"><div class="cpf">${I('gift')}<input id="cpi" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${CPN?'Have a coupon code?':'Have a code?'}" aria-label="Coupon code"><button type="button" class="cpb" data-cpgo>Apply</button></div></div>`}
    ${can>0?`<button type="button" class="walb${used?' on':''}" role="switch" aria-checked="${!!used}" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${used?`${inr(used)} used · ${inr(Math.max(0,can-used))} left`:`${inr(can)} available from Refer &amp; earn`}</small></span><span class="tgl" aria-hidden="true"></span></button>`:''}
+   ${si?`<p class="sm mut wsi">Have wallet money? <a href="./">Sign in to the app</a> on this phone first, then come back and tap Buy now.</p>`:''}
    <div class="err" id="cper" role="alert"></div></div>`;
 }
 function offerUi(){const b=$('#offer');if(b)b.innerHTML=offerHtml()}
@@ -1247,6 +1249,15 @@ async function promoBtn(v,btn){
   if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=btn.dataset.t}
   if(!ok){const e=$('#cper');if(e)e.textContent=OFERR.coupon.replace('coupon code','code');shake($('#cpi'))}
 }
+/* v147: wallet money is there and this order does not use it → the student chooses first, so the QR never shows the wrong amount */
+const walAsk=()=>!!(ORD&&!ORD.payer&&!ORD.wal_no&&+ORD.amount>0&&!+ORD.wallet_used&&WAL&&+WAL.balance>0);
+function walAskStep(){
+  const b=+WAL.balance,a=+ORD.amount,u=Math.min(a,b);
+  sheet(1,`<div id="offer"><p class="center">${bigI('card','ok')}</p><p class="center lg b">You have ${inr(b)} in your wallet</p>
+   <p class="center sm mut mt4">Use it now and pay ${a-u?`only ${inr(a-u)}`:'nothing'} for this order.</p><div class="err center" id="cper" role="alert"></div></div>`,
+   `<button class="btn pri lg block" data-walyes>${I('check')}Use my wallet · pay ${inr(a-u)}</button><button class="btn line2 lg block mt8" data-walno>Keep it · pay ${inr(a)} by UPI</button>`,
+   {k:'wask',head:['Use your wallet?','Your choice for this order',''],hero:ckHero('Amount to pay')});
+}
 /* the wallet pays the whole price: no UPI — the order goes to the admin for approval as it is */
 function walletPaidStep(){
   sheet(1,`${giftLine()}<div class="offer"><button type="button" class="walb on" role="switch" aria-checked="true" data-wal><span class="hic ok">${I('card')}</span><span class="grow"><b>Use wallet balance</b><small>${inr(ORD.wallet_used)} used · tap to pay by UPI instead</small></span><span class="tgl" aria-hidden="true"></span></button><div class="err" id="cper" role="alert"></div></div>
@@ -1293,7 +1304,7 @@ async function rfDraw(fetch){
    <div class="card rflink"><div class="card-h"><span class="hic">${I('share')}</span><div class="grow"><h3>Your link</h3><p class="sub">It opens this store · code <b class="code">${esc(w.code)}</b></p></div></div>
     <div class="rfu"><span class="mono">${esc(url)}</span>${cpBtn(url,'Link copied')}</div>
     <div class="row wrap rfa"><button class="btn pri" data-rfshare>${I('share')}Share link</button>${waUrlShare(rfMsg(w.code))}<button class="btn line" data-copy="${esc(rfMsg(w.code))}" data-what="Message copied">${I('copy')}Copy message</button></div></div>
-   ${w.signin?`<div class="card rfn pri"><span>${I('lock')}Wallet</span><p class="sm mut mt4">To see your friends, earnings and wallet, sign in to the student app on this phone with ${esc(m.mobile)}.</p></div>`:`<div class="rfk">${[['user','Friends joined',w.joined,''],['bag','Friends bought',w.bought,'ok'],['gift','Total earned',inr(w.earned),'gold'],['card','Wallet balance',inr(w.balance),'pri']].map(([ic,l,v,k])=>`<div class="card rfn ${k}"><span>${I(ic)}${l}</span><b>${v}</b></div>`).join('')}</div>`}
+   ${w.signin?`<div class="card rfn pri"><span>${I('lock')}Wallet</span><p class="sm mut mt4">To see your friends, earnings and wallet, sign in to the student app on this phone with ${esc(m.mobile)}.</p><a class="btn pri mt8" href="./">${I('next')}Open the app and sign in</a></div>`:`<div class="rfk">${[['user','Friends joined',w.joined,''],['bag','Friends bought',w.bought,'ok'],['gift','Total earned',inr(w.earned),'gold'],['card','Wallet balance',inr(w.balance),'pri']].map(([ic,l,v,k])=>`<div class="card rfn ${k}"><span>${I(ic)}${l}</span><b>${v}</b></div>`).join('')}</div>`}
    ${!w.signin&&(w.history||[]).length?`<div class="card"><div class="card-h"><span class="hic gold">${I('receipt')}</span><div class="grow"><h3>Wallet history</h3><p class="sub">Referral rewards and money we kept for you</p></div></div>
      <div class="list">${w.history.map(x=>`<div class="li"><span class="grow"><b>${esc(x.note||'')}</b><small>${x.order?esc(x.order)+' · ':''}${new Date(x.at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></span><b class="${x.amount>0?'':'bad'}">${x.amount>0?'+':'−'}${inr(Math.abs(x.amount))}</b></div>`).join('')}</div>
      <p class="sm faint mt8">Wallet money is used only for test series purchases. It cannot be withdrawn.</p></div>`:''}
@@ -1684,8 +1695,10 @@ function ordDraw(){
    <a class="card opapp" href="./"><span class="hic">${I('layers')}</span><span class="grow"><b>My test series</b><small>Bought test series open in the student app</small></span><span class="btn line sm">Open app</span></a>
    ${!o&&!bkList().length?`<div class="ordnone"><p>No orders on this phone yet.</p><a class="btn pri" href="#" data-go="home">${I('compass')}Browse test series</a></div>`:''}`;
 }
+let MWAL=0;   // the wallet for the profile tile: asked at most once a minute
 function meDraw(){
   const box=$('#mebox'),m=ME();if(!box||!m)return;
+  if(!WAL&&appAuth(m.mobile)&&Date.now()-MWAL>6e4){MWAL=Date.now();walLoad().then(r=>{if(r&&r.ok)meDraw()})}
   const c=course(),o=lastOrd(),N=LSg('store_notify',{}),soon=ST.items.filter(x=>N[x.id]===m.mobile&&x.buy_on===false);
   const T=[['','auto','Auto'],['light','sun','Light'],['dark','moon','Dark']],s=themeSaved(),nb=bkList().length,help=!!(waUrl('')||tgUser());
   const row=(at,ic,l,sub,k)=>`<button type="button" class="pr-row${k?' '+k:''}" ${at}><span class="pr-ic">${I(ic)}</span><span class="grow"><b>${l}</b>${sub?`<small>${sub}</small>`:''}</span>${k==='dng'?'':I('cr','pr-cr')}</button>`;
@@ -1693,7 +1706,7 @@ function meDraw(){
   box.innerHTML=`<div class="pr-hero"><span class="pr-av" aria-hidden="true">${esc(m.name[0].toUpperCase())}</span>
     <div class="grow"><h2>${esc(m.name)}</h2><p>${esc(m.mobile)}</p><div class="pr-tags"><span>${I(crsIc(c))}${CN[c]}</span>${m.cls?`<span>${I('books')}${esc(m.cls)}</span>`:''}${m.city?`<span>${I('pin')}${esc(m.city)}</span>`:''}</div></div>
     <button class="ibtn line pr-ed" data-me aria-label="Edit your details">${I('edit')}</button></div>
-   <div class="pr-tiles">${tile('data-go="orders"','receipt',o?1:nb,o?'Open order':nb===1?'Book order':'Book orders')}${tile('data-go="refer"','gift',WAL&&WAL.balance?inr(WAL.balance):inr(0),'Wallet')}${tile('data-go="reviews"','star',LOADED===1&&rvStat().count?rvStat().avg.toFixed(1):'—','Store rating')}</div>
+   <div class="pr-tiles">${tile('data-go="orders"','receipt',o?1:nb,o?'Open order':nb===1?'Book order':'Book orders')}${tile('data-go="refer"','gift',WAL&&!WAL.signin?inr(WAL.balance||0):appAuth(m.mobile)?'…':'Sign in','Wallet')}${tile('data-go="reviews"','star',LOADED===1&&rvStat().count?rvStat().avg.toFixed(1):'—','Store rating')}</div>
    ${o?ordHtml(o):''}
    <p class="pr-g">Your store</p>
    <div class="pr-list">${row('data-go="orders"','receipt','My orders',nb?plural(nb,'book order'):'Orders, books, test series')}${row('data-go="refer"','gift','Refer &amp; earn','Wallet money for every friend who buys')}${row('data-go="reviews"','star','Reviews','What students say')}</div>
@@ -1923,7 +1936,9 @@ document.addEventListener('click',e=>{
   else if('gopen' in d){if(ORD)giftSheet(ORD.item,ORD.lang||undefined)}
   else if('scrnext' in d){const n=ORD&&ORD.scrNext;if(n){ORD.scrNext=null;n()}}
   else if('cpx' in d)offerGo('',+ORD.wallet_used>0,t);
-  else if('wal' in d)offerGo(ORD.coupon_code||'',!(+ORD.wallet_used>0),null);
+  else if('wal' in d){if(+ORD.wallet_used>0)ORD.wal_no=1;offerGo(ORD.coupon_code||'',!(+ORD.wallet_used>0),null)}
+  else if('walyes' in d)offerGo(ORD.coupon_code||'',true,t);
+  else if('walno' in d){ORD.wal_no=1;LSs('store_ord',ORD);payStep()}
   else if('walgo' in d)walGo();
   else if('rfshare' in d)rfShare();
   else if('rfre' in d)rfDraw(true);

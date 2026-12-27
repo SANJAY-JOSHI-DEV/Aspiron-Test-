@@ -839,6 +839,12 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - `AX.sto.all()` loads every order (2000 at a time, kept 10 minutes in memory, read again after a change), so the cards count all orders. About 1.5 MB for 3000 orders before compression. Before v146 is run the pages show only the loaded orders, as before.
 - Setup: run v146 once after v145 (v35 not needed; again after re-running v138); check row 69. Tests: `break_it.sql` 146, `tests/e2e/money_full.js`.
 
+## Admin → Wallets (`cx/m-wallets.js`, `supabase_v147_wallets.sql`)
+- One list of every wallet: money left, used, in an open order, and **Bought without it** (an order made after the money came that did not use it). Add / remove money, history, and **Make login** for a number without an account (such a number cannot see its wallet).
+- **Approve** asks when the student has wallet money that the order does not use: how much came in the bank? "₹100 came" takes the rest from the wallet (`cbt_admin_refer` 'take': order total = UPI part + wallet part), "the full amount came" leaves it.
+- **Store:** a signed-in student with wallet money chooses before the QR shows: use it, or pay in full. Not signed in: a line says to sign in to the app first; the balance is never shown by mobile number alone.
+- Setup: run v147 once after v146 (v35 not needed; again after re-running v52); check row 70. Tests: `break_it.sql` 147, `tests/e2e/wallets.js`.
+
 ## Leaving the test screen: 3 warnings (`app3.js` `leaveOut`, `app19.js` Hindi)
 - A normal test: warnings 1, 2 and "last warning"; the 4th time it is submitted with the answers so far and the student is told why. Practice mode: warnings only. A live-window test is submitted the first time (`xguard.js`, unchanged). Tests: `tests/e2e/xguard.js` part 7.
 

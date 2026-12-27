@@ -340,6 +340,7 @@ function list(L) {
       <button class="btn xs" data-act="open" data-m="${p.mobile}">${icon('list', 13)} Details</button>${can() ? h`<button class="btn xs ghost" data-act="adj" data-m="${p.mobile}">${icon('rupee', 13)} Wallet</button>` : ''}</div>`)}</div>
     ${anyBtn()}`;
 }
+AX.walletHistory = m => detail(m);
 function detail(mobile) {
   UI.drawer({ title: 'Refer & earn · ' + fmt.mobile(mobile), body: UI.skeleton(4),
     async onOpen(el, close, api) {
@@ -386,7 +387,9 @@ function adjust(mobile, pre) {
             : fromOrder || v.public_note.trim() ? await AX.api.call('cbt_admin_refer_put', 'add', { mobile: mb, amount: String(n), note: v.note.trim(), public_note: v.public_note.trim(), order: pre.order || '' })
             : await AX.api.call('cbt_admin_refer', 'adjust', { mobile: mb, amount: String(n), note: v.note.trim() });
           if (!r.ok) return r.error === 'amount' || r.error === 'too_much' ? AX.f.error(f, 'amount', errText(r)) : UI.toast(errText(r), { tone: 'bad' });
-          close(); UI.toast((remove ? 'Removed ' : 'Added ') + fmt.inr(n) + ' · wallet now ' + fmt.inr(r.balance)); repaint();
+          close(); UI.toast((remove ? 'Removed ' : 'Added ') + fmt.inr(n) + ' · wallet now ' + fmt.inr(r.balance)); repaint(); AX.emit('wallet:changed');
+          // money for a number that has no student account: it cannot see the wallet, so offer to make the login
+          if (!remove && pre.name && AX.walletLogin) { const s = await AX.data.students(true); if (s.ok && !(s.students || []).some(x => String(x.mobile).replace(/\D/g, '').slice(-10) === mb)) AX.walletLogin({ mobile: mb, name: pre.name }); }
         });
       } });
     } });
