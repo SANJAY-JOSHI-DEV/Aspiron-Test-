@@ -323,3 +323,5 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **9.6 👤 Wallet ke 2 raaste band:** ✅ (27 Dec: SQL owner ne chala di) order Undo / Reject / Delete karte waqt panel ab poochta hai "series bhi band karein?",
   aur wallet wala order pehle jaancha jaata hai, phir series khulti hai. SQL: `supabase_v144_wallet_guard.sql`
   (v143 ke baad; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 67 "ok".
+- [ ] **9.7 👤 Purane order ki payment admin me nahi dikhti thi (27 Dec, ASP-ABB20, ASP-43B93):** panel sirf naye 300 order laata tha. Supabase → SQL Editor:
+  `supabase_v145_orders_not_hidden.sql` ek baar chalao (v144 ke baad; v35 ki zarurat nahi). *Check:* Orders → Payment done me dono order dikhein; `supabase_check_installed.sql` row 68 "ok".

@@ -39,7 +39,7 @@ const has = async n => (await q(`select count(*)::int c from cbt_private.series_
 const bal = async () => (await q(`select cbt_private.wallet_balance($1) b`, [MOB]))[0].b;
 const status = async c => ((await q(`select status from public.cbt_store_orders where code = $1`, [c]))[0] || {}).status;
 const clean = async () => {
-  await q(`delete from public.cbt_store_orders where mobile = $1`, [MOB]); await q(`delete from cbt_private.wallet_txn where mobile = $1`, [MOB]);
+  await q(`delete from public.cbt_store_orders where mobile = $1 or code like 'WCF-%'`, [MOB]); await q(`delete from cbt_private.wallet_txn where mobile = $1`, [MOB]);
   await q(`delete from cbt_private.series_access where student_id = $1`, [ST]); await q(`delete from cbt_private.students where id = $1 or mobile = $2`, [ST, MOB]);
   await q(`delete from public.cbt_store_items where id::text like 'cccccccc-0000-0000-0145-%'`); await q(`delete from cbt_private.series where id::text like 'aaaaaaaa-0000-0000-0145-%'`);
 };
@@ -106,6 +106,16 @@ const clean = async () => {
     ok(await find('ASP-85F5E') && await find('85f5e') && await find('asp-85f5') && !(await find('ASP-99999')), '10 Students: the search finds the student by order code');
     ok(await find('Wallet Kid') && await find('9000000145'), '11 Students: name and mobile search as before');
     ok((await p.evaluate(async () => (await AX.mods.students.search('85f5e')).length).catch(e => 'n/a ' + e.message.slice(0, 60))) !== 0, '12 the top search finds the student too');
+    // v145: 320 newer orders; an old order that is paid now still shows, and an old one is found by its code
+    await q(`insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status, created_at) select 'WCF-' || g, 'Filler', 10, 'Filler', '9000014500', 'pending', now() + interval '1 minute' from generate_series(1, 320) g`);
+    await q(`insert into public.cbt_store_orders (code, item_id, item_title, amount, name, mobile, status, payer, utr, paid_at, created_at) values ('ASP-0LD01', $1, 'Wallet Series 2', 799, 'Wallet Kid', $2, 'pending', 'K', 'UTR145111', now(), now() - interval '30 days'),
+      ('ASP-0LD02', $1, 'Wallet Series 2', 799, 'Wallet Kid', $2, 'rejected', 'K', 'UTR145112', now(), now() - interval '31 days')`, [IT(2), MOB]);
+    await list('verify');
+    ok(await p.locator('[data-act="approve"][data-code="ASP-0LD01"]').first().waitFor({ timeout: 8000 }).then(() => true, () => false), '13 an old order that is paid now shows under Payment done');
+    await list('all'); await p.fill('#oc-q', 'ASP-0LD02'); await p.waitForTimeout(1800);
+    ok(await p.locator('[data-code="ASP-0LD02"]').count() > 0, '14 Orders: the search finds an old order');
+    await p.goto(BASE + 'cp-dt764twzf54s5m.html#/students'); await p.reload(); await p.waitForSelector('#sx-q'); await p.fill('#sx-q', '0ld02'); await p.waitForTimeout(1800);
+    ok(await p.evaluate(() => /Wallet Kid/.test(document.getElementById('ax-page').innerText)), '15 Students: an old order code finds the student');
     ok(!errs.length, '9 no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'stopped: ' + e.message.split('\n')[0]); if (SHOTS) { const pg = br.contexts()[0].pages()[0]; await pg.screenshot({ path: path.join(SHOTS, 'stop.png') }); } }
   await clean(); await br.close(); server.close(); await db.end();
