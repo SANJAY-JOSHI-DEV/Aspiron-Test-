@@ -343,8 +343,8 @@ function navSheet() {
         const g = e.target.closest('[data-mdg]'); if (!g || q.value.trim()) return;
         const O = mdOpen(), n = g.dataset.mdg; if (O.has(n)) O.delete(n); else O.add(n);
         AX.ls.set('cx_md_open', [...O]);
-        const y = el.querySelector('.m-b') || nav.parentElement, top = y ? y.scrollTop : 0;
-        AX.set(nav, menuHtml('')); if (y) y.scrollTop = top; const nb2 = nav.querySelector('[data-mdg="' + CSS.escape(n) + '"]'); if (nb2) nb2.focus({ preventScroll: true }); });
+        const y = el.querySelector('.m-b') || nav.parentElement, top = y ? y.scrollTop : 0, nt = nav.scrollTop;
+        AX.set(nav, menuHtml('')); if (y) y.scrollTop = top; nav.scrollTop = nt; const nb2 = nav.querySelector('[data-mdg="' + CSS.escape(n) + '"]'); if (nb2) nb2.focus({ preventScroll: true }); });
       if (!UI.isPhone()) setTimeout(() => q.focus(), 60);
     } });
 }
