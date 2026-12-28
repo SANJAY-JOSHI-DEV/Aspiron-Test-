@@ -223,7 +223,7 @@ select pg_temp.chk('15b push: only real push services are saved',
   public.cbt_push_save('9000000002','BBBB2222','dev-bbbbbbbb','{"endpoint":"https://evil.example/x","keys":{"p256dh":"a","auth":"b"}}',true)->>'error' = 'sub');
 select public.cbt_store_order('cccccccc-0000-0000-0000-000000000001','Buyer','9333333333')->>'ok';
 select pg_temp.chk('15c a student cannot move their account to a buyer''s number',
-  public.cbt_me('9000000001','AAAA1111','dev-aaaaaaaa','mobile','{"mobile":"9333333333"}')->>'error' = 'taken');
+  public.cbt_me('9000000001','AAAA1111','dev-aaaaaaaa','mobile','{"mobile":"9333333333","code":"AAAA1111"}')->>'error' = 'taken');
 reset role;
 select code as dcode from public.cbt_store_orders where mobile = '9333333333' limit 1 \gset
 select public.cbt_admin_edit(:'ow','order_delete',jsonb_build_object('code',:'dcode'))->>'ok';
@@ -3917,6 +3917,70 @@ reset role;
 select pg_temp.chk('149c after a change and a deletion only their groups come, with the new content',
   (select count(*) from jsonb_object_keys(:'a4'::jsonb->'groups')) between 1 and 2 and :'a4' like '%"note": "changed"%' and :'a4' not like '%"S149-8"%');
 delete from public.cbt_store_orders where code like 'S149-%';
+
+-- ===== v150: the student changes their own number =====
+insert into cbt_private.students (id, name, mobile, status, salt, code_hash, devices, max_devices, keep) values
+  ('bbbbbbbb-0000-0000-0000-000000000150', 'Mover', '9000015001', 'approved', 's150', cbt_private.hash_code('s150', 'MMMM1111'), '{dev-mmmmmmmm}', 2, '{"pf":{"email":"kept@example.com"}}'),
+  ('bbbbbbbb-0000-0000-0000-000000000151', 'Other', '9000015002', 'approved', 's151', cbt_private.hash_code('s151', 'NNNN1111'), '{dev-nnnnnnnn}', 2, '{}');
+insert into public.cbt_store_orders (code, item_title, amount, name, mobile, status) values ('V150-A', 'V', 1, 'Mover', '9000015001', 'paid'), ('V150-B', 'V', 1, 'Buyer', '9000015009', 'pending');
+insert into cbt_private.store_ship (code, name, phone, line1, city, state, pin) values ('V150-A', 'M', '9000015001', 'x', 'x', 'x', '110001'), ('V150-B', 'B', '9000015001', 'x', 'x', 'x', '110001');
+insert into cbt_private.wallet_txn (mobile, amount, kind) values ('9000015001', 50, 'admin');
+insert into public.cbt_promo_leads (code, mobile) values ('LEAD150', '9000015001');
+insert into cbt_private.delete_requests (student_id, mobile) values ('bbbbbbbb-0000-0000-0000-000000000150', '9000015001');
+set role anon;
+select public.cbt_login('9000015001', 'MMMM1111', 'dev-mmmmmmmm')->>'token' as tk \gset
+create temp table m150 (k text, r jsonb);
+insert into m150 values
+  ('nocode', public.cbt_me('9000015001', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"9000015003"}')),
+  ('token',  public.cbt_me('9000015001', :'tk', 'dev-mmmmmmmm', 'mobile', jsonb_build_object('mobile', '9000015003', 'code', :'tk'))),
+  ('wrong',  public.cbt_me('9000015001', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"9000015003","code":"NNNN1111"}')),
+  ('taken',  public.cbt_me('9000015001', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"9000015002","code":"MMMM1111"}')),
+  ('buyer',  public.cbt_me('9000015001', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"9000015009","code":"MMMM1111"}')),
+  ('bad',    public.cbt_me('9000015001', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"123","code":"MMMM1111"}')),
+  ('phone',  public.cbt_me('9000015001', :'tk', 'dev-zzzzzzzz', 'mobile', '{"mobile":"9000015003","code":"MMMM1111"}'));
+select pg_temp.chk('150a no change without the access code (missing, the sign-in token, wrong), onto someone else''s account or order, a bad number, or a token from another phone',
+  (select r->>'error' = 'code' from m150 where k = 'nocode') and (select r->>'error' = 'code' from m150 where k = 'token') and (select r->>'error' = 'code' from m150 where k = 'wrong')
+  and (select r->>'error' = 'taken' from m150 where k = 'taken') and (select r->>'error' = 'taken' from m150 where k = 'buyer') and (select r->>'error' = 'mobile' from m150 where k = 'bad')
+  and (select r->>'error' = 'invalid' from m150 where k = 'phone'));
+select public.cbt_me('9000015001', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"+91 90000 15003","code":"mmmm-1111"}') as mv \gset
+select public.cbt_login('9000015001', 'MMMM1111', 'dev-mmmmmmmm') as lo \gset
+select public.cbt_login('9000015003', :'tk', 'dev-mmmmmmmm') as ln \gset
+select public.cbt_moved('9000015001', :'tk', 'dev-mmmmmmmm') as mo \gset
+select public.cbt_moved('9000015001', 'MMMM1111', 'dev-mmmmmmmm') as mx \gset
+reset role;
+select pg_temp.chk('150b changed: the new number signs in, the old one does not; the phone stays signed in; only its token finds the new number',
+  :'mv'::jsonb @> '{"ok":true,"mobile":"9000015003"}' and :'lo'::jsonb->>'error' = 'invalid' and :'ln'::jsonb->>'ok' = 'true'
+  and :'mo'::jsonb->>'mobile' = '9000015003' and :'mx'::jsonb->>'ok' = 'false');
+select pg_temp.chk('150c orders, wallet, influencer lead and the waiting deletion request are on the new number; nobody else''s order moved',
+  exists (select 1 from public.cbt_store_orders where code = 'V150-A' and mobile = '9000015003') and exists (select 1 from public.cbt_store_orders where code = 'V150-B' and mobile = '9000015009')
+  and (select phone from cbt_private.store_ship where code = 'V150-A') = '9000015003' and (select phone from cbt_private.store_ship where code = 'V150-B') = '9000015001'
+  and (select sum(amount) = 50 from cbt_private.wallet_txn where mobile = '9000015003') and exists (select 1 from public.cbt_promo_leads where code = 'LEAD150' and mobile = '9000015003')
+  and exists (select 1 from cbt_private.delete_requests where mobile = '9000015003') and not exists (select 1 from public.cbt_store_orders where mobile = '9000015001'));
+set role anon;
+select public.cbt_me('9000015002', 'NNNN1111', 'dev-nnnnnnnn', 'mobile', '{"mobile":"9000015001","code":"NNNN1111"}') as ot \gset
+select public.cbt_me('9000015003', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"9000015004","code":"MMMM1111"}') as m2 \gset
+select public.cbt_me('9000015004', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"9000015005","code":"MMMM1111"}') as m3 \gset
+select public.cbt_admin_edit(:'ow','info','{"moves":true}') as am \gset
+select public.cbt_admin_edit(:'ow','info','{"id":"bbbbbbbb-0000-0000-0000-000000000150"}') as ai \gset
+select coalesce(public.cbt_admin_edit('wrong','info','{"moves":true}')::text, '') as aw \gset
+reset role;
+select pg_temp.chk('150d another student cannot take the number just left; the third change in 30 days is refused',
+  :'ot'::jsonb->>'error' = 'taken' and :'m2'::jsonb->>'ok' = 'true' and :'m3'::jsonb->>'error' = 'mobile_limit');
+select pg_temp.chk('150e the admin gets old -> new with who changed it, and the e-mail from the kept profile; a stranger gets nothing',
+  :'am'::jsonb->'moves'->0 @> '{"id":"bbbbbbbb-0000-0000-0000-000000000150","old":"9000015003","new":"9000015004","by":"student"}'
+  and :'ai'::jsonb->>'email' = 'kept@example.com' and jsonb_array_length(:'ai'::jsonb->'changes') = 2 and :'aw' not like '%90000150%');
+delete from cbt_private.rate_hits where kind = 'mobchange';
+update cbt_private.mobile_changes set at = now() - interval '31 days' where student_id = 'bbbbbbbb-0000-0000-0000-000000000150';
+set role anon;
+create temp table f150 as select g, public.cbt_me('9000015004', :'tk', 'dev-mmmmmmmm', 'mobile', jsonb_build_object('mobile', '9000015005', 'code', 'XXXX' || g)) as r from generate_series(1, 10) g;
+select public.cbt_me('9000015004', :'tk', 'dev-mmmmmmmm', 'mobile', '{"mobile":"9000015005","code":"MMMM1111"}') as lk \gset
+select public.cbt_me('9000015004', :'tk', 'dev-mmmmmmmm', 'get', '{}') as lg \gset
+reset role;
+select pg_temp.chk('150f guessing the code on a borrowed phone: stopped after 10 tries an hour; the student''s phone keeps working',
+  (select bool_and(r->>'error' in ('code', 'code_locked')) from f150) and :'lk'::jsonb->>'error' = 'busy' and :'lg'::jsonb->>'mobile' = '9000015004');
+delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000150', 'bbbbbbbb-0000-0000-0000-000000000151');
+delete from public.cbt_store_orders where code like 'V150-%'; delete from cbt_private.wallet_txn where mobile like '90000150%'; delete from public.cbt_promo_leads where code = 'LEAD150';
+delete from cbt_private.delete_requests where mobile like '90000150%';
 
 -- ===== report =====
 \t off

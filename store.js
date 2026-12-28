@@ -231,11 +231,14 @@ function courseGo(fade){
 let AFTER=null;
 const fld=(id,lab,ic,attrs)=>`<div class="fld"><label for="${id}">${lab}</label><div class="inp-wrap">${I(ic)}<input class="inp" id="${id}" ${attrs}></div></div>`;
 // edit name / mobile (Profile, or "change" on the payment step); then = what to do after saving
+// signed in to the student app on this phone with this same number: the number is the account's, and is changed only in the app
+const meLock=()=>{const m=ME();return m&&appAuth(m.mobile)?m.mobile:''};
 function meSheet(then){
-  const m=ME()||{};AFTER=then||null;
+  const m=ME()||{},lk=meLock();AFTER=then||null;
   ovSet(modal({t:'Your details',s:'Your series is unlocked on this mobile number.',cls:'narrow',
    body:`${fld('sn','Full name','user',`autocomplete="name" maxlength="60" value="${esc(m.name||'')}" placeholder="e.g. Rahul Sharma"`)}
-    ${fld('sm','Mobile number','phone',`type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" value="${esc(m.mobile||'')}" placeholder="10-digit mobile number"`)}
+    ${fld('sm','Mobile number','phone',`type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" value="${esc(m.mobile||'')}" placeholder="10-digit mobile number"${lk?' readonly aria-describedby="smh"':''}`)}
+    ${lk?`<p class="sm faint" id="smh" style="margin:6px 0 14px">${I('lock')} This is your account number. To change it: student app → Profile → Mobile number → Change.</p>`:''}
     ${then?'':`<div class="fld"><span class="lbl" id="mkl">Your class</span><div class="chips wrap mcls" role="radiogroup" aria-labelledby="mkl">${CLS.map(c=>`<button type="button" class="chip" role="radio" aria-checked="${m.cls===c}" data-mcls="${c}">${c}</button>`).join('')}</div></div>
     <div class="fld"><span class="lbl" id="mcl">Your exam</span>${crsHtml(course(),'gc','mcl')}</div>
     ${fld('sc','City','pin',`autocomplete="address-level2" maxlength="40" value="${esc(m.city||'')}" placeholder="Your city"`)}`}<div class="err" id="er" role="alert"></div>`,
@@ -243,7 +246,7 @@ function meSheet(then){
 }
 const then0=()=>!!AFTER;
 function meSaveGo(){
-  const [n,m]=meRead('#sn','#sm'),bad=meCheck(n,m);
+  const [n,m0]=meRead('#sn','#sm'),m=meLock()||m0,bad=meCheck(n,m);
   if(bad){$('#er').textContent=bad;shake($('.ov .modal'));return}
   const kb=$('.ov [data-mcls][aria-checked=true]'),ci=$('#sc');
   meSave(n,m,gcPick('.ov'),then0()?null:{cls:kb?kb.dataset.mcls:'',city:ci?ci.value:''});const a=AFTER;AFTER=null;
@@ -928,6 +931,14 @@ function appAuth(mobile){
   const a=LSg('cbt_auth',null),d=LSg('cbt_dev',null),m=String(mobile||'').replace(/\D/g,'').slice(-10);
   return a&&a.code&&d&&String(a.mobile||'').replace(/\D/g,'').slice(-10)===m?{p_auth:a.code,p_device:String(d)}:null;
 }
+/* the number was changed on another phone or by the team, and the app was not opened here yet: order on the new number.
+   Asked once per visit, only when the app is signed in here; the answer needs this phone's own sign-in token. */
+let MVC=0;
+async function meFollow(){
+  const m=ME(),au=m&&!MVC&&appAuth(m.mobile);if(!au||!/^st1\./.test(au.p_auth))return;MVC=1;
+  const r=await rpc('cbt_moved',{p_mobile:m.mobile,p_code:au.p_auth,p_device:au.p_device});
+  if(r&&r.ok&&/^[6-9]\d{9}$/.test(r.mobile||'')&&r.mobile!==m.mobile){meSave(m.name,r.mobile,m.course);toast('Your number is now '+r.mobile)}
+}
 // a series sold in English + हिंदी: the medium is asked first and kept with the order (the tests come in it)
 function langSheet(id){
   const x=ST.items.find(i=>i.id===id);if(!x)return;
@@ -942,6 +953,7 @@ const ENRERR={signin:'Please sign in to the app again, then tap Enrol free.',bus
 let ENRB=false;
 async function enrolFree(id,btn){
   const x=ST.items.find(i=>i.id===id);if(!x||ENRB)return;
+  if(!MVC)await meFollow();
   const me=ME();if(!me)return meSheet(()=>enrolFree(id));
   const au=appAuth(me.mobile);
   if(!au){
@@ -960,6 +972,7 @@ async function enrolFree(id,btn){
 async function buy(id,lang,gift){
   IT=ST.items.find(i=>i.id===id);if(!IT)return;
   if(IT.buy_on===false&&IT.prebook!==true)return soonSheet(id);
+  if(!MVC)await meFollow();
   const me=ME();if(!me)return meSheet(()=>buy(id,lang));
   const bi=LANGS.has(id);
   if(bi&&!lang)return langSheet(id);

@@ -1,12 +1,14 @@
 /* ===== v20: the student edits their own name, email and mobile number (saved online) =====
-   Server: supabase_v44_edit_details.sql — cbt_me get | save {name,email} | mobile {mobile}; cbt_moved (a phone whose
+   Server: supabase_v44_edit_details.sql + v150 — cbt_me get | save {name,email} | mobile {mobile,code}; cbt_moved (a phone whose
    number was changed by the admin finds its new number and stays signed in).
    Before v44 is run, cbt_me is missing: the profile works as before (details saved on this phone only). */
 
 /* ---------- messages ---------- */
 {const _et=errText;errText=function(r){switch(r&&r.error){
   case 'rejected':return 'Your request was not accepted. Please contact the admin.';
-  case 'taken':return 'This mobile number cannot be used for your account. Please contact the admin.';
+  case 'taken':return 'This number cannot be used: it already has an account or a store order. Please message support.';
+  case 'code':return 'The access code is not correct. It is the code you sign in with. Lost it? Message support.';
+  case 'code_locked':return `Too many wrong codes. Please try again in ${r.wait||15} minutes.`;
   case 'mobile_limit':return 'You can change your mobile number only 2 times in 30 days. Please contact the admin.';
   case 'mobile':return 'Please enter a valid 10-digit mobile number.';
   case 'email':return 'Please enter a valid email, or leave it empty.';
@@ -21,7 +23,32 @@ function meMoveLocal(old,nw){
     const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('cbt_')&&(k.endsWith('_'+old)||k.includes('_'+old+'_')))ks.push(k)}
     ks.forEach(k=>{const n=k.replace('_'+old,'_'+nw);if(localStorage.getItem(n)==null)localStorage.setItem(n,localStorage.getItem(k));localStorage.removeItem(k)});
   }catch(e){}
+  meMoveStore(old,nw);
   if(AUTH&&AUTH.mobile===old){AUTH.mobile=nw;LS.set('cbt_auth',AUTH)}
+}
+
+/* the Test Store on this phone follows: its details, open order, books, sent orders and "Notify me" list */
+function meMoveStore(old,nw){
+  const ed=(k,f)=>{try{const v=LS.get(k,null);if(v&&typeof v==='object'){f(v);LS.set(k,v)}}catch(e){}},mv=o=>{if(o&&o.mobile===old)o.mobile=nw};
+  ed('store_me',mv);ed('store_ord',mv);
+  ed('store_bk',l=>{if(Array.isArray(l))l.forEach(mv)});ed('store_sent',m=>Object.values(m).forEach(mv));
+  ed('store_notify',m=>{for(const k in m)if(m[k]===old)m[k]=nw});
+  ed('store_ship',a=>{if(a.phone===old)a.phone=nw});
+}
+
+/* ---------- the student changes it here (v3.js draws the form) ---------- */
+async function meChangeMobile(nw,code){
+  const old=AUTH.mobile;
+  try{if(KEEP.q)await keepPush(0)}catch(e){}   // details typed a moment ago still go to the account
+  const r=await rpc('cbt_me',{p_action:'mobile',p_data:{mobile:nw,code}});
+  if(r&&r.ok){const m=r.mobile||nw;meMoveLocal(old,m);if(ME){ME.mobile=m;ME.mobile_left=Math.max(0,(ME.mobile_left||1)-1)}CAT=null;updateHeader()}
+  return r;
+}
+// name and e-mail on the account (the admin sees them); null = not available on this server
+async function meSaveAcc(name,email){
+  const r=await rpc('cbt_me',{p_action:'save',p_data:{name,email}});
+  if(r&&r.ok&&AUTH){AUTH.name=r.name;LS.set('cbt_auth',AUTH);if(ME){ME.name=r.name;ME.email=r.email}updateHeader()}
+  return r;
 }
 
 /* ---------- the admin changed my number: keep this phone signed in ---------- */
@@ -75,10 +102,9 @@ async function meSave(){
   if(n.length<2){er.textContent='Please enter your name.';return}
   if(e&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){er.textContent='Please enter a valid email, or leave it empty.';return}
   er.textContent='';b.disabled=true;
-  const r=await rpc('cbt_me',{p_action:'save',p_data:{name:n,email:e}});
+  const r=await meSaveAcc(n,e);
   b.disabled=false;
   if(!r||!r.ok){if(!authErr(r))er.textContent=errText(r);return}
-  ME.name=r.name;ME.email=r.email;AUTH.name=r.name;LS.set('cbt_auth',AUTH);
   const o=pfGet();delete o.name;delete o.email;pfSave(o);
   updateHeader();toast('Account details saved');
 }
@@ -90,6 +116,7 @@ function meMobileSheet(){
    <p class="sm mut" style="margin:0 0 10px">From now on you sign in with the new number. Your access code, tests, results and paid series stay the same, and this phone stays signed in.</p>
    <label class="pfl">New mobile number</label><input class="pfi" id="me_m1" type="tel" inputmode="numeric" maxlength="14" placeholder="10-digit mobile number">
    <label class="pfl">Type it again</label><input class="pfi" id="me_m2" type="tel" inputmode="numeric" maxlength="14" placeholder="10-digit mobile number">
+   <label class="pfl">Your access code</label><input class="pfi" id="me_mc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="The code you sign in with">
    <div id="me_mer" class="sm err" style="min-height:20px;margin-top:6px"></div>
    ${left<2?`<div class="sm mut" style="margin-bottom:8px">${left?'You can change it 1 more time this month.':'You cannot change it again this month. Please contact the admin.'}</div>`:''}
    <button class="btn block" id="me_mbtn" onclick="meMobileSave()" ${left?'':'disabled'}>${ic('check')} Change number</button>
@@ -100,11 +127,10 @@ async function meMobileSave(){
   if(!/^[6-9]\d{9}$/.test(a)){er.textContent='Please enter a valid 10-digit mobile number.';return}
   if(a!==b){er.textContent='The two numbers do not match.';return}
   if(a===AUTH.mobile){er.textContent='This is already your number.';return}
+  const c=($('#me_mc').value||'').trim();if(c.length<4){er.textContent='Please enter your access code.';return}
   er.textContent='';bt.disabled=true;bt.textContent='Changing…';
-  const old=AUTH.mobile,r=await rpc('cbt_me',{p_action:'mobile',p_data:{mobile:a}});
+  const r=await meChangeMobile(a,c);
   if(!r||!r.ok){bt.disabled=false;bt.textContent='Change number';if(!authErr(r))er.textContent=errText(r);return}
-  meMoveLocal(old,r.mobile||a);
-  if(ME){ME.mobile=r.mobile||a;ME.mobile_left=Math.max(0,(ME.mobile_left||1)-1)}
-  CAT=null;updateHeader();toast('Mobile number changed to +91 '+(r.mobile||a));
+  toast('Mobile number changed to +91 '+AUTH.mobile);
   openProfile();
 }

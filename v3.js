@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=178;
+const V3VER=179;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -77,6 +77,7 @@ const P={zup:'<path d="m7 12 5-5 5 5"/><path d="m7 18 5-5 5 5"/>',zdn:'<path d="
  filter:'<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
  copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>',
  play:'<path d="M7 4.5v15l12.5-7.5z"/>',pause:'<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',
+ phone:'<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/>',
  lock:'<rect x="4" y="11" width="16" height="10.5" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
  spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4"/><path d="M21 5h-4"/><path d="M5 17v4"/><path d="M7 19H3"/>',
  pen:'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
@@ -437,6 +438,7 @@ const FEAT={
  purchases:['My purchases','receipt',()=>A.purchases(),/purchase|receipt/i],
  notif:['Notifications','mega',()=>A.bell(),/notification/i],
  profile:['My profile','user',()=>A.profile(),/profile/i],
+ mobile:['Change mobile number','phone',()=>openMob(),/mobile number|phone number/i,1],
  settings:['Settings','gear',()=>A.settings(),/^settings$/i],
  theme:['Theme and colours','sun',()=>openTheme(),/theme/i],
  help:['Help and contact','mail',()=>A.setHelp(),/help|contact/i]};
@@ -2162,7 +2164,7 @@ function profileView(){return {t:'My profile',s:'',key:'prof',bleed:1,right:()=>
    </div></div>
    <div class="pf3-sheet">
     <div class="pf3-c"><div class="pf3-h"><h3>Personal details</h3><button class="pf3-ed" data-a="pfEdit">${ic('pen',14)}Edit</button></div>
-     ${row('Name',esc3(nm))}${row('Mobile number','+91 '+esc3(AUTH?AUTH.mobile:''))}${row('E-mail',v(o.email))}${row('Gender',v(o.gender))}${row('Date of birth',v(pfDob(o.dob)))}${row('State',v(o.state))}${row('City / Village / Town',v(o.city))}</div>
+     ${row('Name',esc3(nm))}<div class="pf3-r"><span>Mobile number</span><b>+91 ${esc3(AUTH?AUTH.mobile:'')} <button class="pf3-ed" data-a="f" data-k="mobile" style="display:inline-flex;margin-left:6px">Change</button></b></div>${row('E-mail',v(o.email))}${row('Gender',v(o.gender))}${row('Date of birth',v(pfDob(o.dob)))}${row('State',v(o.state))}${row('City / Village / Town',v(o.city))}</div>
     <div class="pf3-c"><div class="pf3-h"><h3>More about you</h3><button class="pf3-ed" data-a="pfEdit">${ic('pen',14)}Edit</button></div>
      ${row('School / Coaching',v(o.school))}${row('Parent / Guardian',v(o.parent))}${row('Dream college',v(o.dream))}${o.phone?row('Alternate phone',esc3(o.phone)):''}${o.about?row('About or goal',esc3(o.about)):''}</div>
     <div class="pf3-c"><div class="pf3-h"><h3>Exam goal</h3><button class="pf3-ed" data-a="catEdit">${ic('target',14)}Change</button></div>
@@ -2185,7 +2187,7 @@ function pfEditHtml(){const o=stuProf(),nm=(o.name||(AUTH&&AUTH.name)||'').trim(
   return `<h2 id="sheetT" style="text-align:center;margin-bottom:14px">Edit profile</h2><div class="fo-g">
    <div class="fo-2">${FOF('fn','First name',fn,'autocomplete="given-name" placeholder="First name"')}${FOF('ln','Last name',ln,'autocomplete="family-name" placeholder="Last name"')}</div>
    ${FOF('email','E-mail',o.email,'type="email" autocomplete="email" placeholder="name@example.com"')}
-   <div class="fo fo-ph"><span>Mobile number</span><div><b>+91</b><em>${esc3(AUTH?AUTH.mobile:'')}</em><button type="button" class="lnk" data-a="setHelp">Change</button></div></div>
+   <div class="fo fo-ph"><span>Mobile number</span><div><b>+91</b><em>${esc3(AUTH?AUTH.mobile:'')}</em><button type="button" class="lnk" data-a="f" data-k="mobile">Change</button></div></div>
    <div class="fo-gd" role="radiogroup" aria-label="Gender">${['Male','Female'].map(x=>`<button type="button" class="${g===x?'on':''}" role="radio" aria-checked="${g===x}" data-gd="${x}"><i></i>${x}</button>`).join('')}</div>
    <div class="fo-2">${FOF('state','State',o.state,'list="dlSt" autocomplete="off" placeholder="Choose or type"')}${FOF('city','City',o.city,'list="dlCt" autocomplete="off" placeholder="Choose or type"')}</div>
    <datalist id="dlSt">${IN_ST.map(x=>`<option value="${x}">`).join('')}</datalist><datalist id="dlCt">${IN_CT.map(x=>`<option value="${x}">`).join('')}</datalist>
@@ -2203,8 +2205,38 @@ A.pfSave=()=>{const o=Object.assign({},stuProf());sheet.querySelectorAll('input[
   o.name=((o.fn||'')+' '+(o.ln||'')).trim();delete o.fn;delete o.ln;if(!o.name||(AUTH&&o.name===(AUTH.name||'').trim()))delete o.name;
   if(o.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)){toast3('Please check your email');return}
   if(o.dob&&(o.dob>new Date().toISOString().slice(0,10)||o.dob<'1940-01-01')){toast3('Please check your date of birth');return}
+  const nm=(o.name||(AUTH&&AUTH.name)||'').trim();
   try{pfSave(o);if(typeof pfHdr==='function')pfHdr()}catch(e){toast3('Could not save. Please try again.');return}
+  /* the name and e-mail are the account's own: they go to the server, so the team sees them too */
+  if(typeof meSaveAcc==='function'&&nm.length>1)meSaveAcc(nm,o.email||'').then(r=>{
+    if(r&&r.ok){const k=stuProf();if(k.name===r.name){const c=Object.assign({},k);delete c.name;pfSave(c)}if(top()&&top().key==='prof')redraw()}
+    else if(r&&r.status!==404&&!authErr(r))toast3('Name and e-mail are not on your account yet. Please save again.')}).catch(()=>{});
   closeLayer();toast3('Profile saved');if(top()&&top().key==='prof'){PFM.on=false;redraw()}setTimeout(()=>softRender(),350)};
+/* ---------- change my mobile number (app20.js meChangeMobile, supabase_v150) ----------
+   Only here, signed in, with the access code: the store page never changes the account's number. */
+const MOBC={busy:0};
+function openMob(){if(!AUTH)return;MOBC.busy=0;
+  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('phone',22)}</span><h2 id="sheetT">Change mobile number</h2><p class="sub">Now: <b>+91 ${esc3(AUTH.mobile)}</b>. Your tests, results, purchases and wallet move to the new number.</p>
+   <label class="fl"><span>New mobile number</span><input class="inp" id="mb1" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit mobile number"></label>
+   <label class="fl" style="margin-top:12px"><span>Type it again</span><input class="inp" id="mb2" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit mobile number"></label>
+   <label class="fl" style="margin-top:12px"><span>Your access code</span><input class="inp" id="mb3" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="The code you sign in with"></label>
+   <p class="hint" id="mbE" role="alert" style="color:var(--err);min-height:18px;margin:6px 0"></p>
+   <p class="hint">Check the number well: after this you sign in with it. You can change it 2 times in 30 days. <button type="button" class="lnk" data-a="setHelp">Code lost? Chat with us</button></p>
+   <div class="sheet-ft"><button class="btn ghost" data-a="close">Cancel</button><button class="btn" data-a="mobGo">Change number</button></div>`)}
+A.mobGo=async el=>{if(MOBC.busy||!AUTH)return;const v=q=>(sheet.querySelector(q)||{}).value||'',d=x=>x.replace(/\D/g,'').slice(-10),a=d(v('#mb1')),b=d(v('#mb2')),c=v('#mb3').trim(),
+   er=m=>{const e=sheet.querySelector('#mbE');if(e)e.textContent=m;else toast3(m)};
+  if(!/^[6-9]\d{9}$/.test(a))return er('Please enter a valid 10-digit mobile number.');
+  if(a!==b)return er('The two numbers do not match.');
+  if(a===AUTH.mobile)return er('This is already your number.');
+  if(c.length<4)return er('Please enter your access code.');
+  er('');MOBC.busy=1;el.disabled=true;el.textContent='Changing…';let r=null;
+  try{r=await meChangeMobile(a,c)}catch(e){r={ok:false,error:'network'}}
+  MOBC.busy=0;
+  if(!r||!r.ok){el.disabled=false;el.textContent='Change number';if(!authErr(r))er(errText(r));return}
+  /* everything drawn so far belongs to the old number: Done starts the app again */
+  openSheet(`<span class="ti g" style="margin-bottom:12px">${ic('check',22)}</span><h2 id="sheetT">Number changed</h2><p class="sub">Your new number is <b>+91 ${esc3(AUTH.mobile)}</b>. Sign in with it from now on, with the same access code. The store uses it too.</p>
+   <button class="btn blk" data-a="mobDone" style="margin-top:6px">Done</button>`)};
+A.mobDone=()=>location.reload();
 A.pfRm=()=>{const o=Object.assign({},stuProf());delete o.photo;try{pfSave(o);if(typeof pfHdr==='function')pfHdr()}catch(e){}closeLayer();if(top()&&top().key==='prof'){PFM.on=false;redraw()}toast3('Photo removed')};
 function pfPhoto(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{const im=document.createElement('img');im.onload=()=>{const S=256,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),m=Math.min(im.width,im.height);
@@ -2241,7 +2273,7 @@ const standalone3=()=>{try{return isStandalone()}catch(e){return false}};
 function setRow(i,t,d,a,right){return `<button class="row" data-a="${a}"><span class="ti g">${ic(i,19)}</span><span><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${right||ic('right',18)}</button>`}
 const tgl=on=>`<span class="tgl${on?' on':''}" aria-hidden="true"><i></i></span>`;
 function settingsView(){return {t:'Settings',s:'Your account and the app',key:'set',html:()=>{let c=null;try{c=cdGet()}catch(e){}
-  return `<div class="stack" style="gap:10px"><p class="gh">Account</p><div class="card rows">${setRow('user','Profile','Name, photo, class and target exam','profile')}${setRow('book','Class and exam',catOk()?esc3(catTxt()):'Not chosen yet','catEdit')}${setRow('target','Exam countdown',c?esc3(c.name)+', '+dS(c.date):'Set your exam date','cdEdit')}${setRow('receipt','My purchases','Your orders and receipts','purchases')}${setRow('sun','Theme and colours',esc3(themeLabel()),'setTheme')}</div></div>
+  return `<div class="stack" style="gap:10px"><p class="gh">Account</p><div class="card rows">${setRow('user','Profile','Name, photo, class and target exam','profile')}${setRow('phone','Mobile number',AUTH?'+91 '+esc3(maskMob(AUTH.mobile))+', tap to change':'','f" data-k="mobile')}${setRow('book','Class and exam',catOk()?esc3(catTxt()):'Not chosen yet','catEdit')}${setRow('target','Exam countdown',c?esc3(c.name)+', '+dS(c.date):'Set your exam date','cdEdit')}${setRow('receipt','My purchases','Your orders and receipts','purchases')}${setRow('sun','Theme and colours',esc3(themeLabel()),'setTheme')}</div></div>
   <div class="stack" style="gap:10px"><p class="gh">App</p><div class="card rows">${setRow('bell','Phone notifications',npOn3()?'On, new notices appear on your phone':'Get new notices on your phone','setNp',tgl(npOn3()))}${setRow('mega','Opening sound',sndOn3()?'On, a soft sound with the opening animation':'Off, the app opens silently','setSnd',tgl(sndOn3()))}${standalone3()?'':setRow('dl','Install the app','Open it from your home screen, full screen','setInstall')}</div></div>
   <div class="stack" style="gap:10px"><p class="gh">Help</p><div class="card rows">${setRow('mail','Chat with support','WhatsApp or Telegram','setHelp')}${setRow('info','About us','','setAbout')}${setRow('file','Terms and conditions','','setTerms')}${setRow('file','Privacy policy','','setPrivacy')}${setRow('file','Refund policy','','setRefund')}</div></div>
   <div class="stack" style="gap:10px"><p class="gh">Additional settings</p><div class="card rows">${setRow('trash','Account deletion','Remove your account and data permanently','delAcc')}</div></div>
