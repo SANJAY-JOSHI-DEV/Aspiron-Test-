@@ -334,4 +334,4 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
   *Check:* `supabase_check_installed.sql` row 71 "ok"; Payments → Total collected → ASP-B64BB par ₹799. ✅ (27 Dec: v148 chal gaya; kul ₹1,88,460)
 - [x] **9.11 👤 Orders/Payments ka data kam (27 Dec):** Supabase → SQL Editor: `supabase_v149_orders_sync.sql` ek baar chalao (v148 ke baad; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 72 "ok". ✅ (27 Dec: v149 chal gaya)
 
-- [ ] **9.12 👤 Ek jagah se test series (28 Dec):** Supabase → SQL Editor: `supabase_v150_series_schedule.sql` ek baar chalao (v149 ke baad; v35 ki zarurat nahi). Isse schedule ka Google Drive link store par bhi khulega. *Check:* `supabase_check_installed.sql` row 73 "ok".
+- [x] **9.12 👤 Ek jagah se test series (28 Dec):** Supabase → SQL Editor: `supabase_v150_series_schedule.sql` ek baar chalao (v149 ke baad; v35 ki zarurat nahi). Isse schedule ka Google Drive link store par bhi khulega. *Check:* `supabase_check_installed.sql` row 73 "ok". ✅ (28 Dec: v150 chal gaya)
