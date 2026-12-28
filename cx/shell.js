@@ -290,18 +290,18 @@ function drawNav() {
     const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
     if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
   }
-  // phones: Home · Students · Create (+) · Tests · Orders; the ☰ button in the top bar opens every section
+  // phones: Home · Students · Payments · Tests · Orders; the ☰ button in the top bar opens every section,
+  // the search lists every Create action (the + in the middle was taken away on 28 Dec)
   const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
   AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
-    <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
+    ${AX.can('payments') ? tab('#/payments', 'rupee', 'Payments', cm === 'payments', 0) : ''}
     ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')) : ''}
-    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
+    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || (cm === 'payments' && !AX.can('payments')), badge('orders')) : ''}`);
   // the ☰ button carries no count: the bell shows the total, and the menu shows each part's count once it is open
   const mb = document.getElementById('ax-menu');
   if (mb) AX.set(mb, icon('menu'));
-  const cr = document.getElementById('ax-create'); if (cr) cr.onclick = createSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
