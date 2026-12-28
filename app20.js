@@ -1,5 +1,5 @@
 /* ===== v20: the student edits their own name, email and mobile number (saved online) =====
-   Server: supabase_v44_edit_details.sql + v150 — cbt_me get | save {name,email} | mobile {mobile,code}; cbt_moved (a phone whose
+   Server: supabase_v44_edit_details.sql + v151 — cbt_me get | save {name,email} | mobile {mobile,code}; cbt_moved (a phone whose
    number was changed by the admin finds its new number and stays signed in).
    Before v44 is run, cbt_me is missing: the profile works as before (details saved on this phone only). */
 

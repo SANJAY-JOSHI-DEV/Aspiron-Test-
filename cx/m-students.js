@@ -42,7 +42,7 @@ async function load(force) {
     canP ? AX.data.payments(force) : Promise.resolve({ ok: false, error: 'forbidden' }),
     AX.amsg.load(force),
     canO ? AX.data.store(force) : Promise.resolve(null),
-    AX.api.call('cbt_admin_edit', 'info', { moves: true })   // v150: every number change; without v150 the list is just empty
+    AX.api.call('cbt_admin_edit', 'info', { moves: true })   // v151: every number change; without v151 the list is just empty
   ]);
   MOVES = new Map(); ((MV && MV.ok && MV.moves) || []).forEach(c => { if (!MOVES.has(c.id)) MOVES.set(c.id, []); MOVES.get(c.id).push(c); });
   if (!S.ok) return { ok: false, r: S };

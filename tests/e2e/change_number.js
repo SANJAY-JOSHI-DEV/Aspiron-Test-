@@ -1,4 +1,4 @@
-// The student changes their own mobile number (v150): profile -> Change, the access code, the store follows but never changes it, the student's
+// The student changes their own mobile number (v151): profile -> Change, the access code, the store follows but never changes it, the student's
 // other phone follows, the admin finds them by the old number. By hand (not in CI):  PGDATABASE=e2e node tests/e2e/change_number.js
 const { chromium } = require('playwright');
 const { Client } = require('pg');

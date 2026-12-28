@@ -1,5 +1,5 @@
 -- =====================================================================
---  v150: a student changes their own mobile number safely, and the admin finds them by the old number
+--  v151: a student changes their own mobile number safely, and the admin finds them by the old number
 --
 --  The server part of "Change my number" exists since v44 (cbt_me 'mobile'). This file closes its gaps:
 --   1. The ACCESS CODE is asked again. Before, anyone holding an unlocked phone (a friend, a lost phone) could move the
@@ -9,7 +9,7 @@
 --  Admin (cbt_admin_edit 'info', right: Students, view):
 --   4. {"moves": true} = every number change (student, old, new, when, by whom), for the badge and the search by old number.
 --   5. The e-mail typed in the app before this version was only in the kept profile: it is shown when there is no other.
---  Changes no existing row. Run once after v149 (v35 not needed). Safe to run again. Run it again after re-running v44 or v126.
+--  Changes no existing row. Run once after v150_series_schedule (v35 not needed). Safe to run again. Run it again after re-running v44 or v126.
 -- =====================================================================
 
 create or replace function public.cbt_me(p_mobile text, p_code text, p_device text, p_action text, p_data jsonb default '{}'::jsonb)
@@ -22,11 +22,11 @@ begin
 
   if p_action = 'mobile' then
     if not cbt_private.rate_ok(v_sid, 'mobchange', 10) then return jsonb_build_object('ok', false, 'error', 'busy'); end if;
-    -- v150: one change at a time for this student, so the count below is right
+    -- v151: one change at a time for this student, so the count below is right
     select id, name, mobile, email into s from cbt_private.students where id = v_sid for update;
     select count(*) into v_n from cbt_private.mobile_changes where student_id = v_sid and by_who = 'student' and at > now() - interval '30 days';
     if v_n >= 2 then return jsonb_build_object('ok', false, 'error', 'mobile_limit'); end if;
-    -- v150: the real access code, never the phone's sign-in token. The errors have their own names: 'invalid' would sign the phone out
+    -- v151: the real access code, never the phone's sign-in token. The errors have their own names: 'invalid' would sign the phone out
     if btrim(coalesce(d->>'code', '')) = '' or btrim(d->>'code') ilike 'st1.%' then return jsonb_build_object('ok', false, 'error', 'code'); end if;
     c := cbt_private.check_code(s.mobile, btrim(d->>'code'));
     if not coalesce((c->>'ok')::boolean, false) then
@@ -67,9 +67,9 @@ do $do$
 declare d text; b text := '  insert into cbt_private.mobile_changes (student_id, old_mobile, new_mobile, by_who)';
 begin
   d := pg_get_functiondef('cbt_private.move_mobile(uuid,text,text,boolean)'::regprocedure);
-  if d like '%v150%' then return; end if;
-  if d not like '%v126%' or (length(d) - length(replace(d, b, ''))) <> length(b) then raise exception 'v150: run supabase_v126_refer_follows_student.sql first, then this file'; end if;
-  execute replace(d, b, $n$  -- v150: a waiting deletion request, influencer leads (reviews keep the number they were written with, v112)
+  if d like '%v151%' then return; end if;
+  if d not like '%v126%' or (length(d) - length(replace(d, b, ''))) <> length(b) then raise exception 'v151: run supabase_v126_refer_follows_student.sql first, then this file'; end if;
+  execute replace(d, b, $n$  -- v151: a waiting deletion request, influencer leads (reviews keep the number they were written with, v112)
   if to_regclass('cbt_private.delete_requests') is not null then
     update cbt_private.delete_requests set mobile = v_new where student_id = p_sid and status = 'pending';
   end if;
@@ -90,13 +90,13 @@ do $do$
 declare p regprocedure := coalesce(to_regprocedure('cbt_private.cbt_admin_edit__core(text,text,jsonb)'), to_regprocedure('public.cbt_admin_edit(text,text,jsonb)'));
         d text; b text := '  if p_action = ''info'' then'; e text := '''ok'', true, ''email'', s.email,';
 begin
-  if p is null then raise exception 'v150: run supabase_v44_edit_details.sql and supabase_v35_admin_team.sql first'; end if;
+  if p is null then raise exception 'v151: run supabase_v44_edit_details.sql and supabase_v35_admin_team.sql first'; end if;
   d := pg_get_functiondef(p);
-  if d like '%v150%' then return; end if;
+  if d like '%v151%' then return; end if;
   if (length(d) - length(replace(d, b, ''))) <> length(b) or (length(d) - length(replace(d, e, ''))) <> length(e) then
-    raise exception 'v150: cbt_admin_edit is not the expected version; nothing was changed'; end if;
+    raise exception 'v151: cbt_admin_edit is not the expected version; nothing was changed'; end if;
   d := replace(d, e, '''ok'', true, ''email'', coalesce(nullif(s.email, ''''), (select cbt_private.clean_email(k.keep->''pf''->>''email'') from cbt_private.students k where k.id = s.id), ''''),');
-  d := replace(d, b, $n$  if p_action = 'info' and d->>'moves' = 'true' then   -- v150: every number change, newest first
+  d := replace(d, b, $n$  if p_action = 'info' and d->>'moves' = 'true' then   -- v151: every number change, newest first
     return jsonb_build_object('ok', true, 'moves', coalesce((select jsonb_agg(jsonb_build_object('id', x.student_id, 'old', x.old_mobile, 'new', x.new_mobile,
                'by', x.by_who, 'at', (extract(epoch from x.at) * 1000)::bigint) order by x.at desc, x.id desc)
              from (select * from cbt_private.mobile_changes order by at desc, id desc limit 2000) x), '[]'::jsonb));
@@ -107,4 +107,4 @@ $n$ || b);
 end $do$;
 
 notify pgrst, 'reload schema';
-select 'v150 installed: number change asks for the access code; the admin finds students by their old number' as status;
+select 'v151 installed: number change asks for the access code; the admin finds students by their old number' as status;

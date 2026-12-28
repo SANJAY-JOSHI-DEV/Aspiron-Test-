@@ -306,11 +306,11 @@ select 72, 'supabase_v149_orders_sync.sql', case when coalesce(pg_get_functionde
     pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%v149%'
   then 'ok' else 'MISSING — run this file (after v148; again after re-running v138 + v146)' end
 union all
--- v150: 'ok' when a number change asks for the access code and the admin finds students by their old number
-select 73, 'supabase_v150_change_number_safely.sql', case when pg_get_functiondef('public.cbt_me(text,text,text,text,jsonb)'::regprocedure) like '%v150%'
-    and pg_get_functiondef('cbt_private.move_mobile(uuid,text,text,boolean)'::regprocedure) like '%v150%'
+-- v151: 'ok' when a number change asks for the access code and the admin finds students by their old number
+select 74, 'supabase_v151_change_number_safely.sql', case when pg_get_functiondef('public.cbt_me(text,text,text,text,jsonb)'::regprocedure) like '%v151%'
+    and pg_get_functiondef('cbt_private.move_mobile(uuid,text,text,boolean)'::regprocedure) like '%v151%'
     and coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_edit__core(text,text,jsonb)'),
-      to_regprocedure('public.cbt_admin_edit(text,text,jsonb)'))), '') like '%v150%'
-  then 'ok' else 'MISSING — run this file (after v149; again after re-running v44 or v126)' end
+      to_regprocedure('public.cbt_admin_edit(text,text,jsonb)'))), '') like '%v151%'
+  then 'ok' else 'MISSING — run this file (after v150; again after re-running v44 or v126)' end
 ) x
 order by n;
