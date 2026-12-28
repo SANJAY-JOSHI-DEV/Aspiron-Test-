@@ -12,7 +12,7 @@ const S = AX.session;
 const DEPTS = [
   ['Home', 'home', [['Command centre', '#/home'], ['Notifications', '!attention']]],
   ['Students', 'users', [['All students', '#/students'], ['Verification', '#/students/verify'], ['Access requests', '#/students/requests'], ['Segments', '#/students/segments'], ['Access check', '#/access'], ['Deletion requests', '#/delreq']]],
-  ['Content', 'book', [['Test studio', '#/tests'], ['Calendar', '#/tests/calendar'], ['Question bank', '#/qbank'], ['PYQ bank', '#/pyq'], ['Flash cards', '#/flash'], ['Question of the day', '#/qotd']]],
+  ['Content', 'book', [['Test series', '#/series'], ['Test studio', '#/tests'], ['Calendar', '#/tests/calendar'], ['Question bank', '#/qbank'], ['PYQ bank', '#/pyq'], ['Flash cards', '#/flash'], ['Question of the day', '#/qotd']]],
   ['Exams', 'live', [['Live monitor', '#/live'], ['Results', '#/results'], ['Analytics', '#/results/overview'], ['Question reports', '#/reports'], ['Integrity', '#/integrity']]],
   ['Sales', 'store', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Wallets', '#/wallets'], ['Store', '#/store'], ['Tests page', '#/look'], ['Series page', '#/seriespage'], ['Plans', '#/plans'], ['Coupons & refer', '#/offers'], ['Promotions', '#/promos']]],
   ['Messages', 'megaphone', [['Broadcasts', '#/messages'], ['Push', '#/messages/push'], ['Doubts', '#/doubts'], ['Reviews', '#/reviews'], ['Test feedback', '#/testfb'], ['Social', '#/social']]],
@@ -21,7 +21,8 @@ const DEPTS = [
 const DSUB = { 'Home': 'Dashboard and what needs you', 'Students': 'Students, verification, access', 'Content': 'Tests, questions, PYQs, cards',
   'Exams': 'Live tests, results, reports, integrity', 'Sales': 'Orders, payments, wallets, store, coupons', 'Messages': 'Notices, push, doubts, reviews', 'Admin': 'Team, security, storage, settings' };
 const modOf = go => go && go[0] === '#' ? go.slice(2).split(/[/?]/)[0] : '';
-const itemOk = it => it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])]));
+const itemOk = it => !(it[1] === '#/seriespage' && AX.can('content')) &&   // that page is inside Test series now
+  ( it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])])));
 // the sections this user can see: only those with at least one allowed page
 const depts = () => DEPTS.map(([name, ic, items], i) => { const L = items.filter(itemOk); return { i, name, ic, L }; }).filter(d => d.L.length);
 function regroup() {
@@ -295,7 +296,7 @@ function drawNav() {
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
   AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
     <button id="ax-create" class="ax-create" aria-label="Create"><span class="bi">${icon('plus')}</span><span class="bt">Create</span></button>
-    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || inAcad, badge('tests')) : ''}
+    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')) : ''}
     ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
   // the ☰ button carries no count: the bell shows the total, and the menu shows each part's count once it is open
   const mb = document.getElementById('ax-menu');
@@ -599,14 +600,14 @@ function attention(anchor) {
 /* Create Centre (P03): one launcher for the + button (computers) and Create (+) (phones). Each action opens its existing form or page.
    [title, icon, description, how] — how: {c: label of an AX.creates entry} · {m: module id to open} · {f: AX function, p: permission} */
 const CC = [
-  ['Academic', [['Create Test', 'fileText', 'Open the test editor', { c: 'New test' }], ['Create Test Series', 'layers', 'Name, price and dates for the app and the store', { c: 'New series' }],
+  ['Academic', [['Create Test', 'fileText', 'Open the test editor', { c: 'New test' }], ['Create Test Series', 'layers', 'Name, price, photo and schedule, for the app and the store', { c: 'New series' }],
     ['Add Questions', 'list', 'Add a question to the question bank', { c: 'Bank question' }], ['Create Flashcards', 'book', 'Open Flash cards to write a deck', { m: 'flash' }],
     ['Create Question of the Day', 'target', 'Open Question of the Day', { m: 'qotd' }]]],
   ['Content', [['Upload Notes / PDF', 'upload', 'Choose a series, then upload to its Resources', { f: 'uploadResource', p: ['content', 'manage'] }],
     ['Add Video / Learning Resource', 'link', 'Choose a series, then add a Google Drive link', { f: 'uploadResource', p: ['content', 'manage'] }],
     ['Add PYQ Paper', 'file', 'A previous-year paper for the PYQ bank', { c: 'PYQ paper' }]]],
   ['Student', [['Add Student', 'userPlus', 'Create a student and an access code', { c: 'Student' }]]],
-  ['Commerce', [['Create Coupon / Discount', 'percent', 'A coupon code for the store', { c: 'Coupon' }], ['Add Store Item', 'store', 'A card on the store page', { c: 'Store item' }],
+  ['Commerce', [['Create Coupon / Discount', 'percent', 'A coupon code for the store', { c: 'Coupon' }], ['Add Book / PDF', 'book', 'A book or PDF to sell on the store', { c: 'Store item' }],
     ['Record a Payment', 'wallet', 'A payment received outside the store', { c: 'Payment' }], ['Create Promotion Link', 'link', 'A link that tracks sales for a promoter', { c: 'Promotion link' }]]],
   ['Communication', [['Send Announcement', 'megaphone', 'A notice on students’ Home screen', { c: 'Notice' }], ['Send Push Notification', 'send', 'A notification on students’ phones', { c: 'Phone notification' }]]],
   ['Team', [['Add Team Member', 'team', 'Give someone access to this panel', { c: 'Team member' }]]]
