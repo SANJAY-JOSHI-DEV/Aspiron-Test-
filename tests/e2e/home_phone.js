@@ -57,7 +57,7 @@ end $$;`);
   await q(`insert into cbt_private.results (student_id,test_id,test_title,score,max_score,correct,wrong,skipped,used_seconds,answers,created_at) select (select id from cbt_private.students order by mobile offset i%200 limit 1),(select id from cbt_private.tests order by title offset i%3 limit 1),'T',120+(i*37)%500,720,30,10,5,3000,'{}',now()-((i*29%76)*(i%4+1)/4.0)*interval '1 day' - (i%9)*interval '1 minute' from generate_series(1,420) i`);
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
   const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), errs = [];
-  try { for (const [w, hh, theme] of [[412, 915, 'light'], [412, 915, 'dark'], [1366, 900, 'light']]) {
+  try { for (const [w, hh, theme] of process.env.PART === '2' ? [] : [[412, 915, 'light'], [412, 915, 'dark'], [1366, 900, 'light']]) {   // PART=1 or 2 runs one half, so both can run side by side on two databases
     const tag = w + ' ' + theme + ': ', p = await (await br.newContext({ viewport: { width: w, height: hh }, deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'Asia/Kolkata' })).newPage();
     p.on('pageerror', e => errs.push(e.message));
     await p.addInitScript(t => { try { localStorage.setItem('adm_k', 'e2eKey2026'); localStorage.setItem('cx_th2', '1'); localStorage.setItem('cx_theme', JSON.stringify(t)); } catch (e) {} }, theme);
@@ -72,10 +72,8 @@ end $$;`);
     await p.waitForSelector('.hm-g .card h3',{timeout:9000}).catch(()=>{}); await p.waitForTimeout(1800);
     if (SHOTS) await p.screenshot({path:path.join(SHOTS,`home_${w}_${theme}.png`),fullPage:true});
     if ((w!==412||theme==='dark')) ok(await p.locator('.hm-lc').count()===4 && await p.locator('.hm-live,.hm-n').count()===0, tag+'the page is as before');
-    if (w===412 && theme==='dark') { await p.evaluate(()=>AX.theme.set('light')); await p.waitForTimeout(500); ok(await p.locator('.hm-live').count()===1, 'turning to light draws the phone page'); await p.evaluate(()=>AX.theme.set('dark')); await p.waitForTimeout(500); ok(await p.locator('.hm-live,.hm-n').count()===0, 'back to dark draws the old page'); }
+    if (w===412 && theme==='dark') { await p.evaluate(()=>AX.theme.set('light')); await p.waitForTimeout(500); ok(await p.locator('.hm-n').count()===1, 'turning to light draws the phone page'); await p.evaluate(()=>AX.theme.set('dark')); await p.waitForTimeout(500); ok(await p.locator('.hm-live,.hm-n').count()===0, 'back to dark draws the old page'); }
     if (w===412 && theme==='light') {
-      ok(await p.locator('.hm-lr').count()===0 && /4 tests live/.test(await p.innerText('.hm-lb')), tag+'live tests are one closed bar');
-      await p.click('.hm-lb'); await p.waitForTimeout(900); ok(await p.locator('.hm-lr').count()===4, tag+'tap opens the four tests'); await p.evaluate(()=>document.querySelectorAll('.hm-lr').forEach((r,i)=>{r.querySelector('[data-lcn=writing]').textContent=[3,1,0,1][i];r.querySelector('[data-lcn=done]').textContent=[3,1,6,2][i]})); await shot('open'); await p.click('.hm-lb'); await p.waitForTimeout(500); ok(await p.locator('.hm-lr').count()===0, tag+'tap closes');
       { const g = await p.locator('#ax-ph').boundingBox(); ok(!g || g.height <= 2, tag+'no greeting and no refresh button on top'); }
       ok(await p.evaluate(() => { const u = document.querySelector('.hm-ul').getBoundingClientRect(), b = document.querySelector('.hm-tt .on').getBoundingClientRect(); return Math.abs(u.x + u.width / 2 - b.x - b.width / 2) < 3; }), tag+'the line is under the open name');
       ok(await p.locator('.hm-gz .hm-dot').count()===3, tag+'the graphs have their dot');
@@ -87,7 +85,9 @@ end $$;`);
       await p.click('.hm-tt button:nth-child(3)'); await p.waitForTimeout(900); ok(await car()===2, tag+'name: students'); ok(await wheel(), tag+'the last name in the middle'); ok(/Access requests/.test(await p.innerText('#hm-kc')), tag+'the cards change to students'); await shot('s3');
       ok(!asked.includes('results'), tag+'the attempts are not read before their page is open');
       await p.click('.hm-ta.r'); await p.waitForTimeout(2600); { const n = (await q(`select count(*)::int n from cbt_private.results`))[0].n; ok(await car()===3 && (await p.innerText('.hm-sl >> nth=3')).includes(String(n)) && asked.filter(x => x==='results').length===1 && await wheel(), tag+'Tests: all ' + n + ' attempts, read once'); } ok(/Attempts today/.test(await p.innerText('#hm-kc')) && /Live now\s+4/.test(await p.innerText('#hm-kc')) && await p.locator('#hm-att7').count()===0, tag+'the cards change to tests, the lower graph is gone'); await shot('tests');
-      await p.evaluate(() => { document.getElementById('hm-car').scrollLeft = 0; }); await p.waitForTimeout(500); ok(/Revenue/.test(await p.innerText('.hm-tt .on')), tag+'swipe back marks Revenue');
+      ok(await p.locator('.hm-lr').count()===0 && /4 tests live/.test(await p.innerText('.hm-lb')), tag+'live tests are one closed bar');
+      await p.click('.hm-lb'); await p.waitForTimeout(900); ok(await p.locator('.hm-lr').count()===4, tag+'tap opens the four tests'); await p.evaluate(()=>document.querySelectorAll('.hm-lr').forEach((r,i)=>{r.querySelector('[data-lcn=writing]').textContent=[3,1,0,1][i];r.querySelector('[data-lcn=done]').textContent=[3,1,6,2][i]})); await shot('open'); await p.click('.hm-lb'); await p.waitForTimeout(500); ok(await p.locator('.hm-lr').count()===0, tag+'tap closes');
+      await p.evaluate(() => { scrollTo(0, 0); document.getElementById('hm-car').scrollLeft = 0; }); await p.waitForTimeout(500); ok(/Revenue/.test(await p.innerText('.hm-tt .on')), tag+'swipe back marks Revenue');
       for (const g of ['Weekly','Monthly','Yearly','Daily']) { await p.click('.hm-tr >> text='+g); await p.waitForTimeout(900); ok((await p.innerText('.hm-tr .on >> nth=0'))===g && await p.locator('#hm-car .hm-sl').count()===4, tag+g); { const n = { Daily: 30, Weekly: 12, Monthly: 12, Yearly: 3 }[g], want = (await q(`select coalesce(sum(amount),0)::int s from public.cbt_store_orders where status='paid' and paid_at >= ${g==='Yearly' ? "date_trunc('year', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata' - interval '2 years'" : g==='Monthly' ? "(date_trunc('month', now() at time zone 'Asia/Kolkata') - interval '11 months') at time zone 'Asia/Kolkata'" : "(date_trunc('day', now() at time zone 'Asia/Kolkata') - interval '" + (g==='Weekly' ? 83 : 29) + " days') at time zone 'Asia/Kolkata'"}`))[0].s; ok((await p.innerText('.hm-sl .s')).replace(/,/g,'').includes('₹' + want), tag+g+': the sum is the database’s'); } }
       { // a held finger reads the graph, and the total comes back
         const tot = await p.innerText('.hm-sl .v'), b = await p.locator('.hm-sl .hm-gz').first().boundingBox(), c = await p.context().newCDPSession(p), t = (type, x) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: b.y + 90 }] });
@@ -103,6 +103,26 @@ end $$;`);
       for (const [n, y] of [['top', 470]]) { await p.evaluate(y => scrollTo(0, y), y); await p.waitForTimeout(700); if (n === 'top') ok(await p.evaluate(() => getComputedStyle(document.querySelector('.ax-top'), '::after').display === 'none'), tag+'no fade under the top bar'); await shot(n); } await p.evaluate(() => scrollTo(0, 0));
       ok(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)), tag+'nothing wider than the screen'); }
     }
+    // what follows belongs to the open page, and every name, number, card and row opens the right place
+    if (process.env.PART !== '1') { const c = await br.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'Asia/Kolkata', hasTouch: true }), p = await c.newPage(), asked = []; p.on('pageerror', e => errs.push(e.message)); const t = 'parts: ';
+      await p.addInitScript(() => { try { localStorage.setItem('adm_k', 'e2eKey2026'); localStorage.setItem('cx_th2', '1'); localStorage.setItem('cx_theme', '"light"'); } catch (e) {} });
+      await p.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
+      await p.route(SUPA + '/rest/v1/rpc/**', r => { try { asked.push(JSON.parse(r.request().postData()).p_action); } catch (e) {} return rpcRoute(r); });
+      await p.goto(BASE + 'cp-dt764twzf54s5m.html'); await p.waitForSelector('#lg-p'); await p.fill('#lg-p', 'OwnerPass2026x'); await p.click('#lg-go'); await p.waitForSelector('#hm-low .card'); await p.waitForTimeout(3200);
+      const ids = () => p.evaluate(() => [...document.querySelectorAll('#hm-low>*')].map(x => x.id || 'live').join(' ')), at = () => p.evaluate(() => location.hash), home = async () => { await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('#hm-low .card'); await p.waitForTimeout(1500); }, open = () => p.evaluate(() => document.querySelector('.hm-tt .on').textContent);
+      const WANT = [['Revenue', 'hm-pend hm-pay hm-earn hm-act', /^#\/payments/], ['Orders', 'hm-pend hm-ord hm-sold hm-act', /^#\/orders\/all/], ['Students', 'hm-pend hm-new hm-act', /^#\/students/], ['Tests', 'live hm-pend hm-ex hm-act', /^#\/results/]];
+      for (const [i, [n, w, go]] of WANT.entries()) {
+        if (i) { await p.click('.hm-ta.r'); await p.waitForTimeout(i === 3 ? 2600 : 1100); }
+        const g = await ids(); ok(await open() === n && g.replace(' hm-seen', '') === w, t + n + ' shows its own parts (' + g + ')');
+        if (SHOTS) { await p.evaluate(() => scrollTo(0, 560)); await p.waitForTimeout(900); await p.screenshot({ path: path.join(SHOTS, 'low' + i + '.png') }); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); }
+        await p.click('.hm-tt .on'); await p.waitForTimeout(500); const a = await at(); await home(); const back = await open();
+        await p.locator('.hm-go').nth(i).click(); await p.waitForTimeout(500); const b = await at(); await home();
+        ok(go.test(a) && go.test(b) && back === n && await open() === n, t + n + ': the name and the number open ' + a + ', coming back stays on ' + n);
+      }
+      ok(asked.filter(x => x === 'results').length <= 2, t + 'the attempts are not downloaded again on every return (' + asked.filter(x => x === 'results').length + ')');
+      for (const [i, sel, h1] of [[0, '#hm-pay .li', ''], [1, '#hm-ord .li', ''], [2, '#hm-new .li', '']]) { await p.click(`.hm-tt button >> nth=${i}`, { force: true }).catch(() => {}); await p.evaluate(i => { const c = document.getElementById('hm-car'); c.scrollTo({ left: i * c.clientWidth, behavior: 'instant' }); }, i); await p.waitForTimeout(900); const nm = (await p.locator(sel + ' .t').first().innerText()).trim(); await p.locator(sel).first().click(); await p.waitForTimeout(1200); const m = p.locator('.modal,.drawer').last(); ok(await m.count() === 1 && (await m.innerText()).includes(nm), t + 'a row of ' + sel.slice(1, 7) + ' opens ' + nm); await p.keyboard.press('Escape'); await p.waitForTimeout(500); }
+      const K = await p.evaluate(() => [...document.querySelectorAll('#hm-kc a')].map(a => a.getAttribute('href'))); for (const k of K) { await p.evaluate(k => { location.hash = k; }, k); await p.waitForTimeout(700); if (await p.locator('text=This page hit a problem').count()) ok(false, t + k + ' has a problem'); } await home(); ok(K.length === 4, t + 'the cards lead to ' + K.join(' '));
+      ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), t + 'nothing wider than the screen'); }
     ok(!errs.length, '17 no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   } catch (e) { console.log('FAIL stopped:', e.message.slice(0, 400)); fails++; }
   await q(`delete from public.cbt_store_orders where code like 'MF-%'`);
