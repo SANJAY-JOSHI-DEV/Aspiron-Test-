@@ -625,6 +625,7 @@ function ccList() {
   AX.creates.filter(c => !used.has(c) && (!c.perm || AX.can(...c.perm))).forEach(c => out.push({ g: 'Other', t: c.label, ic: c.icon || 'plus', d: '', run: c.run }));
   return out;
 }
+AX.createList = ccList;   // the page #/make (m-series.js) shows the same actions
 const ccRecent = () => { const r = AX.ls.get('cx_cc_recent', []); return Array.isArray(r) ? r : []; };
 function createSheet() {
   const L = ccList(); if (!L.some(x => x.run)) return UI.toast('Nothing to create with your access', { tone: 'warn' });

@@ -51,18 +51,30 @@ AX.mod({
 });
 
 /* ---------- #/make: the middle button of the phone bar, a full page with the ways to make a test ---------- */
-const MAKE = [['New series', 'layers', 'New test series', 'Name, price, photo and schedule, for the app and the store'],
-  ['New test', 'fileText', 'New test', 'Questions, time, marks and the series it goes in'],
-  ['Bank question', 'list', 'Add a question', 'Saved in the question bank, use it in any test']];
+// [Create Centre name, icon, short name, words under it (big cards), colour]
+const MAKE_BIG = [['Create Test Series', 'layers', 'New test series', 'Name, price, photo and schedule', 'v'], ['Create Test', 'fileText', 'New test', 'Questions, time and marks', 'k']];
+const MAKE = [['Questions and study', [['Add Questions', 'list', 'Question', 'b'], ['Add PYQ Paper', 'file', 'PYQ paper', 'o'], ['Upload Notes / PDF', 'upload', 'Notes / PDF', 'g'],
+    ['Create Flashcards', 'book', 'Flash cards', 'p'], ['Create Question of the Day', 'target', 'Question of the day', 'r'], ['Add Book / PDF', 'store', 'Book to sell', 'b']]],
+  ['Students and sales', [['Add Student', 'userPlus', 'Student', 'g'], ['Create Coupon / Discount', 'percent', 'Coupon', 'o'], ['Record a Payment', 'wallet', 'Payment', 'b'],
+    ['Send Announcement', 'megaphone', 'Notice', 'p'], ['Send Push Notification', 'send', 'Phone alert', 'r'], ['Create Promotion Link', 'link', 'Promo link', 'g']]]];
 AX.mod({
-  id: 'make', title: 'Make something new', short: 'New', icon: 'edit', group: 'Content', order: 9, perm: 'content',
-  sub: 'Pick what to make.',
-  render(ctx) {
-    ctx.head({ title: 'Make something new', sub: 'Pick what to make.' });
-    const L = MAKE.map(([k, ic, t, d]) => ({ c: AX.creates.find(x => x.label === k), ic, t, d })).filter(x => x.c && (!x.c.perm || AX.can(...x.c.perm)));
-    if (!L.length) return AX.set(ctx.el, UI.noAccess('Make something new'));
-    AX.set(ctx.el, h`<div class="mk-g">${join(L, (x, i) => h`<button type="button" class="card mk-c" data-act="mk" data-i="${i}"><span class="mk-i">${icon(x.ic, 26)}</span><span class="grow"><b>${x.t}</b><small>${x.d}</small></span>${icon('chevR', 20)}</button>`)}</div>`);
-    AX.act(ctx.el, { mk: b => L[+b.dataset.i].c.run() });
+  id: 'make', title: 'Create', short: 'New', icon: 'edit', group: 'Content', order: 9, perm: 'content',
+  sub: 'Everything new starts here.',
+  async render(ctx) {
+    ctx.head({ title: 'What do you want to make?' });
+    const A = AX.createList(), run = t => { const x = A.find(y => y.t === t); return x && x.run; };
+    const big = MAKE_BIG.filter(x => run(x[0])), sets = MAKE.map(([g, L]) => [g, L.filter(x => run(x[0]))]).filter(x => x[1].length);
+    if (!big.length && !sets.length) return AX.set(ctx.el, UI.noAccess('Create'));
+    AX.set(ctx.el, h`${big.length ? h`<div class="mk-big">${join(big, ([k, ic, t, d, c]) => h`<button type="button" class="mk-b ${c}" data-act="mk" data-k="${k}"><i class="mk-art" aria-hidden="true">${icon(ic, 120)}</i><span class="mk-i">${icon(ic, 22)}</span><b>${t}</b><small>${d}</small><span class="mk-go">Start ${icon('chevR', 14)}</span></button>`)}</div>` : ''}
+      <div id="mk-ser"></div>
+      ${join(sets, ([g, L]) => h`<section class="mk-s"><h3>${g}</h3><div class="mk-g">${join(L, ([k, ic, t, c]) => h`<button type="button" class="mk-t" data-act="mk" data-k="${k}"><span class="mk-i ${c}">${icon(ic, 21)}</span><b>${t}</b></button>`)}</div></section>`)}`);
+    AX.act(ctx.el, { mk: b => run(b.dataset.k)(), addT: b => AX.openTest(null, { seriesId: b.dataset.id }) });
+    // a test straight into one of the series
+    if (!canM()) return;
+    const c = await T().load(); if (!ctx.alive() || !c || !c.ok || !c.series.length) return;
+    const L = c.series.slice().sort(T().bySort), n = id => c.tests.filter(t => t.series_id === id).length;
+    AX.set(ctx.el.querySelector('#mk-ser'), h`<section class="mk-s"><div class="row between"><h3>Add a test to a series</h3><a class="sm" href="#/series">See all</a></div><div class="mk-row">${join(L, s => h`<button type="button" class="mk-c" data-act="addT" data-id="${s.id}" aria-label="New test in ${s.title}"><span class="mk-cv" data-cv="${s.id}">${AX.u.initials(s.title)}</span><b>${s.title}</b><span class="mk-n">${fmt.plural(n(s.id), 'test')}<i>${icon('plus', 15)}</i></span></button>`)}</div></section>`);
+    covers(ctx, L);
   }
 });
 
@@ -89,6 +101,9 @@ function storePill(s, it, st) {
   if (it && it.active !== false) return it.buy_on === false ? UI.pill(it.prebook ? 'Store: pre-booking' : 'Store: coming soon', 'warn') : UI.pill('Store: ' + (it.price === 0 ? 'free enrolment' : fmt.inr(it.price)), 'ok');
   return s.is_free ? UI.pill('Free for every student', 'info') : UI.pill(it ? 'Store: hidden' : 'Not in the store', it ? '' : 'warn');
 }
+async function covers(ctx, L) {
+  for (const s of L) { if (!s.has_cover) continue; const d = await T().cover(s.id); if (!ctx.alive()) return; const e = ctx.el.querySelector('[data-cv="' + s.id + '"]'); if (d && e) { const i = document.createElement('img'); i.src = d; i.alt = ''; e.replaceChildren(i); } }
+}
 async function list(ctx, c) {
   const m = canM();
   ctx.head({ title: 'Test series', sub: 'Make a test series and change everything about it here: app and store together.', tabs: TOP(), tab: 'all',
@@ -103,7 +118,7 @@ async function list(ctx, c) {
     : h`<div class="card">${UI.empty({ icon: 'layers', title: 'No test series yet', text: 'Make the first one: name, price, photo and schedule on one page.', action: m ? h`<a class="btn pri" href="#/series/new">${icon('plus', 16)} New test series</a>` : '' })}</div>`);
   AX.act(ctx.el, { ord: () => T().act('reorderS') });
   const off = AX.on('tests:changed', () => { off(); if (ctx.alive()) ctx.reload(); });
-  for (const s of L) { if (!s.has_cover) continue; const d = await T().cover(s.id); if (!ctx.alive()) return; const e = ctx.el.querySelector('[data-cv="' + s.id + '"]'); if (d && e) { const i = document.createElement('img'); i.src = d; i.alt = ''; e.replaceChildren(i); } }
+  covers(ctx, L);
 }
 
 /* ---------- Schedule & files ---------- */
@@ -289,10 +304,27 @@ async function details(ctx, c, s) {
 }
 
 AX.css('series', `
-.mk-g{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
-.mk-c{display:flex;align-items:center;gap:16px;width:100%;min-height:124px;padding:22px 20px;text-align:left;color:var(--tx);font:inherit;cursor:pointer}
-.mk-c b{display:block;font-size:18px}.mk-c small{display:block;margin-top:4px;color:var(--mut);font-size:13.5px;line-height:1.45}
-.mk-i{width:58px;height:58px;flex:none;border-radius:18px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri)}
+.mk-big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:860px}
+.mk-b{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;min-height:196px;padding:16px;border:0;border-radius:24px;color:#fff;text-align:left;font:inherit;cursor:pointer;transition:transform .2s}
+.mk-b.v{background:linear-gradient(150deg,#8468DC,#5A3FB0)}.mk-b.k{background:linear-gradient(150deg,#34343C,#121216)}
+.mk-b:active,.mk-t:active,.mk-c:active{transform:scale(.97)}
+.mk-b .mk-i{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);color:#fff}
+.mk-b b{margin-top:auto;padding-top:18px;font-size:18px;line-height:1.2}.mk-b small{margin-top:4px;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.86)}
+.mk-go{display:inline-flex;align-items:center;gap:3px;margin-top:12px;padding:6px 10px 6px 13px;border-radius:99px;background:#fff;color:#1B1B20;font-size:12.5px;font-weight:650}
+.mk-art{position:absolute;right:-30px;top:-22px;opacity:.13;transform:rotate(-12deg)}
+.mk-i{display:grid;place-items:center;flex:none}
+.mk-s{margin-top:24px;max-width:860px}.mk-s h3{margin:0 0 12px;font-size:16px}
+.mk-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mk-t{display:flex;flex-direction:column;align-items:center;gap:10px;min-height:112px;padding:16px 6px 12px;border:1px solid var(--line);border-radius:20px;background:var(--solid);color:var(--tx);font:inherit;text-align:center;cursor:pointer;transition:transform .2s}
+.mk-t b{font-size:13px;font-weight:600;line-height:1.25}.mk-t .mk-i{width:46px;height:46px;border-radius:15px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.mk-t .v,.mk-t .p{--c:#7C5CE0}.mk-t .b{--c:#2F6FE4}.mk-t .g{--c:#16895A}.mk-t .o{--c:#C26A0A}.mk-t .r{--c:#D23F5E}
+html[data-theme="dark"] .mk-t .p{--c:#B4A0FF}html[data-theme="dark"] .mk-t .b{--c:#86AEFF}html[data-theme="dark"] .mk-t .g{--c:#5FD3A0}html[data-theme="dark"] .mk-t .o{--c:#F3B061}html[data-theme="dark"] .mk-t .r{--c:#FF8FA6}
+.mk-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -12px;padding:2px 12px 8px;scrollbar-width:none}.mk-row::-webkit-scrollbar{display:none}
+.mk-c{flex:none;width:168px;scroll-snap-align:start;scroll-margin-left:12px;display:flex;flex-direction:column;padding:8px 8px 10px;border:1px solid var(--line);border-radius:20px;background:var(--solid);color:var(--tx);font:inherit;text-align:left;cursor:pointer;transition:transform .2s}
+.mk-cv{aspect-ratio:16/9;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);font-weight:700}.mk-cv img{width:100%;height:100%;object-fit:cover}
+.mk-c b{margin:9px 4px 0;font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mk-n{display:flex;align-items:center;justify-content:space-between;margin:auto 2px 0 4px;padding-top:6px;color:var(--mut);font-size:12.5px}.mk-n i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--on-ink)}
+@media (prefers-reduced-motion:reduce){.mk-b,.mk-t,.mk-c{transition:none}}
 .sr-row{align-items:center;text-decoration:none!important;color:var(--tx)}
 .sr-th{width:88px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--solid-3);color:var(--tx-2);font-weight:650}
 .sr-th img{width:100%;height:100%;object-fit:cover}
