@@ -32,7 +32,9 @@ const ansOf = a => Number.isInteger(a) && a >= 0 && a <= 3 ? a : typeof a === 's
 const normHi = h => h && typeof h === 'object' ? { q: String(h.q || ''), options: [0, 1, 2, 3].map(i => String((h.options && h.options[i]) || '')), explanation: String(h.explanation || '') } : null;
 const hiEmpty = h => !h || (!h.q.trim() && h.options.every(o => !o.trim()) && !h.explanation.trim());
 const normQ = q => ({ q: String(q.q || ''), options: [0, 1, 2, 3].map(i => String((q.options && q.options[i]) || '')), answer: ansOf(q.answer), explanation: String(q.explanation || ''),
-  sec: String(q.sec || ''), img: q.img || null, oimg: [0, 1, 2, 3].map(i => (q.oimg && q.oimg[i]) || null), eimg: q.eimg || null, gap: !!q.gap, hi: hiEmpty(normHi(q.hi)) ? null : normHi(q.hi) });
+  sec: String(q.sec || ''), img: q.img || null, oimg: [0, 1, 2, 3].map(i => (q.oimg && q.oimg[i]) || null), eimg: q.eimg || null, gap: !!q.gap, hi: hiEmpty(normHi(q.hi)) ? null : normHi(q.hi),
+  // only for this editor and its draft, never sent (outQ): hk = the answer in a separate Hindi key, sa = the answer written in the solutions [en, hi], ok = findings marked "It's fine"
+  hk: ansOf(q.hk), sa: Array.isArray(q.sa) ? [ansOf(q.sa[0]), ansOf(q.sa[1])] : null, ok: q.ok && typeof q.ok === 'object' ? Object.assign({}, q.ok) : null });
 // what Hindi is still missing: Hindi is needed wherever the English has text (an image-only option needs none)
 function hiProblems(q) {
   const h = q.hi || { q: '', options: ['', '', '', ''], explanation: '' }, p = [];
@@ -403,10 +405,10 @@ AX.openTest = async (id, o = {}) => {
   if (d && d.meta && Array.isArray(d.Q) && !ro) {
     const use = o.draft ? true : await UI.confirm({ title: 'Continue your unsaved changes?', text: 'You changed this test on this device ' + fmt.ago(d.at) + ' and did not publish. Restore those changes?', yes: 'Restore changes', no: 'Use the published test' });
     if (!WS) return;
-    if (use) { st.key = d.key || dkey; st.meta = Object.assign(st.meta, d.meta); st.Q = d.Q.map(normQ); st.qDirty = !!d.qDirty || !id; st.hiDirty = !!d.hiDirty; st.hiKey = d.hiKey || null; st.dirty = true; st.savedAt = d.at; if (d.step && d.v === 2) st.step = d.step; }
+    if (use) { st.key = d.key || dkey; st.meta = Object.assign(st.meta, d.meta); st.Q = d.Q.map(normQ); st.qDirty = !!d.qDirty || !id; st.hiDirty = !!d.hiDirty; if (d.hiKey) st.Q.forEach((q, i) => { if (q.hk == null) q.hk = ansOf(d.hiKey[i]); }); st.tray = Array.isArray(d.tray) ? d.tray : []; st.dirty = true; st.savedAt = d.at; if (d.step && d.v === 2) st.step = d.step; }
     else AX.ls.del(DK + dkey);
   }
-  B = st;
+  B = Object.assign(st, { undo: [], base: null, rev: 0, saving: false, note: null, typing: null, tray: st.tray || [] }); B.base = snap();
   render();
   if (qi != null) setTimeout(() => focusQ(qi), 60);
 };
@@ -436,13 +438,16 @@ function mountShell() {
 }
 function unmount() {
   clearInterval(savedTick);
-  if (WS) { WS.remove(); WS = null; }
+  if (WS) { WS.remove(); WS = null; if (AX.bwPhone) AX.bwPhone.gone(); }
   B = null;
   if (!UI.top()) document.body.style.overflow = '';
 }
 async function closeWs() {
   if (!B) { unmount(); return true; }
+  if (B.saving && !(await UI.confirm({ title: 'Still saving', text: 'The test is being saved right now. Wait a moment, or close and check it in Test studio.', yes: 'Close anyway', no: 'Wait' }))) return false;
+  if (!B) return true;
   if (B.dirty && !B.ro) {
+    saveDraft();
     const ok = await UI.confirm({ title: 'Close the test builder?', tone: B.draftFail ? 'danger' : '',
       text: B.draftFail ? 'Your changes are not published, and this device could not keep a draft (the images are too big). If you close now they are lost.' : 'Your changes are not published yet. They stay saved as a draft on this device — open Test studio to continue later.',
       yes: B.draftFail ? 'Close and lose changes' : 'Close', no: 'Keep editing' });
@@ -453,19 +458,22 @@ async function closeWs() {
 }
 AX.closeTest = closeWs;
 document.addEventListener('keydown', e => {
-  if (!B || !WS || UI.top()) return;
+  if (!B || !WS || UI.top() || e.defaultPrevented) return;   // Escape that has just closed a small window does not also close the test
   const k = e.key.toLowerCase();
-  if (e.key === 'Escape') { e.preventDefault(); closeWs(); }
+  if (e.key === 'Escape') { e.preventDefault(); if (!(PH() && PH().back())) closeWs(); }
   else if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); if (!B.ro) { saveDraft(); UI.toast(B.draftFail ? 'Could not keep a draft on this device' : 'Draft saved on this device', B.draftFail ? { tone: 'warn' } : {}); } }
   else if (e.altKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); go(+e.key); }
 });
+// a phone may stop the page while another app is open: the draft is written before that
+const flush = () => { if (B && B.dirty && !B.ro) saveDraft(); };
+window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 window.addEventListener('beforeunload', e => { if (B && B.dirty && !B.ro) { saveDraft(); e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- drafts ---------- */
 const saveSoon = AX.u.debounce(() => saveDraft(), 700);
 function saveDraft() {
   if (!B || B.ro || !B.dirty) return;
-  const d = { v: 2, key: B.key, id: B.id, meta: B.meta, Q: B.Q, qDirty: B.qDirty, hiDirty: B.hiDirty, hiKey: B.hiKey || null, step: B.step, at: Date.now() };
+  const d = { v: 2, key: B.key, id: B.id, meta: B.meta, Q: B.Q, qDirty: B.qDirty, hiDirty: B.hiDirty, tray: (B.tray || []).map(x => ({ kind: x.kind, lang: x.lang, name: x.name, text: x.text })), step: B.step, at: Date.now() };
   try { localStorage.setItem(DK + B.key, JSON.stringify(d)); B.savedAt = d.at; B.draftFail = false; }
   catch (e) { B.draftFail = true; }
   savedText();
@@ -477,14 +485,36 @@ function savedText() {
   el.textContent = B.ro ? '' : B.draftFail ? 'Draft too big for this device' : B.dirty ? (B.savedAt ? 'Draft saved ' + fmt.ago(B.savedAt) : 'Unsaved changes') : B.published ? 'All changes published' : '';
   if (PH()) PH().saved(el.textContent);
 }
+/* ---------- undo: the questions and details before each change (at most 20; the texts and pictures are shared, not copied) ---------- */
+const copyQ = q => Object.assign({}, q, { options: q.options.slice(), oimg: q.oimg.slice(), hi: q.hi ? Object.assign({}, q.hi, { options: q.hi.options.slice() }) : null, sa: q.sa ? q.sa.slice() : null, ok: q.ok ? Object.assign({}, q.ok) : null });
+const snap = () => ({ Q: B.Q.map(copyQ), meta: Object.assign({}, B.meta) });
+const eqA = (a, b) => a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
+const eqQ = (a, b) => ['q', 'answer', 'explanation', 'sec', 'img', 'eimg', 'gap', 'hk'].every(k => a[k] === b[k]) && eqA(a.options, b.options) && eqA(a.oimg, b.oimg) && eqA(a.sa, b.sa) && JSON.stringify(a.ok) === JSON.stringify(b.ok)
+  && (a.hi === b.hi || (!!a.hi && !!b.hi && a.hi.q === b.hi.q && a.hi.explanation === b.hi.explanation && eqA(a.hi.options, b.hi.options)));
+function record() {
+  if (!B.base) { B.base = snap(); return; }
+  const same = B.base.Q.length === B.Q.length && B.Q.every((q, i) => eqQ(q, B.base.Q[i])) && JSON.stringify(B.base.meta) === JSON.stringify(B.meta), what = B.note, key = B.typing, now = Date.now();
+  B.note = B.typing = null; if (same) return;
+  const l = B.undo[B.undo.length - 1];
+  if (!(key && l && l.key === key && now - l.at < 6000)) B.undo.push({ s: B.base, t: what || 'Last change', key, at: now }); else l.at = now;   // typing in one box is one step
+  if (B.undo.length > 20) B.undo.shift();
+  B.base = snap();
+}
+function undo() {
+  if (!B || B.ro || B.saving || !B.undo.length) return '';
+  const x = B.undo.pop(); B.Q = x.s.Q; B.meta = x.s.meta; B.base = snap(); B.view.sel.clear(); B.justPublished = null; B.rev++;
+  B.dirty = B.qDirty = B.hiDirty = true; saveSoon(); render(); return x.t;
+}
 function dirty(q) {
   if (!B || B.ro) return;
+  record(); B.rev++; B.justPublished = null;   // changed after publishing: the page offers Update again
   B.dirty = true; if (q) B.qDirty = true;
   saveSoon(); chrome();
 }
 // only the Hindi text changed: the English questions are not uploaded again
 function dirtyHi() {
   if (!B || B.ro) return;
+  record(); B.rev++; B.justPublished = null;
   B.dirty = true; B.hiDirty = true;
   saveSoon(); chrome();
 }
@@ -649,7 +679,7 @@ function cardHtml(i) {
       <div class="qt ${ro ? 'ro' : ''}" data-act="${ro ? '' : 'qedit'}" data-i="${i}">${q.q || (q.img ? '' : h`<span class="faint">${q.gap ? 'Question missing in the file — tap to type it' : 'No question text'}</span>`)}</div>
       ${q.img ? h`<img src="${q.img}" alt="Diagram for question ${i + 1}" loading="lazy">` : ''}
       <div class="opts ${q.options.some(o => o.length > 17) ? 'lng' : ''}">${join(q.options, (o, j) => h`<button type="button" class="op ${q.answer === j ? 'key' : ''}" data-act="qkey" data-i="${i}" data-j="${j}" ${ro ? raw('disabled') : ''} title="${ro ? '' : 'Mark ' + L[j] + ' as the correct answer'}"><b>${L[j]}</b><span class="grow">${o || (q.oimg[j] ? '' : h`<span class="faint">empty</span>`)}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="Option ${L[j]} image" loading="lazy">` : ''}</span>${q.answer === j ? icon('checkCircle', 16) : ''}</button>`)}</div>
-      ${q.explanation || q.eimg ? h`<div class="qx"><b>Explanation</b>${q.explanation}${q.eimg ? h`<img src="${q.eimg}" alt="Explanation image" loading="lazy">` : ''}</div>` : ''}
+      ${q.explanation || q.eimg ? h`<div class="qx"><b>${PH() ? 'Solution' : 'Explanation'}</b>${q.explanation}${q.eimg ? h`<img src="${q.eimg}" alt="Explanation image" loading="lazy">` : ''}</div>` : ''}
     </div></div>`;
 }
 // the same card with the Hindi text (images and answer from the English question)
@@ -683,7 +713,7 @@ function jumpQ(i) {
   if (!B || i < 0 || i >= B.Q.length) { if (B && B.step !== S_CHECK) go(S_CHECK); return; }
   const v = B.view;
   if (!vis().includes(i)) { v.filter = 'all'; v.sec = null; v.find = ''; }
-  v.page = Math.floor(vis().indexOf(i) / PAGE);
+  v.page = Math.floor(vis().indexOf(i) / PAGE); v.mode = 'all';
   B.step = S_CHECK; render();
   const e = WS.querySelector('#bq-' + i);
   if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1800); }
@@ -708,7 +738,7 @@ function moveQ(a, b) {
   jumpQ(b);
 }
 function delQ(idx) {
-  const keep = idx.slice().sort((a, b) => a - b).map(i => ({ i, q: B.Q[i] }));
+  const keep = idx.slice().sort((a, b) => a - b).filter(i => B.Q[i]).map(i => ({ i, q: B.Q[i] })); if (!keep.length) return;
   for (let k = keep.length - 1; k >= 0; k--) B.Q.splice(keep[k].i, 1);
   B.view.sel.clear(); dirty(true); refreshQ();
   UI.toast(keep.length === 1 ? 'Question ' + (keep[0].i + 1) + ' deleted' : fmt.plural(keep.length, 'question') + ' deleted', { action: { label: 'Undo', fn: () => { if (!B) return; keep.forEach(x => B.Q.splice(x.i, 0, x.q)); dirty(true); refreshQ(); } } });
@@ -735,6 +765,7 @@ function qTools(el) {
 /* ---------- question editor ---------- */
 function editQ(i, lang) {
   if (B.ro) return;
+  if (PH()) return PH().edit(i, lang);
   const isNew = i >= B.Q.length;
   const w = isNew ? Object.assign(emptyQ(), { sec: (B.Q[B.Q.length - 1] || {}).sec || '' }) : normQ(JSON.parse(JSON.stringify(B.Q[i])));
   if (!w.hi) w.hi = { q: '', options: ['', '', '', ''], explanation: '' };
@@ -848,13 +879,14 @@ function editQ(i, lang) {
 const needQ = t => h`<div class="bw-h"><h2>${t}</h2></div><div class="card">${UI.empty({ icon: 'upload', title: 'Add the questions first', text: 'Put the English paper in step 2 (Questions), then come back here.',
   action: h`<button class="btn pri" data-act="step" data-s="${S_Q}">${icon('arrowL', 16)} Go to Questions</button>` })}</div>${navBtns(B.step - 1, B.step + 1, 'Skip')}`;
 const keyCount = () => B.Q.filter(q => q.answer != null).length;
-// a key printed in the Hindi paper (B.hiKey, 0-based) is only compared: the answer of a question is one for both
-const hiDiff = () => B.hiKey ? B.Q.map((q, i) => i).filter(i => B.hiKey[i] != null && B.Q[i].answer != null && B.hiKey[i] !== B.Q[i].answer) : [];
-const keyRow = (q, i) => { const hk = B.hiKey && B.hiKey[i], df = hk != null && q.answer != null && hk !== q.answer;
+// a key printed in the Hindi paper (q.hk) is only compared: the answer of a question is one for both
+const hkN = () => B.Q.filter(q => q.hk != null).length, setHk = m => B.Q.forEach((q, i) => { q.hk = m[i] == null ? null : m[i]; });
+const hiDiff = () => B.Q.map((q, i) => i).filter(i => B.Q[i].hk != null && B.Q[i].answer != null && B.Q[i].hk !== B.Q[i].answer);
+const keyRow = (q, i) => { const hk = q.hk, df = hk != null && q.answer != null && hk !== q.answer;
   return h`<div class="kr ${q.answer == null ? 'miss' : ''} ${df ? 'diff' : ''}" data-kr="${i}"><span class="num">${i + 1}</span>${join([0, 1, 2, 3], j => h`<button type="button" class="${q.answer === j ? 'on' : ''}" data-act="ka" data-i="${i}" data-j="${j}" ${B.ro ? raw('disabled') : ''} aria-label="Question ${i + 1} answer ${L[j]}">${L[j]}</button>`)}${df ? h`<span class="kh" title="The Hindi key says ${L[hk]}">हिं ${L[hk]}</span>` : ''}</div>`; };
 function vKey() {
   const st = stats(); if (!st.n) return needQ('Answer key');
-  const c = keyCount(), df = hiDiff(), hn = B.hiKey ? Object.keys(B.hiKey).length : 0;
+  const c = keyCount(), df = hiDiff(), hn = hkN();
   const box = (id, act, lbl, ph, note) => h`<div class="card bw-lp"><div class="bw-lh"><span class="bw-lg ${id === 'kth' ? 'hi' : ''}">${id === 'kth' ? 'अ' : 'A'}</span><div class="grow"><b>${lbl}</b><div class="xs mut">${note}</div></div></div>
     ${B.ro ? '' : h`<textarea class="inp mono" id="${id}" rows="3" placeholder="${ph}"></textarea>
     <div class="row wrap gap6 mt8"><span class="hint grow" id="${id}-c">Matched by question number.</span><button class="btn sm ${id === 'kt' ? 'pri' : ''}" data-act="${act}">${icon('check', 15)} Apply</button></div>`}</div>`;
@@ -863,7 +895,7 @@ function vKey() {
     ${box('kt', 'kapply', 'English answer key', '1. B  2. D  3. A  4. C …\nor  1-2, 2-4, 3-1 …', 'Sets the answers')}
     ${box('kth', 'kapplyhi', 'हिंदी answer key', '1. B  2. D …\nor  1. (ब)  2. (द) …', hn ? fmt.plural(hn, 'answer') + ' from the Hindi paper' : 'Optional · only checks')}
   </div>
-  ${df.length ? h`<div class="callout warn mt16">${icon('alert')}<div class="sm"><b>${fmt.plural(df.length, 'question')} where the Hindi key is different:</b> ${df.slice(0, 12).map(i => (i + 1) + ' (EN ' + L[B.Q[i].answer] + ' · हिं ' + L[B.hiKey[i]] + ')').join(', ')}${df.length > 12 ? ' …' : ''}. Tap the correct letter below for each (that settles it) — if many differ, the Hindi paper may have the questions in another order.</div></div>`
+  ${df.length ? h`<div class="callout warn mt16">${icon('alert')}<div class="sm"><b>${fmt.plural(df.length, 'question')} where the Hindi key is different:</b> ${df.slice(0, 12).map(i => (i + 1) + ' (EN ' + L[B.Q[i].answer] + ' · हिं ' + L[B.Q[i].hk] + ')').join(', ')}${df.length > 12 ? ' …' : ''}. Tap the correct letter below for each (that settles it) — if many differ, the Hindi paper may have the questions in another order.</div></div>`
     : hn ? h`<div class="callout ok mt16">${icon('checkCircle')}<div class="sm">The Hindi key matches the English key${st.na ? ' (questions without an answer were filled from it)' : ''}.</div></div>` : ''}
   <div class="card mt16"><div class="card-h">${icon('key')}<h3>Answers</h3><span class="grow"></span><span class="pill ${c === st.n ? 'ok' : 'warn'}" id="kcount">${c} of ${st.n} answered</span></div>
     ${B.ro ? '' : h`<p class="sm mut" style="margin:-4px 0 10px">Tap the correct letter. It is saved at once; tap again to clear.</p>`}
@@ -897,9 +929,10 @@ const hasSol = HI => q => HI ? !!(q.hi && q.hi.explanation.trim()) : !!(q.explan
 const solClean = x => x.replace(/\s*⟦IMG:\d+⟧\s*/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
 // r = CBTParser.parseExplain(…): puts every solution into the question of its number
 async function takeSol(r, { HI, over, takeAns, images = [] }) {
-  const hasOne = hasSol(HI); let n = 0, a = 0;
+  const hasOne = hasSol(HI), b = B; let n = 0, a = 0;
   for (const k of Object.keys(r.map)) {
-    const q = B.Q[+k - 1]; if (!q) continue;
+    const q = b.Q[+k - 1]; if (!q) continue;
+    if (r.ans[k] != null && (over || !hasOne(q))) { q.sa = q.sa || [null, null]; q.sa[HI ? 1 : 0] = r.ans[k]; }
     if (!HI && takeAns && r.ans[k] != null && q.answer == null) { q.answer = r.ans[k]; a++; }
     if (!over && hasOne(q)) continue;
     const raw0 = r.map[k], im = raw0.match(/⟦IMG:(\d+)⟧/), t = solClean(raw0);
@@ -909,6 +942,7 @@ async function takeSol(r, { HI, over, takeAns, images = [] }) {
     if (im && images[+im[1]]) q.eimg = (AX.compressDataUrl ? await AX.compressDataUrl(images[+im[1]], 900) : null) || images[+im[1]];
     n++;
   }
+  if (B !== b) return { n, a };
   if (HI) dirtyHi(); else dirty(true);
   return { n, a };
 }
@@ -989,7 +1023,26 @@ function renum(text, nums) {
   }
   return hit === nums.length ? t : String(text || '').replace(/\r/g, '');
 }
+// R = {nums:[numbers], en:[{q, options}|null], hi:[…], sol:[text|null], hsol:[…]} in the same order; ans(i) → 0-3 | null
+function replaceApply(R, ans) {
+  let n = 0, noAns = 0, hiCh = false, enCh = false;
+  R.nums.forEach((num, i) => {
+    const q = B.Q[num - 1], e = R.en[i], hq = R.hi[i], a = ans(i); let ch = false;
+    if (e) { q.q = e.q; q.options = e.options.slice(); q.img = null; q.oimg = [null, null, null, null]; q.gap = false; q.hk = q.sa = q.ok = null; enCh = ch = true;
+      if (R.sol[i] == null) { q.explanation = ''; q.eimg = null; }
+      if (q.hi) { if (!hq) { q.hi.q = ''; q.hi.options = ['', '', '', '']; } if (R.hsol[i] == null) q.hi.explanation = ''; hiCh = true; }
+      if (a == null) { q.answer = null; noAns++; } }
+    if (a != null && q.answer !== a) { q.answer = a; enCh = ch = true; }
+    if (R.sol[i] != null) { q.explanation = R.sol[i]; q.eimg = null; q.sa = null; enCh = ch = true; }
+    if (hq || R.hsol[i] != null) { const x = q.hi || blankHi(); if (hq) { x.q = hq.q; x.options = hq.options.slice(); } if (R.hsol[i] != null) x.explanation = R.hsol[i]; q.hi = x; hiCh = ch = true; }
+    if (q.hi && hiEmpty(q.hi)) q.hi = null;
+    if (ch) n++;
+  });
+  if (enCh) dirty(true); if (hiCh) dirtyHi();
+  return { n, noAns };
+}
 function replaceModal(preset) {
+  if (PH()) return PH().replace(preset);
   if (!window.CBTParser) return UI.toast('The question reader did not load. Reload the page.', { tone: 'bad' });
   const P = CBTParser, F = { nums: preset ? String(preset) : '', en: '', hi: '', key: '', sol: '', hsol: '' };
   const hiT = t => P.normHi ? P.normHi(t) : t;
@@ -1043,21 +1096,8 @@ function replaceModal(preset) {
           const R = read(), k = R.nums.length;
           if (!k) return UI.toast('Type the question numbers first, e.g. 41-45', { tone: 'warn' });
           if (!(F.en + F.hi + F.key + F.sol + F.hsol).trim()) return UI.toast('Paste at least one box', { tone: 'warn' });
-          let n = 0, noAns = 0, hiCh = false, enCh = false;
-          R.nums.forEach((num, i) => {
-            const q = B.Q[num - 1], e = R.en[i], hq = R.hi[i], a = ansOfR(R, i); let ch = false;
-            if (e) { q.q = e.q; q.options = e.options.slice(); q.img = null; q.oimg = [null, null, null, null]; q.gap = false; enCh = ch = true;
-              if (R.sol[i] == null) { q.explanation = ''; q.eimg = null; }
-              if (q.hi) { if (!hq) { q.hi.q = ''; q.hi.options = ['', '', '', '']; } if (R.hsol[i] == null) q.hi.explanation = ''; hiCh = true; }
-              if (a == null) { q.answer = null; noAns++; } }
-            if (a != null && q.answer !== a) { q.answer = a; enCh = ch = true; }
-            if (R.sol[i] != null) { q.explanation = R.sol[i]; q.eimg = null; enCh = ch = true; }
-            if (hq || R.hsol[i] != null) { const x = q.hi || blankHi(); if (hq) { x.q = hq.q; x.options = hq.options.slice(); } if (R.hsol[i] != null) x.explanation = R.hsol[i]; q.hi = x; hiCh = ch = true; }
-            if (q.hi && hiEmpty(q.hi)) q.hi = null;
-            if (ch) n++;
-          });
+          const { n, noAns } = replaceApply(R, i => ansOfR(R, i));
           if (!n) return UI.toast('Nothing to change: the boxes match what is there', { tone: 'warn' });
-          if (enCh) dirty(true); if (hiCh) dirtyHi();
           close(); B.view = Object.assign(B.view, { filter: 'all', sec: null, find: '', page: 0 });
           if (B.step === S_CHECK) refreshQ(); else go(S_CHECK);
           UI.toast(fmt.plural(n, 'question') + ' replaced. Press “' + (B.id ? 'Update test' : 'Publish test') + '” in Time & publish to save it for students.', { ms: 7000, action: { label: 'Go there', fn: () => go(S_PUB) } });
@@ -1168,9 +1208,9 @@ function takeHi(r, had) {
     if (ch) { q.hi = x; n++; }
     if (p.answer != null) hk[i] = p.answer;
   });
-  if (Object.keys(hk).length) B.hiKey = hk;   // a key printed in the Hindi paper: compared with the English one in step 3
+  if (Object.keys(hk).length) setHk(hk);   // a key printed in the Hindi paper: compared with the English one in step 3
   dirtyHi(); render();
-  if (!PH()) UI.toast(fmt.plural(n, 'question') + ' got Hindi' + (B.hiKey && Object.keys(hk).length ? ' · the Hindi paper’s answer key is checked in step 3' : ''));
+  if (!PH()) UI.toast(fmt.plural(n, 'question') + ' got Hindi' + (Object.keys(hk).length ? ' · the Hindi paper’s answer key is checked in step 3' : ''));
   if (qs.length !== B.Q.length) UI.toast('The Hindi paper has ' + qs.length + ' questions, the English paper ' + B.Q.length + '. Check the numbers in ' + (PH() ? 'Check.' : 'step 5.'), { tone: 'warn', ms: 8000 });
 }
 async function doImport(src) {
@@ -1190,7 +1230,7 @@ function takeEn(r) {
   const j = r.meta || {};
   if (j.title && (!B.meta.title || r.json)) B.meta.title = j.title;
   if (r.json) { if (j.duration) B.meta.duration = j.duration; if (j.correct != null) B.meta.correct = j.correct; if (j.wrong != null) B.meta.wrong = j.wrong; if (j.lockBack != null) B.meta.lock_back = !!j.lockBack; }
-  B.view = Object.assign(B.view, { filter: 'all', sec: null, find: '', page: 0 });
+  B.view = Object.assign(B.view, { filter: 'all', sec: null, find: '', page: 0 }); B.view.sel.clear();
   dirty(true);
   if (!PH()) UI.toast(fmt.plural(qs.length, 'question') + (r.mode === 'replace' ? ' imported (replaced the old ones)' : ' added') + '. Add the हिंदी paper too, or press Next.');
   go(S_Q);
@@ -1290,13 +1330,13 @@ function hiCheck(ck, st) {
   return ck('warn', 'Hindi ' + st.hiDone + ' of ' + st.n, 'Incomplete Hindi is never shown: Hindi-medium students get the whole test in English until every question has Hindi.', S_CHECK);
 }
 // save the Hindi text next to the test (after the test itself, so it fits the questions just saved)
-async function saveHi(id, metaOnly) {
-  const any = B.Q.some(q => q.hi);
-  if (B.noLang === 'missing' && !any) return { ok: true, skip: true };
-  const need = B.hiDirty || (!metaOnly && (any || B.hiServer)) || (B.hiServer && !B.hiServer.fresh && any);
+async function saveHi(id, metaOnly, b = B, Q = b.Q) {
+  const any = Q.some(q => q.hi);
+  if (b.noLang === 'missing' && !any) return { ok: true, skip: true };
+  const need = b.hiDirty || (!metaOnly && (any || b.hiServer)) || (b.hiServer && !b.hiServer.fresh && any);
   if (!need) return { ok: true, skip: true };
-  const r = any ? await AX.api.call('cbt_admin_lang', 'test_set', { id, data: B.Q.map(q => q.hi || blankHi()) }) : await AX.api.call('cbt_admin_lang', 'test_clear', { id });
-  if (r.ok) { B.hiDirty = false; B.noLang = ''; B.hiServer = any && !r.cleared ? { ready: !!r.ready, fresh: true, done: r.done || 0 } : null; AX.cache.drop('lang'); }
+  const r = any ? await AX.api.call('cbt_admin_lang', 'test_set', { id, data: Q.map(q => q.hi || blankHi()) }) : await AX.api.call('cbt_admin_lang', 'test_clear', { id });
+  if (r.ok) { b.hiDirty = false; b.noLang = ''; b.hiServer = any && !r.cleared ? { ready: !!r.ready, fresh: true, done: r.done || 0 } : null; AX.cache.drop('lang'); }
   return r;
 }
 async function resolveFolder(sid, m) {
@@ -1310,24 +1350,30 @@ async function resolveFolder(sid, m) {
 }
 async function publish(btn) {
   if (!B || B.ro) return;
-  const m = B.meta;
+  if (B.saving) return UI.toast('Still saving…'); if (B.asking) return;
+  const b = B, m = b.meta;
   if (!B.Q.length) return UI.toast('No questions yet', { tone: 'warn' });
   const title = m.title.trim(), sid = m.series_id;
   if (!title) return UI.toast('Please enter a test name', { tone: 'warn' });
   if (!sid) return UI.toast('Please choose a series', { tone: 'warn' });
   const n = B.Q.filter(bad).length;
+  const dur = +m.duration || 180; let lw; b.asking = true;
+  try {
   if (B.qDirty || !B.id) { if (n && !(await UI.confirm({ title: 'Publish with problems?', text: `${n} question(s) have problems (missing answer or option). Publish anyway?`, yes: 'Publish anyway', no: 'Fix first' }))) return; }
-  const dur = +m.duration || 180;
-  const lw = await liveCheck(Object.assign({}, m, { duration: dur }));
+  lw = await liveCheck(Object.assign({}, m, { duration: dur }));
+  } finally { b.asking = false; }
   if (lw === null) return; if (lw) return UI.toast(lw, { tone: 'bad' });
-  const prog = WS.querySelector('#bp-prog'), bar = prog.querySelector('i'), st = WS.querySelector('#bp-st');
-  prog.classList.remove('hide'); btn.disabled = true; btn.classList.add('busy');
-  const set = (p, t) => { bar.style.width = p + '%'; st.textContent = t; };
-  const metaOnly = !!B.id && !B.qDirty;
+  if (B !== b || b.saving) return;   // closed, or pressed twice, while a question was open
+  b.saving = true; btn.disabled = true; btn.classList.add('busy');
+  // the page may be drawn again while this runs: the bar is looked up each time
+  const el = id => B === b && WS ? WS.querySelector(id) : null;
+  const set = (p, t) => { b.prog = { p, t }; const box = el('#bp-prog'), st = el('#bp-st'); if (box) { box.classList.remove('hide'); box.querySelector('i').style.width = p + '%'; } if (st) st.textContent = t; };
+  // what is saved is the test as it is now; a change made during the upload stays a draft
+  const metaOnly = !!b.id && !b.qDirty, Q = b.Q.map(copyQ), rev = b.rev;
   try {
     set(3, 'Preparing…');
     const fid = await resolveFolder(sid, m);
-    const base = { id: B.id || null, series_id: sid, folder_id: fid, title, duration: dur, correct: +m.correct, wrong: +m.wrong, lock_back: !!m.lock_back, free_preview: !!m.free_preview,
+    const base = { id: b.id || null, series_id: sid, folder_id: fid, title, duration: dur, correct: +m.correct, wrong: +m.wrong, lock_back: !!m.lock_back, free_preview: !!m.free_preview,
       active: m.active !== false, sort_order: parseInt(m.sort_order, 10) || 0, opens_at: m.opens_at || null, closes_at: m.closes_at || null, result_at: m.result_at || null };
     let r;
     if (metaOnly) {
@@ -1340,39 +1386,41 @@ async function publish(btn) {
         const x = await AX.api.admin('test_stage', { token, n: part, questions: batch });
         if (!x.ok) throw new Error('upload failed (' + (x.error || '') + ')');
         part++; sent += batch.length; batch = []; size = 0;
-        set(5 + Math.round(sent * 85 / B.Q.length), `Uploading… ${sent} of ${B.Q.length}`);
+        set(5 + Math.round(sent * 85 / Q.length), `Uploading… ${sent} of ${Q.length}`);
       };
-      for (const q of B.Q) { const o = outQ(q), len = JSON.stringify(o).length; if (batch.length && (size + len > 450000 || batch.length >= 40)) await flush(); batch.push(o); size += len; }
+      for (const q of Q) { const o = outQ(q), len = JSON.stringify(o).length; if (batch.length && (size + len > 450000 || batch.length >= 40)) await flush(); batch.push(o); size += len; }
       await flush();
       set(93, 'Saving the test…');
-      r = await AX.api.admin('test_save', Object.assign(base, { stage_token: token, count: B.Q.length }));
+      r = await AX.api.admin('test_save', Object.assign(base, { stage_token: token, count: Q.length }));
     }
     if (!r.ok) throw new Error(r.error === 'incomplete' ? 'upload was incomplete, please try again' : r.error === 'questions' ? 'add at least one question' : r.error === 'result_before_close' ? 'result time must be after the live end time' : r.error === 'title' ? 'please enter a test name' : r.error === 'series' ? 'the series no longer exists' : r.error === 'forbidden' ? 'you do not have permission' : (r.detail || AX.errText(r)));
     // practice mode is a separate call, after test_save (as before)
-    if (!B.id || !!m.practice !== B.practice0) {
+    if (!b.id || !!m.practice !== b.practice0) {
       const p = await AX.api.call('cbt_admin_practice', 'set', { id: r.id, on: !!m.practice });
-      if (p.ok) B.practice0 = !!m.practice; else if (m.practice) UI.toast('Practice mode needs the v5 SQL update in Supabase', { tone: 'warn', ms: 6000 });
+      if (p.ok) b.practice0 = !!m.practice; else if (m.practice) UI.toast('Practice mode needs the v5 SQL update in Supabase', { tone: 'warn', ms: 6000 });
     }
     set(97, 'Saving the Hindi…');
-    const hr = await saveHi(r.id, metaOnly);
-    if (!hr.ok) { B.noLang = hr.error || 'server'; UI.toast('The test is saved, but the Hindi text could not be saved' + (hr.error === 'missing' ? ': run supabase_v41_medium.sql in Supabase' : ' (' + AX.errText(hr) + ')') + '. Publish again to retry.', { tone: 'bad', ms: 9000 }); }
+    const hr = await saveHi(r.id, metaOnly, b, Q);
+    if (!hr.ok) { b.noLang = hr.error || 'server'; UI.toast('The test is saved, but the Hindi text could not be saved' + (hr.error === 'missing' ? ': run supabase_v41_medium.sql in Supabase' : ' (' + AX.errText(hr) + ')') + '. Publish again to retry.', { tone: 'bad', ms: 9000 }); }
     set(100, 'Done');
-    const wasNew = !B.id;
-    AX.ls.del(DK + B.key);
-    B.id = r.id; B.key = r.id; B.qDirty = false; B.dirty = !hr.ok; B.published = true; B.draftFail = false;
-    if (!hr.ok) { B.hiDirty = true; saveDraft(); }
+    const wasNew = !b.id, later = b.rev !== rev;
+    AX.ls.del(DK + b.key);
+    b.id = r.id; b.key = r.id; b.published = true; b.draftFail = false;
+    if (!later) { b.qDirty = false; b.dirty = !hr.ok; if (!hr.ok) b.hiDirty = true; } else b.dirty = b.qDirty = b.hiDirty = true;
     m.folder_id = fid || ''; m.folderNew = '';
+    if (B === b) { b.base = snap(); if (b.dirty) saveDraft(); }
     AX.cache.drop('catalog'); AX.emit('data:changed'); AX.emit('tests:changed', { id: r.id });
-    const cat = await AX.data.catalog(true); if (cat && cat.ok && B) B.cat = cat;
-    if (!B) return;
-    B.justPublished = { update: !wasNew, metaOnly };
-    if (!PH()) UI.toast(wasNew ? 'Published ✓' : 'Updated ✓');
+    const cat = await AX.data.catalog(true); if (cat && cat.ok) b.cat = cat;
+    b.saving = false; b.prog = null;
+    if (B !== b) return;
+    if (b.rev === rev) b.justPublished = { update: !wasNew, metaOnly };
+    else UI.toast('Saved. What you changed during the upload is not in it yet: press Update', { tone: 'warn', ms: 8000 });
+    if (!PH() && b.rev === rev) UI.toast(wasNew ? 'Published ✓' : 'Updated ✓');
     render();
   } catch (err) {
     UI.toast('Could not publish: ' + err.message, { tone: 'bad', ms: 6000 });
-    if (st) st.textContent = 'Failed: ' + err.message;
-    bar.style.width = '0%';
-  } finally { if (btn.isConnected) { btn.disabled = false; btn.classList.remove('busy'); } }
+    set(0, 'Not saved: ' + err.message);
+  } finally { b.saving = false; b.prog = null; (WS && B === b ? [...WS.querySelectorAll('[data-act=publish]')] : []).concat(btn).forEach(x => { x.disabled = false; x.classList.remove('busy'); }); }
 }
 
 /* ---------- events ---------- */
@@ -1387,7 +1435,7 @@ function onField(e) {
   if (el.type === 'checkbox') { if (e.type !== 'change') return; B.meta[k] = el.checked; dirty(); if (k === 'practice') render(); else chrome(); return; }
   if (el.tagName === 'SELECT' && e.type !== 'change') return;
   B.meta[k] = el.value;
-  dirty();
+  B.typing = 'm:' + k; dirty();
   if (k === 'series_id') { B.meta.folder_id = ''; render(); }
   else if (k === 'folder_id') { render(); if (el.value === '__new') setTimeout(() => { const x = WS.querySelector('#bd-fnew'); if (x) x.focus(); }, 30); }
   else if (k === 'correct' || k === 'duration') { const p = WS.querySelector('.card-h .pill.num'); if (p) p.textContent = 'Max ' + fmt.num(stats().max) + ' marks'; WS.querySelectorAll('[data-act=dur]').forEach(b => b.classList.toggle('on', +b.dataset.v === +B.meta.duration)); }
@@ -1418,7 +1466,7 @@ const ACTS = {
   ka(el) {
     if (B.ro) return; const i = +el.dataset.i, j = +el.dataset.j; B.Q[i].answer = B.Q[i].answer === j ? null : j; dirty(true);
     // a tapped answer on a row the Hindi key disagrees with is your decision: that row no longer counts as different
-    if (B.hiKey && B.hiKey[i] != null) { if (B.Q[i].answer != null) B.hiKey[i] = B.Q[i].answer; return render(); }
+    if (B.Q[i].hk != null) { if (B.Q[i].answer != null) B.Q[i].hk = B.Q[i].answer; return render(); }
     const r = WS.querySelector('[data-kr="' + i + '"]'); if (r) { r.classList.toggle('miss', B.Q[i].answer == null); r.querySelectorAll('button').forEach((x, k) => x.classList.toggle('on', B.Q[i].answer === k)); }
     keyCnt();
   },
@@ -1433,17 +1481,17 @@ const ACTS = {
     const r = CBTParser.parseKey(hiKeyText(t.value)); if (!r.count) return UI.toast('No answers found in the text', { tone: 'warn' });
     const hk = {}; let f = 0;
     Object.keys(r.map).forEach(k => { const i = +k - 1; if (!B.Q[i]) return; hk[i] = r.map[k]; if (B.Q[i].answer == null) { B.Q[i].answer = r.map[k]; f++; } });
-    B.hiKey = hk; if (f) dirty(true);
+    setHk(hk); if (f) dirty(true);
     render(); const d = hiDiff().length;
     UI.toast(d ? fmt.plural(d, 'question') + (d === 1 ? ' differs' : ' differ') + ' from the English key — see the list' : 'The Hindi key matches' + (f ? ' · ' + fmt.plural(f, 'answer') + ' filled' : ''), d ? { tone: 'warn' } : {});
   },
-  async hicopy() { if (await AX.u.copy(enPaper())) UI.toast('English paper copied — translate it, keep the numbers, and paste it in “हिंदी paper”'); },
+  async hicopy() { if (await AX.u.copy(enPaper())) UI.toast(PH() ? 'English paper copied. Translate it, keep the numbers, then add it with Paste' : 'English paper copied — translate it, keep the numbers, and paste it in “हिंदी paper”'); },
   expmodal: el => explainModal(el.dataset.l),
   secmodal: () => secModal(),
   repmodal: () => replaceModal(),
   imp: el => doImport(el.dataset.src),
-  fill() { liveFill(B.meta); dirty(); render(); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at)); },
-  modeLive() { if (!isLive(B.meta)) { if (B.meta.opens_at && B.meta.opens_at <= Date.now()) B.meta.opens_at = null; liveFill(B.meta); UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
+  fill() { liveFill(B.meta); dirty(); render(); if (!PH()) UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at)); },
+  modeLive() { if (!isLive(B.meta)) { if (B.meta.opens_at && B.meta.opens_at <= Date.now()) B.meta.opens_at = null; liveFill(B.meta); if (!PH()) UI.toast('Live till ' + fmt.dt(B.meta.closes_at) + ', result ' + fmt.time(B.meta.result_at) + ' — change the times below'); } dirty(); render(); },
   openNow() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   clrTimes() { B.meta.opens_at = null; B.meta.closes_at = null; B.meta.result_at = null; dirty(); render(); },
   res1h() { B.meta.result_at = B.meta.closes_at + 3600000; dirty(); render(); },
@@ -1455,7 +1503,9 @@ const ACTS = {
   pubDone() { unmount(); }
 };
 // for cx/m-bphone.js
-AX.bwx = { get B() { return B; }, get WS() { return WS; }, ACTS, FOLD, stats, series, folders, secList, bad, problems, hiProblems, hiOk, hiDiff, keyCount, hiKeyText, hasSol, takeEn, takeHi, takeSol, doImport, doImportHi, explainModal, enPaper,
+AX.bwx = { get B() { return B; }, get WS() { return WS; }, ACTS, FOLD, stats, series, folders, secList, bad, problems, hiProblems, hiOk, hiDiff, keyCount, hiKeyText, hasSol, takeEn, takeHi, takeSol, doImport, doImportHi, explainModal, enPaper, undo, dirtyHi, saveDraft, copyQ, blankHi, hiEmpty, emptyQ, setHk, hkN, delQ, moveQ, setSection, numList, renum, replaceApply, findModal, liveFill, refreshQ,
   phases, liveError, liveWarn, isLive, schedLine, go, render, dirty, qTools, replaceModal, secModal, S_DET, S_Q, S_KEY, S_SOL, S_CHECK, S_PUB };
-matchMedia('(max-width:759px)').addEventListener('change', () => { if (B && AX.bwPhone) render(); });
+// turned, resized or another theme: drawn again only when the other look is needed
+const relook = () => { if (B && WS && AX.bwPhone && WS.classList.contains('nt') !== !!PH()) { AX.set(WS.querySelector('#bw-rail'), ''); if (!PH()) AX.bwPhone.off(); render(); } };
+matchMedia('(max-width:759px)').addEventListener('change', relook); AX.on('theme', relook);
 })();
