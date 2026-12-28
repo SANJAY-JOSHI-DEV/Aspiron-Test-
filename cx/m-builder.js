@@ -470,9 +470,12 @@ function saveDraft() {
   catch (e) { B.draftFail = true; }
   savedText();
 }
+// phones in the light theme show these steps in their own look (cx/m-bphone.js); the state, drafts and publishing stay here
+const PH = () => AX.bwPhone && AX.bwPhone.on() ? AX.bwPhone : null;
 function savedText() {
   const el = WS && WS.querySelector('#bw-saved'); if (!el || !B) return;
   el.textContent = B.ro ? '' : B.draftFail ? 'Draft too big for this device' : B.dirty ? (B.savedAt ? 'Draft saved ' + fmt.ago(B.savedAt) : 'Unsaved changes') : B.published ? 'All changes published' : '';
+  if (PH()) PH().saved(el.textContent);
 }
 function dirty(q) {
   if (!B || B.ro) return;
@@ -514,6 +517,8 @@ function chrome() {
     5: st.n ? (st.nb ? st.nb + ' to fix' : 'All look complete') : 'No questions yet',
     6: B.published && !B.dirty ? 'Published' : schedLine(m) };
   B.sDone = done; B.sWarn = warn;
+  if (AX.bwPhone) WS.classList.toggle('nt', !!PH());
+  if (PH()) { PH().chrome(); return savedText(); }
   const nDone = STEPS.filter((x, i) => done[i + 1]).length, cur = STEPS[B.step - 1];
   // phones and small tablets: one compact step bar (step n of 6, title, progress, back / all steps / next) instead of the sideways strip
   const mStep = h`<div class="bw-ms"><div class="bw-dots" role="list">${join(STEPS, (x, i) => { const n = i + 1, on = B.step === n, bad = warn[n] && !on && (i !== 0 || B.id), ok = done[n] && !on && !bad;
@@ -536,6 +541,7 @@ function go(n) {
 function render() {
   if (!WS || !B) return;
   chrome();
+  if (PH()) { PH().render(); if (B.step === S_CHECK) fillList(); return; }
   const v = [vDetails, vPaper, vKey, vSol, vQuestions, vFinal][B.step - 1]();
   AX.set(WS.querySelector('#bw-in'), v);
   tipify(WS.querySelector('#bw-in'));
@@ -642,7 +648,7 @@ function cardHtml(i) {
         <span class="qa">${ro ? '' : h`<button class="ibtn sm" data-act="qedit" data-i="${i}" aria-label="Edit question ${i + 1}" title="Edit">${icon('edit', 16)}</button>`}<button class="ibtn sm" data-act="qmenu" data-i="${i}" aria-label="More for question ${i + 1}">${icon('moreV', 16)}</button></span></div>
       <div class="qt ${ro ? 'ro' : ''}" data-act="${ro ? '' : 'qedit'}" data-i="${i}">${q.q || (q.img ? '' : h`<span class="faint">${q.gap ? 'Question missing in the file — tap to type it' : 'No question text'}</span>`)}</div>
       ${q.img ? h`<img src="${q.img}" alt="Diagram for question ${i + 1}" loading="lazy">` : ''}
-      <div class="opts">${join(q.options, (o, j) => h`<button type="button" class="op ${q.answer === j ? 'key' : ''}" data-act="qkey" data-i="${i}" data-j="${j}" ${ro ? raw('disabled') : ''} title="${ro ? '' : 'Mark ' + L[j] + ' as the correct answer'}"><b>${L[j]}</b><span class="grow">${o || (q.oimg[j] ? '' : h`<span class="faint">empty</span>`)}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="Option ${L[j]} image" loading="lazy">` : ''}</span>${q.answer === j ? icon('checkCircle', 16) : ''}</button>`)}</div>
+      <div class="opts ${q.options.some(o => o.length > 17) ? 'lng' : ''}">${join(q.options, (o, j) => h`<button type="button" class="op ${q.answer === j ? 'key' : ''}" data-act="qkey" data-i="${i}" data-j="${j}" ${ro ? raw('disabled') : ''} title="${ro ? '' : 'Mark ' + L[j] + ' as the correct answer'}"><b>${L[j]}</b><span class="grow">${o || (q.oimg[j] ? '' : h`<span class="faint">empty</span>`)}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="Option ${L[j]} image" loading="lazy">` : ''}</span>${q.answer === j ? icon('checkCircle', 16) : ''}</button>`)}</div>
       ${q.explanation || q.eimg ? h`<div class="qx"><b>Explanation</b>${q.explanation}${q.eimg ? h`<img src="${q.eimg}" alt="Explanation image" loading="lazy">` : ''}</div>` : ''}
     </div></div>`;
 }
@@ -657,7 +663,7 @@ function cardHi(i) {
         <span class="qa">${ro ? '' : h`<button class="ibtn sm" data-act="qedit" data-i="${i}" aria-label="Edit question ${i + 1}" title="Edit">${icon('edit', 16)}</button>`}<button class="ibtn sm" data-act="qmenu" data-i="${i}" aria-label="More for question ${i + 1}">${icon('moreV', 16)}</button></span></div>
       <div class="qt ${ro ? 'ro' : ''}" data-act="${ro ? '' : 'qedit'}" data-i="${i}">${hq.q || (q.q ? h`<span class="faint">हिंदी प्रश्न नहीं है — tap to add. English: ${q.q.slice(0, 140)}${q.q.length > 140 ? '…' : ''}</span>` : '')}</div>
       ${q.img ? h`<img src="${q.img}" alt="Diagram for question ${i + 1}" loading="lazy">` : ''}
-      <div class="opts">${join(q.options, (o, j) => h`<button type="button" class="op ${q.answer === j ? 'key' : ''}" data-act="qkey" data-i="${i}" data-j="${j}" ${ro ? raw('disabled') : ''}><b>${L[j]}</b><span class="grow">${hq.options[j] || (o ? h`<span class="faint">${o}</span>` : '')}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="Option ${L[j]} image" loading="lazy">` : ''}</span>${q.answer === j ? icon('checkCircle', 16) : ''}</button>`)}</div>
+      <div class="opts ${q.options.some(o => o.length > 17) ? 'lng' : ''}">${join(q.options, (o, j) => h`<button type="button" class="op ${q.answer === j ? 'key' : ''}" data-act="qkey" data-i="${i}" data-j="${j}" ${ro ? raw('disabled') : ''}><b>${L[j]}</b><span class="grow">${hq.options[j] || (o ? h`<span class="faint">${o}</span>` : '')}${q.oimg[j] ? h`<img src="${q.oimg[j]}" alt="Option ${L[j]} image" loading="lazy">` : ''}</span>${q.answer === j ? icon('checkCircle', 16) : ''}</button>`)}</div>
       ${hq.explanation || q.eimg ? h`<div class="qx"><b>हल · Solution</b>${hq.explanation}${q.eimg ? h`<img src="${q.eimg}" alt="Explanation image" loading="lazy">` : ''}</div>` : ''}
     </div></div>`;
 }
@@ -887,13 +893,32 @@ function vSol() {
   ${navBtns(S_KEY, S_CHECK, 'Next: Check & edit')}`;
 }
 /* ---------- explanations: paste or read a solutions file, matched to questions by number ---------- */
+const hasSol = HI => q => HI ? !!(q.hi && q.hi.explanation.trim()) : !!(q.explanation || q.eimg);
+const solClean = x => x.replace(/\s*⟦IMG:\d+⟧\s*/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+// r = CBTParser.parseExplain(…): puts every solution into the question of its number
+async function takeSol(r, { HI, over, takeAns, images = [] }) {
+  const hasOne = hasSol(HI); let n = 0, a = 0;
+  for (const k of Object.keys(r.map)) {
+    const q = B.Q[+k - 1]; if (!q) continue;
+    if (!HI && takeAns && r.ans[k] != null && q.answer == null) { q.answer = r.ans[k]; a++; }
+    if (!over && hasOne(q)) continue;
+    const raw0 = r.map[k], im = raw0.match(/⟦IMG:(\d+)⟧/), t = solClean(raw0);
+    if (HI) { if (!t) continue; q.hi = q.hi || blankHi(); q.hi.explanation = t; n++; continue; }
+    if (!t && !im) continue;
+    q.explanation = t;
+    if (im && images[+im[1]]) q.eimg = (AX.compressDataUrl ? await AX.compressDataUrl(images[+im[1]], 900) : null) || images[+im[1]];
+    n++;
+  }
+  if (HI) dirtyHi(); else dirty(true);
+  return { n, a };
+}
 function explainModal(lang) {
   const HI = lang === 'hi';
   let text = '', images = [], over = false, takeAns = false;
-  const hasOne = q => HI ? !!(q.hi && q.hi.explanation.trim()) : !!(q.explanation || q.eimg);
+  const hasOne = hasSol(HI);
   const has = () => B.Q.filter(hasOne).length;
   const parse = () => window.CBTParser && CBTParser.parseExplain ? CBTParser.parseExplain(HI && CBTParser.normHi ? CBTParser.normHi(text) : text) : { map: {}, ans: {}, count: 0 };
-  const clean = x => x.replace(/\s*⟦IMG:\d+⟧\s*/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+  const clean = solClean;
   const sumHtml = () => {
     const r = parse(), nums = Object.keys(r.map).map(Number).filter(n => B.Q[n - 1]);
     const out = Object.keys(r.map).length - nums.length, fill = nums.filter(n => over || !hasOne(B.Q[n - 1])).length;
@@ -936,19 +961,7 @@ function explainModal(lang) {
         async exapply(b) {
           const r = parse(); if (!r.count) return UI.toast('No explanations found in the text', { tone: 'warn' });
           await UI.busy(b, async () => {
-            let n = 0, a = 0;
-            for (const k of Object.keys(r.map)) {
-              const q = B.Q[+k - 1]; if (!q) continue;
-              if (!HI && takeAns && r.ans[k] != null && q.answer == null) { q.answer = r.ans[k]; a++; }
-              if (!over && hasOne(q)) continue;
-              const raw0 = r.map[k], im = raw0.match(/⟦IMG:(\d+)⟧/), t = clean(raw0);
-              if (HI) { if (!t) continue; q.hi = q.hi || blankHi(); q.hi.explanation = t; n++; continue; }
-              if (!t && !im) continue;
-              q.explanation = t;
-              if (im && images[+im[1]]) q.eimg = (AX.compressDataUrl ? await AX.compressDataUrl(images[+im[1]], 900) : null) || images[+im[1]];
-              n++;
-            }
-            if (HI) dirtyHi(); else dirty(true);
+            const { n, a } = await takeSol(r, { HI, over, takeAns, images });
             close();
             UI.toast(fmt.plural(n, HI ? 'हिंदी solution' : 'solution') + ' added' + (a ? ' · ' + fmt.plural(a, 'answer') + ' filled' : ''));
           });
@@ -1139,8 +1152,11 @@ async function doImportHi(src) {
   if (!B.Q.length) return UI.toast('Add the English paper first — the Hindi is matched to it by question number', { tone: 'warn' });
   if (!AX.importQuestions) return UI.toast('The import tool did not load. Reload the page.', { tone: 'bad' });
   const had = B.Q.filter(q => q.hi && q.hi.q.trim()).length;
-  const r = await AX.importQuestions({ source: src, lang: 'hi', noKey: true, en: B.Q.map(q => q.q), existing: had });
+  const r = await AX.importQuestions({ source: src, lang: 'hi', noKey: true, en: B.Q.map(q => q.q), existing: had, plain: !!PH() });
   if (!r || !B) return;
+  takeHi(r, had);
+}
+function takeHi(r, had) {
   const qs = r.questions || [], all = r.mode === 'replace' || !had, hk = {};
   let n = 0;
   B.Q.forEach((q, i) => {
@@ -1154,8 +1170,8 @@ async function doImportHi(src) {
   });
   if (Object.keys(hk).length) B.hiKey = hk;   // a key printed in the Hindi paper: compared with the English one in step 3
   dirtyHi(); render();
-  UI.toast(fmt.plural(n, 'question') + ' got Hindi' + (B.hiKey && Object.keys(hk).length ? ' · the Hindi paper’s answer key is checked in step 3' : ''));
-  if (qs.length !== B.Q.length) UI.toast('The Hindi paper has ' + qs.length + ' questions, the English paper ' + B.Q.length + '. Check the numbers in step 5.', { tone: 'warn', ms: 8000 });
+  if (!PH()) UI.toast(fmt.plural(n, 'question') + ' got Hindi' + (B.hiKey && Object.keys(hk).length ? ' · the Hindi paper’s answer key is checked in step 3' : ''));
+  if (qs.length !== B.Q.length) UI.toast('The Hindi paper has ' + qs.length + ' questions, the English paper ' + B.Q.length + '. Check the numbers in ' + (PH() ? 'Check.' : 'step 5.'), { tone: 'warn', ms: 8000 });
 }
 async function doImport(src) {
   if (src === 'exp') {
@@ -1164,8 +1180,11 @@ async function doImport(src) {
   }
   if (src === 'key') return go(S_KEY);
   if (!AX.importQuestions) return UI.toast('The import tool did not load. Reload the page.', { tone: 'bad' });
-  const r = await AX.importQuestions({ source: src, existing: B.Q.length, noKey: true });
+  const r = await AX.importQuestions({ source: src, existing: B.Q.length, noKey: true, plain: !!PH() });
   if (!r || !B) return;
+  takeEn(r);
+}
+function takeEn(r) {
   const qs = (r.questions || []).map(normQ);
   if (r.mode === 'replace') B.Q = qs; else B.Q = B.Q.concat(qs);
   const j = r.meta || {};
@@ -1173,7 +1192,7 @@ async function doImport(src) {
   if (r.json) { if (j.duration) B.meta.duration = j.duration; if (j.correct != null) B.meta.correct = j.correct; if (j.wrong != null) B.meta.wrong = j.wrong; if (j.lockBack != null) B.meta.lock_back = !!j.lockBack; }
   B.view = Object.assign(B.view, { filter: 'all', sec: null, find: '', page: 0 });
   dirty(true);
-  UI.toast(fmt.plural(qs.length, 'question') + (r.mode === 'replace' ? ' imported (replaced the old ones)' : ' added') + '. Add the हिंदी paper too, or press Next.');
+  if (!PH()) UI.toast(fmt.plural(qs.length, 'question') + (r.mode === 'replace' ? ' imported (replaced the old ones)' : ' added') + '. Add the हिंदी paper too, or press Next.');
   go(S_Q);
 }
 
@@ -1347,7 +1366,7 @@ async function publish(btn) {
     const cat = await AX.data.catalog(true); if (cat && cat.ok && B) B.cat = cat;
     if (!B) return;
     B.justPublished = { update: !wasNew, metaOnly };
-    UI.toast(wasNew ? 'Published ✓' : 'Updated ✓');
+    if (!PH()) UI.toast(wasNew ? 'Published ✓' : 'Updated ✓');
     render();
   } catch (err) {
     UI.toast('Could not publish: ' + err.message, { tone: 'bad', ms: 6000 });
@@ -1435,4 +1454,8 @@ const ACTS = {
   pubNew() { const sid = B.meta.series_id, fid = B.meta.folder_id; unmount(); AX.openTest(null, { seriesId: sid, folderId: fid }); },
   pubDone() { unmount(); }
 };
+// for cx/m-bphone.js
+AX.bwx = { get B() { return B; }, get WS() { return WS; }, ACTS, FOLD, stats, series, folders, secList, bad, problems, hiProblems, hiOk, hiDiff, keyCount, hiKeyText, hasSol, takeEn, takeHi, takeSol, doImport, doImportHi, explainModal, enPaper,
+  phases, liveError, liveWarn, isLive, schedLine, go, render, dirty, qTools, replaceModal, secModal, S_DET, S_Q, S_KEY, S_SOL, S_CHECK, S_PUB };
+matchMedia('(max-width:759px)').addEventListener('change', () => { if (B && AX.bwPhone) render(); });
 })();

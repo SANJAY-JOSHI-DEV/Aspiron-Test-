@@ -491,6 +491,12 @@ function dupNums(P, text) {
 const wantsPic = q => /\b(figure|diagram|shown|graph|circuit|picture|image)\b|चित्र|आकृति/i.test(q.q || '');
 const langPill = q => { const t = q.q + q.options.join(''), d = (t.match(/[ऀ-ॿ]/g) || []).length, l = (t.match(/[A-Za-z]/g) || []).length; return d ? UI.pill(l > d ? 'English + हिंदी' : 'हिंदी', 'vio') : ''; };
 
+AX.readPaper = (text, hi) => {   // pasted text → {questions, keyN, dups:Set(numbers), tooLong}; used by cx/m-bphone.js
+  const P = parser(), none = { questions: [], keyN: 0, dups: new Set(), tooLong: false }; if (!P) return none;
+  const t = hi && P.normHi ? P.normHi(text) : text; if (!t.trim()) return none;
+  if (t.length > 600000) return Object.assign(none, { tooLong: true });
+  try { const r = P.parse(t, ''); return { questions: r.questions.map(q => AX.qkit.normQ(q)), keyN: r.keyFound || 0, dups: hi ? new Set() : dupNums(P, t), tooLong: false }; } catch (e) { return none; }
+};
 AX.importQuestions = (o = {}) => new Promise(res => {
   const P = parser();
   if (!P) { UI.toast('The question reader (parser.js) did not load. Reload the page.', { tone: 'bad' }); return res(null); }
@@ -498,6 +504,7 @@ AX.importQuestions = (o = {}) => new Promise(res => {
   // Hindi: read Devanagari numbers, "प्रश्न 1", (अ)…(द) / (क)…(घ) options; the key is never asked here
   const prep = t => HI && P.normHi ? P.normHi(t) : t;
   if (HI) ocrLang = S.lang;
+  if (o.plain) S.key = '';   // the key has its own place there (cx/m-bphone.js)
   let done = false, mode = 'append', busy = false, hasPdfText = false, src = 'text', jsonData = null, editing = -1, pcur = -1;
   let base = [], keyN = 0, dups = new Set(), tooLong = false, skipped = 0;
   const ov = {}, drops = new Set();   // quick fixes made on the cards: {from, to} per field (kept only while the pasted text still has that "from"), and questions left out
@@ -557,7 +564,7 @@ AX.importQuestions = (o = {}) => new Promise(res => {
       <div class="im-more"><button type="button" class="btn sm ghost" id="im-more" data-act="more" aria-haspopup="true" aria-expanded="false">More sources ${icon('chevD', 14)}</button>
         <div class="im-menu hide" id="im-menu" role="menu">
           ${join(more, ([k, ic, t]) => h`<button type="button" class="mi" role="menuitem" data-act="pick" data-k="${k}">${icon(ic, 17)}<span>${t}</span></button>`)}
-          ${HI ? '' : h`<button type="button" class="mi" role="menuitem" data-act="keyfile">${icon('key', 17)}<span>Answer key from a file</span></button>`}
+          ${HI || o.plain ? '' : h`<button type="button" class="mi" role="menuitem" data-act="keyfile">${icon('key', 17)}<span>Answer key from a file</span></button>`}
           <div class="ms"><label class="xs mut" for="im-lang">OCR language (photos and scans)</label><select class="inp sm" id="im-lang">${HI ? h`<option value="eng+hin" ${S.lang === 'eng+hin' ? raw('selected') : ''}>Hindi + English</option><option value="hin" ${S.lang === 'hin' ? raw('selected') : ''}>Hindi only</option>` : h`<option value="eng" ${IM.lang === 'eng' ? raw('selected') : ''}>English</option><option value="eng+hin" ${IM.lang === 'eng+hin' ? raw('selected') : ''}>English + Hindi</option>`}</select>
             <button type="button" class="btn xs ${hasPdfText ? '' : 'hide'}" id="im-ocr" data-act="ocr">${icon('scan', 13)} Read this PDF with OCR instead</button></div>
         </div></div>
@@ -567,7 +574,7 @@ AX.importQuestions = (o = {}) => new Promise(res => {
       <section class="im-pane im-p-in" aria-label="Paste">
         <div class="im-fh"><label for="im-raw">${HI ? 'हिंदी paper' : 'Question paper'}</label><button type="button" class="btn xs ghost" data-act="clip" title="Paste from the clipboard">${icon('copy', 13)} Paste</button><button type="button" class="btn xs ghost" data-act="expand" data-f="raw" aria-label="Full screen" title="Full screen">${icon('external', 13)}</button><button type="button" class="btn xs ghost im-ib" data-act="clear" title="Clear" aria-label="Clear">${icon('trash', 14)}</button></div>
         <textarea class="inp im-ta im-raw" id="im-raw" spellcheck="false" ${HI ? raw('lang="hi"') : ''} placeholder="${HI ? 'हिंदी paper यहाँ paste करें, जैसे:\n\n1. कोशिका का ऊर्जा केंद्र कौन सा है?\n(अ) केंद्रक  (ब) माइटोकॉन्ड्रिया  (स) राइबोसोम  (द) लाइसोसोम\n\n2. …' : 'Paste the paper here, for example:\n\n1. Which of these is a scalar quantity?\n(A) Force  (B) Velocity  (C) Work  (D) Momentum\n\n2. …'}">${S.raw}</textarea>
-        ${HI ? '' : h`<div class="im-fh"><label for="im-key">Answer key <span class="faint">(only if it is separate)</span></label><button type="button" class="btn xs ghost" data-act="expand" data-f="key" aria-label="Full screen">${icon('external', 13)}</button></div>
+        ${HI || o.plain ? '' : h`<div class="im-fh"><label for="im-key">Answer key <span class="faint">(only if it is separate)</span></label><button type="button" class="btn xs ghost" data-act="expand" data-f="key" aria-label="Full screen">${icon('external', 13)}</button></div>
         <textarea class="inp im-ta im-key" id="im-key" spellcheck="false" placeholder="1. B  2. D  3. A …   or   1-2, 2-4 …   or   BDACB…">${S.key}</textarea>`}
       </section>
       <section class="im-pane im-p-out" aria-label="Preview"><div class="im-ph" id="im-ph"></div><div class="im-list" id="im-list"></div></section>
