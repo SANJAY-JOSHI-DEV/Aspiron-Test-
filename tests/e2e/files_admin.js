@@ -55,8 +55,7 @@ async function rpcRoute(route) {
   await page.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort()); await page.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
   await page.goto(BASE + 'cp-dt764twzf54s5m.html'); await page.waitForSelector('#lg-p');
   await page.fill('#lg-p', 'OwnerPass2026x'); await page.click('#lg-go'); await page.waitForSelector('#ax-page');
-  await page.goto(BASE + 'cp-dt764twzf54s5m.html#/tests/s/' + SER + '/settings'); await page.waitForTimeout(2200);
-  await page.locator('[data-act=media]').first().click();
+  await page.goto(BASE + 'cp-dt764twzf54s5m.html#/series/' + SER + '/files'); await page.waitForTimeout(2200);
   await page.waitForSelector('#mf-t'); await page.waitForTimeout(800);
   const row = async t => (await q(`select free, url, kind, ready from cbt_private.series_files where title = $1`, [t]))[0];
   ok(await page.locator('#mf-src').count() === 1 && await page.locator('#mf-a').count() === 1, 'form has "Add it as" and "Who can open it"');

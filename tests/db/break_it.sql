@@ -3918,6 +3918,34 @@ select pg_temp.chk('149c after a change and a deletion only their groups come, w
   (select count(*) from jsonb_object_keys(:'a4'::jsonb->'groups')) between 1 and 2 and :'a4' like '%"note": "changed"%' and :'a4' not like '%"S149-8"%');
 delete from public.cbt_store_orders where code like 'S149-%';
 
+-- ===== v150: one schedule for a series, app and store =====
+insert into cbt_private.series (id, title, is_free, active) values ('15015015-0000-0000-0000-000000000001', 'S150', false, true);
+insert into public.cbt_store_items (id, title, price, active, series_id) values ('15015015-0000-0000-0000-0000000000a1', 'S150', 1, true, '15015015-0000-0000-0000-000000000001');
+insert into cbt_private.series_files (id, series_id, title, kind, file_name, mime, size, parts, ready, url, opens_at, created_at) values
+  ('15015015-0000-0000-0000-0000000000f1', '15015015-0000-0000-0000-000000000001', 'Notes secret', 'notes', '', '', 0, 0, true, 'https://drive.google.com/file/d/SECRETNOTES/view', null, now() + interval '2 hours'),
+  ('15015015-0000-0000-0000-0000000000f2', '15015015-0000-0000-0000-000000000001', 'Later plan', 'schedule', '', '', 0, 0, true, 'https://drive.google.com/file/d/SECRETLATER/view', 9999999999999, now() + interval '1 hour'),
+  ('15015015-0000-0000-0000-0000000000f3', '15015015-0000-0000-0000-000000000001', 'Plan', 'schedule', 'p.pdf', 'application/pdf', 6, 2, true, '', null, now());
+insert into cbt_private.file_parts (file_id, n, data) values ('15015015-0000-0000-0000-0000000000f3', 1, 'QkM='), ('15015015-0000-0000-0000-0000000000f3', 0, 'QUFB');
+set role anon;
+select public.cbt_store_schedules() as s1 \gset
+select public.cbt_store_schedule('15015015-0000-0000-0000-0000000000a1') as s2 \gset
+reset role;
+select pg_temp.chk('150a the store shows the open schedule of the series, whole; never its notes or a file that opens later',
+  (select x->>'name' = 'Plan' and x->>'src' = 'series' and not (x ? 'link') from jsonb_array_elements(:'s1'::jsonb->'items') x where x->>'id' = '15015015-0000-0000-0000-0000000000a1')
+  and :'s2'::jsonb->>'data' = 'data:application/pdf;base64,QUFBQkM=' and :'s1' not like '%SECRET%' and not has_function_privilege('anon', 'cbt_private.store_series_schedule(uuid)', 'execute'));
+update cbt_private.series_files set url = 'https://drive.google.com/file/d/PLAN150/view' where id = '15015015-0000-0000-0000-0000000000f3';
+set role anon;
+select public.cbt_store_schedules() as s3 \gset
+select public.cbt_store_schedule('15015015-0000-0000-0000-0000000000a1') as s4 \gset
+reset role;
+insert into public.cbt_store_files (item_id, name, mime, size, data) values ('15015015-0000-0000-0000-0000000000a1', 'Own', 'application/pdf', 3, 'data:application/pdf;base64,QUFB');
+select public.cbt_store_schedules() as s5 \gset
+update public.cbt_store_items set active = false where id = '15015015-0000-0000-0000-0000000000a1';
+select public.cbt_store_schedules() as s6 \gset
+select pg_temp.chk('150b a Drive link is sent as a link; a schedule uploaded for the store goes first; a hidden card shows nothing',
+  :'s3' like '%PLAN150%' and :'s4'::jsonb->>'ok' = 'false' and :'s5' like '%"Own"%' and :'s5' not like '%PLAN150%' and :'s6' not like '%15015015-%');
+delete from public.cbt_store_items where id = '15015015-0000-0000-0000-0000000000a1'; delete from cbt_private.series where id = '15015015-0000-0000-0000-000000000001';
+
 -- ===== report =====
 \t off
 \a

@@ -75,10 +75,10 @@ async function rpcRoute(route) {
     await page.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), rt => rt.abort()); await page.route(SUPA + '/rest/v1/rpc/**', rpcRoute);
     await page.goto(BASE + 'cp-dt764twzf54s5m.html'); await page.waitForSelector('#lg-p');
     await page.fill('#lg-p', 'OwnerPass2026x'); await page.click('#lg-go'); await page.waitForSelector('#ax-page');
-    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/seriespage'); await page.waitForTimeout(2500);
-    const card = page.locator(`details[data-sid="${SER}"]`); await card.locator('summary').click(); await page.waitForTimeout(400);
+    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/series/' + SER + '/page'); await page.waitForTimeout(2500);
+    const card = page.locator(`details[data-sid="${SER}"]`); await page.waitForTimeout(400);
     const f = card.locator(`form[data-form="${SER}"]`), tab = k => card.locator(`.sp-tabs [data-k="${k}"]`).click();
-    ok(await f.locator('[data-pane=basic]').isVisible() && !(await f.locator('[data-pane=desc]').isVisible()), 'admin 0 a series opens on Dates & plans, the other parts are in tabs');
+    ok(await f.locator('[data-pane=basic]').isVisible() && !(await f.locator('[data-pane=desc]').isVisible()), 'admin 0 a series opens on Upgrade plans, the other parts are in tabs');
     await tab('desc');
     ok(await f.locator('[name=vt]').inputValue() === 'How it works', 'admin 1 the saved video title is filled in');
     await f.locator('[name=vt]').fill('Watch this first'); await f.locator('[name=vl]').fill('Hinglish');
@@ -111,19 +111,21 @@ async function rpcRoute(route) {
     ok(pg.hd && pg.hd.f === 'cinzel' && pg.hd.t === 'Bio Major' && pg.hd.k === 'Aspiron Education' && pg.hd.z === 'l' && pg.hd.c === 'g' && pg.hd.n === false, 'admin 7 the name settings are saved (font, words cleaned, size, colour, numbers off)');
     ok(await f.locator('.hdf b').first().evaluate(e => getComputedStyle(e).fontFamily.includes('Instrument Serif')) && await f.locator('.hdf').count() === 7, 'admin 8 seven font cards, each shows the name in its own font');
     // Dates & plans tab: what it includes + an upgrade plan, saved with its own Save
+    const FEAT = JSON.stringify(((await q(`select features from cbt_private.series_meta where series_id = $1`, [SER]))[0] || { features: [] }).features);
     await tab('basic'); ok(await f.locator('[data-act=sSave]').isVisible() && !(await f.locator('[data-act=xSave]').isVisible()), 'admin 9 Dates & plans shows its own Save');
-    await f.locator('[name=features]').fill('Mock tests\nAll India rank');
+    // what it includes is written in Test series -> Details (28 Dec): that tab saves the plans and must keep these lines
+    ok(!(await f.locator('[name=features]').count()), 'admin 9b no second place for what it includes');
     const it0 = f.locator('.sp-up').first(); await it0.locator('input[type=checkbox]').check(); await it0.locator('[data-lab]').fill('Pro');
     await f.locator('[data-act=sSave]').click(); await page.waitForTimeout(1200);
     const sm = (await q(`select features, upgrades from cbt_private.series_meta where series_id = $1`, [SER]))[0] || {};
-    ok(JSON.stringify(sm.features) === '["Mock tests","All India rank"]' && (sm.upgrades || []).some(u => u.label === 'Pro'), 'admin 10 includes and the upgrade plan are saved ' + JSON.stringify(sm));
+    ok(JSON.stringify(sm.features) === FEAT && (sm.upgrades || []).some(u => u.label === 'Pro'), 'admin 10 the upgrade plan is saved, the includes stay ' + JSON.stringify(sm));
     // Syllabus tab: one test saves on its own, no footer Save there
     await tab('syl'); ok(!(await f.locator('.sp-foot').isVisible()), 'admin 11 Syllabus has a Save on each test, not at the bottom');
     const syl = f.locator('[data-syl]').first(), tid = await syl.getAttribute('data-syl');
     await syl.fill('Mole concept, Atomic structure'); await f.locator(`[data-act=tSave][data-tid="${tid}"]`).click(); await page.waitForTimeout(1000);
     ok(((await q(`select syllabus from cbt_private.test_meta where test_id = $1`, [tid]))[0] || {}).syllabus === 'Mole concept, Atomic structure', 'admin 12 the syllabus of a test is saved');
     // Tests tab banner: its own page tab, the link is checked and saved
-    await page.click('.sp-ptabs [data-k=banner]'); ok(await page.isVisible('#sp-pf') && !(await card.isVisible()), 'admin 13 the banner has its own tab');
+    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/series/banner'); await page.waitForSelector('#sp-pf'); ok(await page.isVisible('#sp-pf') && !(await card.isVisible()), 'admin 13 the banner has its own tab');
     await page.fill('#sp-pf [name=link]', 'javascript:alert(1)'); await page.click('[data-act=pSave]'); await page.waitForTimeout(500);
     ok(/must start/.test(await page.textContent('#sp-pf [data-err=link]')), 'admin 14 a bad banner link is refused on the page');
     await page.fill('#sp-pf [name=link]', 'https://example.com/x'); await page.click('[data-act=pSave]'); await page.waitForTimeout(1000);

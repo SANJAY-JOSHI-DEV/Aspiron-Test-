@@ -74,10 +74,10 @@ const IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFQAAA
   const st2 = await p.evaluate(id => { const im = document.querySelector('img[data-sti="' + id + '"]'); return im ? (im.getAttribute('src') || '').slice(0, 22) : 'none'; }, id);
   ok(st2 === 'data:image/png;base64,' && imgCalls() === before, 'after a reload the photo comes from the phone (calls ' + before + ' -> ' + imgCalls() + ')');
   // edit and save without touching the photo: the photo stays
-  await p.evaluate(id => document.querySelector('[data-act=edit][data-id="' + id + '"]').click(), id); await p.waitForTimeout(800);
-  const thumb = await p.evaluate(() => { const t = document.querySelector('#st-ph img'); return t ? (t.getAttribute('src') || '').slice(0, 10) : 'none'; });
+  await p.evaluate(id => document.querySelector('[data-act=edit][data-id="' + id + '"]').click(), id); await p.waitForTimeout(2000);
+  const thumb = await p.evaluate(() => { const t = document.querySelector('#sr-ph img'); return t ? (t.getAttribute('src') || '').slice(0, 10) : 'none'; });
   ok(thumb === 'data:image', 'edit window shows the saved photo (' + thumb + ')');
-  await p.evaluate(() => { const f = document.querySelector('#st-f'); const t = f.querySelector('[name=title]'); t.value = 'Renamed by test'; t.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('.btn.pri')].pop().click(); });
+  await p.evaluate(() => { const f = document.querySelector('#sf'); const t = f.querySelector('[name=title]'); t.value = 'Renamed by test'; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#sf [data-act=save]').click(); });
   await p.waitForTimeout(2000);
   const row = (await q(`select title, image from public.cbt_store_items where id = $1`, [id]))[0];
   ok(row.title === 'Renamed by test' && row.image === IMG, 'saved: new name, photo kept (' + row.title + ', ' + (row.image === IMG ? 'same photo' : 'photo changed: ' + String(row.image).slice(0, 20)) + ')');

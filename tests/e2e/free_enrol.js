@@ -116,15 +116,14 @@ const has = async (sid, n) => (await q(`select count(*)::int c from cbt_private.
     ok(!(await a.$$eval('.ts-srow b', x => x.map(e => e.textContent))).includes('Aarav JEE'), 'admin 12 the Access filter "No access" hides those who have it');
 
     // the series editor: the two types, price 0
-    await a.goto(ADM + '#/tests/s/' + OLD + '/settings'); await a.waitForSelector('[data-act=editS]'); await a.waitForTimeout(1500);
-    await a.locator('[data-act=editS]').first().click(); await a.waitForSelector('#sf');
-    const seg = await a.textContent('#sf .seg, #sf [role=radiogroup]');
+    await a.goto(ADM + '#/tests/s/' + OLD + '/settings'); await a.waitForSelector('#sf'); await a.waitForTimeout(1500);
+    const seg = await a.textContent('#sf [data-seg=is_free]');
     ok(/Free for every student/.test(seg) && /Students need access/.test(seg), 'editor 1 the two types are named so the risk is clear');
     await shot(a, 'admin_series_editor');
     await a.click('#sf [data-v="0"]'); await a.waitForTimeout(250);
     ok(await a.locator('#sf [name=price]').getAttribute('min') === '0', 'editor 2 the price box takes 0 (free enrolment)');
     await a.fill('#sf [name=price]', '0'); await a.selectOption('#sf [name=course]', 'jee').catch(() => {}); await a.click('#sf [data-v="jee"]').catch(() => {});
-    await a.click('.modal [data-act=save]'); await a.waitForSelector('[data-pick=keep]');
+    await a.click('#sf [data-act=save]'); await a.waitForSelector('[data-pick=keep]');
     const sheetTxt = await a.locator('.modal').last().textContent(); if (!/2 students get access first/.test(sheetTxt)) console.log('SHEET TEXT:', sheetTxt.replace(/\s+/g, ' '));
     ok(/Remove it from everyone/.test(sheetTxt) && /Keep it for students who already attempted/.test(sheetTxt) && /2 students get access first/.test(sheetTxt), 'editor 3 switching away from free asks: remove from everyone, or keep for the 2 who attempted');
     await shot(a, 'admin_free_to_access_confirm');
@@ -141,23 +140,21 @@ const has = async (sid, n) => (await q(`select count(*)::int c from cbt_private.
     await shot(a, 'admin_store_free_item');
     // choose "remove from everyone" the other way round: the JEE series is already "needs access"; make the free one free again, then back with Remove
     await q(`update cbt_private.series set is_free = true where id = $1`, [OLD]);
-    await a.goto(ADM + '#/tests/s/' + OLD + '/settings'); await a.reload(); await a.waitForSelector('[data-act=editS]'); await a.waitForTimeout(1500);
-    await a.locator('[data-act=editS]').first().click(); await a.waitForSelector('#sf');
-    await a.click('#sf [data-v="0"]'); await a.fill('#sf [name=price]', '0'); await a.click('.modal [data-act=save]'); await a.waitForSelector('[data-pick=remove]');
+    await a.goto(ADM + '#/tests/s/' + OLD + '/settings'); await a.reload(); await a.waitForSelector('#sf'); await a.waitForTimeout(1500);
+    await a.click('#sf [data-v="0"]'); await a.fill('#sf [name=price]', '0'); await a.click('#sf [data-act=save]'); await a.waitForSelector('[data-pick=remove]');
     await a.click('[data-pick=remove]'); await a.waitForTimeout(2200);
     ok((await q(`select is_free from cbt_private.series where id = $1`, [OLD]))[0].is_free === false, 'editor 7 "Remove it from everyone" saves the series as needs-access');
     // the owner's case: series editor, "Students need access", price "00", MRP 999 -> saved as price 0, no "Enter the price"
-    await a.goto(ADM + '#/tests/s/' + JEE + '/settings'); await a.reload(); await a.waitForSelector('[data-act=editS]'); await a.waitForTimeout(1500);
-    await a.locator('[data-act=editS]').first().click(); await a.waitForSelector('#sf');
+    await a.goto(ADM + '#/tests/s/' + JEE + '/settings'); await a.reload(); await a.waitForSelector('#sf'); await a.waitForTimeout(1500);
     await a.fill('#sf [name=price]', '00'); await a.fill('#sf [name=mrp]', '999');
     ok(/₹0 = free enrolment: students tap Enrol free, only they get it/.test(await a.locator('#sf').textContent()), 'owner case 1 the note under the price says ₹0 = free enrolment');
     await shot(a, 'admin_series_editor_price_00');
-    await a.click('.modal [data-act=save]'); await a.waitForTimeout(2500);
+    await a.click('#sf [data-act=save]'); await a.waitForTimeout(2500);
     ok(!/Enter the price/.test(await a.locator('body').textContent()), 'owner case 2 price 00 gives no "Enter the price" error');
     const oc = (await q(`select price, mrp from public.cbt_store_items where series_id = $1`, [JEE]))[0];
     ok(oc && oc.price === 0 && oc.mrp === 999, 'owner case 3 the store item has price 0 and MRP 999 (' + JSON.stringify(oc) + ')');
-    await a.locator('[data-act=editS]').first().click(); await a.waitForSelector('#sf'); await a.fill('#sf [name=price]', '');
-    await a.click('.modal [data-act=save]'); await a.waitForTimeout(500);
+    await a.fill('#sf [name=price]', '');
+    await a.click('#sf [data-act=save]'); await a.waitForTimeout(500);
     ok(/Enter the price/.test(await a.locator('#sf').textContent()), 'owner case 4 an empty price still says "Enter the price"');
     await a.keyboard.press('Escape'); await a.waitForTimeout(300);
     // an order of Rs 0 in Admin -> Orders
