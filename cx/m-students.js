@@ -15,6 +15,9 @@ const V = { es: 'all', esrc: 'all', eq: '', s: 'all', q: '', o: 'new', b: 'all',
 let DR = null;   // the open 360 drawer: {api, id, tab}
 
 /* ---------- helpers ---------- */
+let MOVES = new Map();   // student id → number changes, newest first
+const movesOf = s => MOVES.get(s.id) || [];
+const wasNum = (s, qd) => movesOf(s).some(c => String(c.old).includes(qd));   // found by a number they had before
 const nameOf = s => String((s && s.name) || '').trim() || 'Unnamed';
 const first = s => nameOf(s).split(' ')[0];
 const pct = r => r.max ? Math.round(r.score * 100 / r.max) : 0;
@@ -33,13 +36,15 @@ const remindMsg = s => `Hi ${first(s)}, a new test is waiting for you. Open ${st
 /* ---------- data ---------- */
 async function load(force) {
   const canR = AX.can('results'), canP = AX.can('payments'), canO = AX.can('store');
-  const [S, C, R, P, , O] = await Promise.all([
+  const [S, C, R, P, , O, MV] = await Promise.all([
     AX.data.students(force), AX.data.catalog(),
     canR ? AX.data.results() : Promise.resolve({ ok: false, error: 'forbidden' }),
     canP ? AX.data.payments(force) : Promise.resolve({ ok: false, error: 'forbidden' }),
     AX.amsg.load(force),
-    canO ? AX.data.store(force) : Promise.resolve(null)
+    canO ? AX.data.store(force) : Promise.resolve(null),
+    AX.api.call('cbt_admin_edit', 'info', { moves: true })   // v151: every number change; without v151 the list is just empty
   ]);
+  MOVES = new Map(); ((MV && MV.ok && MV.moves) || []).forEach(c => { if (!MOVES.has(c.id)) MOVES.set(c.id, []); MOVES.get(c.id).push(c); });
   if (!S.ok) return { ok: false, r: S };
   // store orders waiting for a payment check, by mobile — shown on the student row and at the top of the profile
   const pend = new Map(), m10 = m => String(m || '').replace(/\D/g, '').slice(-10);
@@ -68,7 +73,7 @@ async function load(force) {
 const isPaid = s => (s.access || []).some(id => V.D.paidSet.has(id));
 const money = s => V.D && V.D.M && V.D.payOk ? V.D.M.of(s) : null;
 const pendOf = s => (V.D && V.D.pend && V.D.pend.get(String(s.mobile || '').replace(/\D/g, '').slice(-10))) || [];
-const SEGS = [['all', 'All'], ['today', 'Active today'], ['active', 'Active 7d'], ['inactive', 'Inactive'], ['new', 'New this week'], ['month', 'New this month'], ['paid', 'Paid'], ['free', 'Free'], ['blocked', 'Blocked']];
+const SEGS = [['all', 'All'], ['today', 'Active today'], ['active', 'Active 7d'], ['inactive', 'Inactive'], ['new', 'New this week'], ['month', 'New this month'], ['paid', 'Paid'], ['free', 'Free'], ['blocked', 'Blocked'], ['moved', 'Number changed']];
 function segTest(k, s) {
   const now = Date.now();
   switch (k) {
@@ -80,6 +85,7 @@ function segTest(k, s) {
     case 'paid': return isPaid(s);
     case 'free': return !isPaid(s);
     case 'blocked': return s.status === 'blocked';
+    case 'moved': return movesOf(s).length > 0;
     default: return true;
   }
 }
@@ -99,7 +105,7 @@ async function olderOrder(q) {
 function shown() {
   const q = V.q.trim().toLowerCase(), qd = q.replace(/\D/g, '');
   const oc = byOrder(q, V.D.orders);
-  let L = members().filter(s => segTest(V.s, s) && (V.b === 'all' || (s.access || []).includes(V.b)) && (!q || nameOf(s).toLowerCase().includes(q) || (qd && !/[a-z]/.test(q) && String(s.mobile).includes(qd)) || oc.has(AX.sto.m10(s.mobile))));
+  let L = members().filter(s => segTest(V.s, s) && (V.b === 'all' || (s.access || []).includes(V.b)) && (!q || nameOf(s).toLowerCase().includes(q) || (qd && !/[a-z]/.test(q) && (String(s.mobile).includes(qd) || wasNum(s, qd))) || oc.has(AX.sto.m10(s.mobile))));
   const P = V.D.perf, avg = (s, d) => { const p = P.get(s.mobile); return p ? p.avg : d; };
   const cmp = {
     new: (a, b) => (b.created || 0) - (a.created || 0), name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
@@ -361,7 +367,7 @@ AX.mod({
     const r = await AX.data.students(); if (!r.ok) return [];
     const qd = q.replace(/\D/g, ''), st = AX.can('store') && byOrder(q, [{ code: q }]).size ? await AX.data.store() : null, own = st && st.ok ? st.orders || [] : [];
     let oc = byOrder(q, own); if (st && !oc.size) oc = byOrder(q, await AX.sto.find(q.trim()));
-    return (r.students || []).filter(s => nameOf(s).toLowerCase().includes(q) || (qd.length >= 3 && !/[a-z]/.test(q) && String(s.mobile).includes(qd)) || oc.has(AX.sto.m10(s.mobile))).slice(0, 8)
+    return (r.students || []).filter(s => nameOf(s).toLowerCase().includes(q) || (qd.length >= 3 && !/[a-z]/.test(q) && (String(s.mobile).includes(qd) || wasNum(s, qd))) || oc.has(AX.sto.m10(s.mobile))).slice(0, 8)
       .map(s => ({ g: 'Students', title: nameOf(s), sub: fmt.mobile(s.mobile) + ' · ' + seenTxt(s), icon: 'user', go: '#/students/' + s.id, tag: s.status === 'pending' ? 'Request' : s.status === 'blocked' ? 'Blocked' : '', tone: s.status === 'pending' ? 'gold' : 'bad' }));
   },
   async attention() {
@@ -506,7 +512,7 @@ function row(s, can) {
   const p = V.D.perf.get(s.mobile), isNew = s.created && Date.now() - s.created < 7 * DAY, live = seenCls(s) === 'live';
   return h`<div class="sx-row ${V.sel.has(s.id) ? 'on' : ''}" data-act="open" data-id="${s.id}">
     <span class="ck"><input type="checkbox" data-act="sel" data-id="${s.id}" ${V.sel.has(s.id) ? raw('checked') : ''} aria-label="Select ${nameOf(s)}"></span>
-    <div class="sx-stu">${avatarW(s)}<div style="min-width:0"><div class="sx-nm"><span class="t">${nameOf(s)}</span>${s.status === 'blocked' ? UI.pill('Blocked', 'bad') : ''}${isNew ? UI.pill('New', 'info') : ''}</div><div class="sx-sub mono">${fmt.mobile(s.mobile)}</div></div></div>
+    <div class="sx-stu">${avatarW(s)}<div style="min-width:0"><div class="sx-nm"><span class="t">${nameOf(s)}</span>${s.status === 'blocked' ? UI.pill('Blocked', 'bad') : ''}${isNew ? UI.pill('New', 'info') : ''}</div><div class="sx-sub mono">${fmt.mobile(s.mobile)}</div>${movesOf(s).length ? h`<div class="xs" style="color:var(--gold)" title="Number changed ${fmt.dt(movesOf(s)[0].at)} by ${movesOf(s)[0].by === 'student' ? 'the student' : 'admin'}">old: <span class="mono">${fmt.mobile(movesOf(s)[0].old)}</span></div>` : ''}</div></div>
     <div class="sx-act"><div class="${live ? 'live' : ''}">${seenTxt(s)}</div><div class="xs mut">${fmt.plural(p ? p.n : (s.attempts || 0), 'test')} · ${s.devices || 0}/${s.max_devices || 2} phones${s.created ? ' · joined ' + fmt.date(s.created) : ''}</div></div>
     <div class="sx-sc" title="${p ? 'Average ' + p.avg + '% · best ' + p.best + '%' : ''}">${p ? h`<div class="sm"><b>${p.avg}%</b> <span class="mut xs">avg</span><span class="xs faint sx-best"> · best ${p.best}%</span></div><div class="bar-meter" style="--c:var(--${tone(p.avg)})"><i style="width:${Math.max(3, Math.min(100, p.avg))}%"></i></div>` : h`<span class="xs faint">No tests yet</span>`}</div>
     <div class="sx-acc">${accChips(s, can)}</div>
