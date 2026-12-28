@@ -1534,3 +1534,17 @@ html[data-theme="dark"] .dx-band{background:rgba(255,255,255,.08);box-shadow:0 8
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+/* ---------- phone menu, light theme: narrower, no title, no cross, no search; the pages scroll without a bar, Settings and Help stay at the bottom ----------
+   It closes with a tap beside it or with Back. The cross stays for screen readers and the keyboard. */
+@media (max-width:759px){
+  html:not([data-theme="dark"]) .drawer.side.left.md-drawer{width:min(264px,70vw)}
+  html:not([data-theme="dark"]) .md-drawer .m-h{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%)}
+  html:not([data-theme="dark"]) .md-drawer .m-b{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding:14px 10px 12px}
+  html:not([data-theme="dark"]) .md-drawer .md-hero{flex:none;margin:0 0 6px;padding:0 0 10px}
+  html:not([data-theme="dark"]) .md-drawer .md-q{display:none}
+  html:not([data-theme="dark"]) .md-drawer .ax-md{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:8px}
+  html:not([data-theme="dark"]) .md-drawer .ax-md::-webkit-scrollbar{display:none}
+  html:not([data-theme="dark"]) .md-drawer .ax-md>*{flex:none}
+  html:not([data-theme="dark"]) .md-drawer .md-ft{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:10px 0 0;border-top:1px solid var(--line-2)}
+  html:not([data-theme="dark"]) .md-drawer .md-ft .btn{--h:44px;width:100%;min-width:0;margin:0;padding:0 8px;justify-content:center;white-space:nowrap}
+}
