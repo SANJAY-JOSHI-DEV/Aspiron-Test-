@@ -5,6 +5,7 @@
          joined / bought / earned / used / wallet balance, wallet changes by hand).
    Server: cbt_admin_coupons (get, set, bulk, remove, remove_code) · cbt_admin_refer (get, detail, settings, adjust)
            Free gift (v139): cbt_admin_store_gift (get, save, switch, remove), supabase_v139_free_gift.sql
+           Has all series (28 Dec, #/offers/gift/set): students who have every chosen series, a gift given by hand
            Gift not received (v141): cbt_admin_gift_missed (get, set), supabase_v141_gift_missed.sql
            Several gifts with one order (v142): supabase_v142_all_gifts.sql
    SQL: supabase_v52_coupons_refer.sql (then supabase_v35_admin_team.sql again)
@@ -48,6 +49,7 @@ AX.mod({
       actions: m && O.tab === 'coupons' ? h`<button class="btn pri" data-act="new">${icon('plus', 16)} New coupon</button>` : m && O.tab === 'gift' ? h`<button class="btn pri" data-act="gnew">${icon('plus', 16)} New gift offer</button>` : '' });
     const ph = document.getElementById('ax-ph'); if (ph) AX.act(ph, { new: () => editCode(null), gnew: () => O.g && editGift(null) });
     AX.set(ctx.el, UI.skeleton(3));
+    if (O.tab === 'gift' && ctx.parts[1] === 'set') return setPage(ctx);
     const r = O.tab === 'coupons' ? await loadC(true) : O.tab === 'gift' ? await loadG() : await loadR(true);
     if (!ctx.alive()) return;
     if (!r.ok) {
@@ -197,7 +199,7 @@ const gstate = (o, now) => !o.active ? 'off' : now < o.starts ? 'soon' : now >= 
 function gifts(el) {
   const d = O.g, now = d.now || Date.now(), m = can(), by = new Map((d.items || []).map(i => [i.id, i])), name = id => (by.get(id) || { title: 'Removed series' }).title;
   const live = d.offers.filter(o => gstate(o, now) === 'live').length, sum = k => (d.chosen || []).reduce((s, c) => s + (+c[k] || 0), 0);
-  AX.set(el, h`<div class="kpis">
+  AX.set(el, h`${giftNav('offers')}<div class="kpis">
       ${UI.kpi({ label: 'Gift offers running now', value: fmt.num(live), icon: 'gift', hero: true, foot: fmt.plural(d.offers.length, 'offer') + ' in all' })}
       ${UI.kpi({ label: 'Orders with a gift', value: fmt.num(d.orders_n != null ? d.orders_n : sum('n')), icon: 'cart', tone: 'info', foot: 'paid and not paid yet' })}
       ${UI.kpi({ label: 'Gifts given', value: fmt.num(sum('paid')), icon: 'check', tone: 'ok', foot: 'series, on approved orders' })}</div>
@@ -213,6 +215,70 @@ function gifts(el) {
     async grm(b) { if (!(await UI.confirm({ title: 'Remove this gift offer?', tone: 'danger', yes: 'Remove', text: h`Students stop getting a free gift with <b>${name(b.dataset.id)}</b>. Orders that already have a gift keep it.` }))) return;
       const r = await AX.api.call('cbt_admin_store_gift', 'remove', { item: b.dataset.id }); if (!r.ok) return UI.toast(AX.errText(r), { tone: 'bad' }); UI.toast('Gift offer removed'); repaint(); } });
 }
+// ---------- 28 Dec: a gift for students who have ALL of some series (three Pro series → Rankers free) ----------
+// Nothing is given by itself: the owner looks at each student and taps Give gift (the normal grant). No SQL of its own; the
+// series and the gift are guessed from the names the first time, and what is chosen is kept on this device (cx_gset).
+const giftNav = on => h`<div class="seg gs-nav" role="tablist">${[['offers', 'Gift offers', '#/offers/gift'], ['set', 'Has all series', '#/offers/gift/set']].map(([k, t, go]) => h`<button type="button" role="tab" class="${on === k ? 'on' : ''}" aria-selected="${on === k}" data-gnav="${go}">${t}</button>`)}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-gnav]'); if (b) location.hash = b.dataset.gnav; });
+const GS = { f: 'all', q: '' };
+function setCfg(series) {
+  const c = AX.ls.get('cx_gset', null), has = id => series.some(s => s.id === id);
+  if (c && Array.isArray(c.need) && c.need.length > 1 && c.need.every(has) && has(c.gift)) return { need: c.need, gift: c.gift };
+  const pro = re => (series.find(s => /\bpro\b/i.test(s.title) && re.test(s.title)) || {}).id, need = [pro(/physic/i), pro(/chemis/i), pro(/bio/i)].filter(Boolean);
+  return { need: need.length === 3 ? need : [], gift: (series.find(s => /ranker/i.test(s.title)) || {}).id || '' };
+}
+async function setPage(ctx) {
+  if (!AX.can('students')) return AX.set(ctx.el, h`${giftNav('set')}${UI.noAccess('Students')}`);
+  const [D, cat] = await Promise.all([AX.sto.load(false), AX.data.catalog()]); if (!ctx.alive()) return;
+  if (!D.ok || !D.students || !cat || !cat.ok) { AX.set(ctx.el, UI.errorBox(!D.ok ? D : D.stErr || cat || {})); return AX.act(ctx.el, { retry: () => ctx.reload() }); }
+  const series = cat.series || [], title = id => (series.find(s => s.id === id) || {}).title || 'Removed series', m10 = AX.sto.m10;
+  const serOf = new Map(D.items.map(i => [i.id, i.series_id])), paid = new Map();
+  D.orders.forEach(o => { if (o.status === 'paid') { const k = m10(o.mobile); if (!paid.has(k)) paid.set(k, []); paid.get(k).push(o); } });
+  // how a student got a series: bought it, got it as a free gift, or it was opened by hand
+  const how = (s, id) => { const L = paid.get(m10(s.mobile)) || [], b = L.find(o => serOf.get(o.item_id) === id); if (b) return { k: 'buy', t: 'Bought', o: b };
+    const g = L.find(o => AX.sto.giftsOf(o).some(x => serOf.get(x) === id)); return g ? { k: 'gift', t: 'Free gift', o: g } : { k: 'hand', t: 'Opened by hand' }; };
+  let C = setCfg(series), edit = !(C.need.length && C.gift);
+  const rows = () => D.students.filter(s => s.status !== 'pending' && C.need.length && C.need.every(id => (s.access || []).includes(id)))
+    .map(s => { const src = C.need.map(id => Object.assign({ id }, how(s, id))); return { s, src, all: src.every(x => x.k === 'buy'), has: (s.access || []).includes(C.gift) }; })
+    .sort((a, b) => b.all - a.all || String(a.s.name).localeCompare(String(b.s.name)));
+  AX.set(ctx.el, h`${giftNav('set')}<div class="card" id="gs-cfg"></div><div id="gs-list" class="mt16"></div>`);
+  const $ = q => ctx.el.querySelector(q);
+  const cfg = () => AX.set($('#gs-cfg'), edit ? h`<b>Who gets the gift</b><div class="xs mut mt4">Only students who have every ticked series are listed.</div>
+      <div class="of-mc mt12" id="gs-need">${join(series, s => h`<label><input type="checkbox" value="${s.id}" ${C.need.includes(s.id) ? raw('checked') : ''}><span>${s.title}</span></label>`)}</div>
+      <div class="fld mt16"><label for="gs-gift">Free gift</label><select class="inp" id="gs-gift"><option value="">Choose a series</option>${join(series, s => h`<option value="${s.id}" ${s.id === C.gift ? raw('selected') : ''}>${s.title}</option>`)}</select></div>
+      <div class="err sm" id="gs-err"></div><button class="btn pri mt12" data-act="cfgOk">Show the students</button>`
+    : h`<div class="row top gap10"><span class="gs-ic">${icon('gift', 20)}</span><div class="grow"><b>${title(C.gift)} free</b><div class="xs mut mt4">For students who have all ${C.need.length}: ${C.need.map(t => title(t).replace(/\s*test series\s*$/i, '')).join(', ')}</div></div><button class="btn sm" data-act="cfgEd">${icon('edit', 14)} Change</button></div>`);
+  const list = () => {
+    const R = edit ? [] : rows(), todo = R.filter(x => !x.has), n = { all: todo.filter(x => x.all).length, other: todo.filter(x => !x.all).length, has: R.length - todo.length };
+    const q = GS.q.trim().toLowerCase(), L = R.filter(x => (GS.f === 'has' ? x.has : !x.has && x.all === (GS.f === 'all')) && (!q || (x.s.name + ' ' + x.s.mobile).toLowerCase().includes(q)));
+    AX.set($('#gs-b'), h`<div class="seg gs-seg">${[['all', 'Bought all ' + C.need.length, n.all], ['other', 'Other way', n.other], ['has', 'Has gift', n.has]].map(([k, t, c]) => h`<button type="button" class="${GS.f === k ? 'on' : ''}" data-act="gf" data-k="${k}">${t} · ${c}</button>`)}</div>
+      ${GS.f === 'other' ? h`<div class="xs mut mt8">These have all the series too, but one or more came as a free gift or was opened by hand. You decide.</div>` : ''}
+      ${L.length ? h`<div class="card pad0 list mt12">${join(L, x => h`<div class="li of-ms" data-sid="${x.s.id}"><div class="grow"><b class="sm">${x.s.name}</b>${x.s.status === 'blocked' ? h` ${UI.pill('Blocked', 'bad')}` : ''}<div class="xs mut">${fmt.mobile(x.s.mobile)}</div>
+          <div class="gs-src">${join(x.src, y => h`<span class="${y.k}"><b>${title(y.id)}</b> ${y.t}${y.o ? ' · ' + (y.k === 'buy' ? fmt.inr(y.o.amount) + ' · ' : '') + y.o.code : ''}</span>`)}</div></div>
+          ${x.has ? UI.pill('Has the gift', 'ok') : canGive() ? h`<button class="btn pri" data-act="give" data-id="${x.s.id}" data-busy="Giving…">${icon('gift', 16)} Give gift</button>` : h`<span class="xs mut">Giving needs full access to Store and Students</span>`}</div>`)}</div>`
+        : h`<div class="card mt12">${UI.empty({ icon: 'users', title: q ? 'Nobody matches' : 'Nobody here', text: q ? 'Try another name or number.' : GS.f === 'has' ? 'Nobody with all the series has the gift yet.' : 'Every student of this list has the gift.' })}</div>`}`);
+  };
+  const draw = () => { cfg(); if (edit) return AX.set($('#gs-list'), ''); AX.set($('#gs-list'), h`<div class="inp-wrap search">${icon('search', 16)}<input class="inp" id="gs-q" type="search" placeholder="Search name or number" aria-label="Search" value="${GS.q}"></div><div id="gs-b" class="mt12"></div>`); $('#gs-q').addEventListener('input', e => { GS.q = e.target.value; list(); }); list(); };
+  AX.act(ctx.el, {
+    cfgEd() { edit = true; draw(); }, gf(b) { GS.f = b.dataset.k; list(); },
+    cfgOk() { const need = [...ctx.el.querySelectorAll('#gs-need input:checked')].map(i => i.value), gift = $('#gs-gift').value;
+      const e = need.length < 2 ? 'Tick at least two series.' : !gift ? 'Choose the free gift.' : need.includes(gift) ? 'The gift cannot be one of the ticked series.' : ''; if (e) { $('#gs-err').textContent = e; return; }
+      C = { need, gift }; AX.ls.set('cx_gset', C); edit = false; draw(); },
+    async give(b) {
+      const x = rows().find(y => y.s.id === b.dataset.id); if (!x || x.has) return; const g = title(C.gift), s = x.s;
+      if (!(await UI.confirm({ title: 'Give this gift?', yes: 'Give gift', text: h`<b>${g}</b> opens free for <b>${s.name}</b> (${fmt.mobile(s.mobile)}).` }))) return;
+      await UI.busy(b, async () => {
+        const r = await AX.api.admin('grant', { student_id: s.id, series_id: C.gift, on: true }); if (!r.ok) return UI.err(r);
+        s.access = [...new Set([...(s.access || []), C.gift])]; AX.cache.drop('students');
+        AX.sto.doneSheet({ title: 'Gift given', name: s.name, mobile: s.mobile, steps: [{ t: 'Opened free: ' + g, tone: 'ok' }],
+          msg: `Hi ${AX.sto.firstName(s.name)} 👋\nYou have all ${C.need.length} of our series:\n${C.need.map(t => '• ' + title(t)).join('\n')}\n\nSo *${g}* is now open for you, free 🎁\nOpen the Aspiron app with your mobile number: Tests → My Test Series.` });
+      });
+      if (ctx.alive()) list();
+    }
+  });
+  draw();
+}
+
 // v141: bought while the offer was running, but no gift came: choose it here and give it
 const canGive = () => can() && AX.can('students', 'manage');
 function missedCard(ms) {
@@ -415,6 +481,8 @@ AX.css('offers', `
 .of-2{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .of-how{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--tx-2);line-height:1.5}
 .of-tools .search .inp{border-radius:var(--r-pill)}
+.gs-nav{margin-bottom:16px}.gs-seg{flex-wrap:wrap}.gs-ic{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri)}
+.gs-src{display:flex;flex-direction:column;gap:3px;margin-top:8px;font-size:12.5px;color:var(--mut)}.gs-src span{padding-left:14px;position:relative}.gs-src span::before{content:"";position:absolute;left:0;top:6px;width:7px;height:7px;border-radius:50%;background:var(--ok)}.gs-src .gift::before{background:var(--pri)}.gs-src .hand::before{background:var(--warn)}.gs-src b{font-weight:600;color:var(--tx-2)}
 .of-ms{flex-wrap:wrap;gap:10px}
 .of-ms>.grow{min-width:220px}
 .of-mg{display:flex;gap:12px;align-items:center;flex:0 1 460px;min-width:0}
