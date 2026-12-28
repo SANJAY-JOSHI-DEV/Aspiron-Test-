@@ -50,7 +50,7 @@ const PEND = [['Pending Student Verification', 'Payments sent — check the UTR 
   ['Question Reports', 'Problems students found in questions', '#/reports', 'flag', 'reports'],
   ['Access Requests', 'New students waiting for an access code', '#/students/requests', 'userPlus', 'students'], ['Pending Test Reviews', 'Reviews to show or hide on the store', '#/reviews', 'star', 'reviews']];
 const goPath = g => String(g || '').split('?')[0];
-let PH = null;
+let PH = null, LAST = '', TRY = null;   // LAST: the page on top that was open, TRY: the attempts read last (kept 5 minutes), so coming back to Home neither jumps nor downloads again
 // Phones in the light theme get their own order of things (owner, 27 Dec 2026): live tests in one slim bar, four numbers, what
 // waits, then the rest. Computers and the dark theme keep the page as it was.
 const MQ = matchMedia('(max-width:759px)'), phone = () => MQ.matches && document.documentElement.dataset.theme !== 'dark';
@@ -62,7 +62,7 @@ AX.mod({
     const first = String(me.name || 'Owner').split(' ')[0];
     const V = { gm: 'new', s: 0, v: VIEWS.some(x => x[0] === AX.ls.get('hm_view', 'line')) ? AX.ls.get('hm_view', 'line') : 'line' };
     const setR = () => { if (phone()) { const n = nr(AX.ls.get('hm_grp', 'd')); V.g = n[0]; V.r = n[2]; } else { V.r = RANGES.some(x => x[0] === AX.ls.get('hm_rng', '30')) ? AX.ls.get('hm_rng', '30') : '30'; V.g = autoGran(V.r); } };
-    setR();
+    setR(); if (TRY && Date.now() - TRY.t < 3e5) { V.res = TRY.L; V.resMax = TRY.max; }
     const head = () => phone() ? ctx.head({ title: 'Home', actions: h`<i class="hm-hh"></i>` }) : ctx.head({ title: greet() + ', ' + first,
       lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Here’s what’s happening across Aspiron Education today.',
       actions: h`<div class="seg hm-rng" role="radiogroup" aria-label="Date range">${join(RANGES, ([v, l]) => h`<button type="button" data-act="rng" data-v="${v}" class="${V.r === v ? 'on' : ''}" role="radio" aria-checked="${V.r === v ? 'true' : 'false'}">${l}</button>`)}</div>
@@ -182,37 +182,37 @@ AX.mod({
       // Tests: every submitted attempt. The list is read once, when this page is first opened (not with Home), so opening Home stays light
       const tries = V.res || [], noRes = canRes && !V.res;
       if (N && canRes) T.push(slideOf('Tests', V.resBad ? 'Test attempts, last 7 days' : 'Total test attempts', noRes ? '…' : fmt.num(tries.length) + (V.resMax ? '+' : ''), tries, r => r.n || 1, { wait: noRes, wtx: 'Counting all attempts' }));
-      V.T = T;
+      V.T = T; const GO = { Revenue: canPay ? '#/payments?seg=all' : '#/orders/done', Orders: '#/orders/all', Students: '#/students?s=all', Tests: '#/results' }; T.forEach(x => { x.go = x.tab === 'Revenue' && !canPay && !canStore ? '' : GO[x.tab]; });
       // the four cards under the strip belong to the open slide
       const day = d => +t0 - d * DAY, m0 = +new Date(t0.getFullYear(), t0.getMonth(), 1), m1 = +new Date(t0.getFullYear(), t0.getMonth() - 1, 1), amt = (a0, b0) => sumIn(money, a0, b0, r => r.amount || 0), end = now + 1;
       const kc = (label, value, ic, foot, go, o) => UI.kpi(Object.assign({ label, value, icon: ic, foot, go }, o));
       const D14 = Array(14).fill(0).map((_, i) => 13 - i), mini = f => h`<i class="hm-sp">${UI.chart.spark(D14.map(d => f(day(d), d ? day(d - 1) : end)), { w: 120, h: 40, color: 'currentColor', fill: 'none' })}</i>`, meter = (n, all) => h`<i class="hm-mt"><i style="width:${all ? Math.min(100, n * 100 / all) : 0}%"></i></i>`;
-      const cards = { Revenue: () => { const go = canPay ? '#/payments' : '#/store', n = money.filter(r => r.amount > 0); return [
+      const cards = { Revenue: () => { const go = GO.Revenue, n = money.filter(r => r.amount > 0); return [
           kc('Collected today', fmt.inr(amt(+t0, end)), 'rupee', h`yesterday ${fmt.inr(amt(day(1), +t0))}${mini(amt)}`, go, { hero: true }),
           kc('Last 7 days', fmt.inr(amt(day(6), end)), 'calendar', 'before that ' + fmt.inr(amt(day(13), day(6))), go),
           kc('This month', fmt.inr(amt(m0, end)), 'chart', 'last month ' + fmt.inr(amt(m1, m0)), go),
           kc('Average payment', fmt.inr(n.length ? Math.round(n.reduce((t, r) => t + r.amount, 0) / n.length) : 0), 'activity', fmt.num(n.length) + ' payments', go)]; },
         Orders: () => { const c = f => short ? '…' : fmt.num(orders.filter(f).length), pc = f => short || !orders.length ? '' : AX.fmt.pct(orders.filter(f).length, orders.length) + ' of all'; return [
           kc('Orders today', fmt.num(todayO), 'cart', h`yesterday ${fmt.num(yestO)}${mini(cntO)}`, '#/orders/all', { hero: true }),
-          kc('Paid', c(x => oSeg(x) === 'done'), 'checkCircle', h`${pc(x => oSeg(x) === 'done')}${short ? '' : meter(orders.filter(x => oSeg(x) === 'done').length, orders.length)}`, '#/orders/all'),
+          kc('Paid', c(x => oSeg(x) === 'done'), 'checkCircle', h`${pc(x => oSeg(x) === 'done')}${short ? '' : meter(orders.filter(x => oSeg(x) === 'done').length, orders.length)}`, '#/orders/done'),
           kc('To verify', c(x => oSeg(x) === 'verify'), 'clock', 'payment sent, check it', '#/orders/verify'),
-          kc('Not paid yet', c(x => oSeg(x) === 'unpaid'), 'info', short ? '' : c(x => oSeg(x) === 'rej') + ' rejected', '#/orders/all')]; },
+          kc('Not paid yet', c(x => oSeg(x) === 'unpaid'), 'info', short ? '' : c(x => oSeg(x) === 'rej') + ' rejected', '#/orders/unpaid')]; },
         Students: () => { const nw = (a0, b0) => regs.filter(r => r.at >= a0 && r.at < b0).length, ask = stu.students.filter(x => x.status === 'pending').length; return [
-          kc('New today', fmt.num(nw(+t0, end)), 'userPlus', h`yesterday ${fmt.num(nw(day(1), +t0))}${mini(nw)}`, '#/students', { hero: true }),
-          kc('New this month', fmt.num(nw(m0, end)), 'calendar', 'last month ' + fmt.num(nw(m1, m0)), '#/students'),
-          o ? kc('Active students', fmt.num(o.active7), 'activity', h`last 7 days · ${AX.fmt.pct(o.active7, o.students)}${meter(o.active7, o.students)}`, '#/students') : null,
+          kc('New today', fmt.num(nw(+t0, end)), 'userPlus', h`yesterday ${fmt.num(nw(day(1), +t0))}${mini(nw)}`, '#/students?s=new', { hero: true }),
+          kc('New this month', fmt.num(nw(m0, end)), 'calendar', 'last month ' + fmt.num(nw(m1, m0)), '#/students?s=month'),
+          o ? kc('Active students', fmt.num(o.active7), 'activity', h`last 7 days · ${AX.fmt.pct(o.active7, o.students)}${meter(o.active7, o.students)}`, '#/students?s=active') : null,
           kc('Access requests', fmt.num(ask), 'users', ask ? 'waiting for a code' : 'none waiting', '#/students/requests')].filter(Boolean); },
         Tests: () => { const c = (a0, b0) => tries.reduce((t, r) => t + (r.at >= a0 && r.at < b0 ? r.n || 1 : 0), 0), P = tries.filter(r => r.p != null && r.at >= day(29)), nx = soon[0]; return [
           kc('Attempts today', noRes ? '…' : fmt.num(c(+t0, end)), 'fileText', noRes ? '' : h`yesterday ${fmt.num(c(day(1), +t0))}${mini(c)}`, '#/results', { hero: true }),
           kc('Live now', fmt.num(liveNow.length), 'live', a ? fmt.num(a.writing || 0) + ' writing now' : 'tests open', '#/live'),
-          kc('Upcoming', fmt.num(soon.length), 'calendar', nx && nx.opens_at ? 'next ' + new Date(ms_(nx.opens_at)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + fmt.time(nx.opens_at) : 'nothing scheduled', '#/tests'),
+          kc('Upcoming', fmt.num(soon.length), 'calendar', nx && nx.opens_at ? 'next ' + new Date(ms_(nx.opens_at)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + fmt.time(nx.opens_at) : 'nothing scheduled', AX.can('content') ? '#/tests?f=sched' : '#/live'),
           kc('Average score', noRes ? '…' : P.length ? Math.round(P.reduce((t, r) => t + r.p, 0) / P.length) + '%' : '—', 'target', 'last 30 days', '#/results')]; } };
-      V.K = T.map(x => cards[x.tab]());
+      V.K = T.map(x => cards[x.tab]()); if (V.first == null) { V.first = 1; V.s = Math.max(0, T.findIndex(x => x.tab === LAST)); }
       const tNums = x => { const L = x.data.filter(d => d.value).reverse(), m = V.tn ? L.length : 6; return L.length ? h`<div class="hm-tn">${join(L.slice(0, m), d => h`<div><span>${d.label}</span><b class="num">${x.money ? fmt.inr(d.value) : fmt.num(d.value)}</b></div>`)}</div>${L.length > 6 ? h`<button type="button" class="btn ghost block hm-more" data-act="tn">${V.tn ? 'Show less' : 'Show all ' + L.length} ${icon(V.tn ? 'chevU' : 'chevD', 14)}</button>` : ''}` : h`<p class="hm-t0">Nothing in this time</p>`; };
       const tBody = x => x.wait ? UI.skeleton(3) : V.v === 'num' ? tNums(x) : h`<div class="hm-z"></div>`;
       const fs = v => Math.min(50, Math.floor((innerWidth - 112) / (String(v).length * .53)));
       V.s = Math.min(V.s, Math.max(0, T.length - 1)); V.n = T.length;
-      const slides = () => h`${join(T, x => h`<div class="hm-sl" data-t="${x.tab}"><div class="hm-si"><span class="c">${x.cap}</span><b class="v num" style="font-size:${fs(x.val)}px">${x.val}</b><span class="s">${x.wait ? (x.wtx || 'Counting all orders') : h`${delta(x.head(V.g).d)}${x.head(V.g).sub}`}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;
+      const slides = () => h`${join(T, x => h`<div class="hm-sl" data-t="${x.tab}"><div class="hm-si"><a class="hm-go" href="${x.go}" draggable="false" aria-label="${x.cap}: ${x.val}. Open the full page"><span class="c">${x.cap}</span><b class="v num" style="font-size:${fs(x.val)}px">${x.val}</b></a><span class="s">${x.wait ? (x.wtx || 'Counting all orders') : h`${delta(x.head(V.g).d)}${x.head(V.g).sub}`}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;
       const top3 = () => T.length ? h`<section class="hm-top ${an}" aria-label="Revenue, orders and students">
         ${T.length > 1 ? h`<div class="hm-tt" role="tablist">${join(T, (x, i) => h`<button type="button" role="tab" data-act="tsl" data-i="${i}" class="${i === V.s ? 'on' : ''}" aria-selected="${i === V.s ? 'true' : 'false'}">${x.tab}</button>`)}<em class="hm-ul"></em></div>` : ''}
         <div class="hm-tw">${T.length > 1 ? h`<button type="button" class="hm-ta l" data-act="tmv" data-d="-1" aria-label="Previous">${icon('chevL', 20)}</button><button type="button" class="hm-ta r" data-act="tmv" data-d="1" aria-label="Next">${icon('chevR', 20)}</button>` : ''}
@@ -229,14 +229,34 @@ AX.mod({
         ${lOpen ? h`<div class="hm-ll">${join(liveNow.slice(0, 6), liveRow)}</div>${canRes ? h`<div class="hm-lf"><button class="btn sm ghost" data-act="lvref">${icon('refresh', 14)} Refresh</button><a class="btn sm ghost" href="#/live">Live monitor${liveNow.length > 6 ? ' · all ' + liveNow.length : ''} ${icon('chevR', 14)}</a></div>` : ''}` : ''}</section>`
         : a ? h`<section class="card hm-live"><${raw(canRes ? 'a href="#/live"' : 'div')} class="hm-lb"><span class="hm-off"></span><b>No live test</b>${nums}<span class="grow"></span>${canRes ? icon('chevR', 17) : ''}</${raw(canRes ? 'a' : 'div')}></section>` : '';
 
+      const topCard = () => o && (o.top || []).length ? card('hm-top', 'Most attempted tests', 'trophy', h`<div class="list">${join(o.top.slice(0, 5), (t, i) => h`<div class="li ${canRes ? 'click' : ''}" data-act="ana" data-id="${t.id}"><span class="av sm" style="--c:${['#6366f1', '#94a3b8', '#b45309', '#14b8a6', '#8b5cf6'][i]}">${i + 1}</span><div class="grow"><div class="t ell">${t.title}</div><div class="s">${fmt.num(t.students)} students · ${fmt.num(t.attempts)} attempts</div></div><div style="width:90px"><div class="bar-meter"><i style="width:${Math.round(t.avg_pct || 0)}%"></i></div><div class="xs mut mt4" style="text-align:right">${t.avg_pct == null ? '—' : Math.round(t.avg_pct) + '% avg'}</div></div></div>`)}</div>`) : '';
+      const att7 = () => o ? card('hm-att7', 'Test attempts · last 7 days', 'bars', h`<div class="day-read" id="hm-ar"><span class="mut sm">${(o.days || []).length ? o.days[o.days.length - 1].d : ''}</span><b>${fmt.num(((o.days || [])[(o.days || []).length - 1] || {}).n || 0)}</b><span class="mut sm">attempts · tap a day</span></div>${UI.chart.bars((o.days || []).map(d => ({ label: d.d, value: d.n })), { pick: true, sel: (o.days || []).length - 1, label: 'Attempts per day' })}`, h`<b class="num">${fmt.num((o.days || []).reduce((s, d) => s + (d.n || 0), 0))}</b>`) : '';
+      // what follows belongs to the open page: payments under Revenue, orders under Orders … What waits and the recent activity are on every page.
+      // A block whose page this user does not have stays on all pages, so nothing gets lost
+      const low = tab => {
+        const all = (go, t) => h`<a class="btn xs ghost" href="${go}">${t || 'View all'} ${icon('chevR', 13)}</a>`, m30 = day(29), has = t => T.some(x => x.tab === t), rank = (L, fm) => { const G = new Map(); L.forEach(([k, v]) => { const g = G.get(k) || { k, v: 0, n: 0 }; g.v += v; g.n++; G.set(k, g); }); const A = [...G.values()].sort((x, y) => y.v - x.v).slice(0, 5), mx = A.length ? A[0].v : 1; return h`<div class="list">${join(A, g => h`<div class="li hm-rk"><div class="grow"><div class="t ell">${g.k}</div><i><b style="width:${Math.max(3, g.v * 100 / (mx || 1))}%"></b></i></div><b class="num sm">${fm(g)}</b></div>`)}</div>`; };
+        const none = (ic, t) => UI.empty({ icon: ic, title: t }), B = [];
+        if (tab === 'Revenue') { const P = pay && pay.ok ? AX.money.build(pay, (stu && stu.ok && stu.students) || []).rows().filter(x => x.amount > 0) : paid.map(x => ({ k: 'store', code: x.code, name: x.name || 'Buyer', what: x.item_title || '', amount: Number(x.amount) || 0, at: ms_(x.paid_at || x.created_at) })).sort((x, y) => y.at - x.at);
+          const S30 = P.filter(x => x.at >= m30).map(x => [x.k === 'store' ? x.what || 'Store order' : 'Added by hand', x.amount]);
+          B.push(card('hm-pay', 'Latest payments', 'rupee', h`<div class="list hm-ol">${P.length ? join(P.slice(0, 5), x => h`<button type="button" class="li click" data-act="pay" data-code="${x.code || ''}" data-sid="${x.sid || ''}"><div class="grow"><div class="t ell">${x.name}</div><div class="s ell">${x.k === 'store' ? x.what : 'Added by hand · ' + x.what} · ${x.k === 'store' ? fmt.ago(x.at) : fmt.day(x.at)}</div></div><b class="num sm">${fmt.inr(x.amount)}</b></button>`) : none('rupee', 'No payments yet')}</div>`, x0(tab, all)));
+          if (S30.length) B.push(card('hm-earn', 'Where the money came from', 'chart', rank(S30, g => fmt.inr(g.v)), h`<span class="mut sm">Last 30 days</span>`)); }
+        if (tab === 'Orders') { B.push(card('hm-ord', 'Latest orders', 'cart', ordCard(), x0(tab, all)));
+          const S30 = orders.filter(x => oAt(x) >= m30).map(x => [x.item_title || 'Store order', 1]); if (!short && S30.length) B.push(card('hm-sold', 'Most ordered', 'layers', rank(S30, g => fmt.num(g.v)), h`<span class="mut sm">Last 30 days</span>`)); }
+        if (tab === 'Students') { const L = f => students.filter(x => x[f]).sort((x, y) => ms_(y[f]) - ms_(x[f])).slice(0, 5), row = (x, f, w) => h`<button type="button" class="li click" data-act="stu" data-id="${x.id}">${UI.avatar(x.name || 'Student', x.mobile || x.id, 'sm')}<div class="grow"><div class="t ell">${x.name || 'Student'}</div><div class="s ell">${w} ${fmt.ago(ms_(x[f]))}</div></div>${icon('chevR', 16)}</button>`, N1 = L('created'), S1 = L('last_seen');
+          B.push(card('hm-new', 'Newest students', 'userPlus', h`<div class="list hm-ol">${N1.length ? join(N1, x => row(x, 'created', 'Joined')) : none('users', 'No students yet')}</div>`, x0(tab, all)));
+          if (S1.length) B.push(card('hm-seen', 'Last online', 'activity', h`<div class="list hm-ol">${join(S1, x => row(x, 'last_seen', 'Seen'))}</div>`, all('#/students?s=today', 'Today'))); }
+        const pend = card('hm-pend', 'Needs your attention', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [], N, tab)}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`), tst = tab === 'Tests' || !has('Tests');
+        return h`${tst ? liveBar() : ''}${pend}${B}${tst && cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? all('#/tests', 'Studio') : '') : ''}${tst ? topCard() : ''}${tst && !canRes ? att7() : ''}${a || orders.length ? card('hm-act', 'Recent activity', 'activity', actCard(), '') : ''}`; };
+      const x0 = (tab, all) => { const x = T.find(y => y.tab === tab); return x && x.go ? all(x.go) : ''; };
+      V.low = low;
       // another grouping or view: only the graph is drawn again, the strip glides
       const car = document.getElementById('hm-car');
       if (part === 'top' && N && car) { AX.set(car, slides()); car.scrollLeft = V.s * car.clientWidth; strip(); dress('draw'); move(); return; }
       AX.set(ctx.el, h`
-        ${N ? h`${top3()}${T.length ? h`<div class="kpis hm-k ${an}" id="hm-kc" aria-live="polite">${V.K[V.s]}</div>` : ''}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
+        ${N ? h`${top3()}${T.length ? h`<div class="kpis hm-k ${an}" id="hm-kc" aria-live="polite">${V.K[V.s]}</div>` : ''}<div class="hm-g" id="hm-low">${low(T.length ? T[V.s].tab : '')}</div>` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
         ${liveBox}`}
         ${K.length ? h`<div class="kpis hm-k">${K}</div>` : ''}
-        <div class="hm-g mt16">
+        ${N ? '' : h`<div class="hm-g mt16">
           <div class="hm-col">
           ${!N && (canStore || canPay) ? card('hm-rev', 'Revenue', 'chart', revCard(), h`<div class="seg sm" role="radiogroup" aria-label="Group by">${join(GRAN, ([v, l]) => h`<button type="button" data-act="gran" data-v="${v}" class="${V.g === v ? 'on' : ''}" role="radio" aria-checked="${V.g === v ? 'true' : 'false'}">${l}</button>`)}</div>`, 'hm-revc') : ''}
             <div class="hm-pair">
@@ -244,14 +264,14 @@ AX.mod({
           ${canStore ? card('hm-ord', N ? 'Latest orders' : 'Orders overview', 'cart', ordCard(), h`<a class="btn xs ghost" href="#/orders/all">View all ${icon('chevR', 13)}</a>`) : ''}
             </div>
           ${a || orders.length ? card('hm-act', 'Recent activity', 'activity', actCard(), '') : ''}
-          ${o && (o.top || []).length ? card('hm-top', 'Most attempted tests', 'trophy', h`<div class="list">${join(o.top.slice(0, 5), (t, i) => h`<div class="li ${canRes ? 'click' : ''}" data-act="ana" data-id="${t.id}"><span class="av sm" style="--c:${['#6366f1', '#94a3b8', '#b45309', '#14b8a6', '#8b5cf6'][i]}">${i + 1}</span><div class="grow"><div class="t ell">${t.title}</div><div class="s">${fmt.num(t.students)} students · ${fmt.num(t.attempts)} attempts</div></div><div style="width:90px"><div class="bar-meter"><i style="width:${Math.round(t.avg_pct || 0)}%"></i></div><div class="xs mut mt4" style="text-align:right">${t.avg_pct == null ? '—' : Math.round(t.avg_pct) + '% avg'}</div></div></div>`)}</div>`) : ''}
-          ${o && !(N && canRes) ? card('hm-att7', 'Test attempts · last 7 days', 'bars', h`<div class="day-read" id="hm-ar"><span class="mut sm">${(o.days || []).length ? o.days[o.days.length - 1].d : ''}</span><b>${fmt.num(((o.days || [])[(o.days || []).length - 1] || {}).n || 0)}</b><span class="mut sm">attempts · tap a day</span></div>${UI.chart.bars((o.days || []).map(d => ({ label: d.d, value: d.n })), { pick: true, sel: (o.days || []).length - 1, label: 'Attempts per day' })}`, h`<b class="num">${fmt.num((o.days || []).reduce((s, d) => s + (d.n || 0), 0))}</b>`) : ''}
+          ${topCard()}
+          ${att7()}
           </div>
           <div class="hm-col">
           ${card('hm-pend', N ? 'Needs your attention' : 'Pending actions', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [], N)}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`)}
           ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : '') : ''}
           </div>
-        </div>
+        </div>`}
         ${!o && !a && !K.length && !T.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);
       loadLive(false, liveNow);
       if (N) { wireTop(an); reveal(); if (short) loadAll(); }
@@ -268,8 +288,9 @@ AX.mod({
       if (u) u.style.transform = 'translateX(-50%) scaleX(' + (1 - Math.sin(Math.PI * (p - a)) * .7) + ')';
       // each page has its own colour; it blends into the next one under the finger
       if (top && C[a]) top.style.setProperty('--ac', p - a > .002 && C[a + 1] ? 'color-mix(in oklab,' + C[a + 1] + ' ' + Math.round((p - a) * 100) + '%,' + C[a] + ')' : C[a]);
+      if (V.T) V.T.forEach((x, i) => { if (x.tab === 'Tests' && x.wait && Math.abs(i - p) < .92) loadRes(); });
       if (!calm) [...c.children].forEach((sl, i) => { const x = sl.firstElementChild, o = i - p, d = Math.min(1, Math.abs(o)); x.style.opacity = 1 - d * .75; x.style.transform = 'scale(' + (1 - d * .07) + ')'; x.querySelector('.v').style.transform = d ? 'translateX(' + (o * 24).toFixed(1) + 'px)' : '';
-        if (d < .92 && V.T && V.T[i] && V.T[i].tab === 'Tests' && V.T[i].wait) loadRes(); if (d < .92 && V.fresh && V.fresh[i]) { const f = V.fresh[i]; V.fresh[i] = 0; draw(chart(i)); if (f > 1) roll(sl.querySelector('.v')); } }); };
+        if (d < .92 && V.fresh && V.fresh[i]) { const f = V.fresh[i]; V.fresh[i] = 0; draw(chart(i)); if (f > 1) roll(sl.querySelector('.v')); } }); };
     // the graph. V.z = what is in view: sp days wide, ending `off` days ago. Two fingers zoom and move it; the grouping follows (days, weeks, months, years)
     const HH = 214, PL = 42, PT = 14, BS = HH - 28, NS = 'http://www.w3.org/2000/svg', ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     const nice = m => { const q = Math.max(1, m / 4), g = Math.pow(10, Math.floor(Math.log10(q))), f = q / g; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 && g >= 10 ? 2.5 : f <= 5 ? 5 : 10) * g * 4; };
@@ -329,12 +350,16 @@ AX.mod({
     // the open number counts up once; every step is a whole number, nothing is cut off
     const roll = b => { if (!b || calm || b._end) return; const end = b.textContent, n = +end.replace(/\D/g, ''), rs = end.startsWith('₹'); if (!n) return; b._end = end; const t0 = performance.now();
       const f = () => { if (!b._end || !b.isConnected) return; const k = Math.min(1, (performance.now() - t0) / 1000), v = Math.round(n * (1 - Math.pow(1 - k, 4))); if (k < 1) { b.textContent = rs ? fmt.inr(v) : fmt.num(v); requestAnimationFrame(f); } else { b.textContent = end; b._end = ''; } }; f(); };
-    const wireTop = an => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); strip(); dress(an || V.pop ? 'open' : ''); V.pop = 0; move(); hold(); let q = 0; c.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; move(); }); const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { const dir = i > V.s ? 1 : -1; V.s = i; mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) { k.classList.toggle('an', !calm); k.style.setProperty('--dx', dir * 46 + 'px'); AX.set(k, h`${V.K[i]}`); } } }, { passive: true }); };
+    const wireTop = an => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); strip(); dress(an || V.pop ? 'open' : ''); V.pop = 0; move(); hold(); let q = 0; c.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; move(); }); const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { const dir = i > V.s ? 1 : -1; V.s = i; mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) { k.classList.toggle('an', !calm); k.style.setProperty('--dx', dir * 46 + 'px'); AX.set(k, h`${V.K[i]}`); } LAST = V.T[i].tab; lower(dir); } }, { passive: true }); };
+    // the part under the cards changes with the page
+    const lower = dir => { const el = document.getElementById('hm-low'); if (!el || !V.low || !V.T[V.s]) return; AX.set(el, V.low(V.T[V.s].tab)); if (el.querySelector('[data-lc]')) loadLive(false); if (!calm) [...el.children].slice(0, 4).forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateX(' + dir * 40 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 90 + i * 45, fill: 'backwards', easing: 'cubic-bezier(.2,.85,.25,1)' })); };
+    // the open name, tapped again when the pages stand still, opens its full page (the number does the same)
+    const still3 = () => { const c = document.getElementById('hm-car'); return !!c && Math.abs(c.scrollLeft - V.s * c.clientWidth) < 2; };
     const slide = i => { const c = document.getElementById('hm-car'); if (c) c.scrollTo({ left: Math.max(0, Math.min(V.n - 1, i)) * c.clientWidth, behavior: 'smooth' }); };
     // new numbers never redraw the page under a moving finger: wait until the pages stand still
     const still2 = async () => { let last = -1, n = 0; for (let i = 0; i < 80 && n < 2; i++) { const c = document.getElementById('hm-car'); if (!c) return; const x = c.scrollLeft; n = x === last && !V.pinch && !V.H && !V.tch ? n + 1 : 0; last = x; if (n < 2) await new Promise(r => setTimeout(r, 90)); } };
     const loadRes = async () => { if (V.rl || V.res) return; V.rl = 1; const r = await AX.data.results().catch(() => null); await still2(); V.rl = 0; if (!ctx.alive()) return; const ok = r && r.ok && Array.isArray(r.results), t0 = new Date().setHours(12, 0, 0, 0), D = (o && o.days) || [];
-      V.resBad = !ok; V.resMax = ok && r.results.length >= 3000; V.res = ok ? r.results.map(x => ({ at: ms(x.at), p: +x.max ? Math.max(0, x.score * 100 / x.max) : null })) : D.map((d, i) => ({ at: Math.min(Date.now(), t0 - (D.length - 1 - i) * DAY), n: d.n || 0 })).filter(x => x.n); if (phone()) { V.pop = 1; paint(); } };
+      V.resBad = !ok; V.resMax = ok && r.results.length >= 3000; V.res = ok ? r.results.map(x => ({ at: ms(x.at), p: +x.max ? Math.max(0, x.score * 100 / x.max) : null })) : D.map((d, i) => ({ at: Math.min(Date.now(), t0 - (D.length - 1 - i) * DAY), n: d.n || 0 })).filter(x => x.n); TRY = ok ? { t: Date.now(), L: V.res, max: V.resMax } : null; if (phone()) { V.pop = 1; paint(); } };
     const loadAll = async () => { if (V.al || !AX.sto || !AX.sto.all) return; V.al = true; const [L] = await Promise.all([AX.sto.all().catch(() => null), new Promise(r => setTimeout(r, 1500))]); await still2(); V.al = false; if (!ctx.alive()) return; V.all = L || sto.orders || []; if (phone()) paint(); };
     // live numbers: each live test once, from the cache the Live monitor uses (nothing is polled on Home)
     const fillLive = (t) => {
@@ -350,14 +375,16 @@ AX.mod({
       rng(b) { V.r = b.dataset.v; V.g = autoGran(V.r); AX.ls.set('hm_rng', V.r); head(); paint(); },
       trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; if (V.v === 'num' || !V.z) { if (V.z) V.z.preset = 1; return paint('top'); } strip(); zoomTo(b.dataset.v); },
       tvw(b) { const was = V.v; V.v = b.dataset.v; V.tn = false; AX.ls.set('hm_view', V.v); if (was === V.v) return; if (was === 'num' || V.v === 'num') return paint('top'); strip(); V.bt = V.v === 'bars' ? 1 : 0; if (calm) return still(); V.C.forEach(c => { if (c) c.in = 1; }); kick(); },
-      tsl(b) { slide(+b.dataset.i); }, tmv(b) { slide(V.s + +b.dataset.d); }, tn() { V.tn = !V.tn; paint('top'); },
+      tsl(b) { const i = +b.dataset.i, x = V.T[i]; if (i === V.s && x && x.go) { if (still3()) location.hash = x.go; } else slide(i); },
+      pay(b) { if (b.dataset.code && canStore && AX.openOrder) AX.openOrder(b.dataset.code); else if (b.dataset.sid && canStu && AX.openStudent) AX.openStudent(b.dataset.sid, 'payments'); else location.hash = '#/payments?seg=all'; },
+      stu(b) { if (AX.openStudent) AX.openStudent(b.dataset.id); else location.hash = '#/students/' + b.dataset.id; }, tmv(b) { slide(V.s + +b.dataset.d); }, tn() { V.tn = !V.tn; paint('top'); },
       lvo() { const el = ctx.el.querySelector('.hm-live'), open = !el.classList.contains('on'), h0 = el.offsetHeight, go = () => { V.lo = open; paint(); }, E = { duration: 340, easing: 'cubic-bezier(.3,.9,.25,1)' }; if (calm) return go();
         if (open) { go(); const n = ctx.el.querySelector('.hm-live'), l = n.querySelector('.hm-ll'); if (l) l.classList.add('an'); n.animate([{ height: h0 + 'px' }, { height: n.offsetHeight + 'px' }], E); }
         else { el.classList.remove('on'); el.animate([{ height: h0 + 'px' }, { height: '54px' }], Object.assign({ fill: 'forwards' }, E, { duration: 260 })).onfinish = go; } },
       am() { V.am = !V.am; paint(); },
       gran(b) { V.g = b.dataset.v; paint(); },
       gm(b) { V.gm = b.dataset.v; paint(); },
-      async refresh(b) { await UI.busy(b, async () => { V.all = null; if (phone()) AX.cache.drop('allorders'); V.res = null; await load(true); if (ctx.alive()) { paint(); AX.refreshAttention && AX.refreshAttention(); UI.toast('Updated'); } }); },
+      async refresh(b) { await UI.busy(b, async () => { V.all = null; if (phone()) AX.cache.drop('allorders'); V.res = TRY = null; await load(true); if (ctx.alive()) { paint(); AX.refreshAttention && AX.refreshAttention(); UI.toast('Updated'); } }); },
       newTest() { if (AX.openTest) AX.openTest(null); else AX.go('tests'); },
       lvref() { loadLive(true); },
       async ref(b) { if (phone()) return handlers.refresh(b); await UI.busy(b, () => AX.refreshAttention()); },
@@ -377,19 +404,23 @@ AX.mod({
     // turned to dark / a wider window: draw the page that belongs there
     let was = phone(); const flip = () => { if (!ctx.alive()) { MQ.removeEventListener('change', flip); mo.disconnect(); ctx.el.classList.remove('hm-n'); return; } if (phone() !== was) { was = phone(); setR(); head(); paint(); } };
     const mo = new MutationObserver(flip); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); MQ.addEventListener('change', flip);
-    const off = AX.on('attention', list => { if (!ctx.alive()) return off(); const box = document.getElementById('hm-att'); if (box) AX.set(box, pendHtml(list, phone())); });
+    const off = AX.on('attention', list => { if (!ctx.alive()) return off(); const box = document.getElementById('hm-att'); if (box) AX.set(box, pendHtml(list, phone(), phone() && V.T && V.T[V.s] ? V.T[V.s].tab : '')); });
   }
 });
-function pendHtml(att, N) {
-  att = att || []; const used = new Set(), clear = [];
+// on phones the open page's own rows stand first; what waits on the other pages stays in one line, so it is never hidden
+const MINE = { '#/orders/verify': 'Revenue Orders', '#/students/requests': 'Students', '#/doubts': 'Students', '#/reports': 'Tests', '#/reviews': 'Tests' };
+function pendHtml(att, N, tab) {
+  att = att || []; const used = new Set(), clear = [], rest = [], away = go => N && tab && !(MINE[go] || '').includes(tab);
   const rows = PEND.filter(p => !p[4] || (AX.mods[p[4]] && AX.allowed(AX.mods[p[4]]))).map(([t, sub, go, ic]) => {
     const M = att.filter(a => goPath(a.go) === go || goPath(a.go).startsWith(go + '/') || (go === '#/orders/verify' && goPath(a.go) === '#/orders/verify')); M.forEach(a => used.add(a));
     const n = M.reduce((s, a) => s + (a.count || 0), 0);
-    if (N && !n) { clear.push([t.replace(/^Pending |^Unresolved /, ''), go]); return ''; }
+    if (n && away(go)) { rest.push([t.replace(/^Pending |^Unresolved /, ''), go, n]); return ''; }
+    if (N && !n) { if (!away(go)) clear.push([t.replace(/^Pending |^Unresolved /, ''), go]); return ''; }
     return h`<a class="li click hm-pr" href="${go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${n ? '#d97706' : '#10b981'}">${icon(ic, 15)}</span><div class="grow"><div class="t">${t}</div><div class="s">${n ? sub : 'All clear'}</div></div>${n ? h`<span class="pill gold">${n}</span>` : ''}${icon('chevR', 16)}</a>`;
   });
-  const other = att.filter(a => !used.has(a) && a.count);
-  return h`${rows}${other.length ? h`${N ? '' : h`<div class="md-g" style="padding:10px 14px 2px">Also waiting</div>`}${attHtml(other)}` : ''}${clear.length ? h`<div class="hm-ok">${icon('checkCircle', 16)}<span>${clear.length === rows.length && !other.length ? 'Nothing is waiting. ' : 'All clear: '}${join(clear, ([t, go], i) => h`${i ? ', ' : ''}<a href="${go}">${t}</a>`)}</span></div>` : ''}`;
+  let other = att.filter(a => !used.has(a) && a.count); if (N && tab) { other.forEach(a => rest.push([a.title, a.go, a.count])); other = []; }
+  if (N && !clear.length && !rest.length && !other.length && !rows.some(r => r)) return h`<div class="hm-ok">${icon('checkCircle', 16)}<span>Nothing is waiting.</span></div>`;
+  return h`${rows}${other.length ? h`${N ? '' : h`<div class="md-g" style="padding:10px 14px 2px">Also waiting</div>`}${attHtml(other)}` : ''}${clear.length ? h`<div class="hm-ok">${icon('checkCircle', 16)}<span>${(clear.length === rows.length || N && tab && !rows.some(r => r)) && !other.length ? 'Nothing is waiting. ' : 'All clear: '}${join(clear, ([t, go], i) => h`${i ? ', ' : ''}<a href="${go}">${t}</a>`)}</span></div>` : ''}${rest.length ? h`<div class="hm-ok hm-rest">${icon('bell', 16)}<span>Also waiting: ${join(rest, ([t, go, n], i) => h`${i ? ', ' : ''}<a href="${go}">${t} <b>${n}</b></a>`)}</span></div>` : ''}`;
 }
 function attHtml(att) {
   return att && att.length ? join(att, x => h`<a class="li click" href="${x.go}" style="color:var(--tx);text-decoration:none"><span class="av sm" style="--c:${x.tone === 'bad' ? '#ef4444' : x.tone === 'gold' ? '#c9a45c' : '#14b8a6'}">${icon(x.icon || 'bell', 15)}</span><div class="grow"><div class="t">${x.title}</div>${x.sub ? h`<div class="s">${x.sub}</div>` : ''}</div><span class="pill ${x.tone || 'pri'}">${x.count}</span>${icon('chevR', 16)}</a>`)
@@ -478,6 +509,11 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .hm-z{height:214px}.hm-gz{display:block;width:100%;height:214px;overflow:visible;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.hm-gz text{font:500 11.5px var(--font);fill:var(--mut);font-variant-numeric:tabular-nums}.hm-gz .gr line{stroke:var(--line-2);stroke-width:1;stroke-dasharray:2 5}.hm-gz .gr .b{stroke-dasharray:none}.hm-gz .ln{fill:none;stroke:var(--pri);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.hm-gz .pp circle{fill:#fff;stroke:var(--pri);stroke-width:1.8}.hm-gz .z{opacity:.35}
 .hm-hint{height:18px;margin:6px 0 -8px;text-align:center;font-size:12px;color:var(--mut);transition:color .2s}.hm-hint.on{color:var(--ac);font-weight:600}
 .ax-page.enter .hm-n .hm-k .chart{animation:none}
+.hm-go{display:flex;flex-direction:column;align-items:center;color:var(--tx);text-decoration:none!important;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .15s}.hm-go:active{transform:scale(.97)}
+.hm-go .c{display:inline-flex;align-items:center;gap:7px}.hm-go .c:after{content:"";width:6px;height:6px;margin-left:-1px;border:solid var(--pri);border-width:1.8px 1.8px 0 0;transform:rotate(45deg)}.hm-hold .hm-go .c:after{opacity:0}
+.hm-n #hm-low{margin-top:20px}.hm-n #hm-low>.card{order:0;margin:0}
+.hm-rk i{display:block;height:5px;margin-top:8px;border-radius:5px;background:var(--solid-3);overflow:hidden}.hm-rk i b{display:block;height:100%;border-radius:5px;background:var(--pri)}.hm-rk .grow{min-width:0}.hm-rk>.num{flex:none;min-width:64px;text-align:right}
+.hm-rest .ax-ic{color:#d97706}.hm-rest a{white-space:nowrap}.hm-rest b{font-variant-numeric:tabular-nums}
 /* the bars below: the numbers stand on the bars, so no line runs through them (the average is written under the bars) */
 .hm-n .bars .gl{display:none}.hm-n .bars{--gw:0px!important}
 /* the bar on top ends clean: no fade and no line over the cards that pass under it */
