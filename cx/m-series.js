@@ -1,5 +1,6 @@
 /* =====================================================================
    Test series: ONE place for everything about a test series (28 Dec).
+   #/make (the middle button on phones): the ways to make a test, as a full page.
    Routes: #/series (all of them) · #/series/new · #/series/<id> (Details: live switches, name, photo, price, store card, dates,
    points, schedule) · /files (syllabus, schedule, notes) · /page (design of the series page, upgrade plans) · #/series/banner
    The strip AX.seriesTabs(id) also shows Tests, Students and Messages of the same series (drawn by cx/m-tests.js).
@@ -46,6 +47,22 @@ AX.mod({
     if (cur === 'files') return files(ctx, s);
     if (cur === 'page') { AX.set(ctx.el, h`<div id="sr-page"></div>`); const el = ctx.el.querySelector('#sr-page'); return AX.seriesPage({ el, alive: ctx.alive, reload: ctx.reload, head() {} }, { sid: s.id }); }
     return details(ctx, c, s);
+  }
+});
+
+/* ---------- #/make: the middle button of the phone bar, a full page with the ways to make a test ---------- */
+const MAKE = [['New series', 'layers', 'New test series', 'Name, price, photo and schedule, for the app and the store'],
+  ['New test', 'fileText', 'New test', 'Questions, time, marks and the series it goes in'],
+  ['Bank question', 'list', 'Add a question', 'Saved in the question bank, use it in any test']];
+AX.mod({
+  id: 'make', title: 'Make something new', short: 'New', icon: 'edit', group: 'Content', order: 9, perm: 'content',
+  sub: 'Pick what to make.',
+  render(ctx) {
+    ctx.head({ title: 'Make something new', sub: 'Pick what to make.' });
+    const L = MAKE.map(([k, ic, t, d]) => ({ c: AX.creates.find(x => x.label === k), ic, t, d })).filter(x => x.c && (!x.c.perm || AX.can(...x.c.perm)));
+    if (!L.length) return AX.set(ctx.el, UI.noAccess('Make something new'));
+    AX.set(ctx.el, h`<div class="mk-g">${join(L, (x, i) => h`<button type="button" class="card mk-c" data-act="mk" data-i="${i}"><span class="mk-i">${icon(x.ic, 26)}</span><span class="grow"><b>${x.t}</b><small>${x.d}</small></span>${icon('chevR', 20)}</button>`)}</div>`);
+    AX.act(ctx.el, { mk: b => L[+b.dataset.i].c.run() });
   }
 });
 
@@ -272,6 +289,10 @@ async function details(ctx, c, s) {
 }
 
 AX.css('series', `
+.mk-g{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.mk-c{display:flex;align-items:center;gap:16px;width:100%;min-height:124px;padding:22px 20px;text-align:left;color:var(--tx);font:inherit;cursor:pointer}
+.mk-c b{display:block;font-size:18px}.mk-c small{display:block;margin-top:4px;color:var(--mut);font-size:13.5px;line-height:1.45}
+.mk-i{width:58px;height:58px;flex:none;border-radius:18px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri)}
 .sr-row{align-items:center;text-decoration:none!important;color:var(--tx)}
 .sr-th{width:88px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--solid-3);color:var(--tx-2);font-weight:650}
 .sr-th img{width:100%;height:100%;object-fit:cover}

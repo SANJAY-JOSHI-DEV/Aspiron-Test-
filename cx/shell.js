@@ -291,18 +291,17 @@ function drawNav() {
     if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
   }
   // phones: Home · Students · New test / series · Tests · Orders; the ☰ button in the top bar opens every section,
-  // the search lists every Create action (28 Dec: the middle button makes only tests, see makeSheet)
+  // the search lists every Create action (28 Dec: the middle button opens the page #/make, cx/m-series.js)
   const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
   AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
-    ${AX.can('content', 'manage') ? h`<button type="button" id="ax-make" class="ax-make" aria-label="New test or test series" aria-haspopup="dialog"><span class="bi">${icon('edit')}</span><span class="bt">New test</span></button>` : ''}
+    ${AX.can('content', 'manage') ? h`<a href="#/make" id="ax-make" class="ax-make ${cm === 'make' ? 'on' : ''}" aria-label="New test or test series"><span class="bi">${icon('edit')}</span><span class="bt">New test</span></a>` : ''}
     ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')) : ''}
     ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
   // the ☰ button carries no count: the bell shows the total, and the menu shows each part's count once it is open
   const mb = document.getElementById('ax-menu');
   if (mb) AX.set(mb, icon('menu'));
-  const mk = document.getElementById('ax-make'); if (mk) mk.onclick = makeSheet;
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
   if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
   const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
@@ -653,14 +652,6 @@ function createSheet() {
     } });
 }
 AX.createSheet = createSheet;
-// phones, middle button: only what makes tests, each one opens its usual page or form
-function makeSheet() {
-  const L = ['Create Test Series', 'Create Test', 'Add Questions'].map(t => ccList().find(x => x.t === t && x.run)).filter(Boolean);
-  const T = { 'Create Test Series': ['New test series', 'Name, price, photo and schedule'], 'Create Test': ['New test', 'Questions, timing and the series it goes in'], 'Add Questions': ['Add a question', 'Saved in the question bank'] };
-  UI.modal({ title: 'Make something new', size: 'narrow', foot: null,
-    body: h`<div class="cc-list" role="list">${join(L, (x, i) => h`<button type="button" class="cc-r t-${i % 4}" data-act="mk" data-i="${i}"><span class="si">${icon(x.ic, 18)}</span><span class="grow"><b>${T[x.t][0]}</b><small>${T[x.t][1]}</small></span></button>`)}</div>`,
-    onOpen(el, close) { AX.act(el, { mk(b) { const x = L[+b.dataset.i]; close(); setTimeout(() => x.run(), 80); } }); } });
-}
 function help() {
   UI.modal({ title: 'Help & shortcuts', size: 'narrow',
     body: h`<dl class="kv"><dt><span class="kbd">Ctrl K</span> or <span class="kbd">/</span></dt><dd>Search students, orders, tests and run commands</dd><dt><span class="kbd">Esc</span></dt><dd>Close a window</dd><dt>${icon('info', 14)} next to a title</dt><dd>What the page is for</dd><dt>${icon('bell', 14)}</dt><dd>Everything waiting for you</dd></dl>
