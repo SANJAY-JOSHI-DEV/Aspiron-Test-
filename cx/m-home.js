@@ -361,6 +361,8 @@ AX.mod({
     const lower = dir => { const el = document.getElementById('hm-low'); if (!el || !V.low || !V.T[V.s]) return; AX.set(el, V.low(V.T[V.s].tab)); if (el.querySelector('[data-lc]')) loadLive(false); if (!calm) [...el.children].slice(0, 4).forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateX(' + dir * 40 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 90 + i * 45, fill: 'backwards', easing: 'cubic-bezier(.2,.85,.25,1)' })); };
     // the open name, tapped again when the pages stand still, opens its full page (the number does the same)
     const still3 = () => { const c = document.getElementById('hm-car'); return !!c && Math.abs(c.scrollLeft - seat() * c.clientWidth) < 2; };
+    // the screen changed its size (turned, address bar in or out): the open page stays the open page
+    const fit = () => { if (!ctx.alive()) return removeEventListener('resize', fit); if (document.getElementById('hm-car') && V.ord && !V.tch && !V.pinch) { deal(); move(); } }; addEventListener('resize', fit);
     const slide = i => { const c = document.getElementById('hm-car'); if (c) c.scrollTo({ left: Math.max(0, Math.min(V.n - 1, i)) * c.clientWidth, behavior: 'smooth' }); };
     // new numbers never redraw the page under a moving finger: wait until the pages stand still
     const still2 = async () => { let last = -1, n = 0; for (let i = 0; i < 80 && n < 2; i++) { const c = document.getElementById('hm-car'); if (!c) return; const x = c.scrollLeft; n = x === last && !V.pinch && !V.H && !V.tch ? n + 1 : 0; last = x; if (n < 2) await new Promise(r => setTimeout(r, 90)); } };

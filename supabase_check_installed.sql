@@ -310,5 +310,12 @@ union all
 select 73, 'supabase_v150_series_schedule.sql', case when to_regprocedure('cbt_private.store_series_schedule(uuid)') is not null
     and pg_get_functiondef('public.cbt_store_schedules()'::regprocedure) like '%v150%'
   then 'ok' else 'MISSING — run this file (after v149; again after re-running v18)' end
+union all
+-- v151: 'ok' when a number change asks for the access code and the admin finds students by their old number
+select 74, 'supabase_v151_change_number_safely.sql', case when pg_get_functiondef('public.cbt_me(text,text,text,text,jsonb)'::regprocedure) like '%code_locked%'
+    and pg_get_functiondef('cbt_private.move_mobile(uuid,text,text,boolean)'::regprocedure) like '%: a waiting deletion request%'
+    and coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_edit__core(text,text,jsonb)'),
+      to_regprocedure('public.cbt_admin_edit(text,text,jsonb)'))), '') like '%: every number change%'
+  then 'ok' else 'MISSING — run this file (after v150; again after re-running v44 or v126)' end
 ) x
 order by n;
