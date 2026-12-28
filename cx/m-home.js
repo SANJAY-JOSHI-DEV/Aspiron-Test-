@@ -465,6 +465,10 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 .hm-z{height:214px}.hm-gz{display:block;width:100%;height:214px;overflow:visible;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.hm-gz text{font:500 11.5px var(--font);fill:var(--mut);font-variant-numeric:tabular-nums}.hm-gz .gr line{stroke:var(--line-2);stroke-width:1;stroke-dasharray:2 5}.hm-gz .gr .b{stroke-dasharray:none}.hm-gz .ln{fill:none;stroke:var(--pri);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.hm-gz .pp circle{fill:#fff;stroke:var(--pri);stroke-width:1.8}.hm-gz .z{opacity:.35}
 .hm-hint{height:18px;margin:6px 0 -8px;text-align:center;font-size:12px;color:var(--mut);transition:color .2s}.hm-hint.on{color:var(--ac);font-weight:600}
 .ax-page.enter .hm-n .hm-k .chart{animation:none}
+/* the bars below: the numbers stand on the bars, so no line runs through them (the average is written under the bars) */
+.hm-n .bars .gl{display:none}.hm-n .bars{--gw:0px!important}
+/* the bar on top ends clean: no fade and no line over the cards that pass under it */
+html:has(.hm-n) .ax-top::after{display:none}html:has(.hm-n) .ax-top::before{background:color-mix(in srgb,var(--canvas) 95%,transparent);border-bottom-color:transparent}
 .hm-dot .c{fill:var(--pri);stroke:#fff;stroke-width:2.5}.hm-dot .r{fill:var(--pri);transform-box:fill-box;transform-origin:center;animation:hm-pu 2.2s ease-out infinite}.hm-dot,.hm-m{pointer-events:none}@keyframes hm-pu{0%{transform:scale(1);opacity:.45}80%,100%{transform:scale(3.6);opacity:0}}
 .hm-m line{stroke:var(--pri);stroke-width:1.2;stroke-dasharray:3 4;opacity:.7}.hm-m circle{fill:var(--pri);stroke:#fff;stroke-width:3}.hm-sl .c,.hm-sl .s{transition:color .2s,opacity .2s}.hm-hold .s,.hm-hold .hm-dot{opacity:0}.hm-hold .c{color:var(--pri);font-weight:600}
 .hm-sl .v{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
