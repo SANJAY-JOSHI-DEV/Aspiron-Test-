@@ -13,8 +13,27 @@ const ms = t => AX.fmt.ms(t) || 0;
 const RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '12 months']];
 const GRAN = [['d', 'Daily'], ['w', 'Weekly'], ['m', 'Monthly']];
 // phones, light: the one strip under the number on top — how to group, and how to show it
-const NR = [['d', 'Daily', '30', 'Last 30 days'], ['w', 'Weekly', '84', 'Last 12 weeks'], ['m', 'Monthly', '365', 'Last 12 months']], nr = g => NR.find(x => x[0] === g) || NR[0];
+const NR = [['d', 'Daily', '30', 'Last 30 days'], ['w', 'Weekly', '84', 'Last 12 weeks'], ['m', 'Monthly', '365', 'Last 12 months'], ['y', 'Yearly', '1095', 'Last 3 years']], nr = g => NR.find(x => x[0] === g) || NR[0];
 const VIEWS = [['line', 'Graph', 'activity'], ['bars', 'Bars', 'bars'], ['num', 'Numbers', 'list']];
+// the zoom graph on phones. Its scale is "days ago": GL = days in one step of a grouping, GN = steps a button shows; how much time is in view picks the grouping
+const GL = { d: 1, w: 7, m: 30.4375, y: 365.25 }, GN = { d: 30, w: 12, m: 12, y: 3 }, GA = { d: 'day', w: 'week', m: 'month', y: 'year' }, ZMIN = 6, ZMAX = 4 * 365.25, spanOf = g => (GN[g] - 1) * GL[g], gOf = sp => sp <= 45 ? 'd' : sp <= 190 ? 'w' : sp <= 560 ? 'm' : 'y';
+// rows → sums per day, week, month and year, newest first, with the slopes of a smooth line that never shoots over its points
+function series5(rows, val) {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const T = +t0, Y = t0.getFullYear(), M = t0.getMonth(), D = new Float64Array(1900), dm = (t, y) => new Date(t).toLocaleDateString('en-IN', Object.assign({ day: 'numeric', month: 'short' }, y || new Date(t).getFullYear() !== Y ? { year: '2-digit' } : {}));
+  rows.forEach(r => { const k = Math.max(0, Math.floor((T + DAY - 1 - r.at) / DAY)); if (k < 1900) D[k] += val(r); });
+  const sum = (a, b) => { let n = 0; for (let k = Math.max(0, a); k <= b && k < 1900; k++) n += D[k]; return n; }, ago = d => Math.round((T - +d) / DAY), O = { d: [], w: [], m: [], y: [] };
+  for (let k = 0; k < 1830; k++) O.d.push({ v: D[k], t: T - k * DAY });
+  for (let k = 0; k < 261; k++) O.w.push({ v: sum(k * 7, k * 7 + 6), t: T - (k * 7 + 6) * DAY, e: T - k * 7 * DAY });
+  for (let k = 0; k < 60; k++) { const a = new Date(Y, M - k, 1); O.m.push({ v: sum(ago(new Date(Y, M - k + 1, 1)) + 1, ago(a)), t: +a }); }
+  for (let k = 0; k < 5; k++) O.y.push({ v: sum(ago(new Date(Y - k + 1, 0, 1)) + 1, ago(new Date(Y - k, 0, 1))), t: +new Date(Y - k, 0, 1) });
+  const L = { d: (p, k) => k ? dm(p.t) : 'Today', w: p => dm(p.t), m: p => { const d = new Date(p.t); return d.toLocaleDateString('en-IN', { month: 'short' }) + (d.getMonth() ? '' : ' ' + String(d.getFullYear()).slice(2)); }, y: p => String(new Date(p.t).getFullYear()) };
+  const F = { d: L.d, w: (p, k) => dm(p.t) + ' – ' + (k ? dm(p.e) : 'Today'), m: p => new Date(p.t).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }), y: L.y };
+  Object.keys(O).forEach(g => { const A = O[g], n = A.length; A.forEach((p, k) => { const x = k ? p.v - A[k - 1].v : 0, y = k < n - 1 ? A[k + 1].v - p.v : 0; p.s = x * y <= 0 ? 0 : 2 * x * y / (x + y); }); A.lab = k => L[g](A[k], k); A.full = k => F[g](A[k], k); });
+  O.first = 30; for (let k = 1829; k > 30; k--) if (D[k]) { O.first = k + 2; break; }   // no zooming into the empty time before the first row
+  O.sum = (g, a, b) => { let n = 0; for (let k = Math.max(0, a); k < b && k < O[g].length; k++) n += O[g][k].v; return n; };
+  O.at = (g, k) => { const A = O[g], i = Math.floor(k), p = A[i], q = A[i + 1]; if (k < 0) return A[0].v; if (!p || !q) return p ? p.v : 0; const t = k - i, u = t * t, w = u * t; return (2 * w - 3 * u + 1) * p.v + (w - 2 * u + t) * p.s + (3 * u - 2 * w) * q.v + (w - u) * q.s; };
+  return O;
+}
 const autoGran = r => r === '365' ? 'm' : r === '90' ? 'w' : 'd';
 // time buckets that end today: daily (max 90), weekly (rolling 7 days), monthly (calendar months)
 function buckets(g, days) {
@@ -155,9 +174,12 @@ AX.mod({
       // the top: Revenue, Orders and Students side by side (swipe, the names or the arrows), one strip of dates and views under them
       // the number is the total of all time; the graph and the line under it are the days, weeks or months picked in the strip
       const T = [], cntO = (a0, b0) => orders.filter(x => oAt(x) >= a0 && oAt(x) < b0).length;
-      if (canStore || canPay) T.push({ tab: 'Revenue', cap: 'Total revenue', val: fmt.inr(money.reduce((t, r) => t + (r.amount || 0), 0)), d: pctCh(rev, revPrev), sub: RL + ' ' + fmt.inr(rev), money: true, data: N ? fill(tB, money, r => r.amount || 0) : [] });
-      if (canStore) T.push({ tab: 'Orders', cap: 'Total orders', val: short ? '…' : fmt.num(orders.length), d: short ? null : pctCh(cntO(from, now + 1), cntO(prevFrom, from)), sub: short ? 'Counting all orders' : RL + ' ' + fmt.num(cntO(from, now + 1)), wait: short, data: N ? fill(tB, orders.map(x => ({ at: oAt(x) })), () => 1) : [] });
-      if (students) { const nw = a0 => b0 => regs.filter(r => r.at >= a0 && r.at < b0).length; T.push({ tab: 'Students', cap: 'Total students', val: fmt.num(students.length), d: pctCh(nw(from)(now + 1), nw(prevFrom)(from)), sub: RL + ' +' + fmt.num(nw(from)(now + 1)), data: N ? fill(tB, regs, () => 1) : [] }); }
+      const slideOf = (tab, cap, val, rows, f, o) => { const x = Object.assign({ tab, cap, val, f: v => fmt.num(v), ser: N ? series5(rows, f) : null }, o); if (!N) return x;
+        x.head = g => ({ d: pctCh(x.ser.sum(g, 0, GN[g]), x.ser.sum(g, GN[g], 2 * GN[g])), sub: nr(g)[3] + ' ' + (tab === 'Students' ? '+' : '') + x.f(x.ser.sum(g, 0, GN[g])) }); x.data = x.ser[V.g].slice(0, GN[V.g]).map((p, k) => ({ label: x.ser[V.g].full(k), value: p.v })).reverse(); return x; };
+      if (canStore || canPay) T.push(slideOf('Revenue', 'Total revenue', fmt.inr(money.reduce((t, r) => t + (r.amount || 0), 0)), money, r => r.amount || 0, { money: true, f: v => fmt.inr(v) }));
+      if (canStore) T.push(slideOf('Orders', 'Total orders', short ? '…' : fmt.num(orders.length), orders.map(x => ({ at: oAt(x) })), () => 1, { wait: short }));
+      if (students) T.push(slideOf('Students', 'Total students', fmt.num(students.length), regs, () => 1));
+      V.T = T;
       // the four cards under the strip belong to the open slide
       const day = d => +t0 - d * DAY, m0 = +new Date(t0.getFullYear(), t0.getMonth(), 1), m1 = +new Date(t0.getFullYear(), t0.getMonth() - 1, 1), amt = (a0, b0) => sumIn(money, a0, b0, r => r.amount || 0), end = now + 1;
       const kc = (label, value, ic, foot, go, o) => UI.kpi(Object.assign({ label, value, icon: ic, foot, go }, o));
@@ -179,13 +201,15 @@ AX.mod({
           kc('Access requests', fmt.num(ask), 'users', ask ? 'waiting for a code' : 'none waiting', '#/students/requests')].filter(Boolean); } };
       V.K = T.map(x => cards[x.tab]());
       const tNums = x => { const L = x.data.filter(d => d.value).reverse(), m = V.tn ? L.length : 6; return L.length ? h`<div class="hm-tn">${join(L.slice(0, m), d => h`<div><span>${d.label}</span><b class="num">${x.money ? fmt.inr(d.value) : fmt.num(d.value)}</b></div>`)}</div>${L.length > 6 ? h`<button type="button" class="btn ghost block hm-more" data-act="tn">${V.tn ? 'Show less' : 'Show all ' + L.length} ${icon(V.tn ? 'chevU' : 'chevD', 14)}</button>` : ''}` : h`<p class="hm-t0">Nothing in this time</p>`; };
-      const tBody = x => x.wait ? UI.skeleton(3) : V.v === 'num' ? tNums(x) : V.v === 'bars' ? UI.chart.bars(x.data, { money: !!x.money, height: 200, foot: false, label: x.cap }) : UI.chart.line([{ name: x.tab, data: x.data }], { money: !!x.money, height: 200, compact: true, label: x.cap });
+      const tBody = x => x.wait ? UI.skeleton(3) : V.v === 'num' ? tNums(x) : h`<div class="hm-z"></div>`;
+      const fs = v => Math.min(50, Math.floor((innerWidth - 112) / (String(v).length * .53)));
       V.s = Math.min(V.s, Math.max(0, T.length - 1)); V.n = T.length;
-      const slides = () => h`${join(T, x => h`<div class="hm-sl" data-t="${x.tab}"><div class="hm-si"><span class="c">${x.cap}</span><b class="v num">${x.val}</b><span class="s">${delta(x.d)}${x.sub}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;
+      const slides = () => h`${join(T, x => h`<div class="hm-sl" data-t="${x.tab}"><div class="hm-si"><span class="c">${x.cap}</span><b class="v num" style="font-size:${fs(x.val)}px">${x.val}</b><span class="s">${x.wait ? 'Counting all orders' : h`${delta(x.head(V.g).d)}${x.head(V.g).sub}`}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;
       const top3 = () => T.length ? h`<section class="hm-top ${an}" aria-label="Revenue, orders and students">
         ${T.length > 1 ? h`<div class="hm-tt" role="tablist">${join(T, (x, i) => h`<button type="button" role="tab" data-act="tsl" data-i="${i}" class="${i === V.s ? 'on' : ''}" aria-selected="${i === V.s ? 'true' : 'false'}">${x.tab}</button>`)}<em class="hm-ul"></em></div>` : ''}
         <div class="hm-tw">${T.length > 1 ? h`<button type="button" class="hm-ta l" data-act="tmv" data-d="-1" aria-label="Previous">${icon('chevL', 20)}</button><button type="button" class="hm-ta r" data-act="tmv" data-d="1" aria-label="Next">${icon('chevR', 20)}</button>` : ''}
         <div class="hm-car" id="hm-car">${slides()}</div></div>
+        <p class="hm-hint" aria-live="polite">${V.v === 'num' || AX.ls.get('hm_zm', 0) ? '' : 'Two fingers: zoom · Hold: read a day'}</p>
         <div class="hm-tr"><span role="radiogroup" aria-label="Group by">${join(NR, ([g, l]) => h`<button type="button" role="radio" data-act="trg" data-v="${g}" class="${V.g === g ? 'on' : ''}" aria-checked="${V.g === g ? 'true' : 'false'}">${l}</button>`)}<em class="hm-pl"></em></span><i></i><span role="radiogroup" aria-label="Show as">${join(VIEWS, ([v, l, ic]) => h`<button type="button" role="radio" data-act="tvw" data-v="${v}" class="ic ${V.v === v ? 'on' : ''}" aria-checked="${V.v === v ? 'true' : 'false'}" aria-label="${l}" title="${l}">${icon(ic, 18)}</button>`)}<em class="hm-pl ic2"></em></span></div></section>` : '';
       // A — live: one slim bar. The tests open under it on a tap (one test: open from the start), so the page never starts with a wall of cards
       const liveRow = t => h`<a class="hm-lr" href="${canRes ? '#/live/' + encodeURIComponent(t.id) : '#/tests'}" data-lc="${t.id}">
@@ -199,7 +223,7 @@ AX.mod({
 
       // another grouping or view: only the graph is drawn again, the strip glides
       const car = document.getElementById('hm-car');
-      if (part === 'top' && N && car) { AX.set(car, slides()); car.scrollLeft = V.s * car.clientWidth; strip(); dress(V.how || 'draw'); V.how = ''; move(); return; }
+      if (part === 'top' && N && car) { AX.set(car, slides()); car.scrollLeft = V.s * car.clientWidth; strip(); dress('draw'); move(); return; }
       AX.set(ctx.el, h`
         ${N ? h`${top3()}${T.length ? h`<div class="kpis hm-k ${an}" id="hm-kc" aria-live="polite">${V.K[V.s]}</div>` : ''}${liveBar()}` : h`${a ? h`<div class="hm-strip"><span class="hm-sc"><span class="live-dot"></span><b>${fmt.num(a.writing || 0)}</b><span class="mut sm">writing a test now</span></span><span class="hm-sc"><b>${fmt.num(a.online || 0)}</b><span class="mut sm">online in the last 10 min</span></span>${canRes && !liveNow.length ? h`<a class="btn xs ghost" href="#/live">${icon('live', 14)} Live monitor</a>` : ''}</div>` : ''}
         ${liveBox}`}
@@ -229,43 +253,74 @@ AX.mod({
     // while a finger moves the pages: the line under the names goes along, the page that leaves fades and shrinks a little
     const AC = { Revenue: '#6B52C9', Orders: '#2F67D1', Students: '#12805C' }, tabs = () => [...ctx.el.querySelectorAll('.hm-sl')].map(x => AC[x.dataset.t]);
     const move = () => { const c = document.getElementById('hm-car'); if (!c) return; const p = c.scrollLeft / Math.max(1, c.clientWidth), B = [...ctx.el.querySelectorAll('.hm-tt button')], u = ctx.el.querySelector('.hm-ul'), a = Math.max(0, Math.floor(p)), C = tabs(), top = ctx.el.querySelector('.hm-top');
-      if (u && B.length) { const m = i => { const b = B[Math.max(0, Math.min(B.length - 1, i))]; return b.offsetLeft + b.offsetWidth / 2; }; u.style.transform = 'translateX(' + (m(a) + (m(a + 1) - m(a)) * (p - a) - 10) + 'px) scaleX(' + (1 + Math.sin(Math.PI * (p - a)) * 1.1) + ')'; }
+      // the names are a wheel: the open one stands large in the middle, the others wait smaller and faint at its sides
+      const w2 = Math.min(156, c.clientWidth / 2 - 36);
+      B.forEach((b, i) => { const o = i - p, d = Math.abs(o), e = Math.min(1, d), x = Math.sign(o) * w2 * (d <= 1 ? .64 * d : .64 + .36 * (d - 1)); b.style.transform = 'translateX(calc(-50% + ' + x.toFixed(1) + 'px)) scale(' + (1 - .36 * e - .08 * Math.max(0, d - 1)).toFixed(3) + ')'; b.style.opacity = (1 - .6 * e - .16 * Math.max(0, d - 1)).toFixed(3); });
+      if (u) u.style.transform = 'translateX(-50%) scaleX(' + (1 - Math.sin(Math.PI * (p - a)) * .7) + ')';
       // each page has its own colour; it blends into the next one under the finger
       if (top && C[a]) top.style.setProperty('--ac', p - a > .002 && C[a + 1] ? 'color-mix(in oklab,' + C[a + 1] + ' ' + Math.round((p - a) * 100) + '%,' + C[a] + ')' : C[a]);
-      if (!calm) [...c.children].forEach((sl, i) => { const x = sl.firstElementChild, o = i - p, d = Math.min(1, Math.abs(o)); x.style.opacity = 1 - d * .75; x.style.transform = 'scale(' + (1 - d * .07) + ')'; x.querySelector('.v').style.transform = d ? 'translateX(' + (o * 70).toFixed(1) + 'px)' : '';
-        if (d < .92 && V.fresh && V.fresh[i]) { const f = V.fresh[i]; V.fresh[i] = 0; draw(sl); if (f > 1) roll(sl.querySelector('.v')); } }); };
-    // the graph: a soft shadow under the line and a live dot on its last point; drawn by hand once, and bent into the next shape when Daily / Weekly / Monthly changes
-    const parts = sl => { const g = sl && sl.querySelector('svg.lchart'); return g ? { g, area: g.querySelector('path[fill^=url]'), line: g.querySelector('path[stroke]:not(.hm-sh)'), sh: g.querySelector('.hm-sh'), dot: g.querySelector('.hm-dot') } : null; };
-    const sample = path => { const L = path.getTotalLength(), P = []; for (let i = 0; i <= 260; i++) { const q = path.getPointAtLength(L * i / 260); P.push([q.x, q.y]); } const a = P[0][0], b = P[260][0], O = []; let k = 0; for (let i = 0; i <= 110; i++) { const x = a + (b - a) * i / 110; while (k < 259 && P[k + 1][0] < x) k++; const [x0, y0] = P[k], [x1, y1] = P[k + 1]; O.push([x, y0 + (y1 - y0) * Math.max(0, Math.min(1, (x - x0) / ((x1 - x0) || 1)))]); } return O; };
-    const tween = (ms, f, done) => { const t0 = performance.now(), step = () => { const k = Math.min(1, (performance.now() - t0) / ms); if (f(k) === false) return; if (k < 1) requestAnimationFrame(step); else if (done) done(); }; requestAnimationFrame(step); };
-    const draw = sl => { const P = parts(sl); if (!P || calm) return; const L = P.line.getTotalLength(), E = 'cubic-bezier(.45,.05,.15,1)';
-      [P.line, P.sh].forEach(x => x.animate([{ strokeDasharray: L + ' ' + L, strokeDashoffset: L }, { strokeDasharray: L + ' ' + L, strokeDashoffset: 0 }], { duration: 1150, easing: E }));
-      P.area.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: 1 }], { duration: 1400, easing: 'ease-out' }); [P.dot, ...P.g.querySelectorAll('.pt circle')].forEach(x => x.animate([{ opacity: 0 }, { opacity: 0, offset: .85 }, { opacity: 1 }], { duration: 1250 })); };
-    const dress = how => { const S = [...ctx.el.querySelectorAll('.hm-sl')], old = V.P; V.P = null; V.fresh = S.map(() => calm ? 0 : how === 'open' ? 2 : how === 'draw' ? 1 : 0);
-      S.forEach((sl, i) => { const g = sl.querySelector('svg.lchart'), line = g && g.querySelector('path[stroke]'); if (!line) return; const ns = 'http://www.w3.org/2000/svg', sh = line.cloneNode(); sh.setAttribute('class', 'hm-sh'); line.before(sh);
-        const m = /(-?[\d.]+) (-?[\d.]+)$/.exec(line.getAttribute('d')); const d = document.createElementNS(ns, 'g'); d.setAttribute('class', 'hm-dot'); d.innerHTML = '<circle class="r" cx="' + m[1] + '" cy="' + m[2] + '" r="5"/><circle class="c" cx="' + m[1] + '" cy="' + m[2] + '" r="4.5"/>'; g.append(d); });
-      const P = parts(S[V.s]); if (!P) return; const to = sample(P.line); V.P = to;
-      if (how !== 'morph' || calm || !old) return;
-      const D = P.line.getAttribute('d'), A = P.area.getAttribute('d'), base = /([\d.]+)Z$/.exec(A)[1], lbl = P.g.querySelectorAll('text');
-      lbl.forEach(x => x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420 })); [P.dot, ...P.g.querySelectorAll('.pt circle')].forEach(x => x.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: 760 }));
-      const put = k => { const e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, d = 'M' + to.map((q, i) => (old[i][0] + (q[0] - old[i][0]) * e).toFixed(1) + ' ' + (old[i][1] + (q[1] - old[i][1]) * e).toFixed(1)).join('L'); P.line.setAttribute('d', d); P.sh.setAttribute('d', d); P.area.setAttribute('d', d + 'L' + to[110][0] + ' ' + base + 'L' + to[0][0] + ' ' + base + 'Z'); };
-      put(0); tween(620, k => P.g.isConnected ? put(k) : false, () => { P.line.setAttribute('d', D); P.sh.setAttribute('d', D); P.area.setAttribute('d', A); }); };
-    // hold a finger on the graph: the big number becomes that day's, and follows the finger
-    const hold = () => { const c = document.getElementById('hm-car'); if (!c) return; let tm = 0, H = null, x0 = 0, y0 = 0;
-      const at = x => { const r = H.g.getBoundingClientRect(), n = H.pt.length, fx = (x - r.left) * 350 / r.width, i = Math.max(0, Math.min(n - 1, Math.round((fx - 40) / (296 / Math.max(1, n - 1))))); if (i === H.i) return; H.i = i; const e = H.pt[i], ci = e.querySelector('circle'), [d, v] = e.dataset.tip.split(' · '), X = ci.getAttribute('cx'), Y = ci.getAttribute('cy');
-        H.cap.textContent = d; H.v.textContent = v; H.m.innerHTML = '<line x1="' + X + '" x2="' + X + '" y1="8" y2="174"/><circle cx="' + X + '" cy="' + Y + '" r="6"/>'; if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) {} };
-      const off = () => { clearTimeout(tm); if (!H) return; H.cap.textContent = H.c0; H.v.textContent = H.v0; H.sl.classList.remove('hm-hold'); H.m.remove(); H = null; };
-      c.addEventListener('touchstart', e => { off(); const g = e.target.closest && e.target.closest('svg.lchart'); if (!g || e.touches.length > 1) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
-        tm = setTimeout(() => { const sl = g.closest('.hm-sl'), v = sl.querySelector('.v'), cap = sl.querySelector('.c'); if (v._end) { v.textContent = v._end; v._end = ''; } const m = document.createElementNS('http://www.w3.org/2000/svg', 'g'); m.setAttribute('class', 'hm-m'); g.append(m); H = { g, sl, v, cap, m, v0: v.textContent, c0: cap.textContent, pt: [...g.querySelectorAll('.pt')], i: -1 }; sl.classList.add('hm-hold'); at(x0); }, 240); }, { passive: true });
-      c.addEventListener('touchmove', e => { const t = e.touches[0]; if (H) { e.preventDefault(); at(t.clientX); } else if (Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0) > 8) clearTimeout(tm); }, { passive: false });
-      c.addEventListener('touchend', e => { if (H) e.preventDefault(); off(); }, { passive: false }); c.addEventListener('touchcancel', off); c.addEventListener('contextmenu', e => { if (e.target.closest('svg.lchart')) e.preventDefault(); }); };
+      if (!calm) [...c.children].forEach((sl, i) => { const x = sl.firstElementChild, o = i - p, d = Math.min(1, Math.abs(o)); x.style.opacity = 1 - d * .75; x.style.transform = 'scale(' + (1 - d * .07) + ')'; x.querySelector('.v').style.transform = d ? 'translateX(' + (o * 24).toFixed(1) + 'px)' : '';
+        if (d < .92 && V.fresh && V.fresh[i]) { const f = V.fresh[i]; V.fresh[i] = 0; draw(chart(i)); if (f > 1) roll(sl.querySelector('.v')); } }); };
+    // the graph. V.z = what is in view: sp days wide, ending `off` days ago. Two fingers zoom and move it; the grouping follows (days, weeks, months, years)
+    const HH = 214, PL = 42, PT = 14, BS = HH - 28, NS = 'http://www.w3.org/2000/svg', ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const nice = m => { const q = Math.max(1, m / 4), g = Math.pow(10, Math.floor(Math.log10(q))), f = q / g; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 && g >= 10 ? 2.5 : f <= 5 ? 5 : 10) * g * 4; };
+    const short$ = (v, rs) => { const c = (d, u) => +(v / d).toFixed(v / d < 10 ? 2 : 1) + u; return (rs ? '₹' : '') + (v >= 1e7 ? c(1e7, 'Cr') : v >= 1e5 ? c(1e5, 'L') : v >= 1e3 ? c(1e3, 'k') : Math.round(v)); };
+    const chart = i => (V.C || [])[i], PR = () => 16 + 6 * (V.bf || 0);
+    const render = (c, now) => { const Z = V.z, W = c.W, PW = W - PL - PR(), xr = PL + PW, sp = Z.sp, off = Z.off, S = c.x.ser, X = a => xr - (a - off) / sp * PW;
+      if (c.g !== V.zg) { c.g0 = c.g || V.zg; c.g = V.zg; c.mix = now ? 1 : 0; }
+      const g = c.g, L = GL[g], A = S[g], k0 = Math.max(0, Math.ceil(off / L - .02)), k1 = Math.min(A.length - 1, Math.floor((off + sp) / L + .02)); let mx = 0; for (let k = k0; k <= k1; k++) mx = Math.max(mx, A[k].v); if (k1 < k0) mx = S.at(g, off / L);
+      c.to = nice(mx); if (now || !c.ym) c.ym = c.to; const Yv = v => BS - v * (BS - PT) / c.ym, e = ease(c.mix), bf = V.bf || 0;
+      let gr = '', b = '', xl = '', pt = ''; for (let f = 0; f <= 4; f++) { const v = c.to * f / 4, y = Yv(v); if (y < PT - 8) continue; gr += '<line x1="' + PL + '" x2="' + xr + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"' + (f ? '' : ' class="b"') + '/><text x="' + (PL - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + (f ? short$(v, c.x.money) : '0') + '</text>'; }
+      const slot = L / sp * PW, step = Math.max(1, Math.ceil((g === 'y' ? 44 : 56) / slot)); for (let k = k0; k <= k1; k++) { const x = X(k * L); if (k % step === 0 && x > PL - 6 && (!k || off > .5 * L || x < xr - 66)) xl += '<text x="' + Math.min(x, W - 2).toFixed(1) + '" y="' + (HH - 6) + '" text-anchor="' + (x > W - 34 ? 'end' : 'middle') + '">' + A.lab(k) + '</text>'; if (slot > 20 && !bf && A[k].v) pt += '<circle cx="' + x.toFixed(1) + '" cy="' + Yv(A[k].v).toFixed(1) + '" r="2.6"/>'; }
+      if (bf) { const w = Math.min(24, slot * .66); for (let k = Math.max(0, k0 - 1); k <= k1 + 1 && k < A.length; k++) { const x = X(k * L); if (x < PL + w / 2 - 1 || x > W) continue; const hh = Math.max(A[k].v ? 3 : 2, (BS - Yv(A[k].v)) * bf * c.in * (c.mix < 1 ? e : 1)); b += '<rect x="' + (x - w / 2).toFixed(1) + '" y="' + (BS - hh).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + Math.min(6, w / 3, hh / 2).toFixed(1) + '"' + (A[k].v ? '' : ' class="z"') + '/>'; } }
+      let d = ''; const old = c.mix < 1; for (let x = PL; ; x += 2) { if (x > xr) x = xr; const a = off + (xr - x) / PW * sp, v = S.at(g, a / L), u = old ? S.at(c.g0, a / GL[c.g0]) * (1 - e) + v * e : v; d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + Math.max(PT - 12, Yv(u)).toFixed(1); if (x >= xr) break; }
+      c.gr.innerHTML = gr; c.xl.innerHTML = xl; c.pt.innerHTML = pt; c.ba.innerHTML = b; c.ln.setAttribute('d', d); c.ar.setAttribute('d', d + 'L' + xr + ' ' + BS + 'L' + PL + ' ' + BS + 'Z'); c.li.style.opacity = 1 - bf; c.pt.style.opacity = Math.max(0, e * 3 - 2);
+      const end = off < sp * .02 ? 1 - bf : 0; c.dot.style.opacity = end; if (end) { const y = Yv(old ? S.at(c.g0, off / GL[c.g0]) * (1 - e) + A[0].v * e : A[0].v); c.dot.setAttribute('transform', 'translate(' + X(off < .02 ? off : 0).toFixed(1) + ' ' + y.toFixed(1) + ')'); }
+    };
+    // the line of words under the total: what is in view now
+    const words = c => { const Z = V.z, g = V.zg, el = c.sl.querySelector('.s'); if (V.H) return; if (Z.preset) { const q = c.x.head(V.g); AX.set(el, h`${delta(q.d)}${q.sub}`); return; } const L = GL[g], a = Math.max(0, Math.ceil(Z.off / L - .02)), b = Math.min(c.x.ser[g].length - 1, Math.floor((Z.off + Z.sp) / L + .02)), lab = k => c.x.ser[g].full(k).split(' – '); el.textContent = lab(b)[0] + ' – ' + lab(a).pop() + ' · ' + c.x.f(c.x.ser.sum(g, a, b + 1)); };
+    const say = t => { const e = ctx.el.querySelector('.hm-hint'); if (!e) return; if (t) e.textContent = t; e.classList.toggle('on', !!t); if (!t) e.textContent = ''; };
+    const regroup = () => { const g = gOf(V.z.sp); if (g === V.zg) return; V.zg = g; if (V.z.preset) return; V.g = g; AX.ls.set('hm_grp', g); strip(); if (V.pinch && navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} };
+    // one loop moves everything on the open page: zoom, scale, shape; the hidden pages are redrawn once at the end
+    const kick = () => { if (V.run) return; V.run = 1; let t0 = performance.now(); const step = () => { const c = chart(V.s); if (!c || !c.svg.isConnected || !ctx.alive()) { V.run = 0; return; } const t = performance.now(), dt = Math.min(60, t - t0); t0 = t; let go = false;
+        if (V.zt) { const q = V.zt, k = Math.min(1, (t - q.t) / 520), e = ease(k); V.z.sp = Math.exp(Math.log(q.sp) + (Math.log(q.sp1) - Math.log(q.sp)) * e); V.z.off = q.off * (1 - e); if (k < 1) go = true; else V.zt = null; regroup(); }
+        if (V.bf !== V.bt) { V.bf += Math.sign(V.bt - V.bf) * dt / 320; if (Math.abs(V.bt - V.bf) < dt / 320) V.bf = V.bt; go = true; }
+        if (c.in < 1) { c.in = Math.min(1, c.in + dt / 500); go = true; } if (c.g === V.zg && c.mix < 1) { c.mix = Math.min(1, c.mix + dt / 380); go = true; } if (c.g !== V.zg) go = true;
+        if (Math.abs(c.ym - c.to) > c.to * .002) { c.ym += (c.to - c.ym) * (1 - Math.exp(-dt / 85)); go = true; } else c.ym = c.to;
+        render(c); words(c); if (Math.abs(c.ym - c.to) > c.to * .002) go = true;
+        if (go || V.pinch) requestAnimationFrame(step); else { V.run = 0; V.C.forEach((o, i) => { if (o && i !== V.s) { o.in = 1; render(o, true); words(o); } }); } }; requestAnimationFrame(step); };
+    const still = () => { V.zt = null; V.bf = V.bt; regroup(); (V.C || []).forEach(o => { if (o) { o.in = 1; render(o, true); words(o); } }); };
+    const zoomTo = g => { V.z.preset = 1; if (calm) { V.z.sp = spanOf(g); V.z.off = 0; return still(); } V.zt = { t: performance.now(), sp: V.z.sp, sp1: spanOf(g), off: V.z.off }; kick(); };
+    const draw = c => { if (!c || calm) return; if (V.bt) { c.in = 0; render(c, true); return kick(); } const L = c.ln.getTotalLength();
+      c.ln.animate([{ strokeDasharray: L + ' ' + L, strokeDashoffset: L }, { strokeDasharray: L + ' ' + L, strokeDashoffset: 0 }], { duration: 1150, easing: 'cubic-bezier(.45,.05,.15,1)' });
+      c.ar.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: 1 }], { duration: 1400, easing: 'ease-out' }); [c.dot.firstChild.parentNode, c.pt].forEach(x => x.animate([{ opacity: 0 }, { opacity: 0, offset: .85 }, { opacity: 1 }], { duration: 1250 })); };
+    const dress = how => { if (!V.z) V.z = { sp: spanOf(V.g), off: 0, preset: 1 }; if (V.z.preset && !V.zt) { V.z.sp = spanOf(V.g); V.z.off = 0; } V.zg = gOf(V.z.sp); V.bt = V.v === 'bars' ? 1 : 0; V.bf = V.bt;
+      V.C = [...ctx.el.querySelectorAll('.hm-sl')].map((sl, i) => { const box = sl.querySelector('.hm-z'); if (!box) return null; const W = Math.max(280, box.clientWidth), id = 'hz' + i, svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'hm-gz'); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + HH); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', V.T[i].cap);
+        svg.innerHTML = '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pri)" stop-opacity=".24"/><stop offset="1" stop-color="var(--pri)" stop-opacity="0"/></linearGradient><linearGradient id="' + id + 'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--pri)" stop-opacity=".5"/></linearGradient></defs><rect width="' + W + '" height="' + HH + '" fill="transparent"/><g class="gr"></g><g class="ba" fill="url(#' + id + 'b)"></g><g class="li"><path class="ar" fill="url(#' + id + ')"/><path class="ln"/></g><g class="pp"></g><g class="xl"></g><g class="hm-dot"><circle class="r" r="5"/><circle class="c" r="4.5"/></g>';
+        box.replaceChildren(svg); const q = k => svg.querySelector('.' + k), c = { sl, svg, W, x: V.T[i], in: 1, mix: 1, gr: q('gr'), ba: q('ba'), li: q('li'), ar: q('ar'), ln: q('ln'), pt: q('pp'), xl: q('xl'), dot: q('hm-dot') }; render(c, true); words(c); return c; });
+      V.fresh = V.C.map(() => calm ? 0 : how === 'open' ? 2 : how === 'draw' ? 1 : 0); };
+    // fingers on the graph. Two: zoom. One, held: the big number becomes that day's and follows the finger. A tap shows it for a moment
+    const hold = () => { const car = document.getElementById('hm-car'); if (!car) return; let tm = 0, tt = 0, x0 = 0, y0 = 0, P = null;
+      const on = t => { const g = t && t.closest && t.closest('.hm-gz'); return g ? (V.C || []).find(c => c && c.svg === g) : null; };
+      const at = x => { const H = V.H, c = H.c, r = c.svg.getBoundingClientRect(), PW = c.W - PL - PR(), xr = PL + PW, px = (x - r.left) * c.W / r.width, L = GL[c.g], A = c.x.ser[c.g], Z = V.z, k = clamp(Math.round((Z.off + (xr - px) / PW * Z.sp) / L), Math.ceil(Z.off / L - .02), Math.min(A.length - 1, Math.floor((Z.off + Z.sp) / L + .02))); if (k === H.k) return; H.k = k;
+        const X = (xr - (k * L - Z.off) / Z.sp * PW).toFixed(1), y = BS - A[k].v * (BS - PT) / c.ym; H.cap.textContent = A.full(k); H.v.textContent = c.x.f(A[k].v); H.m.innerHTML = '<line x1="' + X + '" x2="' + X + '" y1="' + (y + 8).toFixed(1) + '" y2="' + BS + '"/><circle cx="' + X + '" cy="' + y.toFixed(1) + '" r="6"/>'; if (navigator.vibrate && !H.tap) try { navigator.vibrate(5); } catch (e) {} };
+      const off = () => { clearTimeout(tm); clearTimeout(tt); const H = V.H; if (!H) return; H.cap.textContent = H.c0; H.v.textContent = H.v0; H.c.sl.classList.remove('hm-hold'); H.m.remove(); V.H = null; };
+      const start = (c, x, tap) => { off(); if (V.run) return; const v = c.sl.querySelector('.v'), cap = c.sl.querySelector('.c'); if (v._end) { v.textContent = v._end; v._end = ''; } const m = document.createElementNS(NS, 'g'); m.setAttribute('class', 'hm-m'); c.svg.append(m); V.H = { c, v, cap, m, tap, v0: v.textContent, c0: cap.textContent, k: -1 }; c.sl.classList.add('hm-hold'); at(x); };
+      const two = e => { const [a, b] = e.touches; return { d: Math.max(24, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), x: (a.clientX + b.clientX) / 2 }; };
+      const begin = (e, c) => { const r = c.svg.getBoundingClientRect(), q = two(e), PW = c.W - PL - PR(); V.zt = null; P = { c, d: q.d, sp: V.z.sp, f: r => (PL + PW - (r - c.svg.getBoundingClientRect().left) * c.W / r0) / PW }; const r0 = r.width; P.ago = V.z.off + P.f(q.x) * V.z.sp; };
+      car.addEventListener('touchstart', e => { const c = on(e.target); off(); if (!c) return; if (e.touches.length === 2) { if (e.cancelable) e.preventDefault(); begin(e, c); V.pinch = 1; V.z.preset = 0; car.style.overflowX = 'hidden'; say('By ' + GA[V.zg]); return kick(); } if (e.touches.length > 1) return;
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; tm = setTimeout(() => start(c, x0), 240); }, { passive: false });
+      car.addEventListener('touchmove', e => { if (P && e.touches.length > 1) { if (e.cancelable) e.preventDefault(); const q = two(e), sp = clamp(P.sp * P.d / q.d, ZMIN, ZMAX); V.z.sp = sp; V.z.off = clamp(P.ago - P.f(q.x) * sp, 0, Math.max(0, P.c.x.ser.first - sp)); regroup(); say('By ' + GA[V.zg]); if (calm) still(); return; }
+        if (P) { if (e.cancelable) e.preventDefault(); return; } const t = e.touches[0]; if (V.H && !V.H.tap) { if (e.cancelable) e.preventDefault(); at(t.clientX); } else if (Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0) > 8) clearTimeout(tm); }, { passive: false });
+      const end = e => { if (P) { if (e.cancelable) e.preventDefault(); if (e.touches.length) return; P = null; V.pinch = 0; car.style.overflowX = ''; AX.ls.set('hm_zm', 1); setTimeout(() => { if (!V.pinch) say(''); }, 900); return; } if (V.H && !V.H.tap) { if (e.cancelable) e.preventDefault(); off(); } clearTimeout(tm); };
+      car.addEventListener('touchend', end, { passive: false }); car.addEventListener('touchcancel', end); car.addEventListener('contextmenu', e => { if (e.target.closest('.hm-gz')) e.preventDefault(); });
+      car.addEventListener('click', e => { const c = on(e.target); if (!c) return; start(c, e.clientX, 1); tt = setTimeout(off, 1800); }); car.addEventListener('scroll', () => { if (V.H) off(); }, { passive: true }); };
     // cards further down come up softly the first time they are seen
     const reveal = () => { if (calm || V.rv || !window.IntersectionObserver) return; V.rv = 1; const io = new IntersectionObserver(L => L.forEach(x => { if (!x.isIntersecting) return; io.unobserve(x.target); if (x.boundingClientRect.top > innerHeight * .6) x.target.animate([{ opacity: 0, transform: 'translateY(26px) scale(.975)' }, { opacity: 1, transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.2,.85,.25,1)' }); }), { threshold: .04 }); ctx.el.querySelectorAll('.hm-g .card').forEach(x => io.observe(x)); };
-    // the digits roll into place like a counter; the plain text stands there again when they stop
-    const roll = b => { if (!b || calm || b._end) return; const end = b.textContent; if (!/\d/.test(end)) return; b._end = end; b.setAttribute('aria-label', end); const n = end.replace(/\D/g, '').length; let k = 0;
-      b.innerHTML = [...end].map(ch => /\d/.test(ch) ? '<i class="hm-od" aria-hidden="true"><i style="--d:' + ch + ';--t:' + (700 + 420 * k++ / Math.max(1, n - 1)) + 'ms"><u>0</u><u>1</u><u>2</u><u>3</u><u>4</u><u>5</u><u>6</u><u>7</u><u>8</u><u>9</u></i></i>' : '<i aria-hidden="true">' + ch + '</i>').join('');
-      setTimeout(() => { if (b._end) { b.textContent = b._end; b._end = ''; b.removeAttribute('aria-label'); } }, 1200); };
-    const wireTop = an => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); strip(); dress(an ? 'open' : ''); move(); hold(); let q = 0; c.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; move(); }); const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { const dir = i > V.s ? 1 : -1; V.s = i; V.P = null; { const P = parts(c.children[i]); if (P) V.P = sample(P.line); } mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) { k.classList.toggle('an', !calm); k.style.setProperty('--dx', dir * 46 + 'px'); AX.set(k, h`${V.K[i]}`); } } }, { passive: true }); };
+    // the open number counts up once; every step is a whole number, nothing is cut off
+    const roll = b => { if (!b || calm || b._end) return; const end = b.textContent, n = +end.replace(/\D/g, ''), rs = end.startsWith('₹'); if (!n) return; b._end = end; const t0 = performance.now();
+      const f = () => { if (!b._end || !b.isConnected) return; const k = Math.min(1, (performance.now() - t0) / 1000), v = Math.round(n * (1 - Math.pow(1 - k, 4))); if (k < 1) { b.textContent = rs ? fmt.inr(v) : fmt.num(v); requestAnimationFrame(f); } else { b.textContent = end; b._end = ''; } }; f(); };
+    const wireTop = an => { const c = document.getElementById('hm-car'); if (!c) return; c.scrollLeft = V.s * c.clientWidth; mark(); strip(); dress(an ? 'open' : ''); move(); hold(); let q = 0; c.addEventListener('scroll', () => { if (!q) q = requestAnimationFrame(() => { q = 0; move(); }); const i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth)); if (i !== V.s) { const dir = i > V.s ? 1 : -1; V.s = i; mark(); const k = document.getElementById('hm-kc'); if (k && V.K[i]) { k.classList.toggle('an', !calm); k.style.setProperty('--dx', dir * 46 + 'px'); AX.set(k, h`${V.K[i]}`); } } }, { passive: true }); };
     const slide = i => { const c = document.getElementById('hm-car'); if (c) c.scrollTo({ left: Math.max(0, Math.min(V.n - 1, i)) * c.clientWidth, behavior: 'smooth' }); };
     const loadAll = async () => { if (V.al || !AX.sto || !AX.sto.all) return; V.al = true; const [L] = await Promise.all([AX.sto.all().catch(() => null), new Promise(r => setTimeout(r, 1500))]); V.al = false; if (!ctx.alive()) return; V.all = L || sto.orders || []; if (phone()) paint(); };
     // live numbers: each live test once, from the cache the Live monitor uses (nothing is polled on Home)
@@ -280,8 +335,8 @@ AX.mod({
     paint();
     const handlers = {
       rng(b) { V.r = b.dataset.v; V.g = autoGran(V.r); AX.ls.set('hm_rng', V.r); head(); paint(); },
-      trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; V.how = 'morph'; paint('top'); },
-      tvw(b) { V.v = b.dataset.v; V.tn = false; AX.ls.set('hm_view', V.v); paint('top'); },
+      trg(b) { AX.ls.set('hm_grp', b.dataset.v); setR(); V.tn = false; if (V.v === 'num' || !V.z) { if (V.z) V.z.preset = 1; return paint('top'); } strip(); zoomTo(b.dataset.v); },
+      tvw(b) { const was = V.v; V.v = b.dataset.v; V.tn = false; AX.ls.set('hm_view', V.v); if (was === V.v) return; if (was === 'num' || V.v === 'num') return paint('top'); strip(); V.bt = V.v === 'bars' ? 1 : 0; if (calm) return still(); V.C.forEach(c => { if (c) c.in = 1; }); kick(); },
       tsl(b) { slide(+b.dataset.i); }, tmv(b) { slide(V.s + +b.dataset.d); }, tn() { V.tn = !V.tn; paint('top'); },
       lvo() { const el = ctx.el.querySelector('.hm-live'), open = !el.classList.contains('on'), h0 = el.offsetHeight, go = () => { V.lo = open; paint(); }, E = { duration: 340, easing: 'cubic-bezier(.3,.9,.25,1)' }; if (calm) return go();
         if (open) { go(); const n = ctx.el.querySelector('.hm-live'), l = n.querySelector('.hm-ll'); if (l) l.classList.add('an'); n.animate([{ height: h0 + 'px' }, { height: n.offsetHeight + 'px' }], E); }
@@ -393,24 +448,26 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 /* ---- phones, light theme only (.hm-n) ---- */
 .ph:has(.hm-hh){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .hm-top{margin:0 0 24px}
-.hm-tt{display:flex;justify-content:center;gap:4px;margin-bottom:14px}.hm-tt button{min-height:44px;padding:0 14px;border:0;background:none;color:var(--mut);font:550 14.5px var(--font);position:relative}.hm-tt .on{color:var(--tx);font-weight:650}.hm-tt{position:relative}.hm-tt button{transition:color .2s var(--ease)}.hm-ul{position:absolute;left:0;bottom:6px;width:20px;height:3px;border-radius:3px;background:var(--pri)}
+.hm-tt{position:relative;height:52px;margin:0 -12px 12px;overflow:hidden}.hm-tt button{position:absolute;left:50%;top:-8px;height:60px;padding:0 10px;border:0;background:none;color:var(--tx);font:700 23px/60px var(--font);letter-spacing:-.025em;white-space:nowrap;transform:translateX(-50%);will-change:transform,opacity}
+.hm-ul{position:absolute;left:50%;bottom:0;width:26px;height:3.5px;border-radius:4px;background:var(--pri);transform:translateX(-50%)}
 .hm-tw{position:relative}.hm-car{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.hm-car::-webkit-scrollbar{display:none}
 .hm-sl{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}.hm-si{display:flex;flex-direction:column;align-items:center;text-align:center}
 .hm-sl .c{font-size:14px;color:var(--tx-2)}.hm-sl .v{margin:4px 0 6px;font-size:50px;font-weight:650;line-height:1.1;letter-spacing:-.045em}.hm-sl .s{display:flex;align-items:center;gap:8px;min-height:22px;font-size:13px;color:var(--mut)}
 .hm-tg{width:100%;margin-top:18px;min-height:200px;text-align:left}.hm-t0{padding:76px 0;margin:0;text-align:center;color:var(--mut)}
 .hm-ta{position:absolute;z-index:2;top:22px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--tx-2)}.hm-ta.l{left:-4px}.hm-ta.r{right:-4px}.hm-ta[disabled]{opacity:.2}
 .hm-si{will-change:transform,opacity}
-@keyframes hm-up{from{opacity:0;transform:translateY(14px) scale(.98)}}@keyframes hm-grow{from{transform:scaleY(0)}}
+@keyframes hm-up{from{opacity:0;transform:translateY(14px) scale(.98)}}
 /* own colour of the open page, and a soft light behind the number */
 .hm-top{--ac:#6B52C9;position:relative}.hm-top:before{content:"";position:absolute;z-index:-1;inset:-110px -16px auto;height:560px;pointer-events:none;background:radial-gradient(49% 46% at 50% 46%,color-mix(in srgb,color-mix(in srgb,var(--ac) 42%,#fff) 62%,transparent),transparent);animation:hm-br 7s ease-in-out infinite alternate}
 .hm-tr{--pri:var(--ac);--pri-soft:color-mix(in srgb,var(--ac) 13%,#fff)}.hm-ul{background:var(--ac)}
 .hm-sl{--pri:#6B52C9}.hm-sl[data-t=Orders]{--pri:#2F67D1}.hm-sl[data-t=Students]{--pri:#12805C}
 @keyframes hm-br{from{transform:scale(.94);opacity:.75}to{transform:scale(1.08) translateY(8px);opacity:1}}
-.hm-sl svg.lchart{overflow:visible;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.hm-sl .lchart path[stroke]{stroke-width:2.6}.hm-sl .lchart .hm-sh{stroke-width:7;opacity:.13;transform:translateY(7px)}
-.ax-page.enter .hm-n .hm-sl .chart,.ax-page.enter .hm-n .hm-k .chart{animation:none}
+.hm-z{height:214px}.hm-gz{display:block;width:100%;height:214px;overflow:visible;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.hm-gz text{font:500 11.5px var(--font);fill:var(--mut);font-variant-numeric:tabular-nums}.hm-gz .gr line{stroke:var(--line-2);stroke-width:1;stroke-dasharray:2 5}.hm-gz .gr .b{stroke-dasharray:none}.hm-gz .ln{fill:none;stroke:var(--pri);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.hm-gz .pp circle{fill:#fff;stroke:var(--pri);stroke-width:1.8}.hm-gz .z{opacity:.35}
+.hm-hint{height:18px;margin:6px 0 -8px;text-align:center;font-size:12px;color:var(--mut);transition:color .2s}.hm-hint.on{color:var(--ac);font-weight:600}
+.ax-page.enter .hm-n .hm-k .chart{animation:none}
 .hm-dot .c{fill:var(--pri);stroke:#fff;stroke-width:2.5}.hm-dot .r{fill:var(--pri);transform-box:fill-box;transform-origin:center;animation:hm-pu 2.2s ease-out infinite}.hm-dot,.hm-m{pointer-events:none}@keyframes hm-pu{0%{transform:scale(1);opacity:.45}80%,100%{transform:scale(3.6);opacity:0}}
-.hm-m line{stroke:var(--pri);stroke-width:1.2;opacity:.5}.hm-m circle{fill:var(--pri);stroke:#fff;stroke-width:3}.hm-sl .c,.hm-sl .s{transition:color .2s,opacity .2s}.hm-hold .s,.hm-hold .hm-dot{opacity:0}.hm-hold .c{color:var(--pri);font-weight:600}
-.hm-sl .v{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}.hm-sl .v>i{font-style:normal}.hm-od{display:inline-block;height:1.1em;overflow:hidden;vertical-align:bottom;-webkit-mask:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(transparent,#000 14%,#000 86%,transparent)}.hm-od>i{display:block;font-style:normal;transform:translateY(calc(var(--d) * -1.1em));animation:hm-od var(--t) cubic-bezier(.16,.9,.2,1) backwards}.hm-od u{display:block;height:1.1em;line-height:1.1;text-decoration:none}@keyframes hm-od{from{transform:translateY(0)}}
+.hm-m line{stroke:var(--pri);stroke-width:1.2;stroke-dasharray:3 4;opacity:.7}.hm-m circle{fill:var(--pri);stroke:#fff;stroke-width:3}.hm-sl .c,.hm-sl .s{transition:color .2s,opacity .2s}.hm-hold .s,.hm-hold .hm-dot{opacity:0}.hm-hold .c{color:var(--pri);font-weight:600}
+.hm-sl .v{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
 .hm-n .kpi{overflow:hidden;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}.hm-n a.kpi:active{transform:scale(.96)}.hm-tr button:active{transform:scale(.94)}
 .hm-sp{position:absolute;right:0;bottom:0;width:52%;height:44px;color:#B9A9FF;opacity:.75;-webkit-mask:linear-gradient(90deg,transparent,#000 45%);mask:linear-gradient(90deg,transparent,#000 45%)}.hm-sp svg{width:100%;height:100%;display:block}
 .hm-mt{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(10,10,10,.06)}.hm-mt i{display:block;height:100%;border-radius:0 4px 4px 0;background:currentColor;opacity:.55}.hm-k.an .hm-mt i{transform-origin:left;animation:hm-gx .9s .2s cubic-bezier(.2,.9,.3,1) backwards}@keyframes hm-gx{from{transform:scaleX(0)}}
@@ -419,14 +476,14 @@ html[data-theme="dark"] .hm-k .kpi:not(.hero) .k-l .ax-ic{background:rgba(255,25
 @keyframes hm-cd{from{opacity:0;transform:translate(var(--dx,0),12px) scale(.96)}}
 @media (prefers-reduced-motion:reduce){.hm-top:before,.hm-dot .r{animation:none}.hm-dot .r{opacity:0}}
 .hm-top.an .hm-tt,.hm-top.an .hm-tr{animation:hm-up .5s var(--ease) backwards}.hm-top.an .hm-tr{animation-delay:.12s}
-.hm-tg.an .bv{transform-origin:bottom;animation:hm-grow .5s cubic-bezier(.2,.9,.3,1) backwards}.hm-tg.an .hm-tn>div{animation:hm-up .35s var(--ease) backwards}
+.hm-tg.an .hm-tn>div{animation:hm-up .35s var(--ease) backwards}
 .hm-k.an>*{animation:hm-cd .5s cubic-bezier(.2,1.1,.3,1) backwards}.hm-k.an>:nth-child(2){animation-delay:.05s}.hm-k.an>:nth-child(3){animation-delay:.1s}.hm-k.an>:nth-child(4){animation-delay:.15s}
 .hm-ll.an>*{animation:hm-up .3s var(--ease) backwards}
 .hm-tn>div{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px}.hm-tn b{font-weight:600}
 .hm-tr{display:flex;align-items:center;gap:4px;margin-top:18px;padding:4px;border-radius:999px;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .hm-tr span{display:flex}.hm-tr span:first-child{flex:1}.hm-tr i{width:1px;height:20px;background:var(--line-2)}
-.hm-tr button{flex:1;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--tx-2);font:550 13.5px var(--font)}.hm-tr span{position:relative}.hm-tr button{position:relative;z-index:1;transition:color .25s var(--ease)}.hm-tr .on{color:var(--on-ink)}.hm-pl{position:absolute;left:0;top:0;width:33.3333%;height:100%;border-radius:999px;background:var(--ink);transition:transform .38s cubic-bezier(.3,1.25,.5,1)}.hm-pl.ic2{background:var(--pri-soft)}
-.hm-tr .ic{flex:none;display:grid;place-items:center;width:44px;color:var(--mut)}.hm-tr .ic.on{color:var(--pri)}
+.hm-tr button{flex:1;height:44px;padding:0;border:0;border-radius:999px;background:none;color:var(--tx-2);font:550 13px var(--font);letter-spacing:-.01em}.hm-tr span{position:relative}.hm-tr button{position:relative;z-index:1;transition:color .25s var(--ease)}.hm-tr .on{color:var(--on-ink)}.hm-pl{position:absolute;left:0;top:0;width:25%;height:100%;border-radius:999px;background:var(--ink);transition:transform .38s cubic-bezier(.3,1.25,.5,1)}.hm-pl.ic2{width:33.3333%;background:var(--pri-soft)}
+.hm-tr .ic{flex:none;display:grid;place-items:center;width:44px;color:var(--mut)}.hm-tr .ic.on{color:var(--pri)}@media (max-width:389px){.hm-tr .ic{width:36px}.hm-tr button{font-size:12px}}
 .hm-n .hm-k{gap:14px;margin-bottom:20px}
 .hm-n .hm-g{display:flex;flex-direction:column;align-items:stretch;gap:20px;margin-top:0}.hm-n .hm-col,.hm-n .hm-pair{display:contents}
 .hm-n #hm-pend{order:1}.hm-n #hm-rev{order:2}.hm-n #hm-ord{order:3}.hm-n #hm-ex{order:4}.hm-n #hm-gr{order:5}.hm-n #hm-att7{order:6}.hm-n #hm-top{order:7}.hm-n #hm-act{order:8}
