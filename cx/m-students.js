@@ -351,12 +351,14 @@ AX.mod({
     if (sub && !PTABS.includes(sub)) return profilePage(ctx, sub);
     DR = null;
     V.tab = PTABS.includes(sub) ? sub : 'all';
+    if (!UI.isPhone()) V.tab = V.tab === 'todo' ? 'verify' : V.tab === 'access' ? 'enrol' : V.tab;   // To do and Access are the phone's names
+    V.pick = V.rpick = false; document.body.classList.remove('sx-picking');
     if (ctx.q.s && SEGS.some(x => x[0] === ctx.q.s)) V.s = ctx.q.s;
     if (ctx.q.b) V.b = ctx.q.b;
     if (ctx.q.q != null) V.q = ctx.q.q;
     head(ctx);
     AX.set(ctx.el, h`${UI.skeleton(7, 'kpi')}<div class="mt16">${UI.skeleton(7)}</div>`);
-    const r = await load(true);
+    const [r] = await Promise.all([load(true), loadDel()]);
     if (!ctx.alive()) return;
     if (!r.ok) { AX.set(ctx.el, UI.errorBox(r.r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     head(ctx);
@@ -394,9 +396,10 @@ AX.on('data:changed', AX.u.debounce(async () => {
   if (DR) { drawDrawer(); loadInfo(); }
 }, 200));
 
-const PTABS = ['verify', 'requests', 'enrol', 'segments'];
-function drawTab(keep) { if (V.tab === 'requests') drawRequests(); else if (V.tab === 'verify') drawVerify(); else if (V.tab === 'enrol') drawEnrol(); else if (V.tab === 'segments') drawSegments(); else drawDirectory(keep); }
+const PTABS = ['verify', 'requests', 'enrol', 'segments', 'todo', 'access'];
+function drawTab(keep) { if (V.tab === 'todo') drawTodo(); else if (V.tab === 'access') drawAccess(); else if (V.tab === 'requests') drawRequests(); else if (V.tab === 'verify') drawVerify(); else if (V.tab === 'enrol') drawEnrol(); else if (V.tab === 'segments') drawSegments(); else drawDirectory(keep); }
 function head(ctx) {
+  if (UI.isPhone()) return headP(ctx);
   const can = AX.can('students', 'manage'), D = V.D;
   const req = D ? pending().length : 0, ver = D ? verifyList().length : 0;
   ctx.head({ title: 'Students', sub: 'Manage student records, enrolments, access and engagement.',
@@ -404,6 +407,9 @@ function head(ctx) {
       { id: 'requests', title: 'Access requests', icon: 'userPlus', count: req, href: '#/students/requests' }, { id: 'enrol', title: 'Enrolments', icon: 'layers', href: '#/students/enrol' },
       { id: 'segments', title: 'Segments', icon: 'filter', href: '#/students/segments' }], tab: V.tab,
     actions: h`${V.tab === 'all' ? h`<button class="btn sx-fb" data-act="filters">${icon('filter', 16)} Filters</button>` : ''}<button class="btn" data-act="exp">${icon('download', 16)} Export</button>${can ? h`<button class="btn pri" data-act="add">${icon('userPlus', 16)} Add Student</button>` : ''}` });
+  headWire();
+}
+function headWire() {
   const ph = document.getElementById('ax-ph');
   if (ph && !ph.__sx) {
     ph.__sx = 1;
@@ -425,6 +431,14 @@ function wire(ctx) {
     seg: b => { V.s = b.dataset.v; V.more = 0; drawDirectory(); },
     open: (b, ev) => { if (ev.target.closest('a,input,button:not([data-act=open])')) return; goStudent(b.dataset.id); },
     noop: () => {},
+    filters: () => filterP(), toTodo: () => AX.go('students/todo'), peek: b => peek(b.dataset.id),
+    pick: () => { V.pick = true; drawListP(); }, pickEnd: () => { V.pick = false; V.sel.clear(); drawListP(); },
+    tick: b => { const id = b.dataset.id; if (V.sel.has(id)) V.sel.delete(id); else V.sel.add(id); drawListP(); },
+    pickAll: () => { const L = shown(); if (L.every(x => V.sel.has(x.id))) V.sel.clear(); else L.forEach(x => V.sel.add(x.id)); drawListP(); },
+    rpick: () => { V.rpick = true; V.rsel.clear(); drawTodo(); }, rpickEnd: () => { V.rpick = false; drawTodo(); },
+    rtick: b => { const id = b.dataset.id; if (V.rsel.has(id)) V.rsel.delete(id); else V.rsel.add(id); drawTodo(); },
+    rtickAll: () => { const L = pending(); if (L.every(x => V.rsel.has(x.id))) V.rsel.clear(); else L.forEach(x => V.rsel.add(x.id)); drawTodo(); },
+    bulkP: b => bulkP(b.dataset.on === '1'), reqMore: b => reqMore(b), delOpen: () => AX.go('delreq'),
     sel: b => { b.checked ? V.sel.add(b.dataset.id) : V.sel.delete(b.dataset.id); drawList(); },
     selAll: b => { const L = shown().slice(0, PAGE * (V.more + 1)); if (b.checked) L.forEach(s => V.sel.add(s.id)); else L.forEach(s => V.sel.delete(s.id)); drawList(); },
     clear: () => { V.sel.clear(); drawList(); },
@@ -471,6 +485,7 @@ function kbtn(o) {
   return h`<button type="button" class="kpi glass btnk ${o.tone || ''} ${o.hero ? 'hero' : ''} ${o.on ? 'on' : ''}" ${o.href ? '' : raw('data-act="seg"')} data-v="${o.v || ''}"><div class="k-l">${icon(o.icon, 16)}<span>${o.label}</span></div><div class="k-v">${o.value}</div><div class="k-f"><span>${o.foot || ''}</span></div></button>`;
 }
 function drawDirectory(keepTools) {
+  if (UI.isPhone()) return drawDirP(keepTools);
   const body = document.getElementById('sx-body'); if (!body) return;
   const D = V.D, c = counts(), req = pending().length;
   if (!keepTools || !document.getElementById('sx-q')) {
@@ -493,6 +508,7 @@ function drawDirectory(keepTools) {
   drawSegs(); drawList();
 }
 function drawSegs() {
+  if (UI.isPhone()) return drawTilesP();
   const c = counts();
   AX.set('#sx-seg', join(SEGS.filter(([k]) => k === 'all' || c[k] || V.s === k), ([k, l]) => h`<button type="button" class="chip ${V.s === k ? 'on' : ''}" data-act="seg" data-v="${k}">${l}<em>${c[k]}</em></button>`));
   AX.$$('#sx-k .btnk').forEach(b => b.classList.toggle('on', b.dataset.v === V.s));
@@ -521,6 +537,7 @@ function row(s, can) {
   </div>`;
 }
 function drawList() {
+  if (UI.isPhone()) return drawListP();
   const el = document.getElementById('sx-list'); if (!el) return;
   const can = AX.can('students', 'manage'), L = shown(), lim = PAGE * (V.more + 1), S = L.slice(0, lim);
   [...V.sel].forEach(id => { if (!V.D.students.some(s => s.id === id && s.status !== 'pending')) V.sel.delete(id); });
@@ -591,6 +608,7 @@ async function exportCsv() {
 
 /* ---------- access requests ---------- */
 async function drawRequests() {
+  if (UI.isPhone()) return drawTodo();
   const body = document.getElementById('sx-body'); if (!body) return;
   const L = pending(), can = AX.can('students', 'manage');
   [...V.rsel].forEach(id => { if (!L.some(s => s.id === id)) V.rsel.delete(id); });
@@ -617,6 +635,7 @@ async function drawRequests() {
 const verifyList = () => !V.D ? [] : (V.D.orders || []).filter(o => o.status !== 'paid' && o.status !== 'rejected' && (o.payer || o.utr)).sort((a, b) => AX.fmt.ms(a.paid_at || a.created_at) - AX.fmt.ms(b.paid_at || b.created_at));
 const stuByMob = m => { const d = String(m || '').replace(/\D/g, '').slice(-10); return V.D.students.find(s => s.mobile === d) || null; };
 function drawVerify() {
+  if (UI.isPhone()) return drawTodo();
   const body = document.getElementById('sx-body'); if (!body) return;
   if (!AX.can('store')) return AX.set(body, h`<div class="card">${UI.empty({ tone: 'lock', icon: 'lock', title: 'Needs Store access', text: 'Payment checks are part of Orders. Ask the owner for Store access.' })}</div>`);
   if (!V.D.storeOk) return AX.set(body, h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: 'Could not load orders', action: h`<button class="btn sm" data-act="retryTab">${icon('refresh', 15)} Try again</button>` })}</div>`);
@@ -1212,4 +1231,288 @@ function suspendForm(s) {
       await UI.busy(b, async () => { const r = await AX.api.call('cbt_admin_cheat', 'suspend', { mobile: s.mobile, hours: d.hours, reason: String(d.reason || '').trim() }); if (!r.ok) return UI.err(r); close(); UI.toast('Suspended'); AX.cache.drop('cheat'); if (DR) DR.cheat = await cheat(true); changed('cheat'); });
     } }); } });
 }
+
+/* =====================================================================
+   PHONE LAYOUT (28 Dec 2026): same theme, same data and server calls, fewer layers:
+   one tab strip (Directory · To do · Access), five small tiles, two-line rows grouped by joining day,
+   a quick sheet for one student, and ticks only while choosing several.
+   ===================================================================== */
+const DELQ = { items: [] };   // account deletion requests (the same answer the Deletion requests page uses)
+async function loadDel() { const r = await AX.cache.get('delreq', () => AX.api.call('cbt_admin_delreq', 'get', {})); DELQ.items = (r && r.ok && r.items) || []; }
+const delWait = () => DELQ.items.filter(x => x.status === 'pending').sort((a, b) => a.at - b.at);
+const nSer = s => (s.access || []).filter(id => V.D.paidSet.has(id)).length;
+const dShort = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+const whenP = s => !s.last_seen ? 'Never opened' : seenCls(s) === 'live' ? 'Online now' : Date.now() - s.last_seen < 30 * DAY ? fmt.ago(s.last_seen) : dShort(s.last_seen);
+const filteredP = () => V.s !== 'all' || V.b !== 'all' || !!V.q.trim();
+function dayGroup(t) {
+  const d = new Date(); d.setHours(0, 0, 0, 0); const d0 = +d; d.setDate(1);
+  return t >= d0 ? 'Joined today' : t >= d0 - DAY ? 'Joined yesterday' : t >= d0 - 6 * DAY ? 'Joined this week' : t >= +d ? 'Earlier in ' + d.toLocaleDateString('en-IN', { month: 'long' }) : new Date(t).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+function headP(ctx) {
+  const can = AX.can('students', 'manage'), n = V.D ? verifyList().length + pending().length + delWait().length : 0;
+  ctx.head({ title: 'Students',
+    tabs: [{ id: 'all', title: 'Directory', href: '#/students' }, { id: 'todo', title: 'To do', count: n, href: '#/students/todo' }, { id: 'access', title: 'Access', href: '#/students/access' }], tab: { verify: 'todo', requests: 'todo', enrol: 'access', segments: 'all' }[V.tab] || V.tab,
+    actions: h`${can ? h`<button class="btn" data-act="add">${icon('plus', 20)} Add student</button>` : ''}<button class="btn" data-act="exp">${icon('download', 19)} Export</button>` });
+  // the page's name stands in the top bar, on all three tabs; .sx-hd switches the phone header styles on
+  const ph = document.getElementById('ax-ph'), tt = document.querySelector('#ax-crumb .cb-ttl'); if (ph) ph.classList.add('sx-hd'); if (tt) tt.textContent = 'Students';
+  headWire();
+}
+function drawDirP(keep) {
+  const body = document.getElementById('sx-body'); if (!body) return;
+  if (!keep || !document.getElementById('sx-q')) AX.set(body, h`<div class="sp4" id="sx-k"></div>
+    <div class="spf"><div class="inp-wrap search">${icon('search', 17)}<input class="inp" id="sx-q" type="search" value="${V.q}" placeholder="Search name, mobile or order code" autocomplete="off" aria-label="Search name, mobile or order code"></div>
+      <button type="button" class="spf-b" data-act="filters" aria-label="Filter and sort"><svg class="ax-ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7.5 12h9M10.5 17h3"/></svg><em id="sx-fn" class="hide"></em></button></div>
+    <div id="sx-list"></div>`);
+  drawTilesP(); drawListP();
+}
+function drawTilesP() {
+  const c = counts(), T = [['all', 'Total', 'lav'], ['active', 'Active', 'blue'], ['inactive', 'Inactive', 'pink'], AX.can('store') ? ['wait', 'Pending', 'yel'] : null, ['month', 'New · ' + new Date().toLocaleDateString('en-IN', { month: 'short' }), 'vio']].filter(Boolean);
+  c.wait = verifyList().length;   // payments waiting for a check: this tile opens To do, the others filter the list
+  AX.set('#sx-k', join(T, ([k, l, t]) => h`<button type="button" class="spk t-${t} ${V.s === k ? 'on' : ''}" ${k === 'wait' ? raw('data-act="toTodo"') : raw('data-act="seg" data-v="' + k + '" aria-pressed="' + (V.s === k) + '"')}><b>${fmt.num(c[k])}</b><span class="l">${l}</span></button>`));
+  const n = (T.some(t => t[0] === V.s) ? 0 : 1) + (V.b !== 'all' ? 1 : 0) + (V.o !== 'new' ? 1 : 0), e = document.getElementById('sx-fn');
+  if (e) { e.classList.toggle('hide', !n); e.textContent = n; }
+}
+function payP(s) {
+  if (pendOf(s).length) return UI.pill('To check', 'gold');
+  const m = money(s); if (!m) return '';
+  return m.total > 0 ? UI.pill(fmt.inr(m.total), 'ok') : nSer(s) && !m.n ? UI.pill('Not recorded', 'warn') : '';
+}
+function rowP(s) {
+  const on = V.sel.has(s.id), n = nSer(s), p = V.D.perf.get(s.mobile);
+  // the small line on the right follows the order of the list: last seen, or the score / number of tests it is sorted by
+  const r = V.o === 'tests' ? fmt.plural(p ? p.n : s.attempts || 0, 'test') : (V.o === 'hi' || V.o === 'lo') ? (p ? p.avg + '% average' : 'No tests') : whenP(s);
+  const mv = movesOf(s)[0], qd = V.q.replace(/\D/g, ''), old = mv && (V.s === 'moved' || (qd && wasNum(s, qd) && !String(s.mobile).includes(qd)));
+  return h`<button type="button" class="spr ${on ? 'on' : ''}" data-act="${V.pick ? 'tick' : 'peek'}" data-id="${s.id}" ${V.pick ? raw('aria-pressed="' + on + '"') : ''}>
+    ${V.pick ? h`<span class="tk">${on ? icon('check', 14) : ''}</span>` : ''}${UI.avatar(nameOf(s), s.id)}
+    <span class="m"><span class="n"><span class="ell">${nameOf(s)}</span>${s.status === 'blocked' ? UI.pill('Blocked', 'bad') : ''}</span><span class="d"><span class="mono">${fmt.mobile(s.mobile)}</span> · ${old ? h`old <span class="mono">${fmt.mobile(mv.old)}</span>` : n ? n + ' series' : 'Free'}</span></span>
+    <span class="e">${payP(s)}<span class="w ${r === 'Online now' ? 'live' : ''}">${r}</span></span></button>`;
+}
+function drawListP() {
+  const el = document.getElementById('sx-list'); if (!el) return;
+  const can = AX.can('students', 'manage'), L = shown(), S = L.slice(0, PAGE * (V.more + 1)), all = members().length;
+  [...V.sel].forEach(id => { if (!V.D.students.some(s => s.id === id && s.status !== 'pending')) V.sel.delete(id); });
+  document.body.classList.toggle('sx-picking', !!V.pick);
+  if (!all) return AX.set(el, h`<div class="card mt12">${UI.empty({ icon: 'users', title: 'No students yet', text: 'Add a student, or share the website link so students can request access.', action: can ? h`<button class="btn pri sm" data-act="add">${icon('userPlus', 15)} Add student</button>` : '' })}</div>`);
+  const byDay = V.o === 'new' && !filteredP(), G = [];
+  S.forEach(s => { const t = byDay ? dayGroup(s.created) : '', g = G[G.length - 1]; if (g && g.t === t) g.l.push(s); else G.push({ t, l: [s] }); });
+  const line = V.pick ? h`<b>${V.sel.size} selected</b><span class="grow"></span><button type="button" class="sptx" data-act="pickAll">${L.length && L.every(s => V.sel.has(s.id)) ? 'Clear all' : 'Select all ' + L.length}</button><button type="button" class="sptx" data-act="pickEnd">Done</button>`
+    : h`<b>${byDay ? G[0].t : fmt.plural(L.length, 'student')}</b><span class="grow"></span>${L.length ? h`<button type="button" class="sptx" data-act="pick">Select</button>` : ''}`;
+  AX.set(el, h`<div class="spg first">${line}</div>
+    ${L.length ? join(G, (g, i) => h`${i ? h`<div class="spg"><b>${g.t}</b></div>` : ''}<div class="card pad0 spl">${join(g.l, rowP)}</div>`)
+      : h`<div class="card">${UI.empty({ icon: 'search', title: 'No students match', text: 'Try another filter, or clear the search.', action: h`<button class="btn sm" data-act="reset">${icon('x', 15)} Clear filters</button>` })}</div>`}
+    ${L.length > S.length ? h`<div class="row mt12" style="justify-content:center"><button class="btn sm" data-act="more">Show ${Math.min(PAGE, L.length - S.length)} more</button></div>` : ''}
+    ${V.pick ? h`<div class="spb" role="toolbar" aria-label="Selected students">${can && V.D.paid.length ? h`<button type="button" data-act="bulkP" data-on="1" ${V.sel.size ? '' : raw('disabled')}>${icon('unlock', 20)}<span>Give access</span></button><button type="button" data-act="bulkP" data-on="0" ${V.sel.size ? '' : raw('disabled')}>${icon('lock', 20)}<span>Remove access</span></button>` : ''}
+      <button type="button" data-act="copyNums" ${V.sel.size ? '' : raw('disabled')}>${icon('copy', 20)}<span>Copy numbers</span></button><button type="button" data-act="selCsv" ${V.sel.size ? '' : raw('disabled')}>${icon('download', 20)}<span>CSV</span></button></div>` : ''}`);
+}
+/* one student, without leaving the list: contact, how active, and the paid series with a switch */
+function peek(id) {
+  const cur = () => V.D.students.find(x => x.id === id); if (!cur()) return;
+  const can = AX.can('students', 'manage');
+  const body = () => {
+    const s = cur(), p = V.D.perf.get(s.mobile), ok = unmasked(s), pv = pendOf(s), how = new Map();
+    enrolRows().filter(r => r.s && r.s.id === s.id).forEach(r => { if (!how.has(r.ser)) how.set(r.ser, r); });
+    const st = (l, v) => h`<div><span>${l}</span><b>${v}</b></div>`;
+    return h`<div class="pk-h">${UI.avatar(nameOf(s), s.id, 'lg')}<div class="grow"><h2 class="ell">${nameOf(s)}</h2><div class="pk-c"><span class="mono">${fmt.mobile(s.mobile)}</span> · joined ${dShort(s.created)}</div></div><button class="ibtn sm" data-close aria-label="Close">${icon('x')}</button></div>
+      ${ok ? h`<div class="pk-a"><a class="t-blue" href="${AX.u.tel(s.mobile)}"><i>${icon('phone', 18)}</i>Call</a><a class="t-grn" href="${AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ')}" target="_blank" rel="noopener"><i>${icon('whatsapp', 18)}</i>WhatsApp</a><button type="button" class="t-vio" data-act="pkMsg"><i>${icon('key', 18)}</i>Send login</button><button type="button" class="t-yel" data-act="pkCopy"><i>${icon('copy', 18)}</i>Copy</button></div>` : ''}
+      ${pv.length ? h`<button type="button" class="pk-v" data-act="pkOrder" data-code="${pv[0].code}">${icon('wallet', 18)}<span class="grow"><b>${fmt.inr(pv[0].amount)} payment to check</b><small>${pv[0].item_title || 'Order'}</small></span>${icon('chevR', 16)}</button>` : ''}
+      <div class="pk-s">${st('Last seen', whenP(s))}${st('Tests', p ? p.n : s.attempts || 0)}${st('Average', p ? p.avg + '%' : '–')}${st('Phones', (s.devices || 0) + ' of ' + (s.max_devices || 2))}</div>
+      ${V.D.paid.length ? h`<div class="pk-t">Series access</div><div class="pk-l">${join(V.D.paid, x => { const on = (s.access || []).includes(x.id), r = how.get(x.id);
+        return h`<div class="r"><div class="grow"><b>${x.title}</b><small>${!on ? 'Not given' : r && r.at ? r.src + (r.amt ? ' · ' + fmt.inr(r.amt) : '') + ' · ' + dShort(r.at) : 'Given in admin'}</small></div><label class="sw"><input type="checkbox" data-act="pkAcc" data-ser="${x.id}" ${on ? raw('checked') : ''} ${can ? '' : raw('disabled')} aria-label="Access to ${x.title}"><i></i></label></div>`; })}</div>` : ''}`;
+  };
+  UI.modal({ title: null, size: 'narrow sx-peek', body: body(), foot: h`<button class="btn pri" data-act="pkOpen">Open full profile</button>`,
+    onOpen(el, close, api) {
+      AX.act(el, {
+        pkOpen() { close(); goStudent(id); }, pkMsg() { msgSheet(cur()); }, pkOrder(b) { close(); if (AX.openOrder) AX.openOrder(b.dataset.code); else AX.go('orders/verify'); },
+        async pkCopy() { if (await AX.u.copy(cur().mobile)) UI.toast('Number copied'); },
+        async pkAcc(b) {
+          const ser = b.dataset.ser, on = b.checked, t = (V.D.series.find(x => x.id === ser) || {}).title; b.checked = !on;
+          // giving is one tap; taking away asks first (today one wrong tap in the list removes it)
+          if (!on && !(await UI.confirm({ title: 'Remove access?', text: nameOf(cur()) + ' will no longer open the tests in ' + t + '.', yes: 'Remove access', tone: 'danger' }))) return;
+          await toggleAccess(id, ser); api.set(body());
+        }
+      });
+    } });
+}
+/* give or remove one series for everyone selected */
+function bulkP(on) {
+  if (!V.sel.size) return;
+  UI.modal({ title: (on ? 'Give access to ' : 'Remove access from ') + fmt.plural(V.sel.size, 'student'), size: 'narrow', body: h`<div class="fld"><label for="sx-bs">Series</label><select class="inp" id="sx-bs">${join(V.D.paid, x => h`<option value="${x.id}">${x.title}</option>`)}</select></div>`,
+    foot: h`<button class="btn ghost" data-close>Cancel</button><button class="btn ${on ? 'pri' : 'danger solid'}" data-act="go">Continue</button>`,
+    onOpen(el, close) { AX.act(el, { async go(b) { await bulkAccess(on, b); if (V.sel.size) return;   /* Cancel in the question: the ticks stay */ V.pick = false; close(); drawDirP(true); } }); } });
+}
+/* ---------- To do: everything that waits for the owner, in one list ---------- */
+function drawTodo() {
+  const body = document.getElementById('sx-body'); if (!body) return;
+  const can = AX.can('students', 'manage'), pay = AX.can('store') ? verifyList() : [], req = pending().slice().reverse(), del = delWait();
+  if (req.length < 2) V.rpick = false;
+  [...V.rsel].forEach(id => { if (!V.rpick || !req.some(s => s.id === id)) V.rsel.delete(id); });
+  document.body.classList.toggle('sx-picking', !!V.rpick);
+  const left = x => { const m = x.at + DAY - Date.now(); return m <= 0 ? 'Overdue' : Math.floor(m / 36e5) + ' h left to answer'; };
+  const hasOrder = s => (V.D.orders || []).some(o => o.mobile === s.mobile);
+  const sec = (t, n, act, rows) => h`<div class="spg"><b>${t}</b><em>${n}</em><span class="grow"></span>${act}</div><div class="card pad0 spl">${rows}</div>`;
+  const li = (name, seed, l1, l2, right, pill) => h`<div class="spd">${UI.avatar(name, seed)}<div class="m"><span class="n"><span class="ell">${name}</span>${pill || ''}</span><span class="d">${l1}</span><span class="d">${l2}</span></div><div class="e">${right}</div></div>`;
+  const reqRow = s => { const on = V.rsel.has(s.id), pill = hasOrder(s) ? UI.pill('Has a store order', 'info') : '';
+    return V.rpick ? h`<button type="button" class="spr ${on ? 'on' : ''}" data-act="rtick" data-id="${s.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="tk">${on ? icon('check', 14) : ''}</span>${UI.avatar(nameOf(s), s.id)}<span class="m"><span class="n"><span class="ell">${nameOf(s)}</span>${pill}</span><span class="d"><span class="mono">${fmt.mobile(s.mobile)}</span></span></span><span class="e"><span class="w">${fmt.ago(s.created)}</span></span></button>`
+      : li(nameOf(s), s.id, h`<span class="mono">${fmt.mobile(s.mobile)}</span>`, 'Asked ' + fmt.ago(s.created), can ? h`<div class="row gap6"><button class="ibtn sm line" data-act="reqMore" data-id="${s.id}" aria-label="More for ${nameOf(s)}">${icon('more', 18)}</button><button class="btn sm pri" data-act="approve" data-id="${s.id}">Approve</button></div>` : '', pill); };
+  const reqAct = !can || req.length < 2 ? '' : V.rpick ? h`<button type="button" class="sptx" data-act="rtickAll">${req.every(s => V.rsel.has(s.id)) ? 'Clear all' : 'Select all'}</button><button type="button" class="sptx" data-act="rpickEnd">Done</button>`
+    : h`${req.length > 2 ? h`<button type="button" class="sptx" data-act="rpick">Select</button>` : ''}<button type="button" class="sptx" data-act="approveMany" data-all="1">Approve all</button>`;
+  const off = V.rsel.size ? '' : raw('disabled');
+  AX.set(body, h`${pay.length + req.length + del.length === 0 ? h`<div class="card">${UI.empty({ icon: 'checkCircle', title: 'Nothing to do', text: 'Payments to check, access requests and deletion requests show up here.' })}</div>` : h`<div class="spt">
+    ${pay.length ? sec('Payments to check', pay.length, '', join(pay, o => { const s = stuByMob(o.mobile); return li(o.name || 'Student', s ? s.id : o.mobile, o.item_title || 'Order', h`UTR <span class="mono">${o.utr || '–'}</span> · ${fmt.ago(o.paid_at || o.created_at)}`, h`<b class="amt">${fmt.inr(o.amount)}</b><button class="btn sm pri" data-act="vOrder" data-code="${o.code}">Check</button>`, s ? '' : UI.pill('New student', 'info')); })) : ''}
+    ${req.length ? sec(V.rpick ? V.rsel.size + ' selected' : 'Access requests', req.length, reqAct, join(req, reqRow)) : ''}
+    ${del.length ? sec('Deletion requests', del.length, '', join(del, x => li(x.name || 'Student', (stuByMob(x.mobile) || {}).id || x.mobile, h`<span class="mono">${fmt.mobile(x.mobile)}</span>`, left(x), h`<button class="btn sm" data-act="delOpen">Review</button>`))) : ''}</div>`}
+    ${blockedHtml(can)}
+    ${V.rpick ? h`<div class="spb" role="toolbar" aria-label="Selected requests"><button type="button" data-act="approveMany" ${off}>${icon('check', 20)}<span>Approve</span></button><button type="button" data-act="rdelMany" ${off}>${icon('trash', 20)}<span>Delete</span></button><button type="button" data-act="rejectMany" ${off}>${icon('ban', 20)}<span>Reject</span></button></div>` : ''}`);
+  if (V.blocked === undefined) {
+    V.blocked = null;
+    AX.api.call('cbt_admin_edit', 'req_blocked').then(r => { V.blocked = r.ok ? r.blocked || [] : { _err: r.error }; if (document.getElementById('sx-body') && /^(todo|verify|requests)$/.test(V.tab)) drawTodo(); });
+  }
+}
+/* ---------- Access: who has each paid series and how they got it (today: Enrolments + Access check) ---------- */
+async function drawAccess() {
+  const body = document.getElementById('sx-body'); if (!body) return;
+  const E = enrolRows(), r = AX.isOwner() ? await AX.cache.get('access_check', () => AX.api.call('cbt_admin_access_check', 'get'), 60000) : null, by = new Map(((r && r.ok && r.series) || []).map(x => [x.id, x]));
+  if (!document.getElementById('sx-body') || V.tab !== 'access') return;
+  const L = E.slice(0, 12);
+  document.body.classList.remove('sx-picking');
+  AX.set(body, h`<div class="spt">${join(V.D.paid, x => { const n = members().filter(s => (s.access || []).includes(x.id)).length, a = by.get(x.id), t = a ? Math.max(1, a.access) : 1;
+      return h`<a class="card spc" href="#/access/${x.id}"><span class="h"><b class="grow">${x.title}</b><b class="num">${fmt.num(n)}</b>${icon('chevR', 16)}</span>${a ? h`<span class="bar" role="img" aria-label="${a.order} with a paid order, ${a.other} with a payment but no series named, ${a.none} with no payment record"><i style="width:${a.order * 100 / t}%;background:var(--ok)"></i><i style="width:${a.other * 100 / t}%;background:var(--warn)"></i><i style="width:${a.none * 100 / t}%;background:var(--bad)"></i></span>
+        <span class="k"><span class="ok"><b>${a.order}</b> Paid order</span><span class="wn"><b>${a.other}</b> Series not named</span><span class="bd"><b>${a.none}</b> No record</span></span>` : ''}</a>`; })}
+    <div class="spg"><b>Latest enrolments</b><span class="grow"></span><a class="sptx" href="#/students/enrol">See all ${E.length}</a></div>
+    <div class="card pad0 spl">${join(L, e => h`<button type="button" class="spr" ${e.s ? raw('data-act="peek" data-id="' + AX.esc(e.s.id) + '"') : raw('disabled')}>${UI.avatar(e.name, e.s ? e.s.id : e.mobile)}<span class="m"><span class="n"><span class="ell">${e.name}</span></span><span class="d ell">${e.title}</span></span><span class="e">${e.amt == null ? UI.pill('Given in admin', 'vio') : UI.pill(fmt.inr(e.amt), 'ok')}<span class="w ${e.has === false ? 'wn' : ''}">${e.has === false ? 'Not unlocked' : e.at ? dShort(e.at) : ''}</span></span></button>`)}</div></div>`);
+}
+/* ---------- filter and sort in one sheet (today's Segments page and batch list are in here, with their numbers) ---------- */
+function filterP() {
+  if (!V.D) return; const c = counts(), M = members();
+  const set = (t, L) => h`<div class="fld"><label>${t}</label><div class="chips">${join(L, ([k, l, n, a, on]) => h`<button type="button" class="chip ${on ? 'on' : ''}" data-${a}="${k}">${l}${n == null ? '' : h`<em>${n}</em>`}</button>`)}</div></div>`;
+  const S = (k, l) => [k, l, c[k], 'fs', V.s === k];
+  const body = () => h`<div class="col gap16">${set('Show', [S('all', 'All'), S('today', 'Active today'), S('active', 'Active this week'), S('inactive', 'Inactive'), S('new', 'New this week'), S('month', 'New this month'), S('paid', 'Paid'), S('free', 'Free')].concat(c.blocked ? [S('blocked', 'Blocked')] : [], c.moved ? [S('moved', 'Number changed')] : []))}
+    ${set('Series', [['all', 'All series', null, 'fb', V.b === 'all']].concat(V.D.paid.map(x => [x.id, x.title, M.filter(s => (s.access || []).includes(x.id)).length, 'fb', V.b === x.id])))}
+    ${set('Sort by', [['new', 'Newest'], ['seen', 'Last seen'], ['name', 'Name'], ['tests', 'Most tests'], ['hi', 'Highest score'], ['lo', 'Lowest score']].concat(V.D.payOk ? [['money', 'Paid the most']] : []).map(([k, l]) => [k, l, null, 'fo', V.o === k]))}</div>`;
+  const label = () => 'Show ' + fmt.plural(shown().length, 'student');
+  UI.modal({ title: 'Filter and sort', size: 'narrow sx-peek', body: body(), foot: h`<button class="btn ghost" data-act="fReset">Clear</button><button class="btn pri" id="fp-go" data-close>${label()}</button>`,
+    onOpen(el, close, api) {
+      const sync = () => { V.more = 0; const c2 = counts(); Object.assign(c, c2); api.set(h`${body()}`); const g = el.querySelector('#fp-go'); if (g) g.textContent = label(); drawTilesP(); drawListP(); };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-fs],[data-fb],[data-fo],[data-act=fReset]'); if (!b) return; if (b.dataset.fs) V.s = b.dataset.fs; else if (b.dataset.fb) V.b = b.dataset.fb; else if (b.dataset.fo) V.o = b.dataset.fo; else { V.s = 'all'; V.b = 'all'; V.o = 'new'; } sync(); });
+    } });
+}
+function reqMore(b) {
+  const s = V.D.students.find(x => x.id === b.dataset.id); if (!s) return;
+  UI.menu(b, [{ label: 'WhatsApp', icon: 'whatsapp', href: AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ') }, { label: 'Profile', icon: 'user', fn: () => goStudent(s.id) }, { sep: true }, { label: 'Delete request', icon: 'trash', fn: () => reject([s.id], 'delete') }, { label: 'Reject and stop this number', icon: 'ban', tone: 'danger', fn: () => reject([s.id]) }]);
+}
+AX.css('students-phone', `
+@media (max-width:759px){
+  body:has(#ax-ph.sx-hd) .ax-sub{display:none}
+  /* the three tabs are one place: no "back to Students" row above To do and Access */
+  body:has(#ax-ph.sx-hd) .ax-top .cb-up{display:none}
+  html.has-up:has(#ax-ph.sx-hd){--top:calc(56px + var(--sat))}
+  /* top bar: menu, the page's name in the middle, bell (search is in the page, the profile is in the menu) */
+  body:has(#ax-ph.sx-hd) .ax-top #ax-search,body:has(#ax-ph.sx-hd) .ax-top #ax-prof{display:none}
+  body:has(#ax-ph.sx-hd) .ax-top .cb-ttl{opacity:1;transform:none;text-align:center;font-size:19px;letter-spacing:-.02em}
+  body:has(#ax-ph.sx-hd) .ax-top .ibtn{background:transparent;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  /* one row: the tabs in a glass pill, and round Add and Export buttons; it stays in view while scrolling */
+  body:has(#ax-ph.sx-hd) .ph{position:sticky;top:calc(var(--top) + 4px);z-index:22;height:46px;min-height:0;margin:4px 0 -46px;padding:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;pointer-events:none}
+  body:has(#ax-ph.sx-hd) .ph .pt{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:has(#ax-ph.sx-hd) .ph .pa{width:auto;flex:none;display:flex;flex-wrap:nowrap;gap:8px;margin:0;pointer-events:auto}
+  body:has(#ax-ph.sx-hd) .ph .pa .btn{width:44px;height:44px;min-width:0;padding:0;border-radius:50%;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--tx)}
+  body:has(#ax-ph.sx-hd) .ptabs{top:calc(var(--top) + 4px);width:calc(100% - 106px);height:46px;margin:0 0 16px;padding:3px;gap:0;border:1px solid var(--mglass-brd);border-radius:var(--r-pill);background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 10px 30px -18px rgba(30,30,60,.22)}
+  body:has(#ax-ph.sx-hd) .ptabs a{flex:1 1 auto;justify-content:center;height:38px;padding:0 8px;background:transparent;box-shadow:none;font-size:14px}
+  body:has(#ax-ph.sx-hd) .ptabs.has-thumb>a:not(.on){box-shadow:none}
+  /* five tiles in one row: the number, and what it is below */
+  .sp4{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+  .spk{--b:var(--p-lav);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;padding:0 2px;border:1px solid var(--mglass-brd);border-radius:17px;background:var(--b);color:var(--tx);text-align:center;font:inherit;min-width:0;transition:transform var(--std) var(--ease),box-shadow var(--std) var(--ease)}
+  .spk.t-blue{--b:var(--p-blue)}.spk.t-pink{--b:var(--p-pink)}.spk.t-vio{--b:var(--p-vio)}.spk.t-yel{--b:var(--p-yel)}
+  .spk b{font-size:19px;font-weight:600;letter-spacing:-.03em;line-height:1.2;font-variant-numeric:tabular-nums}
+  .spk .l{font-size:12px;line-height:1.3;color:var(--tx-2);white-space:nowrap}
+  .spk.on{background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-pill)}
+  .spk.on .l{color:color-mix(in srgb,var(--on-ink) 78%,transparent)}
+  .spk:active{transform:scale(.97)}
+  .spf .inp{text-overflow:ellipsis}
+  .spf{display:flex;gap:8px;margin-top:12px}
+  .spf .search{flex:1;min-width:0}
+  .spf .inp{border-radius:16px;font-size:16px}
+  @media (max-width:380px){.spk .l{font-size:11.5px;letter-spacing:-.02em}}
+  .spf-b{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:16px;border:1px solid var(--line-2);background:color-mix(in srgb,var(--solid) 80%,transparent);color:var(--tx)}
+  .spf-b em,.spg em{font-style:normal;font-size:11px;font-weight:600;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:var(--on-ink);display:grid;place-items:center}
+  .spf-b em{position:absolute;top:-3px;right:-3px}
+  .spf-b em.hide{display:none}
+  .spg{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 4px 0;font-size:13.5px;color:color-mix(in srgb,var(--tx-2) 84%,transparent)}
+  .spg.first{margin-top:2px}
+  .spg b{font-weight:500}
+  .sptx{display:inline-flex;align-items:center;min-height:40px;margin:-2px 0;text-decoration:none!important;padding:0 4px;border:0;background:transparent;color:color-mix(in srgb,var(--pri) 88%,var(--tx));font:inherit;font-weight:600}
+  .sptx+.sptx{margin-left:10px}
+  .spl{overflow:hidden}
+  .spr,.spd{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:0;border-top:1px solid var(--mglass-line);background:transparent;color:var(--tx);font:inherit;text-align:left}
+  .spr:first-child,.spd:first-child{border-top:0}
+  .spr:active{background:var(--hover)}
+  .spr.on{background:color-mix(in srgb,var(--p-vio) 60%,transparent)}
+  .spr .av,.spd .av{width:40px;height:40px;font-size:13.5px}
+  .spr .m,.spd .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .spr .n,.spd .n{display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.35}
+  .spr .n .pill{height:20px;font-size:11px;padding:0 8px}
+  .spr .d,.spd .d{font-size:12.5px;color:var(--mut);line-height:1.4}
+  .spr .e,.spd .e{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-height:42px;justify-content:flex-end}
+  .spr .w{font-size:12.5px;color:var(--mut);line-height:1.4}
+  .spr .w.live{color:var(--ok);font-weight:600}
+  .spr .pill{height:22px;padding:0 9px}
+  .tk{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;border:1.5px solid var(--faint);background:var(--solid);color:var(--on-ink)}
+  .spr.on .tk{background:var(--ink);border-color:var(--ink)}
+  /* while choosing: the actions take the place of the bottom bar, in the same glass */
+  body.sx-picking:has(#sx-body) .ax-bottom{display:none}
+  .spb{position:fixed;z-index:41;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));height:var(--dock);display:flex;padding:0 6px;border-radius:var(--r-pill);background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow-pop),var(--rim)}
+  .spb button{flex:1 1 auto;min-width:0;padding:0 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:var(--tx);font:inherit;font-size:11.5px;font-weight:500;white-space:nowrap}
+  .spb button[disabled]{opacity:.4}
+  /* the quick sheet: frosted like the side menu */
+  .modal.sx-peek{position:relative;background:var(--grad-mist),color-mix(in srgb,var(--panel) 93%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--mglass-brd);border-bottom:0}
+  .sx-peek .m-h{align-items:center;padding-bottom:4px}
+  .sx-peek .chip em{min-width:0;height:auto;padding:0;background:none;color:var(--mut)}.sx-peek .chip.on em{background:none;color:color-mix(in srgb,var(--on-ink) 74%,transparent)}
+  .sx-peek .m-f{background:transparent;border-top:0;padding-top:4px}
+  .sx-peek .m-f .btn.pri{flex:1;height:48px}
+  .sx-peek:not(:has(.m-h))::before{content:"";position:absolute;left:50%;top:8px;transform:translateX(-50%);width:36px;height:4px;border-radius:2px;background:var(--line-2)}
+  .sx-peek:not(:has(.m-h)) .m-b{padding-top:26px}
+  .pk-h{display:flex;align-items:center;gap:12px;min-width:0}
+  .pk-h h2{font-size:19px;letter-spacing:-.02em}
+  .pk-c{font-size:13px;color:color-mix(in srgb,var(--tx-2) 84%,transparent);margin-top:2px}
+  .pk-a{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+  .pk-a>*{--b:var(--p-blue);--i:var(--p-blue-i);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 2px 11px;border:0;border-radius:18px;background:var(--b);color:var(--tx);font:inherit;font-size:12px;font-weight:500;text-decoration:none!important;white-space:nowrap}
+  .pk-a .t-grn{--b:var(--p-grn);--i:var(--p-grn-i)}.pk-a .t-vio{--b:var(--p-vio);--i:var(--p-vio-i)}.pk-a .t-yel{--b:var(--p-yel);--i:var(--p-yel-i)}
+  .pk-a i{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#fff;color:var(--i);box-shadow:var(--shadow-tile)}
+  html[data-theme="dark"] .pk-a i{background:rgba(255,255,255,.08)}
+  .pk-v{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:11px 14px;border:0;border-radius:18px;background:var(--p-yel);color:var(--p-yel-i);font:inherit;text-align:left}
+  .pk-v b{display:block;font-size:14px;font-weight:600}.pk-v small{font-size:12.5px}
+  .pk-s{display:flex;margin-top:18px}
+  .pk-s>div{flex:1 1 auto;min-width:0;padding:0 12px;border-left:1px solid var(--line-2)}
+  .pk-s>div:first-child{padding-left:2px;border-left:0}
+  .pk-s span{display:block;font-size:12.5px;color:var(--mut)}
+  .pk-s b{display:block;margin-top:2px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pk-t{margin:20px 2px 8px;font-size:13.5px;font-weight:500;color:var(--mut)}
+  .pk-l{border-radius:18px;background:color-mix(in srgb,var(--solid) 70%,transparent);border:1px solid var(--mglass-line)}
+  .pk-l .r{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--mglass-line)}
+  .pk-l .r:first-child{border-top:0}
+  .pk-l b{display:block;font-size:14.5px;font-weight:500}.pk-l small{display:block;font-size:12.5px;color:var(--mut);margin-top:1px}
+  .pk-l .sw{padding:8px 0 8px 8px}
+  .pk-l .sw i{width:42px;height:24px;border-radius:12px;background:#CFCFCB}.pk-l .sw i::after{width:20px;height:20px}
+  .pk-l .sw input:checked+i{background:var(--ink)}.pk-l .sw input:checked+i::after{transform:translateX(18px)}
+  /* to do and access */
+  .spt>.spg:first-child{margin-top:-6px}
+  .spg em{background:var(--solid);color:var(--tx-2);box-shadow:inset 0 0 0 1px var(--line-2)}
+  .spd{padding:13px 14px;align-items:center}
+  .spd .e{gap:6px}
+  .spd .amt{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .spd .btn.sm{--h:36px;padding:0 15px}
+  .spd .btn.sm::after,.spd .ibtn.sm::after{content:"";position:absolute;inset:-4px 0}
+  .spd .ibtn.sm{width:36px;height:36px;border-radius:50%}
+  .spc{display:flex;flex-direction:column;gap:10px;padding:14px 16px;color:var(--tx);text-decoration:none!important}
+  .spc+.spc{margin-top:10px}
+  .spc .h{display:flex;align-items:center;gap:6px;font-size:15px}.spc .h b{font-weight:600}.spc .h .ax-ic{color:var(--faint)}
+  .spc .bar{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden}
+  .spc .bar i{display:block;height:100%;min-width:4px}
+  .spc .k{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut)}.spc .k b{font-weight:600}.spc .k .ok b{color:var(--ok)}.spc .k .wn b,.spr .w.wn{color:var(--warn)}.spc .k .bd b{color:var(--bad)}
+}
+`);
+// the phone turned on its side (or a window made narrow): draw the layout that fits the new width
+matchMedia('(max-width:759px)').addEventListener('change', () => {
+  if (!V.ctx || !V.ctx.alive() || !document.getElementById('sx-body')) return;
+  document.body.classList.remove('sx-picking'); V.pick = V.rpick = false; V.ctx.reload();
+});
 })();

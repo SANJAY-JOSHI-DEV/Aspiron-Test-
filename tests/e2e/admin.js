@@ -229,8 +229,16 @@ async function rpcRoute(route) {
     await q(`delete from cbt_private.plan_grants`); await q(`update cbt_private.plan_settings set enforce = false`); await q(`update cbt_private.plan_features set free = 0 where key = 'qb'`);
     await q(`update cbt_private.plans set price = null, mrp = null`); await q(`delete from cbt_private.plan_addons`);
     // Student profile: a row opens one page (not a drawer) with header, action bar and tabs; access, block and unblock work from it
-    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students'); await page.waitForSelector('.sx-row[data-act=open]'); await page.waitForTimeout(400);
-    await page.click('.sx-row[data-act=open] .sx-nm'); await page.waitForSelector('.sp-card'); await page.waitForTimeout(500);
+    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students'); await page.waitForSelector(vw.width < 760 ? '.spr' : '.sx-row[data-act=open]'); await page.waitForTimeout(400);
+    if (vw.width < 760) { // phones: three tabs and small tiles; a name opens a short sheet first, and taking a series away asks first
+      ok((await page.$$('#ax-tabs a')).length === 3 && (await page.$$('#sx-k .spk')).length === 5 && await page.$eval('#ax-crumb .cb-ttl', e => e.textContent) === 'Students', tag + ' students on a phone: three tabs, five tiles, the name in the top bar');
+      const had = (await q(`select s.id from cbt_private.students s join cbt_private.series_access a on a.student_id = s.id where a.series_id = '11111111-1111-1111-1111-111111111111' and s.status = 'approved' limit 1`))[0].id, n0 = +(await q(`select count(*) n from cbt_private.series_access where student_id = $1`, [had]))[0].n;
+      await page.click(`.spr[data-id="${had}"]`); await page.waitForSelector('.sx-peek .sw'); await page.waitForTimeout(400); await page.click('.sx-peek .r:has(input:checked) .sw'); await page.waitForTimeout(500);
+      ok(await page.evaluate(() => /Remove access\?/.test(document.body.innerText)) && +(await q(`select count(*) n from cbt_private.series_access where student_id = $1`, [had]))[0].n === n0, tag + ' students on a phone: taking a series away asks first');
+      await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students/requests'); await page.waitForSelector('#ax-tabs a.on[href$=todo]'); ok(true, tag + ' students on a phone: the old requests link opens To do');
+      await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students'); await page.waitForSelector('.spr'); await page.waitForTimeout(400); await page.click('.spr'); await page.click('.sx-peek [data-act=pkOpen]');
+    } else await page.click('.sx-row[data-act=open] .sx-nm');
+    await page.waitForSelector('.sp-card'); await page.waitForTimeout(500);
     const spId = (/#\/students\/([^/?]+)/.exec(await page.evaluate(() => location.hash)) || [])[1];
     ok(!!spId && !(await page.$('.drawer')) && !!(await page.$('.sp-bar [data-act=dMsgMenu]')) && (await page.$$('.s3-tabs button')).length >= 5, tag + ' student profile: a row opens the profile page with its action bar and tabs');
     ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), tag + ' student profile: no horizontal scroll');
