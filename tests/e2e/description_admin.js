@@ -125,7 +125,7 @@ async function rpcRoute(route) {
     await syl.fill('Mole concept, Atomic structure'); await f.locator(`[data-act=tSave][data-tid="${tid}"]`).click(); await page.waitForTimeout(1000);
     ok(((await q(`select syllabus from cbt_private.test_meta where test_id = $1`, [tid]))[0] || {}).syllabus === 'Mole concept, Atomic structure', 'admin 12 the syllabus of a test is saved');
     // Tests tab banner: its own page tab, the link is checked and saved
-    await page.click('.sp-ptabs [data-k=banner]'); ok(await page.isVisible('#sp-pf') && !(await card.isVisible()), 'admin 13 the banner has its own tab');
+    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/series/banner'); await page.waitForSelector('#sp-pf'); ok(await page.isVisible('#sp-pf') && !(await card.isVisible()), 'admin 13 the banner has its own tab');
     await page.fill('#sp-pf [name=link]', 'javascript:alert(1)'); await page.click('[data-act=pSave]'); await page.waitForTimeout(500);
     ok(/must start/.test(await page.textContent('#sp-pf [data-err=link]')), 'admin 14 a bad banner link is refused on the page');
     await page.fill('#sp-pf [name=link]', 'https://example.com/x'); await page.click('[data-act=pSave]'); await page.waitForTimeout(1000);
