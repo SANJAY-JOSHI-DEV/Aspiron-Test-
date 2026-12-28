@@ -69,6 +69,7 @@ const SPCSS = `.hdf-g{display:grid;grid-template-columns:repeat(auto-fill,minmax
 .sp-syl{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--solid);border:1px solid var(--line)}
 .sp-syl-h{display:flex;align-items:center;gap:8px}
 .sp-foot{display:flex;align-items:center;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.sp [hidden]{display:none!important}
 .sp-foot[hidden],.sp-foot [hidden],.sp-pane[hidden],.sp [data-ppane][hidden]{display:none}
 .sp-ban{width:100%;max-width:560px;aspect-ratio:2.6/1;object-fit:cover;border-radius:14px;display:block}
 .sp-ban-0{display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -80,7 +81,18 @@ const ERR = { page: 'Check the Description page settings (video parts, How it wo
 AX.mod({
   id: 'seriespage', title: 'Series page', short: 'Series page', icon: 'layers', group: 'Sales & billing', order: 23, perm: 'store',
   sub: 'Validity, upgrade plans, syllabus and banner of each test series page (new design).',
+  // everything is in Test series now; this address stays for a team member who has Store but not Tests
   async render(ctx) {
+    if (AX.can('content')) return location.replace('#/series');
+    return draw(ctx, {});
+  },
+  async search(q) {
+    const words = 'series page validity upgrade plan syllabus banner expiry ends starts'.split(' ');
+    return q.length >= 3 && words.some(w => w.startsWith(q)) ? [{ g: 'Pages', title: 'Test series', sub: 'Dates, plans, page design, syllabus, banner', icon: 'layers', go: AX.can('content') ? '#/series' : '#/seriespage' }] : [];
+  }
+});
+// o.sid: only this series, without the parts that Test series → Details has (dates, what it includes); o.banner: only the banner
+async function draw(ctx, o) {
     ctx.head({ title: 'Series page' });
     AX.css('m-seriespage', SPCSS);
     AX.set(ctx.el, UI.skeleton(4));
@@ -93,7 +105,7 @@ AX.mod({
         : UI.errorBox(r));
       AX.act(ctx.el, { retry: () => ctx.reload() }); return;
     }
-    const edit = can(), items = r.items || [], series = r.series || [];
+    const edit = can(), items = r.items || [], series = o.sid ? (r.series || []).filter(s => s.id === o.sid) : r.series || [];
     let promo;   // undefined = keep, '' = remove, data URL = new
     const promoNow = () => promo !== undefined ? promo : r.promo;
     const promoBox = () => promoNow()
@@ -108,17 +120,17 @@ AX.mod({
         ord = (P.ord || []).filter(k => DSEC.some(d => d[0] === k)).concat(DSEC.map(d => d[0]).filter(k => !(P.ord || []).includes(k)));
       const H = P.hd && typeof P.hd === 'object' ? P.hd : {}, hf = HFONT.some(x => x[0] === H.f) ? H.f : 'serif', nm = bigName(s.title);
       const meta = [s.is_free ? 'Free' : 'Premium', s.active ? '' : 'hidden', s.e ? 'ends ' + AX.fmt.date(s.e) : 'no end date', (s.u || []).length ? (s.u || []).length + ' plan' + ((s.u || []).length > 1 ? 's' : '') : '', tests.length + ' test' + (tests.length === 1 ? '' : 's')].filter(Boolean).join(' · ');
-      const TABS = [['basic', 'Dates & plans'], ['desc', 'Description'], ['name', 'Name & font'], ['secs', 'Sections'], ['syl', 'Syllabus']];
-      return h`<details class="card sp-s" data-sid="${s.id}"><summary class="sp-sum">
+      const TABS = [['basic', o.sid ? 'Upgrade plans' : 'Dates & plans'], ['desc', 'Description'], ['name', 'Name & font'], ['secs', 'Sections'], ['syl', 'Syllabus']];
+      return h`<details class="card sp-s" data-sid="${s.id}"><summary class="sp-sum" ${o.sid ? raw('hidden') : ''}>
           <div class="grow"><b>${s.title}</b><div class="xs mut">${meta}</div></div><span class="sp-chev">${icon('chevD', 18)}</span></summary>
         <div class="sp-tabs" role="tablist" aria-label="Parts of this series page">${join(TABS, (t, i) => h`<button type="button" role="tab" class="${i ? '' : 'on'}" aria-selected="${i ? 'false' : 'true'}" data-act="spTab" data-k="${t[0]}">${t[1]}<i class="sp-dot" aria-hidden="true"></i></button>`)}</div>
         <form class="sp-f" data-form="${s.id}" autocomplete="off" novalidate>
-          ${pane('basic', 1, h`
+          ${pane('basic', 1, h`${o.sid ? '' : h`
             <div class="sp-g"><div class="sp-gt">${icon('calendar', 16)} When it runs</div>
               <div class="grid g2">${UI.dtField({ name: 'starts_at', label: 'Starts on', value: s.s || null, clear: true })}${UI.dtField({ name: 'ends_at', label: 'Ends on', value: s.e || null, clear: true })}</div>
               <p class="xs mut">After the end date the series moves to Expired for students.</p></div>
             <div class="sp-g"><div class="sp-gt">${icon('list', 16)} This series includes</div>
-              ${AX.f.textarea({ name: 'features', value: (s.f || []).join('\n'), rows: 4, placeholder: 'Full syllabus mock tests\nAll India rank after every test\nDetailed solutions', disabled: !edit, hint: 'One line each, 20 at most.' })}</div>
+              ${AX.f.textarea({ name: 'features', value: (s.f || []).join('\n'), rows: 4, placeholder: 'Full syllabus mock tests\nAll India rank after every test\nDetailed solutions', disabled: !edit, hint: 'One line each, 20 at most.' })}</div>`}
             <div class="sp-g"><div class="sp-gt">${icon('layers', 16)} Upgrade plans <span class="xs mut">· at most 4</span></div>
               <div class="sp-ups">${items.length ? join(items, it => h`<div class="sp-up">
                 <label class="check"><input type="checkbox" data-up="${it.id}" ${up.has(it.id) ? raw('checked') : ''} ${dis}><span>${it.title} <span class="xs mut">₹${it.price}${it.active ? '' : ' · hidden'}</span></span></label>
@@ -159,20 +171,20 @@ AX.mod({
           ${pane('syl', 0, h`<div class="sp-g"><div class="sp-gt">${icon('book', 16)} Syllabus of each test</div><p class="xs mut">Students see it under "View syllabus". Each test saves on its own.</p>
             ${tests.length ? join(tests, (t, i) => h`<div class="sp-syl"><div class="sp-syl-h"><span class="sp-n">${i + 1}</span><b class="sm grow">${t.title}</b>${edit ? h`<button type="button" class="btn sm" data-act="tSave" data-tid="${t.id}">${icon('check', 14)} Save</button>` : ''}</div>
               <textarea class="inp" rows="2" data-syl="${t.id}" maxlength="1500" placeholder="e.g. Mole concept, Atomic structure" aria-label="Syllabus of ${t.title}" ${dis}>${t.syllabus || ''}</textarea></div>`) : h`<span class="sm mut">No tests in this series yet.</span>`}</div>`)}
-          ${edit ? h`<div class="sp-foot"><span class="xs mut grow" data-fh>Dates, includes and plans.</span>
+          ${edit ? h`<div class="sp-foot"><span class="xs mut grow" data-fh></span>
             <button type="button" class="btn pri" data-act="sSave" data-sid="${s.id}">${icon('check', 16)} Save</button>
             ${extraOk ? h`<button type="button" class="btn pri" data-act="xSave" data-sid="${s.id}" hidden>${icon('check', 16)} Save</button>` : ''}</div>` : ''}
         </form></details>`;
     };
     AX.set(ctx.el, h`<div class="col gap16 sp">
-      <div class="sp-top"><div class="sp-tabs sp-ptabs" role="tablist" aria-label="Series page">
+      <div class="sp-top" ${o.sid || o.banner ? raw('hidden') : ''}><div class="sp-tabs sp-ptabs" role="tablist" aria-label="Series page">
         <button type="button" role="tab" class="on" aria-selected="true" data-act="spPage" data-k="series">${icon('layers', 16)} Test series <span class="sp-c">${series.length}</span></button>
         <button type="button" role="tab" aria-selected="false" data-act="spPage" data-k="banner">${icon('image', 16)} Tests tab banner</button></div>
         ${edit ? '' : UI.pill('View only')}</div>
-      <section data-ppane="series" class="col gap12">
-        <div class="callout info fold">${icon('info')}<div class="sm">Students see this in the <b>new design</b>. Open a series and use the tabs: <b>Dates & plans</b> (validity, what it includes, upgrade plans), <b>Description</b> (video, how it works, details, FAQs), <b>Name & font</b>, <b>Sections</b> (order of the Description tab) and <b>Syllabus</b>. Files are added in Tests → series → Resources.</div><i class="fold-ch"></i></div>
+      <section data-ppane="series" class="col gap12" ${o.banner ? raw('hidden') : ''}>
+        <div class="callout info fold" ${o.sid ? raw('hidden') : ''}>${icon('info')}<div class="sm">Students see this in the <b>new design</b>. Open a series and use the tabs: <b>Dates & plans</b> (validity, what it includes, upgrade plans), <b>Description</b> (video, how it works, details, FAQs), <b>Name & font</b>, <b>Sections</b> (order of the Description tab) and <b>Syllabus</b>. Files are added in Tests → series → Resources.</div><i class="fold-ch"></i></div>
         ${series.length ? join(series, sCard) : h`<div class="card">${UI.empty({ icon: 'layers', title: 'No test series yet' })}</div>`}</section>
-      <section data-ppane="banner" hidden>
+      <section data-ppane="banner" ${o.banner ? '' : raw('hidden')}>
         <div class="card"><div class="card-h">${icon('image')}<h3>Banner on the Tests tab</h3></div>
           <p class="sm mut">One banner on the Tests tab of every series page.</p>
           <div id="sp-prev" class="mt12">${promoBox()}</div>
@@ -180,7 +192,7 @@ AX.mod({
           <form id="sp-pf" class="mt12" autocomplete="off" novalidate>${AX.f.input({ name: 'link', label: 'Link when tapped (optional)', value: r.promo_link || '', max: 300, inputmode: 'url', disabled: !edit, placeholder: 'https://… or store.html#x=<item id>' })}</form>
           ${edit ? h`<div class="row end mt12"><button type="button" class="btn pri" data-act="pSave">${icon('check', 16)} Save banner</button></div>` : ''}</div></section></div>`);
     if (series.length === 1) { const d = ctx.el.querySelector('details.sp-s'); if (d) d.open = true; }
-    const FH = { basic: 'Dates, includes and plans.', desc: 'Saves Description, Name & font and Sections together.', name: 'Saves Description, Name & font and Sections together.', secs: 'Saves Description, Name & font and Sections together.' };
+    const FH = { basic: o.sid ? 'Series the student can move up to.' : 'Dates, includes and plans.', desc: 'Saves Description, Name & font and Sections together.', name: 'Saves Description, Name & font and Sections together.', secs: 'Saves Description, Name & font and Sections together.' };
     const showTab = (card, k) => {
       card.querySelectorAll('.sp-tabs [data-k]').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
       card.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== k; });
@@ -217,10 +229,11 @@ AX.mod({
         const ups = [...f.querySelectorAll('[data-up]')].filter(c => c.checked).map(c => ({ item: c.dataset.up, label: (f.querySelector(`[data-lab="${c.dataset.up}"]`).value || '').trim() }));
         if (ups.length > 4) return UI.toast('Pick at most 4 plans', { tone: 'bad' });
         if (d.starts_at && d.ends_at && d.ends_at <= d.starts_at) return UI.toast(ERR.date, { tone: 'bad' });
-        const features = String(d.features || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20);
+        const s0 = series.find(x => x.id === sid) || {}; if (o.sid) { d.starts_at = s0.s || null; d.ends_at = s0.e || null; }   // changed in Details: kept as they are
+        const features = o.sid ? s0.f || [] : String(d.features || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20);
         await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_meta', 'save_series', { series_id: sid, starts_at: d.starts_at || null, ends_at: d.ends_at || null, features, upgrades: ups });
           if (!x.ok) return UI.toast(ERR[x.error] || 'Could not save', { tone: 'bad' });
-          clean(btn.closest('.sp-s'), KEYS_OF[btn.dataset.act]); UI.toast('Saved. Students see it the next time they open the series.'); AX.emit('data:changed'); }); },
+          s0.u = ups; clean(btn.closest('.sp-s'), KEYS_OF[btn.dataset.act]); UI.toast('Saved. Students see it the next time they open the series.'); AX.emit('data:changed'); }); },
       async xSave(btn) { const sid = btn.dataset.sid, f = ctx.el.querySelector(`[data-form="${sid}"]`), d = AX.f.read(f);
         const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
         const video = String(d.video || '').trim();
@@ -254,11 +267,6 @@ AX.mod({
         await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_meta', 'save_syllabus', { test_id: tid, syllabus: ta.value.trim() });
           if (!x.ok) return UI.err(x); UI.toast('Syllabus saved'); }); }
     });
-  },
-  async search(q) {
-    const words = 'series page validity upgrade plan syllabus banner expiry ends starts'.split(' ');
-    return q.length >= 3 && words.some(w => w.startsWith(q)) ? [{ g: 'Pages', title: 'Series page', sub: 'Validity, plans, syllabus, banner', icon: 'layers', go: '#/seriespage' }] : [];
   }
-});
-AX.actions.push({ label: 'Series page: validity, plans, syllabus', icon: 'layers', perm: ['store'], run() { AX.go('seriespage'); } });
+AX.seriesPage = draw;
 })();

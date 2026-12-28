@@ -130,6 +130,7 @@ const lay = (a, d) => (LQ = LQ.then(() => AX.api.call('cbt_admin_store_layout', 
 const priceTxt = p => (p === 0 || p === '0' ? 'Free' : fmt.inr(p));
 const numP = n => { const k = parseInt(n, 10); return k >= 0 ? k : ''; };
 const itemPayload = (x, over) => Object.assign({ id: x.id || '', title: x.title, subtitle: x.subtitle || '', price: x.price, mrp: x.mrp == null ? '' : x.mrp, badge: x.badge || '', color: x.color || 'blue', series_id: x.series_id || '', sort_order: x.sort_order || 0, active: x.active !== false, features: x.features || [], image: x.image || '' }, over || {});
+Object.assign(S, { itemPayload, preview: (x, img) => preview(x, img), colors: COLORS, sectionNames, explore: async id => { await loadAll(false); const x = D().items.find(i => i.id === id); if (x) editExplore(x); } });   // for cx/m-series.js
 
 /* ---------- shared pieces ---------- */
 const cover = (x, cls) => h`<div class="st-cv ${cls || ''}" style="--cc:${hex(x.color)}">${x.image === '__keep' ? h`<img data-sti="${x.id}" data-stv="${x.img_v || ''}" alt="">` : x.image ? h`<img src="${x.image}" alt="" loading="lazy">` : h`<span>${(String(x.title || '?').trim()[0] || '?').toUpperCase()}</span>`}</div>`;
@@ -151,9 +152,9 @@ AX.mod({
     T.tab = TABS.some(t => t.id === ctx.parts[0]) ? ctx.parts[0] : 'overview';
     const tab = T.tab, m = can();
     ctx.head({ title: 'Store', sub: 'What students see on the store page — series, prices, photos, layout and payment details — and how it sells.', tabs: TABS, tab,
-      actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Preview store</a>${m && tab === 'items' ? h`<button class="btn" data-act="pick">${icon('zap', 16)} Add from your series</button><button class="btn pri" data-act="add">${icon('plus', 16)} Add item</button>` : ''}` });
+      actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Preview store</a>${m && tab === 'items' ? h`<button class="btn" data-act="addbk">${icon('book', 16)} Add book</button>${AX.can('content', 'manage') ? h`<a class="btn pri" href="#/series/new">${icon('plus', 16)} New test series</a>` : h`<button class="btn pri" data-act="add">${icon('plus', 16)} Add item</button>`}` : ''}` });
     const ph = document.getElementById('ax-ph');
-    if (ph) AX.act(ph, { pick: () => pickSeries(), add: () => editItem(null) });
+    if (ph) AX.act(ph, { add: () => editItem(null), addbk: () => editItem(null, 'book') });
     const d = await loadAll(tab === 'overview');
     // money comes from the payments ledger (every approved order + payments added by hand), same numbers as Payments
     if (tab === 'overview' && AX.can('payments') && AX.money) { const P = await AX.data.payments(true); T.money = P && P.ok ? AX.money.build(P, []).rows() : null; } else if (tab === 'overview') T.money = null;
@@ -170,7 +171,7 @@ AX.mod({
     return r.items.filter(x => String(x.title || '').toLowerCase().includes(q)).slice(0, 5).map(x => ({ g: 'Store', title: x.title, sub: priceTxt(x.price) + (x.active === false ? ' · hidden' : ''), icon: 'store', run: () => { AX.go('store/items'); setTimeout(() => editItem(x), 350); }, go: '#/store/items' }));
   }
 });
-AX.creates.push({ label: 'Store item', icon: 'store', perm: ['store', 'manage'], async run() { AX.go('store/items'); await loadAll(false); setTimeout(() => editItem(null), 300); } });
+AX.creates.push({ label: 'Store item', icon: 'store', perm: ['store', 'manage'], async run() { AX.go('store/items'); await loadAll(false); setTimeout(() => editItem(null, 'book'), 300); } });
 
 function paint(ctx) {
   const f = { overview, items, books, layout, explore, soon, settings }[T.tab];
@@ -265,7 +266,7 @@ function books(el) {
         </div></div>
       <div class="card"><div class="card-h">${icon('book')}<h3 class="grow">Books</h3>${m ? h`<button class="btn sm pri" data-act="addbk">${icon('plus', 15)} Add book</button>` : ''}</div>
         <div class="row gap8 wrap" style="margin:-4px 0 12px">${UI.pill(fmt.num(pdfs.length) + ' PDF', 'info')}${UI.pill(fmt.num(prints.length) + ' printed', prints.length && !o.print ? 'gold' : '')}${noFile.length ? UI.pill(fmt.num(noFile.length) + ' without a PDF link', 'bad') : ''}</div>
-        ${L.length ? h`<div class="list">${join(L, row)}</div>` : UI.empty({ icon: 'book', title: 'No books yet', text: 'Add a book: Add item → “Book / PDF”. Class 10 and 12 sample papers in the board exam format.' })}
+        ${L.length ? h`<div class="list">${join(L, row)}</div>` : UI.empty({ icon: 'book', title: 'No books yet', text: 'Tap Add book. Class 10 and 12 sample papers in the board exam format.' })}
         <p class="xs faint" style="margin-top:12px">The PDF link is never shown on the store: only a student whose order you approved gets it, with their order code and mobile number.</p></div>
     </div>`);
 }
@@ -336,8 +337,12 @@ function wirePlace(el) {
   AX.f.wireSeg(el);
   el.addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (!b) return; const i = el.querySelector('[name=section]'); i.value = b.dataset.sec; i.dispatchEvent(new Event('input', { bubbles: true })); });
 }
+// a card that sells a test series is changed in one place: Test series (cx/m-series.js). This drawer is for books, for a
+// card that is not linked to a series, and for a team member without the Tests permission.
+const hub = x => !!(x && x.series_id && !isBk(x) && AX.can('content', 'manage') && series(x.series_id) && (D().items.find(i => i.series_id === x.series_id) || {}).id === x.id);
 function editItem(x0, kind0) {
   if (!can()) return UI.toast('You can view the store but not change it.', { tone: 'warn' });
+  if (hub(x0)) return AX.go('series/' + x0.series_id);
   const isNew = !x0;
   const x = Object.assign({ title: '', subtitle: '', price: '', mrp: '', badge: '', features: [], color: 'blue', series_id: '', active: true, sort_order: nextOrd(), course: '', section: '', buy_on: true }, x0 ? JSON.parse(JSON.stringify(x0)) : {});
   let img = x.image || '', pendSched = null, fillDesc = '';
@@ -350,7 +355,7 @@ function editItem(x0, kind0) {
     body: h`<div class="st-ed"><div class="st-edp"><div class="lbl" style="margin-bottom:8px">Preview — how students see it</div><div id="st-pv">${preview(x, img)}</div></div>
       <form class="col gap20 st-edf" id="st-f" autocomplete="off">
         <section class="col gap16"><div class="st-sh">${icon('layers', 16)} What are you selling?</div>
-          ${AX.f.seg({ name: 'kind', value: kind, options: [{ value: 'series', label: 'Test series' }, { value: 'book', label: 'Book / PDF' }] })}
+          ${AX.f.seg({ name: 'kind', value: kind, options: [isNew && AX.can('content', 'manage') ? null : { value: 'series', label: 'Test series' }, { value: 'book', label: 'Book / PDF' }].filter(Boolean) })}
           ${T.bk === null ? h`<div class="callout warn sm">${icon('db', 16)}<div><b>Books need a one-time setup.</b> Open Supabase → SQL Editor and run <span class="mono">supabase_v131_store_books.sql</span>, then <span class="mono">supabase_v35_admin_team.sql</span> again. Then refresh.</div></div>` : ''}</section>
         <section class="col gap16" data-only="book"><div class="st-sh">${icon('book', 16)} Book details</div>
           <div class="fld"><label>Format</label>${AX.f.seg({ name: 'bk_format', value: bk.format === 'print' ? 'print' : 'pdf', options: [{ value: 'pdf', label: 'PDF / eBook' }, { value: 'print', label: 'Printed book (posted)' }] })}
@@ -461,40 +466,6 @@ function editItem(x0, kind0) {
           });
         }
       });
-    } });
-}
-// several series at once, with one price each
-function pickSeries() {
-  if (!can()) return;
-  if (!(T.cat.series || []).length) return UI.toast('No series yet. Create one in Test studio first.', { tone: 'warn' });
-  const used = new Set(D().items.map(x => x.series_id).filter(Boolean)), L = T.cat.series.filter(s => !used.has(s.id));
-  if (!L.length) return UI.toast('All your series are already on the store');
-  UI.modal({ title: 'Add from your series', sub: 'Name, description, number of tests and cover photo are taken from the series. Check the price, then add.', size: 'wide',
-    body: h`<form id="pk" class="col gap16"><div class="card flat pad0 list">${join(L, s => { const a = auto(s), n = (T.cat.tests || []).filter(t => t.series_id === s.id).length; return h`<div class="li st-pk"><label class="check grow"><input type="checkbox" name="pk_${s.id}" ${s.is_free ? '' : raw('checked')}><span><b>${s.title}</b><span class="xs mut" style="display:block">${fmt.plural(n, 'test')}${s.is_free ? ' · free series' : ''}${s.has_cover ? ' · has photo' : ''}</span>${a.subtitle ? h`<span class="xs tx2" style="display:block">“${a.subtitle}”</span>` : ''}<span class="xs faint" style="display:block">${a.features.slice(0, 3).join(' · ')}</span></span></label><div class="st-pp"><input class="inp sm" type="number" min="0" inputmode="numeric" name="pp_${s.id}" value="${a.price}" placeholder="₹ price" aria-label="Price for ${s.title}"></div></div>`; })}</div>
-      ${v32() ? h`<div class="form-grid">${placeFields('', '', 'pk')}</div>` : ''}<div class="err sm" id="pk-e" style="color:var(--bad);font-weight:650"></div></form>`,
-    foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="go" data-busy="Adding…">${icon('plus', 16)} Add selected</button>`,
-    onOpen(el, close) {
-      const f = el.querySelector('#pk'); if (v32()) wirePlace(f);
-      AX.act(el, { async go(btn) {
-        const v = AX.f.read(f), sel = L.filter(s => v['pk_' + s.id]), e = el.querySelector('#pk-e');
-        if (!sel.length) return (e.textContent = 'Select at least one series');
-        if (sel.some(s => !(parseInt(v['pp_' + s.id], 10) >= 0))) return (e.textContent = 'Enter the price for every selected series');
-        e.textContent = '';
-        const course = v.course || '', section = clean40(v.section || '');
-        let ord = nextOrd(), n = 0, warn = '';
-        await UI.busy(btn, async () => {
-          for (const s of sel) {
-            n++; btn.lastElementChild && (btn.lastElementChild.textContent = 'Adding ' + n + '/' + sel.length + '…');
-            const a = auto(s), c = await seriesCover(s.id);
-            const r = await AX.api.call('cbt_admin_store', 'save_item', { id: '', title: a.title, subtitle: a.subtitle, price: parseInt(v['pp_' + s.id], 10), mrp: '', badge: '', color: COLORS[(D().items.length + n - 1) % 6][0], series_id: s.id, sort_order: ord, active: true, features: a.features, image: c || '' });
-            if (!r.ok) { UI.toast('Could not add ' + s.title + '. ' + AX.errText(r), { tone: 'bad' }); await refresh(); return; }
-            ord += 10;
-            if (a.description) await AX.api.call('cbt_admin_store_explore', 'desc', { item: r.id, description: a.description });
-            if ((course || section) && !warn) { const p = await lay('place', { item: r.id, course, section }); if (!p.ok) warn = p.error === 'missing' ? ' — run supabase_v32_store_layout.sql once in Supabase, then set NEET / JEE and the section in Edit' : ' — NEET / JEE and the section could not be set, set them in Edit'; }
-          }
-          close(); UI.toast(fmt.plural(sel.length, 'series', 'series') + ' added to the store' + warn, warn ? { tone: 'warn', ms: 6000 } : {}); refresh();
-        });
-      } });
     } });
 }
 async function resync(btn) {
@@ -726,7 +697,7 @@ const ACTS = {
   approve: el => UI.busy(el, () => S.approve(el.dataset.code)),
   contact: el => S.onContact(el),
   // a day bar on the overview chart (data-pick) or "Add from your series"
-  pick: el => { if (el.dataset.pick == null) return pickSeries(); const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - (13 - Number(el.dataset.pick))); T.day = t.getTime(); T.view.paint(); },
+  pick: el => { if (el.dataset.pick == null) return AX.go('series'); const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - (13 - Number(el.dataset.pick))); T.day = t.getTime(); T.view.paint(); },
   add: () => editItem(null),
   addbk: () => editItem(null, 'book'),
   edit: el => editItem(byId(el.dataset.id)),

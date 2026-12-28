@@ -1,4 +1,5 @@
 -- =====================================================================
+--  (On 28 Dec 2026 this file was called supabase_v150_change_number_safely.sql: where that ran, this one is installed.)
 --  v151: a student changes their own mobile number safely, and the admin finds them by the old number
 --
 --  The server part of "Change my number" exists since v44 (cbt_me 'mobile'). This file closes its gaps:
@@ -67,7 +68,7 @@ do $do$
 declare d text; b text := '  insert into cbt_private.mobile_changes (student_id, old_mobile, new_mobile, by_who)';
 begin
   d := pg_get_functiondef('cbt_private.move_mobile(uuid,text,text,boolean)'::regprocedure);
-  if d like '%v151%' then return; end if;
+  if d like '%: a waiting deletion request%' then return; end if;   -- already installed (first named v150)
   if d not like '%v126%' or (length(d) - length(replace(d, b, ''))) <> length(b) then raise exception 'v151: run supabase_v126_refer_follows_student.sql first, then this file'; end if;
   execute replace(d, b, $n$  -- v151: a waiting deletion request, influencer leads (reviews keep the number they were written with, v112)
   if to_regclass('cbt_private.delete_requests') is not null then
@@ -92,7 +93,7 @@ declare p regprocedure := coalesce(to_regprocedure('cbt_private.cbt_admin_edit__
 begin
   if p is null then raise exception 'v151: run supabase_v44_edit_details.sql and supabase_v35_admin_team.sql first'; end if;
   d := pg_get_functiondef(p);
-  if d like '%v151%' then return; end if;
+  if d like '%: every number change%' then return; end if;   -- already installed (first named v150)
   if (length(d) - length(replace(d, b, ''))) <> length(b) or (length(d) - length(replace(d, e, ''))) <> length(e) then
     raise exception 'v151: cbt_admin_edit is not the expected version; nothing was changed'; end if;
   d := replace(d, e, '''ok'', true, ''email'', coalesce(nullif(s.email, ''''), (select cbt_private.clean_email(k.keep->''pf''->>''email'') from cbt_private.students k where k.id = s.id), ''''),');

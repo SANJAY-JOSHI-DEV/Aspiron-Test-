@@ -796,7 +796,7 @@ function xpRes(x){
   const row=(ico,k,lab,t,sub,btn,none)=>`<div class="xres${none?' none':''}"><span class="xri ${none?'':k}">${I(none?'clock':ico)}</span><div class="grow"><small class="lab">${lab}</small><b>${t}</b>${sub?`<small>${sub}</small>`:''}</div>${btn}</div>`;
   const open=a=>`<button class="btn soft sm" ${a}>${I('eye')}Open</button>`;
   return `<h4 class="xh">Schedule</h4>
-   ${f?row('cal','gold','Schedule',esc(f.name||'Schedule'),`${fkind(f.mime)} · ${fsize(f.size)}`,open(`data-sch="${esc(x.id)}"`)):row('cal','gold','Schedule','Coming soon','','',1)}
+   ${f?row('cal','gold','Schedule',esc(f.name||'Schedule'),schLink(f)?'Google Drive':`${fkind(f.mime)} · ${fsize(f.size)}`,schLink(f)?`<a class="btn soft sm" href="${esc(schLink(f))}" target="_blank" rel="noopener">${I('eye')}Open</a>`:open(`data-sch="${esc(x.id)}"`)):row('cal','gold','Schedule','Coming soon','','',1)}
    <h4 class="xh">Demo tests</h4>
    ${[1,2].map(n=>{const d=D.find(z=>z.slot===n)||{};
      return d.size>0?row(d.mime==='application/pdf'?'file':'img','vio',`Demo Test ${n}`,esc(d.title||`Demo Test ${n}`),`${fkind(d.mime)} · ${fsize(d.size)}`,open(`data-demo="${esc(x.id)}" data-slot="${n}"`))
@@ -1830,7 +1830,9 @@ async function fileSheet(id,o){
     :`<img class="fimg" src="${esc(r.data)}" alt="${esc(o.name)}">`,   // a checked photo (data: — what the page may show)
     `${pdf?`<a class="btn pri lg block" href="${esc(SCHURL)}" target="_blank" rel="noopener">${I('eye')}${o.open}</a>`:''}<a class="btn line lg block" href="${esc(SCHURL)}" download="${esc(fname)}">${I('dl')}Download</a>${buyBtn(x)}`);
 }
-function schedule(id){const f=SCH[id];if(f)fileSheet(id,{icon:'cal',k:'gold',name:f.name||'Schedule',size:f.size,open:'Open schedule',load:()=>big('cbt_store_schedule',{p_item:id})})}
+// v150: the schedule can be a Google Drive link (only drive / docs links are opened)
+const schLink=f=>f&&/^https:\/\/(drive|docs)\.google\.com\/[^\s"'<>\\]*$/.test(f.link||'')?f.link:'';
+function schedule(id){const f=SCH[id];if(schLink(f))return void window.open(schLink(f),'_blank','noopener');if(f)fileSheet(id,{icon:'cal',k:'gold',name:f.name||'Schedule',size:f.size,open:'Open schedule',load:()=>big('cbt_store_schedule',{p_item:id})})}
 function demo(id,n){const d=((XD[id]||{}).demos||[]).find(z=>z.slot===n),bk=isBook(ST.items.find(i=>i.id===id));if(d&&d.size)fileSheet(id,{icon:'file',k:'vio',name:d.title||(bk?`Sample ${n}`:`Demo Test ${n}`),size:d.size,open:bk?'Open sample':'Open demo test',load:()=>big('cbt_store_demo',{p_item:id,p_slot:n})})}
 
 /* ---------- ratings & reviews (from students whose series is unlocked; managed in the admin panel) ---------- */
