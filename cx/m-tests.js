@@ -174,7 +174,6 @@ AX.mod({
   }
 });
 AX.creates.push({ label: 'New test', icon: 'fileText', perm: ['content', 'manage'], run() { AX.openTest(null, CUR && CUR.view === 'series' ? { seriesId: CUR.sid } : {}); } });
-AX.creates.push({ label: 'New series', icon: 'layers', perm: ['content', 'manage'], run() { if (!location.hash.startsWith('#/tests')) AX.go('tests'); setTimeout(() => seriesModal(null), 120); } });
 AX.actions.push({ label: 'Open Test studio · all tests', icon: 'list', perm: ['content'], run() { AX.go('tests/all'); } });
 
 const qSoon = AX.u.debounce(() => { if (CUR && CUR.ctx.alive()) draw(false, true); }, 160);
@@ -284,8 +283,8 @@ function sActs(s) {
   const bi = AX.lang.mode(s.id) === 'bi', ready = T.filter(t => AX.lang.state(t.id) === 'ready').length, nf = (s.files || []).length;
   const todo = T.filter(t => t.active !== false && AX.lang.state(t.id) !== 'ready').length;
   return [
-    m && { g: 'settings', act: 'editS', icon: 'edit', label: 'Name, price & visibility', val: [s.is_free ? 'Free for every student' : 'Students need access · ' + (s.price_label || 'unlock per student'), s.active === false ? 'hidden from students' : 'visible to students', 'order ' + (s.sort_order || 0)].join(' · ') },
-    m && { g: 'settings', act: 'media', icon: 'image', label: 'Cover photo & files', val: (s.has_cover ? 'Cover photo set' : 'No cover photo') + ' · ' + (nf ? fmt.plural(nf, 'file') + ' (' + s.files.map(f => f.title).slice(0, 3).join(', ') + (nf > 3 ? '…' : '') + ')' : 'no schedule / syllabus files') },
+    m && { g: 'settings', act: 'editS', icon: 'edit', label: 'Edit: name, price, photo, schedule, live', val: [s.is_free ? 'Free for every student' : 'Students need access · ' + (s.price_label || 'unlock per student'), s.active === false ? 'hidden from students' : 'visible to students', 'order ' + (s.sort_order || 0)].join(' · ') },
+    m && { g: 'settings', act: 'media', icon: 'folder', label: 'Schedule & files', val: nf ? fmt.plural(nf, 'file') + ' (' + s.files.map(f => f.title).slice(0, 3).join(', ') + (nf > 3 ? '…' : '') + ')' : 'no schedule / syllabus files' },
     m && { g: 'settings', act: 'sMedium', icon: 'globe', label: 'Medium (English / हिंदी)', val: !L.ok ? (L.error === 'missing' ? 'Run supabase_v41_medium.sql in Supabase to turn it on' : 'Could not load') : (bi ? 'English + हिंदी' : 'English only') + ' · ' + ready + ' of ' + fmt.plural(T.length, 'test') + ' ready in Hindi' + (bi && todo ? ' · ' + todo + ' still English only (Hindi students get them in English)' : ''), off: !L.ok },
     m && { g: 'settings', act: 'arrangeRes', icon: 'sort', label: 'Order of Resources folders', val: 'Schedule, syllabus, notes and answer keys in the student app' },
     { g: 'messages', act: 'amsg', icon: 'msg', label: 'Approval message & Telegram link', val: 'Sent to the student when you approve an order for this series' },
@@ -306,21 +305,18 @@ function actCards(A, sid, groups) {
 function vSeries(ctx) {
   const s = C.series.find(x => x.id === CUR.sid), m = canM();
   if (!s) { ctx.head({ title: 'Series not found', crumb: 'Not found' }); return AX.set(ctx.el, h`<div class="card">${UI.empty({ icon: 'layers', title: 'This series is not here any more', text: 'It may have been deleted.', action: h`<a class="btn" href="#/tests">${icon('arrowL', 15)} Back to the library</a>` })}</div>`); }
+  if (CUR.tab === 'settings') return location.replace('#/series/' + s.id);   // old links
   const F = C.folders.filter(f => f.series_id === s.id).sort(bySort), T = testsOf(s.id), root = T.filter(t => !t.folder_id || !F.some(f => f.id === t.folder_id));
   if (!LK[s.id] && canM()) { LK[s.id] = { ok: false, lay: {}, loading: true }; loadLinks(s.id, () => vSeries(ctx)); }
-  const A = sActs(s), base = '#/tests/s/' + s.id;
-  const TABS = [{ id: 'tests', title: 'Tests', icon: 'fileText', href: base },
-    A.some(x => x.g === 'settings') && { id: 'settings', title: 'Settings', icon: 'settings', href: base + '/settings' },
-    AX.can('students') && { id: 'students', title: 'Students', icon: 'users', href: base + '/students' },
-    { id: 'messages', title: 'Messages', icon: 'msg', href: base + '/messages' }].filter(Boolean);
-  const tab = TABS.some(t => t.id === CUR.tab) ? CUR.tab : 'tests';
+  const A = sActs(s);
+  const TABS = AX.seriesTabs(s.id);   // the same strip as Test series (cx/m-series.js)
+  const tab = ['students', 'messages'].includes(CUR.tab) && TABS.some(t => t.id === CUR.tab) ? CUR.tab : 'tests';
   ctx.head({ title: s.title, crumb: s.title, sub: s.description || (s.is_free ? 'Free series' : 'Needs access · ' + (s.price_label || '')), tabs: TABS, tab, crumbTab: false,   // the trail stays “Test studio › series”; the tab strip shows the tab
     actions: h`<button class="btn" data-act="shareS" data-id="${s.id}">${icon('link', 16)} Share</button>${m ? h`<button class="btn" data-act="editS" data-id="${s.id}">${icon('edit', 16)} Edit</button><button class="btn pri" data-act="newTestIn" data-sid="${s.id}">${icon('plus', 16)} New test</button>` : ''}` });
   const st = T.map(t => status(t, C.practice)), nLive = st.filter(x => x.k === 'live').length, nSch = st.filter(x => x.k === 'sched').length;
   const top = h`<div class="card ts-top">${cover(s, 'ts-thumb')}<div class="ts-tb">
       <div class="row wrap gap6">${s.is_free ? UI.pill('Free for every student', 'ok') : UI.pill('Needs access · ' + (s.price_label || 'unlock per student'), 'gold')}${s.active === false ? UI.pill('Hidden from students', 'warn') : UI.pill('Visible to students', 'pri')}${nLive ? h`<span class="pill ok"><span class="live-dot"></span> ${nLive} live now</span>` : ''}${nSch ? UI.pill(nSch + ' scheduled', 'info') : ''}</div>
       <div class="ts-nums"><span><b>${T.length}</b> tests</span><span><b>${F.length}</b> folders</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.questions || 0), 0))}</b> questions</span><span><b>${fmt.num(T.reduce((a, t) => a + (t.results || 0), 0))}</b> attempts</span></div></div></div>`;
-  if (tab === 'settings') return AX.set(ctx.el, actCards(A, s.id, ['settings', 'danger']));
   if (tab === 'students') return vStudents(ctx, s);
   if (tab === 'messages') return AX.set(ctx.el, h`${actCards(A, s.id, ['messages'])}${AX.can('messaging', 'manage') ? '' : h`<div class="xs mut mt12">Notices and phone notifications need the Messages · manage permission.</div>`}`);
   const q = CUR.q, fT = list => q ? list.filter(t => t.title.toLowerCase().includes(q)) : list;
@@ -487,7 +483,7 @@ const ACTS = {
   stuMore() { STU.lim += 150; stuRefresh(); },
   stuGive: (el) => stuGo(true, el),
   stuRemove: (el) => stuGo(false, el),
-  newSeries: () => seriesModal(null),
+  newSeries: () => AX.go('series/new'),
   calM: el => { const d = +el.dataset.d, m = new Date(CAL.m); CAL.m = d ? new Date(m.getFullYear(), m.getMonth() + d, 1).getTime() : new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(); vCal(CUR.ctx); },
   calV: el => { CAL.view = el.dataset.v; vCal(CUR.ctx); },
   calOpen: el => { if (AX.openTest && canM()) AX.openTest(el.dataset.id); else AX.go('tests/all'); },
@@ -498,13 +494,13 @@ const ACTS = {
   editT: el => AX.openTest(el.dataset.id, { step: 'check' }),
   ana: el => openAna(el.dataset.id),
   shareS: el => AX.shareSeries(el.dataset.id),
-  editS: el => seriesModal(S_(el.dataset.id)),
+  editS: el => AX.go('series/' + el.dataset.id),
   amsg: el => AX.amsg.edit(el.dataset.id),
   sMedium: el => mediumModal(S_(el.dataset.id)),
   amsgAll: () => AX.amsg.manage(),
   sNotice: el => AX.newNotice({ series: [el.dataset.id] }),
   sPush: el => AX.pushTo({ series: [el.dataset.id] }),
-  media: el => mediaDrawer(el.dataset.id),
+  media: el => AX.go('series/' + el.dataset.id + '/files'),
   ann: el => annDrawer(S_(el.dataset.id)),
   delS: el => delSeries(S_(el.dataset.id)),
   arrangeRes: el => arrangeRes(el.dataset.id),
@@ -836,7 +832,7 @@ async function delSeries(s) {
   if (CUR && CUR.view === 'series') { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast('Series deleted'); AX.go('tests'); } else changed('Series deleted');
 }
 async function delFolder(f) {
-  const ok = await UI.confirm({ title: 'Delete the folder “' + f.title + '”?', tone: 'danger', yes: 'Delete folder', text: 'Its tests stay in the series; they move out of the folder.' + (entriesOf(f.series_id, f).length ? ' Its ' + fmt.plural(entriesOf(f.series_id, f).length, 'resource') + ' (Drive PDFs) stay in Series › Settings › Cover photo & files.' : '') });
+  const ok = await UI.confirm({ title: 'Delete the folder “' + f.title + '”?', tone: 'danger', yes: 'Delete folder', text: 'Its tests stay in the series; they move out of the folder.' + (entriesOf(f.series_id, f).length ? ' Its ' + fmt.plural(entriesOf(f.series_id, f).length, 'resource') + ' (Drive PDFs) stay in Test series › Schedule & files.' : '') });
   if (!ok) return;
   const r = await AX.api.admin('folder_delete', { id: f.id });
   if (!r.ok) return UI.err(r);
@@ -845,87 +841,6 @@ async function delFolder(f) {
 
 /* ---------- series / folder forms ---------- */
 document.addEventListener('submit', e => { if (e.target.closest && e.target.closest('.modal,.drawer')) e.preventDefault(); }, true);
-const SCOURSES = { neet: 'NEET', jee: 'JEE', cbse: 'CBSE', cuet: 'CUET' };
-const lines = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20);
-// One form for a series: what students see in the app AND the store card (price, photo, section, dates, points) are saved together.
-async function seriesModal(s) {
-  if (!canM()) return;
-  const isNew = !s, st = AX.can('store', 'manage');
-  const cs = (C && C.series) || [];
-  s = s || { title: '', description: '', is_free: true, price_label: '', sort_order: Math.max(0, ...cs.map(x => +x.sort_order || 0)) + 1, active: true };
-  let SD = null, MS = null, metaOk = false;
-  if (st && !isNew) {
-    const [a, m] = await Promise.all([AX.sto.load(false), AX.api.call('cbt_admin_series_meta', 'get')]);
-    SD = a && a.ok ? a : null; metaOk = !!(m && m.ok); MS = metaOk ? (m.series || []).find(x => x.id === s.id) || null : null;
-  } else if (st) { const a = await AX.sto.load(false); SD = a && a.ok ? a : null; }
-  const items = SD ? SD.items : [], it = !isNew && SD ? items.find(i => i.series_id === s.id) || null : null;
-  const v32 = !items.length || 'section' in items[0], sells = st && !!SD;
-  const secs = [...new Set([...(SD ? SD.settings.sections || [] : []), ...items.map(x => x.section), 'Full syllabus', 'Subject-wise', 'Chapter-wise', 'Topic-wise'].map(x => String(x || '').trim()).filter(Boolean))];
-  const pm = String(s.price_label || '').replace(/,/g, '').match(/\d+/);
-  const price0 = it ? it.price : pm ? +pm[0] : '', feats0 = it && (it.features || []).length ? it.features : (MS && MS.f) || [];
-  UI.modal({
-    title: isNew ? 'New series' : 'Edit series', sub: isNew ? 'Fill it once — the student app and the store card both use it.' : s.title, size: 'wide',
-    body: h`<form id="sf" class="col gap16" autocomplete="off">
-      ${AX.f.input({ name: 'title', label: 'Series name', value: s.title, max: 120, placeholder: 'NEET Test Series 2027' })}
-      ${AX.f.textarea({ name: 'description', label: 'Description', value: s.description, rows: 3, max: 600, placeholder: 'What is inside, who it is for', hint: sells ? 'Shown on the series page, the store card and the Explore page.' : '' })}
-      <div class="fld"><label>Type</label>${AX.f.seg({ name: 'is_free', value: s.is_free ? '1' : '0', options: [{ value: '1', label: 'Free for every student (NEET, JEE, all — no enrolment)' }, { value: '0', label: 'Students need access (paid, or free enrolment from the store)' }] })}
-        <div class="hint">“Free for every student” opens this series for ALL students, any exam and class. For a free series that students take themselves, choose “Students need access” and set the price to 0: any student (any exam, any class) can tap Enrol free; nobody gets it without enrolling.</div></div>
-      <div id="sf-pw" class="col gap16 ${s.is_free ? 'hide' : ''}">${sells
-        ? h`<div class="form-grid">${AX.f.input({ name: 'price', label: 'Price ₹ (0 = free enrolment)', type: 'number', value: price0, min: 0, inputmode: 'numeric', hint: '₹0 = free enrolment: students tap Enrol free, only they get it. The MRP can stay and shows struck through.' })}${AX.f.input({ name: 'mrp', label: 'MRP ₹ (optional, shown struck)', type: 'number', value: it && it.mrp != null ? it.mrp : '', min: 0, inputmode: 'numeric' })}${AX.f.input({ name: 'badge', label: 'Badge (optional)', value: it ? it.badge : '', max: 24, placeholder: 'e.g. Bestseller' })}</div>`
-        : AX.f.input({ name: 'price_label', label: 'Price label', value: s.price_label, max: 40, placeholder: '₹499' })}
-        ${sells && v32 ? h`<div class="form-grid"><div class="fld"><label>Show for</label>${AX.f.seg({ name: 'course', value: it ? it.course || '' : '', options: [{ value: '', label: 'Everyone' }, ...Object.entries(SCOURSES).map(([value, l]) => ({ value, label: l + ' only' }))] })}</div>
-          <div class="fld"><label for="sf-sec">Store section (one row)</label><input class="inp" id="sf-sec" name="section" maxlength="40" list="sf-secl" value="${it ? it.section || '' : ''}" placeholder="e.g. Full syllabus"><datalist id="sf-secl">${join(secs, t => h`<option value="${t}">`)}</datalist></div></div>` : ''}
-        ${sells ? AX.f.switch({ name: 'buy_on', value: it ? it.buy_on !== false : true, label: 'Buy now is on', hint: 'Turn off for a series that is not launched yet: students see “Coming soon”.' }) : ''}</div>
-      ${st ? h`<div class="grid g2">${UI.dtField({ name: 'starts_at', label: 'Starts on', value: MS ? MS.s || null : null, clear: true })}${UI.dtField({ name: 'ends_at', label: 'Ends on', value: MS ? MS.e || null : null, clear: true })}</div>
-        ${AX.f.textarea({ name: 'features', label: 'What students get — one point per line', value: feats0.join('\n'), rows: 4, placeholder: '20 full-length tests\nAll-India rank after every test', hint: 'Shown on the store card, the Explore page and “This series includes”.' })}` : ''}
-      ${AX.f.input({ name: 'sort_order', label: 'Order', type: 'number', value: s.sort_order || 0, hint: 'Smaller numbers show first.' })}
-      ${AX.f.switch({ name: 'active', value: s.active !== false, label: 'Visible to students', hint: 'Hidden series do not show in the student app or on the store.' })}
-      ${isNew ? '' : h`<div class="xs mut">Cover photo: Series → Settings. It is used on the store card too.</div>`}</form>`,
-    foot: h`${!isNew ? h`<button class="btn ghost danger" data-act="del">${icon('trash', 16)} Delete</button>` : ''}<span class="sp"></span><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-act="save">${icon('check', 16)} ${isNew ? 'Create series' : 'Save'}</button>`,
-    onOpen(el, close) {
-      const f = el.querySelector('#sf'); UI.wire(f);
-      AX.f.wireSeg(f, (n, v) => { if (n === 'is_free') f.querySelector('#sf-pw').classList.toggle('hide', v === '1'); });
-      AX.act(el, {
-        del() { close(); delSeries(s); },
-        async save(b) {
-          AX.f.clearErrors(f); const d = AX.f.read(f), free = d.is_free === '1';
-          if (!String(d.title || '').trim()) return AX.f.error(f, 'title', 'Please enter a name');
-          const price = parseInt(d.price, 10), mrp = d.mrp === '' || d.mrp == null ? '' : parseInt(d.mrp, 10) || 0;
-          if (sells && !free) { if (!(price >= 0)) return AX.f.error(f, 'price', 'Enter the price (0 for a free enrolment)'); if (price > 200000) return AX.f.error(f, 'price', 'Price can be at most ₹2,00,000'); if (mrp !== '' && (mrp < 0 || mrp > 1000000)) return AX.f.error(f, 'mrp', 'Check the MRP'); }
-          if (st && d.starts_at && d.ends_at && +d.ends_at <= +d.starts_at) return UI.toast('The end must be after the start.', { tone: 'bad' });
-          // v132: free for every student → students need access: say what happens to the students who have it today
-          if (!isNew && s.is_free && !free) { const c = await freeToAccessSheet(s); if (!c) return; if (c === 'keep') { const k = await keepAttempted(s); if (!k.ok) return UI.toast(k.msg, { tone: 'bad', ms: 7000 }); } }
-          await UI.busy(b, async () => {
-            const label = sells ? (free ? '' : price === 0 ? 'Free enrolment' : '₹' + price.toLocaleString('en-IN')) : (d.price_label || '');
-            const r = await AX.api.admin('series_save', { id: isNew ? null : s.id, title: d.title.trim(), description: d.description || '', is_free: free, price_label: label, sort_order: +d.sort_order || 0, active: !!d.active });
-            if (!r.ok) return r.error === 'title' ? AX.f.error(f, 'title', 'Please enter a name') : UI.err(r);
-            const sid = isNew ? r.id : s.id; let warn = '';
-            if (st && sid) {
-              const features = lines(d.features), desc = String(d.description || '').trim();
-              if (isNew || metaOk) { const m = await AX.api.call('cbt_admin_series_meta', 'save_series', { series_id: sid, starts_at: d.starts_at || null, ends_at: d.ends_at || null, features, upgrades: (MS && MS.u) || [] }); if (!m.ok) warn = 'Saved — but the dates and points could not be saved (run supabase_v64_series_page.sql once).'; }
-              if (sells && !free) {
-                let image = it && it.image || ''; if (!image) { const c = await AX.api.rpc('cbt_admin_series_cover', { p_series: sid }); image = c && c.ok && c.cover ? c.cover : ''; }
-                const nextOrd = Math.max(0, ...items.map(x => x.sort_order || 0)) + 10;
-                const sr = await AX.api.call('cbt_admin_store', 'save_item', { id: it ? it.id : '', title: d.title.trim(), subtitle: desc.slice(0, 200), price, mrp, badge: String(d.badge || '').trim(), color: it ? it.color || 'blue' : 'blue', series_id: sid, sort_order: it ? it.sort_order || nextOrd : nextOrd, active: !!d.active, features, image });
-                if (!sr.ok) warn = 'Series saved — but the store card could not be saved. ' + AX.errText(sr);
-                else {
-                  const iid = sr.id || (it && it.id);
-                  if (v32 && (!it || (d.course || '') !== (it.course || '') || clean(d.section) !== (it.section || ''))) { const p = await AX.api.call('cbt_admin_store_layout', 'place', { item: iid, course: d.course || '', section: clean(d.section) }); if (!p.ok) warn = warn || 'Saved — but NEET / JEE and the section could not be saved.'; }
-                  if (d.buy_on !== (it ? it.buy_on !== false : true)) { const p = await AX.api.call('cbt_admin_store_launch', 'buy', { item: iid, on: !!d.buy_on }); if (!p.ok) warn = warn || 'Saved — but Buy now could not be changed.'; }
-                  if (desc && (!it || desc !== String(s.description || '').trim())) await AX.api.call('cbt_admin_store_explore', 'desc', { item: iid, description: desc.slice(0, 6000) });
-                }
-              }
-              AX.sto.changed();
-            }
-            close(true);
-            if (isNew && r.id) { AX.cache.drop('catalog'); AX.emit('data:changed'); UI.toast(warn || 'Series created', warn ? { tone: 'warn', ms: 6000 } : {}); AX.go('tests/s/' + r.id); }
-            else { changed(warn ? undefined : 'Saved'); if (warn) UI.toast(warn, { tone: 'warn', ms: 6000 }); }
-          });
-        }
-      });
-    }
-  });
-}
 /* ---------- Free for every student → Students need access (v132) ----------
    Every student has this series today (is_free). After the switch only students with access keep it. Two choices:
    remove it from everyone, or keep it for the students who already attempted a test of it (they get access first, then the series is saved). */
@@ -1164,17 +1079,40 @@ function annDrawer(s) {
 
 /* ---------- cover & files ---------- */
 // Create Centre: upload notes / a PDF or add a Drive link (video, notes) — choose the series, then the usual Resources form
+// used by Test series (cx/m-series.js); load() first: it fills C and the medium of each series
+AX.ts = {
+  async load(force) { const c = await AX.data.catalog(force); if (!c || !c.ok) return c || { ok: false }; C = c; if (!C.practice) C.practice = new Set(); await AX.lang.load(); return c; },
+  filesIn, putFile, mimeOf, driveParse, freeToAccessSheet, keepAttempted, clean, actRow, sActs, bySort,
+  act: (name, id) => ACTS[name]({ dataset: { id } }),
+  // the cover photo of a series ('' = none); set() saves it for the app and the store card
+  async cover(id) { const s = S_(id); if (!s || !s.has_cover) return ''; if (!COV.has(id)) { const r = await AX.api.rpc('cbt_admin_series_cover', { p_series: id }); COV.set(id, r && r.ok && typeof r.cover === 'string' && r.cover.startsWith('data:image') ? r.cover : ''); } return COV.get(id); },
+  async setCover(id, d) { const r = await AX.api.admin('series_cover', { id, cover: d }); if (!r.ok) return r; COV.set(id, d); const k = await AX.api.rpc('cbt_admin_series_cover', { p_series: id, p_set: d }); return k.ok ? r : k; }
+};
 AX.uploadResource = async () => {
   if (!canM()) return UI.toast('You can view tests but not change them.', { tone: 'warn' });
   const c = await AX.data.catalog(); if (!c || !c.ok) return UI.err(c || {});
   C = c; if (!C.practice) C.practice = new Set();
   const L = C.series.slice().sort(bySort); if (!L.length) return UI.toast('Create a test series first', { tone: 'warn' });
-  if (L.length === 1) return mediaDrawer(L[0].id);
+  const go = id => AX.go('series/' + id + '/files');
+  if (L.length === 1) return go(L[0].id);
   UI.modal({ title: 'Add to which series?', sub: 'Students find it in that series under Resources.', size: 'narrow', foot: null,
     body: h`<div class="list">${join(L, s => h`<button type="button" class="li click" data-close data-sid="${s.id}" style="width:100%;border:0;background:none;text-align:left">${icon('layers', 16)}<span class="grow t">${s.title}</span>${icon('chevR', 15)}</button>`)}</div>`,
-    onOpen(el) { el.addEventListener('click', e => { const b = e.target.closest('[data-sid]'); if (b) setTimeout(() => mediaDrawer(b.dataset.sid), 80); }); } });
+    onOpen(el) { el.addEventListener('click', e => { const b = e.target.closest('[data-sid]'); if (b) setTimeout(() => go(b.dataset.sid), 80); }); } });
 };
-function mediaDrawer(sid) {
+function mimeOf(f) { return f.type === 'application/pdf' || (!f.type && /\.pdf$/i.test(f.name)) ? 'application/pdf' : /^image\/(jpeg|png|webp)$/.test(f.type) ? f.type : ''; }
+// one file of a series, sent in parts of 300,000 characters; gives its id, throws an Error with a plain sentence
+async function putFile(sid, { title, kind, file, mime }, onPct) {
+  const b64 = (await AX.u.fileToDataURL(file)).split(',')[1], CH = 300000, n = Math.ceil(b64.length / CH); let id = null;
+  for (let k = 0; k < n; k++) {
+    if (onPct) onPct(Math.round(k * 100 / n));
+    const r = await AX.api.admin('file_put', { id, series_id: sid, title, kind, name: file.name, mime, size: file.size, n: k, data: b64.slice(k * CH, (k + 1) * CH), last: k === n - 1 });
+    if (!r.ok) throw new Error(r.error === 'too_big' ? 'file too big' : r.error === 'type' ? 'this file type is not allowed' : AX.errText(r));
+    id = r.id;
+  }
+  return id;
+}
+// the files of a series, drawn inside a page (Test series → Schedule & files)
+function filesIn(host, sid) {
   if (!canM()) return;
   let kind = 'syllabus', file = null, busy = false, OPENS = {}, LAY = null, R89 = false, src = 'up', acc = 'paid';   // R89: supabase_v89_file_access.sql is run (free / paid per file, Drive links)
   // v77: folders and order of the files (supabase_v77_free_vs_paid.sql); students see them in this order, grouped by folder
@@ -1202,12 +1140,7 @@ function mediaDrawer(sid) {
         ${sec.files.length ? join(sec.files, f => fileRow(f, sec)) : h`<div class="xs mut" style="padding:10px 2px">Empty folder: use <b>Folder…</b> on a file to put it here. Students do not see empty folders.</div>`}</div>`)}</div>`; };
   const body = () => {
     const s = S_(sid); if (!s) return UI.empty({ icon: 'layers', title: 'Series not found' });
-    const cv = COV.get(sid);
-    return h`<div class="section-t" style="margin-top:0">Cover photo</div>
-      <div class="ts-cvbox">${cover(s)}</div>
-      <p class="xs mut mt8">Shown on the series card for students and in the store. Use a 16 : 9 photo (1280 × 720 px). Other shapes are fitted into 16 : 9 without cutting, and compressed automatically.</p>
-      <div class="row wrap mt12"><button class="btn soft" data-act="cvUp">${icon('upload', 16)} ${s.has_cover ? 'Change photo' : 'Upload photo'}</button>${s.has_cover ? h`<button class="btn ghost danger" data-act="cvRm">${icon('trash', 15)} Remove</button>${cv === undefined ? '' : UI.pill('Cover set', 'ok')}` : ''}</div>
-      <div class="section-t">Syllabus, schedule & notes</div>
+    return h`<div class="section-t" style="margin-top:0">Syllabus, schedule & notes</div>
       ${(s.files || []).length ? (LAY ? folderBox() : h`<div class="card flat tight">${join(ordered(), f => fileRow(f, null))}</div>`) : h`<div class="card flat tight"><div class="xs mut">No files yet. Students can open these from the series page.</div></div>`}
       <div class="card flat mt12"><div class="card-h">${icon('upload')}<h3>${R89 ? "Add a file" : "Upload a file"}</h3></div><div class="col gap16">
         <div class="fld"><label for="mf-t">Name shown to students</label><input class="inp" id="mf-t" maxlength="80" placeholder="e.g. Full syllabus"></div>
@@ -1219,12 +1152,11 @@ function mediaDrawer(sid) {
         <div class="err sm" id="mf-e"></div>
         <button class="btn pri" data-act="fUp" ${file || (R89 && src === 'link') ? '' : raw('disabled')}>${icon('upload', 16)} ${R89 && src === 'link' ? 'Add link' : 'Upload file'}</button></div></div>`;
   };
-  UI.drawer({
-    title: 'Cover & files', sub: (S_(sid) || {}).title || '', body: body(),
+  const open = o => { AX.set(host, o.body); o.onOpen(host, () => {}, { set: b => AX.set(host, b) }); };
+  open({ body: body(),
     onOpen(el, close, api) {
       const redraw = () => { api.set(body()); };
       const refresh = async () => { AX.cache.drop('catalog'); const c = await AX.data.catalog(true); if (c && c.ok) C = c; redraw(); AX.emit('data:changed'); AX.emit('tests:changed'); };
-      if (S_(sid) && S_(sid).has_cover && !COV.has(sid)) loadCovers().then(() => { if (el.isConnected) redraw(); });
       // v43: when each file opens for students (e.g. solutions only after the test)
       const loadLay = () => AX.api.call('cbt_admin_files', 'get', { series_id: sid }).then(r => { if (r && r.ok) { OPENS = r.files || {}; if (r.layout) LAY = r.layout; R89 = !!r.v89; if (el.isConnected) redraw(); } });
       loadLay();
@@ -1257,27 +1189,6 @@ function mediaDrawer(sid) {
         async fNew() { const v = await askName('New folder'); if (!v) return; if (!sections().some(x => x.name === v)) NEWF.push(v); redraw(); UI.toast('Folder made. Use "Folder…" on a file to put it in.'); },
         async sRen(b) { const S = sections(), sec = S[+b.dataset.k]; if (!sec || !sec.name) return; const v = await askName('Rename folder', sec.name); if (!v || v === sec.name) return;
           if (!sec.files.length) { NEWF = NEWF.map(n => n === sec.name ? v : n); redraw(); return; } sec.name = v; if (await save(S)) UI.toast('Folder renamed'); },
-        async cvUp(b) {
-          const f = await AX.u.pickFile('image/*'); if (!f) return;
-          await UI.busy(b, async () => {
-            let d = null;
-            try { d = await AX.u.poster(f); } catch (e) { d = null; }
-            if (!d) return UI.toast('Could not save the photo', { tone: 'bad' });
-            const r = await AX.api.admin('series_cover', { id: sid, cover: d });
-            if (!r.ok) return r.error === 'image' ? UI.toast('This photo is too large. Try a smaller one.', { tone: 'bad' }) : UI.err(r);
-            AX.api.rpc('cbt_admin_series_cover', { p_series: sid, p_set: d }).catch(() => {});   // keep the store copy in step
-            COV.set(sid, d); UI.toast('Cover saved'); await refresh(); paintCover(sid);
-          });
-        },
-        async cvRm(b) {
-          if (!(await UI.confirm({ title: 'Remove the cover photo?', yes: 'Remove', tone: 'danger' }))) return;
-          await UI.busy(b, async () => {
-            const r = await AX.api.admin('series_cover', { id: sid, cover: '' });
-            if (!r.ok) return UI.err(r);
-            AX.api.rpc('cbt_admin_series_cover', { p_series: sid, p_set: '' }).catch(() => {});
-            COV.set(sid, ''); UI.toast('Cover removed'); await refresh(); paintCover(sid);
-          });
-        },
         async fFree(b) {
           await UI.busy(b, async () => {
             const r = await AX.api.call('cbt_admin_files', 'free', { id: b.dataset.id, free: b.dataset.free === '1' });
@@ -1321,20 +1232,13 @@ function mediaDrawer(sid) {
           er.textContent = '';
           if (!file) { er.textContent = 'Please choose a file.'; return; }
           if (file.size > 6 * 1024 * 1024) { er.textContent = 'This file is larger than 6 MB. Please compress it first.'; return; }
-          const mime = file.type === 'application/pdf' ? 'application/pdf' : /^image\/(jpeg|png|webp)$/.test(file.type) ? file.type : '';
+          const mime = mimeOf(file);
           if (!mime) { er.textContent = 'Only PDF, JPG, PNG or WebP files are allowed.'; return; }
           busy = true;
           await UI.busy(b, async () => {
             try {
-              const b64 = (await AX.u.fileToDataURL(file)).split(',')[1], CH = 300000, n = Math.ceil(b64.length / CH);
               const title = el.querySelector('#mf-t').value.trim() || file.name.replace(/\.[a-z0-9]+$/i, '');
-              let id = null;
-              for (let k = 0; k < n; k++) {
-                set(Math.round(k * 100 / n), `Uploading… ${Math.round(k * 100 / n)}%`);
-                const r = await AX.api.admin('file_put', { id, series_id: sid, title, kind, name: file.name, mime, size: file.size, n: k, data: b64.slice(k * CH, (k + 1) * CH), last: k === n - 1 });
-                if (!r.ok) throw new Error(r.error === 'too_big' ? 'file too big' : r.error === 'type' ? 'this file type is not allowed' : AX.errText(r));
-                id = r.id;
-              }
+              const id = await putFile(sid, { title, kind, file, mime }, p => set(p, `Uploading… ${p}%`));
               set(100, 'Done');
               let note = 'File uploaded';
               if (R89 && acc === 'free' && kind !== 'schedule') { const fr = await AX.api.call('cbt_admin_files', 'free', { id, free: true }); if (!fr.ok) note = 'File uploaded, but it could not be made free. Use "Make free" on it.'; }

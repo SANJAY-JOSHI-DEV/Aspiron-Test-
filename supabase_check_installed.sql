@@ -305,5 +305,10 @@ union all
 select 72, 'supabase_v149_orders_sync.sql', case when coalesce(pg_get_functiondef(to_regprocedure('cbt_private.cbt_admin_store__core(text,text,jsonb)')),
     pg_get_functiondef('public.cbt_admin_store(text,text,jsonb)'::regprocedure)) like '%v149%'
   then 'ok' else 'MISSING — run this file (after v148; again after re-running v138 + v146)' end
+union all
+-- v150: 'ok' when the schedule of a test series (PDF or Drive link) shows on the store too
+select 73, 'supabase_v150_series_schedule.sql', case when to_regprocedure('cbt_private.store_series_schedule(uuid)') is not null
+    and pg_get_functiondef('public.cbt_store_schedules()'::regprocedure) like '%v150%'
+  then 'ok' else 'MISSING — run this file (after v149; again after re-running v18)' end
 ) x
 order by n;

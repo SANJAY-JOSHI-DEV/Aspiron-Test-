@@ -191,7 +191,7 @@ async function rpcRoute(route) {
       await page.goto(U('tests/s/' + BS)); await page.waitForSelector('.ts-tr'); await page.waitForTimeout(500);
       const tabsTxt = await page.$$eval('#ax-tabs a', a => a.map(x => x.textContent.replace(/\d+/g, '').trim()));
       const firstOk = await page.$eval('.ts-tr', e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; });
-      ok(JSON.stringify(tabsTxt) === '["Tests","Settings","Students","Messages"]' && firstOk, tag + ' series page: tabs Tests / Settings / Students / Messages, and the first test is on the first screen ' + JSON.stringify(tabsTxt) + ' ' + firstOk);
+      ok(JSON.stringify(tabsTxt) === '["Details","Schedule & files","Tests","Page design","Students","Messages"]' && firstOk, tag + ' series page: the same tabs as Test series, and the first test is on the first screen ' + JSON.stringify(tabsTxt) + ' ' + firstOk);
       ok((await page.$$eval('.ts-fold', a => a.length)) === 5 && (await page.$$eval('.ts-tr', a => a.length)) === 7 && (await page.$$('[data-act=newFolder]')).length === 1, tag + ' series page: every folder and test, New folder next to them');
       await sh('series_tests');
       // every visible piece of the trail must end before the search button, unless (phone) it sits on its own row below it
@@ -202,17 +202,18 @@ async function rpcRoute(route) {
       ok(!(await page.$('#ax-tabs a em')), tag + ' series page: no red number on the Tests tab');
       ok((await page.$$('#ax-ph [data-act=editS]')).length === 1, tag + ' series page: Edit is still in the header');
       const acts = async tb => { await page.click('#ax-tabs a:has-text("' + tb + '")'); await page.waitForSelector('.ts-act'); await page.waitForTimeout(300); return page.$$eval('.ts-act', a => a.map(x => x.dataset.act)); };
-      const sa = await acts('Settings'); await sh('series_settings');
-      ok(['editS', 'media', 'sMedium', 'arrangeRes', 'delS'].every(x => sa.includes(x)) && /\/settings$/.test(page.url()), tag + ' series page: Settings has name/price, cover & files, medium, resources order, delete: ' + sa.join(','));
-      ok(/399/.test(await page.textContent('.ts-act[data-act=editS]')) && /No cover photo/.test(await page.textContent('[data-act=media]')), tag + ' series page: each setting shows what it is set to now');
-      await page.evaluate(() => AX.emit('tests:changed')); await page.waitForTimeout(800);
-      ok((await page.$$('.ts-act[data-act=arrangeRes]')).length === 1, tag + ' series page: a save elsewhere redraws the same tab');
+      await page.click('#ax-tabs a:has-text("Details")'); await page.waitForSelector('#sf'); await page.waitForTimeout(700); await sh('series_details');
+      const sa = await page.$$eval('.ts-act', a => a.map(x => x.dataset.act));
+      ok(['sMedium', 'delS'].every(x => sa.includes(x)) && /#\/series\//.test(page.url()) && !!(await page.$('[data-act=phUp]')) && !!(await page.$('[data-act=scUp]')), tag + ' Test series: Details has photo, schedule, medium, delete: ' + sa.join(','));
+      ok(await page.$eval('#sf [name=price]', e => e.value) === '399', tag + ' Test series: the price is filled in');
+      await page.click('#ax-tabs a:has-text("Schedule")'); await page.waitForSelector('.ts-act[data-act=arrangeRes]'); await page.waitForTimeout(500); await sh('series_files');
+      ok((await page.$$('.ts-act[data-act=arrangeRes]')).length === 1 && !!(await page.$('#mf-t')), tag + ' Test series: files and the order of Resources');
       const ma = await acts('Messages'); await sh('series_messages');
       ok(['amsg', 'ann', 'sNotice', 'sPush'].every(x => ma.includes(x)), tag + ' series page: Messages has approval message, announcements, notice, phone notification: ' + ma.join(','));
       await page.click('.ts-act[data-act=amsg]'); await page.waitForSelector('.modal,.drawer'); await page.waitForTimeout(300); ok(true, tag + ' series page: a message row opens its editor'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
       await page.goto(U('tests')); await page.waitForSelector('[data-act=sMenu][data-id="' + BS + '"]'); await page.click('[data-act=sMenu][data-id="' + BS + '"]'); await page.waitForTimeout(400);
       const mt = await page.evaluate(() => document.body.innerText);
-      ok(/Approval message & Telegram link/.test(mt) && /Cover photo & files/.test(mt) && /Delete series/.test(mt) && /Announcements/.test(mt), tag + ' series card menu: the same actions as the series page');
+      ok(/Approval message & Telegram link/.test(mt) && /Schedule & files/.test(mt) && /Delete series/.test(mt) && /Announcements/.test(mt), tag + ' series card menu: the same actions as the series page');
       ok(await page.$eval('.pop', p => { const r = p.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && p.scrollHeight >= p.clientHeight; }), tag + ' series card menu: fits on the screen (scrolls if long)');
       await page.mouse.click(2, 300); await page.waitForTimeout(300);
       ok(!(await page.$('.pop')), tag + ' series card menu: a tap outside closes it');

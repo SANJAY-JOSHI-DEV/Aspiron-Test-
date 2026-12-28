@@ -840,6 +840,15 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 - Less egress (`supabase_v149_orders_sync.sql`, once after v148; check row 72): the orders stay on the phone in Cache Storage `cx-orders-v1`, locked with AES-GCM. The key comes from the server after sign-in and is never kept, so without signing in the copy cannot be read; "Sign out" in the menu deletes it. The panel sends the fingerprints of its 256 groups of orders and gets only the groups that changed. Test: `break_it.sql` 149, `money_full.js` 19.
 - Setup: run v146 once after v145 (v35 not needed; again after re-running v138); check row 69. Tests: `break_it.sql` 146, `tests/e2e/money_full.js`.
 
+## Admin → Test series: one place for a series (`cx/m-series.js`, 28 Dec)
+
+- Content → Test series (`#/series`) makes a series and changes everything about it: name, description, photo, type and price, store card (exam, section, badge, colour, Buy now, pre-booking), dates, points, schedule (PDF or Google Drive link), medium, delete. One Save writes the app and the store card.
+- Two switches at the top: Live in the app, Live on the store. A new series starts hidden in both.
+- The same strip of tabs on every page of a series: Details · Schedule & files · Tests · Page design · Students · Messages.
+- Old places lead here: Test studio → Settings / Edit, Store → Edit (a card that sells a series), Series page. The store drawer is only for books and cards without a series. "Add from your series" is gone.
+- `supabase_v150_series_schedule.sql` (once, after v149; check row 73): the store shows the schedule of the series, a Drive link opens in Google Drive. A schedule uploaded earlier for the store only stays until it is replaced. Before v150 is run a PDF is saved in both places, a Drive link shows only in the app (the page says so).
+- Test: `tests/e2e/series_hub.js`.
+
 ## Store: the notices at the top (`store.js` `banList`, `openCheck`, 27 Dec)
 
 - Every notice ("Did you pay …?", "Payment is being checked", "Subscription approved", "Payment not approved") has an X. Approved and not approved show during one visit only; My orders keeps the waiting and refused ones.
