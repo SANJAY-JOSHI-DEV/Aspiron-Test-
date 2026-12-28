@@ -51,15 +51,14 @@ AX.mod({
 });
 
 /* ---------- #/make: the middle button of the phone bar, a full page with the ways to make a test ---------- */
+// only what belongs to tests and study: students, sales and messages have their own pages (owner, 28 Dec)
 // [Create Centre name, icon, short name, words under it (big cards), colour]
 const MAKE_BIG = [['Create Test Series', 'layers', 'New test series', 'Name, price, photo and schedule', 'v'], ['Create Test', 'fileText', 'New test', 'Questions, time and marks', 'k']];
 const MAKE = [['Questions and study', [['Add Questions', 'list', 'Question', 'b'], ['Add PYQ Paper', 'file', 'PYQ paper', 'o'], ['Upload Notes / PDF', 'upload', 'Notes / PDF', 'g'],
-    ['Create Flashcards', 'book', 'Flash cards', 'p'], ['Create Question of the Day', 'target', 'Question of the day', 'r'], ['Add Book / PDF', 'store', 'Book to sell', 'b']]],
-  ['Students and sales', [['Add Student', 'userPlus', 'Student', 'g'], ['Create Coupon / Discount', 'percent', 'Coupon', 'o'], ['Record a Payment', 'wallet', 'Payment', 'b'],
-    ['Send Announcement', 'megaphone', 'Notice', 'p'], ['Send Push Notification', 'send', 'Phone alert', 'r'], ['Create Promotion Link', 'link', 'Promo link', 'g']]]];
+    ['Create Flashcards', 'book', 'Flash cards', 'p'], ['Create Question of the Day', 'target', 'Question of the day', 'r']]]];
 AX.mod({
   id: 'make', title: 'Create', short: 'New', icon: 'edit', group: 'Content', order: 9, perm: 'content',
-  sub: 'Everything new starts here.',
+  sub: 'New series, tests and study material.',
   async render(ctx) {
     ctx.head({ title: 'What do you want to make?' });
     const A = AX.createList(), run = t => { const x = A.find(y => y.t === t); return x && x.run; };
@@ -314,7 +313,7 @@ AX.css('series', `
 .mk-art{position:absolute;right:-30px;top:-22px;opacity:.13;transform:rotate(-12deg)}
 .mk-i{display:grid;place-items:center;flex:none}
 .mk-s{margin-top:24px;max-width:860px}.mk-s h3{margin:0 0 12px;font-size:16px}
-.mk-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mk-g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.mk-t{grid-column:span 2}.mk-t:nth-child(3n+1):nth-last-child(2),.mk-t:nth-child(3n+2):last-child{grid-column:span 3}
 .mk-t{display:flex;flex-direction:column;align-items:center;gap:10px;min-height:112px;padding:16px 6px 12px;border:1px solid var(--line);border-radius:20px;background:var(--solid);color:var(--tx);font:inherit;text-align:center;cursor:pointer;transition:transform .2s}
 .mk-t b{font-size:13px;font-weight:600;line-height:1.25}.mk-t .mk-i{width:46px;height:46px;border-radius:15px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
 .mk-t .v,.mk-t .p{--c:#7C5CE0}.mk-t .b{--c:#2F6FE4}.mk-t .g{--c:#16895A}.mk-t .o{--c:#C26A0A}.mk-t .r{--c:#D23F5E}
