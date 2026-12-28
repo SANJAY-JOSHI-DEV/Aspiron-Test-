@@ -691,6 +691,8 @@ a.ov-c:hover{border-color:var(--line-2)}
   .ax-bottom .on{color:var(--pri);font-weight:600}
   .ax-bottom .on .bi{background:var(--pri-soft)}
   .ax-bottom a:active .bi,.ax-bottom button:active .bi{background:var(--hover)}
+  .ax-bottom .ax-make{color:var(--tx)}
+  .ax-bottom .ax-make .bi{background:var(--pri);color:var(--pri-ink);width:44px;height:30px;border-radius:var(--r-2)}
   .ax-bottom .nb{position:absolute;top:-4px;right:-6px;min-width:16px;height:16px;padding:0 4px;font-size:10px;border:2px solid var(--solid);box-sizing:content-box}
   /* sheets */
   .ov.sheetable{align-items:flex-end;padding:0}
@@ -1141,6 +1143,8 @@ html[data-theme="dark"] .ax-sp a:hover{background:rgba(255,255,255,.05)}
   .ax-bottom .bt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .ax-bottom .ax-ic{width:20px;height:20px}
   .ax-bottom a:active .bi,.ax-bottom button:active .bi{transform:scale(.9)}
+  .ax-bottom .ax-make .bi{width:48px;height:48px;border-radius:50%;background:var(--pri);color:#fff;box-shadow:0 10px 22px -8px color-mix(in srgb,var(--pri) 70%,transparent)}
+  html[data-theme="dark"] .ax-bottom .ax-make .bi{color:#0A0A0A}
   .ax-page{padding-bottom:calc(var(--dock) + 40px + env(safe-area-inset-bottom))}
   #ax-toasts{bottom:calc(var(--dock) + 24px + env(safe-area-inset-bottom))}
   .ov.sheetable .modal{border-radius:var(--r-3) var(--r-3) 0 0;animation:ax-sheet var(--slow) var(--ease)}

@@ -94,8 +94,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     p = await ctx(390); await p.goto(ADM); await p.fill('#lg-p', 'OwnerPass2026x'); await p.click('#lg-go'); await p.waitForSelector('#ax-page'); await p.evaluate(id => { location.hash = '#/series/' + id; }, s.id); await p.waitForSelector('#sf'); await wait(900);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '22 phone: nothing is wider than the screen'); await shot(p, 'h8-phone'); await shot(p, 'h9-phone', true);
     await p.evaluate(() => { location.hash = '#/series'; }); await p.waitForSelector('.sr-row'); await shot(p, 'h10-phone-list');
-    ok(!(await p.$('#ax-create')) && (await p.$$eval('#ax-bottom a', a => a.map(x => x.querySelector('.bt').textContent).join())) === 'Home,Students,Payments,Tests,Orders', '24 phone bottom bar: Payments in the middle, no Create button');
-    await p.click('#ax-bottom a[href="#/payments"]'); await p.waitForFunction(() => location.hash === '#/payments' && document.querySelectorAll('#ax-bottom a.on').length === 1 && document.querySelector('#ax-bottom a.on').getAttribute('href') === '#/payments'); await wait(1200); ok(true, '25 it opens Payments and only it is marked'); await shot(p, 'h11-bottom');
+    ok((await p.$$eval('#ax-bottom .bt', a => a.map(x => x.textContent).join())) === 'Home,Students,New test,Tests,Orders', '24 phone bottom bar: the middle button makes tests'); await p.click('#ax-make'); await p.waitForSelector('.modal [data-act=mk]'); await shot(p, 'h11-bottom');
+    ok((await p.$$eval('.modal [data-act=mk] b', a => a.map(x => x.textContent).join())) === 'New test series,New test,Add a question', '25 it offers: test series, test, question');
+    await p.click('.modal [data-act=mk]:has-text("New test series")'); await p.waitForFunction(() => location.hash === '#/series/new' && document.querySelector('#sf')); await wait(500);
+    await p.click('#ax-make'); await p.click('.modal [data-act=mk][data-i="1"]'); await p.waitForFunction(() => !document.querySelector('.modal [data-act=mk]')); await wait(1500); ok(!(await p.evaluate(() => /hit a problem/.test(document.body.innerText))), '26 both open the usual page'); await shot(p, 'h12-newtest');
     ok(!errs.length, '23 no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'stopped: ' + e.message.slice(0, 400)); if (p) await shot(p, 'hstop'); }
   await clean(); await br.close(); server.close(); await db.end(); console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
