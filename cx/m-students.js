@@ -34,6 +34,22 @@ const msgHtml = m => raw(AX.esc(m).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replac
 const remindMsg = s => `Hi ${first(s)}, a new test is waiting for you. Open ${stuLink()} and attempt it today. All the best! 💪`;
 
 /* ---------- data ---------- */
+// the lists stay in memory: a switch between the tabs draws at once from them, and fresh data comes in quietly behind.
+// Only for the same signed-in person with the same rights.
+const who = () => AX.session.token + JSON.stringify((AX.session.me || {}).perms || '') + !!(AX.session.me || {}).owner;
+const warm = () => !!(V.D && V.D.who === who());
+// set the HTML only when it is different: an update that brings nothing new touches nothing on the screen
+function put(el, html, always) { if (typeof el === 'string') el = document.querySelector(el); if (!el) return false; const t = AX.html(html); if (!always && el.__h === t) return false; el.innerHTML = t; el.__h = t; return true; }
+let QUIET = null;
+async function quiet(ctx, draw) {
+  if (Date.now() - V.D.at < 20000) return;
+  const [r] = await (QUIET = QUIET || Promise.all([load(true), loadDel(true)]).finally(() => { QUIET = null; }));
+  if (!ctx.alive()) return;
+  if (!r.ok) return UI.err(r.r);
+  const a = document.activeElement; if (a && a.id === 'sx-eq') return;   // someone is typing in the search of the enrolments
+  draw();
+}
+const skelP = () => h`<div class="sp4">${join([1, 2, 3, 4, 5], () => h`<div class="skel" style="height:56px"></div>`)}</div><div class="skel" style="height:44px;margin-top:12px"></div><div class="card pad0 spl" style="margin-top:44px">${join([1, 2, 3, 4, 5, 6, 7], () => h`<div class="spr"><span class="skel" style="width:40px;height:40px;border-radius:50%;flex:none"></span><span class="m"><span class="skel" style="display:block;height:13px;width:55%"></span><span class="skel" style="display:block;height:11px;width:38%;margin-top:8px"></span></span></div>`)}</div>`;
 async function load(force) {
   const canR = AX.can('results'), canP = AX.can('payments'), canO = AX.can('store');
   const [S, C, R, P, , O, MV] = await Promise.all([
@@ -67,7 +83,7 @@ async function load(force) {
   ((R.ok && R.results) || []).forEach(r => { if (r.test_id) { if (!byTest.has(r.test_id)) byTest.set(r.test_id, []); byTest.get(r.test_id).push(r); } });
   byMob.forEach(l => l.sort((a, b) => b.at - a.at));
   const M = AX.money ? AX.money.build(P, students) : null;
-  V.D = { students, series, paid, paidSet, perf, byTest, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, orders, items, storeOk: !!(O && O.ok), at: Date.now() };
+  V.D = { students, series, paid, paidSet, perf, byTest, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, orders, items, storeOk: !!(O && O.ok), at: Date.now(), who: who() };
   return { ok: true };
 }
 const isPaid = s => (s.access || []).some(id => V.D.paidSet.has(id));
@@ -296,6 +312,7 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 .sp-page.in-dr .sp-pcs{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sp-page.in-dr .sp-bar{margin-left:0;width:100%}
 #s3-tab>*{animation:spIn var(--slow) var(--ease) backwards}
+#s3-tab.still>*{animation:none}
 #s3-tab>:nth-child(2){animation-delay:60ms}#s3-tab>:nth-child(3){animation-delay:120ms}#s3-tab>:nth-child(n+4){animation-delay:160ms}
 .sp-stats>*,.sp-pcs>*{animation:spIn var(--slow) var(--ease) backwards}
 .sp-stats>:nth-child(2),.sp-pcs>:nth-child(2){animation-delay:45ms}.sp-stats>:nth-child(3),.sp-pcs>:nth-child(3){animation-delay:90ms}.sp-pcs>:nth-child(4){animation-delay:135ms}
@@ -343,6 +360,7 @@ button.sx-ac.on:hover{background:var(--bad-soft);color:var(--bad)}
 
 /* ---------- module ---------- */
 AX.mod({
+  soft: from => warm() && AX.studentsSoft(from),
   id: 'students', title: 'Students', short: 'Students', icon: 'users', group: 'Students & accounts', order: 10, perm: 'students',
   sub: 'Everyone who can use the test series: access, codes, devices, results and payments.',
   async render(ctx) {
@@ -357,13 +375,16 @@ AX.mod({
     if (ctx.q.b) V.b = ctx.q.b;
     if (ctx.q.q != null) V.q = ctx.q.q;
     head(ctx);
-    AX.set(ctx.el, h`${UI.skeleton(7, 'kpi')}<div class="mt16">${UI.skeleton(7)}</div>`);
+    if (warm()) { wire(ctx); drawTab(); quiet(ctx, () => { head(ctx); drawTab(true); }); return; }
+    V.D = null; AX.set(ctx.el, UI.isPhone() ? skelP() : h`${UI.skeleton(7, 'kpi')}<div class="mt16">${UI.skeleton(7)}</div>`);
     const [r] = await Promise.all([load(true), loadDel()]);
     if (!ctx.alive()) return;
     if (!r.ok) { AX.set(ctx.el, UI.errorBox(r.r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     head(ctx);
     wire(ctx);
     drawTab();
+    // the numbers of the Access tab, ready before it is opened (once; later that tab asks by itself)
+    if (UI.isPhone() && AX.isOwner() && !AX.cache.peek('access_check')) AX.cache.get('access_check', () => AX.api.call('cbt_admin_access_check', 'get'), 60000);
   },
   async search(q) {
     const r = await AX.data.students(); if (!r.ok) return [];
@@ -393,7 +414,7 @@ AX.on('data:changed', AX.u.debounce(async () => {
   const r = await load(true);
   if (!r.ok) return;
   if (page && V.ctx.alive()) { head(V.ctx); drawTab(true); }
-  if (DR) { drawDrawer(); loadInfo(); }
+  if (DR) { drawDrawer(true); loadInfo(); }
 }, 200));
 
 const PTABS = ['verify', 'requests', 'enrol', 'segments', 'todo', 'access'];
@@ -884,8 +905,9 @@ const tabOf = t => TABS.some(x => x[0] === t) ? t : 'overview';
 async function profilePage(ctx, x) {
   DR = null;
   ctx.head({ title: 'Student profile', crumb: 'Student' });
-  AX.set(ctx.el, UI.skeleton(6));
-  let r = await load(true);
+  const had = warm() && findStudent(x);
+  if (!had) AX.set(ctx.el, UI.skeleton(6));
+  const r = had ? { ok: true } : await load(true);
   if (!ctx.alive()) return;
   if (!r.ok) { AX.set(ctx.el, UI.errorBox(r.r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
   const s = findStudent(x);
@@ -897,7 +919,8 @@ async function profilePage(ctx, x) {
   DR = { id: s.id, tab: tabOf(ctx.q.tab), cheat: null, page: true, api: { el: root, close() { AX.go('students'); } } };
   wireDrawer(root);
   drawDrawer(); loadInfo();
-  if (AX.can('integrity')) cheat().then(c => { if (DR && DR.id === s.id && c.ok) { DR.cheat = c; drawDrawer(); } });
+  if (had) quiet(ctx, () => { if (DR && DR.id === s.id) drawDrawer(true); });
+  if (AX.can('integrity')) cheat().then(c => { if (DR && DR.id === s.id && c.ok) { DR.cheat = c; drawDrawer(true); } });
 }
 // other modules (access check, payments, orders, results) open a quick side view so their own list keeps its place
 async function openStudent(x, tab) {
@@ -916,7 +939,7 @@ async function openStudent(x, tab) {
   });
   drawDrawer();
   loadInfo();
-  if (AX.can('integrity')) cheat().then(r => { if (DR && r.ok) { DR.cheat = r; drawDrawer(); } });
+  if (AX.can('integrity')) cheat().then(r => { if (DR && r.ok) { DR.cheat = r; drawDrawer(true); } });
 }
 AX.openStudent = (x, tab) => openStudent(x, tab);
 // v44: email, mobile number history and corrected store orders of the open student
@@ -925,7 +948,7 @@ async function loadInfo() {
   const id = DR.id, r = await AX.api.call('cbt_admin_edit', 'info', { id });
   if (!DR || DR.id !== id) return;
   DR.info = r.ok ? r : { _err: r.error || 'server' };
-  drawDrawer();
+  drawDrawer(true);
 }
 const infoOk = () => DR && DR.info && !DR.info._err;
 
@@ -938,20 +961,21 @@ function rankOf(x) {   // 1 + the people who scored higher in the same test (res
   const L = x.test_id && V.D.byTest.get(x.test_id); if (!L || L.length < 2) return null;
   return { r: 1 + L.filter(y => y.score > x.score).length, n: L.length };
 }
-function drawDrawer() {
+// still: nothing was tapped, new data came in. Then only what is different is drawn, without the entrance movement.
+function drawDrawer(still) {
   if (!DR) return;
   const el = DR.api.el, s = V.D.students.find(x => x.id === DR.id);
   if (!s) { DR.api.close(); return; }
   const su = suspOf(s), M = money(s), R = V.D.results.get(s.mobile) || [], can = AX.can('students', 'manage'), isNew = s.created && Date.now() - s.created < 7 * DAY;
   const pv = pendOf(s), ok10 = unmasked(s);
-  if (UI.isPhone()) AX.set(el.querySelector('#s3-head'), h`<div class="sp-card">
+  if (UI.isPhone()) put(el.querySelector('#s3-head'), h`<div class="sp-card">
     <div class="pk-h"><button type="button" class="spk-b" data-act="spBack" aria-label="Back">${icon('chevL', 20)}</button>${UI.avatar(nameOf(s), s.id, 'lg')}<div class="grow"><h2 class="ell">${nameOf(s)}</h2><div class="pk-c"><span class="mono">${fmt.mobile(s.mobile)}</span>${ok10 ? h` <button type="button" class="ibtn xs" data-copy="${s.mobile}" aria-label="Copy number">${icon('copy', 14)}</button>` : ''}</div></div></div>
     <div class="sp-pl">${statusPill(s, su)}${isNew ? UI.pill('New', 'info') : ''}${isPaid(s) ? UI.pill('Paid', 'gold') : ''}<span>Joined ${s.created ? fmt.date(s.created) : '–'}</span></div>
     ${infoOk() && DR.info.email ? h`<div class="sp-em mt8">${icon('inbox', 13)} ${DR.info.email}</div>` : ''}
     ${infoOk() && (DR.info.changes || []).length ? h`<div class="xs mt8" style="color:var(--gold)">${icon('refresh', 12)} Number changed ${fmt.ago(DR.info.changes[0].at)} · old: <span class="mono">${fmt.mobile(DR.info.changes[0].old)}</span></div>` : ''}
     ${s.status === 'pending' ? '' : h`<div class="sp-bar pk-a">${ok10 ? h`<a class="t-blue" href="${AX.u.tel(s.mobile)}"><i>${icon('phone', 18)}</i>Call</a><a class="t-grn" href="${AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ')}" target="_blank" rel="noopener"><i>${icon('whatsapp', 18)}</i>WhatsApp</a>` : ''}<button type="button" class="t-vio" data-act="dMsgMenu"><i>${icon('msg', 18)}</i>Message</button><button type="button" class="t-yel" data-act="dMore"><i>${icon('more', 18)}</i>More</button></div>`}
   </div>`);
-  else AX.set(el.querySelector('#s3-head'), h`<div class="sp-card">
+  else put(el.querySelector('#s3-head'), h`<div class="sp-card">
     <div class="sp-top">${avatarW(s, 'lg')}<div class="sp-id">
       <div class="sp-nm"><h2>${nameOf(s)}</h2><span class="sp-bd">${statusPill(s, su)}${isNew ? UI.pill('New', 'info') : ''}${isPaid(s) ? UI.pill('Paid', 'gold') : ''}</span></div>
       <div class="sp-ct"><span class="mono">${fmt.mobile(s.mobile)}</span>${ok10 ? h`<button class="ibtn xs" data-copy="${s.mobile}" aria-label="Copy number" title="Copy number">${icon('copy', 14)}</button>` : ''}
@@ -966,11 +990,18 @@ function drawDrawer() {
       <button class="btn sm sp-more" data-act="dMore" aria-label="More actions">${icon('more', 16)}<span>More</span></button></div>`}</div>
   </div>`);
   const counts = { results: R.length || '', payments: M ? M.n || '' : '' };
-  AX.set(el.querySelector('#s3-body'), h`<nav class="s3-tabs" role="tablist">${join(tabsFor(), ([k, l, ic]) => h`<button type="button" role="tab" class="${DR.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" aria-selected="${DR.tab === k ? 'true' : 'false'}">${UI.isPhone() ? h`<span>${{ access: 'Access', results: 'Tests' }[k] || l}</span>` : h`${icon(ic, 16)}<span>${l}</span>`}${counts[k] ? h`<em>${counts[k]}</em>` : ''}</button>`)}</nav>
-    ${s.status === 'pending' ? h`<div class="callout gold" style="margin-bottom:16px">${icon('userPlus')}<div class="grow"><b>Access request</b><div class="sm">Requested ${fmt.ago(s.created)}. Approve to create their access code.</div>${can ? h`<div class="row mt8"><button class="btn sm pri" data-act="dApprove" data-busy="">${icon('check', 15)} Approve & get code</button><button class="btn sm ghost" data-act="dDelReq">${icon('trash', 15)} Delete</button><button class="btn sm danger" data-act="dReject">${icon('ban', 15)} Reject</button></div>` : ''}</div></div>` : ''}
-    ${pv.length ? h`<div class="callout gold" style="margin-bottom:16px">${icon('wallet')}<div class="grow"><b>${pv.length > 1 ? pv.length + ' payments to verify' : 'Payment to verify'}</b>${join(pv, o => h`<div class="row wrap mt8" style="gap:8px"><span class="sm grow">${o.item_title || 'Order'} · <b>${fmt.inr(o.amount)}</b>${o.utr ? h` · UTR <span class="mono">${o.utr}</span>` : ''}</span><button class="btn sm pri" data-act="dOrder" data-code="${o.code}">${icon('checkCircle', 15)} Check & approve</button></div>`)}</div></div>` : ''}
-    <div id="s3-tab">${tabHtml(s, DR.tab, su, M, R)}</div>`);
-  if (UI.isPhone()) { const t = el.querySelector('.s3-tabs'), on = t && t.querySelector('.on'); if (on) t.scrollLeft = on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; }   // the open tab is always in view
+  const bd = el.querySelector('#s3-body');
+  if (!bd.querySelector('.s3-tabs')) AX.set(bd, h`<nav class="s3-tabs" role="tablist"></nav><div id="s3-note"></div><div id="s3-tab"></div>`);
+  // the strip stays: only its mark moves (the black pill slides), so nothing blinks when a tab is tapped
+  const nav = bd.querySelector('.s3-tabs'), built = !nav.childElementCount, key = JSON.stringify(counts) + tabsFor().map(t => t[0]);
+  if (nav.dataset.k !== key) { nav.dataset.k = key; AX.set(nav, h`${join(tabsFor(), ([k, l, ic]) => h`<button type="button" role="tab" class="${DR.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" aria-selected="${DR.tab === k ? 'true' : 'false'}">${UI.isPhone() ? h`<span>${{ access: 'Access', results: 'Tests' }[k] || l}</span>` : h`${icon(ic, 16)}<span>${l}</span>`}${counts[k] ? h`<em>${counts[k]}</em>` : ''}</button>`)}`); }
+  nav.querySelectorAll('button').forEach(b => { const on = b.dataset.v === DR.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  put(bd.querySelector('#s3-note'), h`${s.status === 'pending' ? h`<div class="callout gold" style="margin-bottom:16px">${icon('userPlus')}<div class="grow"><b>Access request</b><div class="sm">Requested ${fmt.ago(s.created)}. Approve to create their access code.</div>${can ? h`<div class="row mt8"><button class="btn sm pri" data-act="dApprove" data-busy="">${icon('check', 15)} Approve & get code</button><button class="btn sm ghost" data-act="dDelReq">${icon('trash', 15)} Delete</button><button class="btn sm danger" data-act="dReject">${icon('ban', 15)} Reject</button></div>` : ''}</div></div>` : ''}
+    ${pv.length ? h`<div class="callout gold" style="margin-bottom:16px">${icon('wallet')}<div class="grow"><b>${pv.length > 1 ? pv.length + ' payments to verify' : 'Payment to verify'}</b>${join(pv, o => h`<div class="row wrap mt8" style="gap:8px"><span class="sm grow">${o.item_title || 'Order'} · <b>${fmt.inr(o.amount)}</b>${o.utr ? h` · UTR <span class="mono">${o.utr}</span>` : ''}</span><button class="btn sm pri" data-act="dOrder" data-code="${o.code}">${icon('checkCircle', 15)} Check & approve</button></div>`)}</div></div>` : ''}`);
+  const tb = bd.querySelector('#s3-tab'); tb.classList.toggle('still', !!still);
+  put(tb, tabHtml(s, DR.tab, su, M, R), !still);
+  if (UI.isPhone()) { const on = nav.querySelector('.on'); if (on && !still) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: built ? 'auto' : 'smooth' }); }   // the open tab is always in view
+  if (built && AX.thumbs) AX.thumbs();
 }
 function tabHtml(s, tab, su, M, R) {
   const can = AX.can('students', 'manage'), p = V.D.perf.get(s.mobile);
@@ -1251,7 +1282,7 @@ function suspendForm(s) {
    a quick sheet for one student, and ticks only while choosing several.
    ===================================================================== */
 const DELQ = { items: [] };   // account deletion requests (the same answer the Deletion requests page uses)
-async function loadDel() { const r = await AX.cache.get('delreq', () => AX.api.call('cbt_admin_delreq', 'get', {})); DELQ.items = (r && r.ok && r.items) || []; }
+async function loadDel(force) { const r = await AX.cache.get('delreq', () => AX.api.call('cbt_admin_delreq', 'get', {}), 30000, force); DELQ.items = (r && r.ok && r.items) || []; }
 const delWait = () => DELQ.items.filter(x => x.status === 'pending').sort((a, b) => a.at - b.at);
 const nSer = s => (s.access || []).filter(id => V.D.paidSet.has(id)).length;
 const dShort = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
@@ -1286,7 +1317,7 @@ function drawDirP(keep) {
 function drawTilesP() {
   const c = counts(), T = [['all', 'Total', 'lav'], ['active', 'Active', 'blue'], ['inactive', 'Inactive', 'pink'], AX.can('store') ? ['wait', 'Pending', 'yel'] : null, ['month', 'New · ' + new Date().toLocaleDateString('en-IN', { month: 'short' }), 'vio']].filter(Boolean);
   c.wait = verifyList().length;   // payments waiting for a check: this tile opens To do, the others filter the list
-  AX.set('#sx-k', join(T, ([k, l, t]) => h`<button type="button" class="spk t-${t} ${V.s === k ? 'on' : ''}" ${k === 'wait' ? raw('data-act="toTodo"') : raw('data-act="seg" data-v="' + k + '" aria-pressed="' + (V.s === k) + '"')}><b>${fmt.num(c[k])}</b><span class="l">${l}</span></button>`));
+  put('#sx-k', join(T, ([k, l, t]) => h`<button type="button" class="spk t-${t} ${V.s === k ? 'on' : ''}" ${k === 'wait' ? raw('data-act="toTodo"') : raw('data-act="seg" data-v="' + k + '" aria-pressed="' + (V.s === k) + '"')}><b>${fmt.num(c[k])}</b><span class="l">${l}</span></button>`));
   const n = (T.some(t => t[0] === V.s) ? 0 : 1) + (V.b !== 'all' ? 1 : 0) + (V.o !== 'new' ? 1 : 0), e = document.getElementById('sx-fn');
   if (e) { e.classList.toggle('hide', !n); e.textContent = n; }
 }
@@ -1317,7 +1348,7 @@ function drawListP() {
   const group = [{ today: 'Active today', active: 'Active this week', inactive: 'Inactive', new: 'New this week', month: 'New this month', paid: 'Paid', free: 'Free', blocked: 'Blocked', moved: 'Number changed' }[V.s], V.b !== 'all' ? (V.D.series.find(x => x.id === V.b) || {}).title : ''].filter(Boolean).join(' · ');
   const line = V.pick ? h`<b>${V.sel.size} selected</b><span class="grow"></span><button type="button" class="sptx" data-act="pickAll">${L.length && L.every(s => V.sel.has(s.id)) ? 'Clear all' : 'Select all ' + L.length}</button><button type="button" class="sptx" data-act="pickEnd">Done</button>`
     : h`<b class="ell">${byDay ? G[0].t : (group ? group + ' · ' : '') + fmt.plural(L.length, 'student')}</b><span class="grow"></span>${group ? h`<button type="button" class="sptx" data-act="reset">Clear</button>` : ''}${L.length ? h`<button type="button" class="sptx" data-act="pick">Select</button>` : ''}`;
-  AX.set(el, h`<div class="spg first">${line}</div>
+  put(el, h`<div class="spg first">${line}</div>
     ${L.length ? join(G, (g, i) => h`${i ? h`<div class="spg"><b>${g.t}</b></div>` : ''}<div class="card pad0 spl">${join(g.l, rowP)}</div>`)
       : h`<div class="card">${UI.empty({ icon: 'search', title: 'No students match', text: 'Try another filter, or clear the search.', action: h`<button class="btn sm" data-act="reset">${icon('x', 15)} Clear filters</button>` })}</div>`}
     ${L.length > S.length ? h`<div class="row mt12" style="justify-content:center"><button class="btn sm" data-act="more">Show ${Math.min(PAGE, L.length - S.length)} more</button></div>` : ''}
@@ -1362,8 +1393,10 @@ function bulkP(on) {
 }
 /* ---------- To do: everything that waits for the owner, in one list ---------- */
 // Access check and Deletion requests are pages of their own, reached from these tabs: on a phone they keep the same header
+AX.studentsSoft = from => UI.isPhone() && ['students', 'access', 'delreq'].includes(from.mod);   // one section on phones: a switch between them keeps the header
 AX.studentsHead = async (ctx, at, acts) => {
-  headP(ctx, at, acts); if (V.D) return;
+  if (warm()) return headP(ctx, at, acts);
+  V.D = null; headP(ctx, at, acts);
   await Promise.all([load(false), loadDel()]); if (ctx.alive()) headP(ctx, at, acts);   // the To do number
 };
 function drawTodo() {
@@ -1384,7 +1417,7 @@ function drawTodo() {
   const reqAct = !can || req.length < 2 ? '' : V.rpick ? h`<button type="button" class="sptx" data-act="rtickAll">${req.every(s => V.rsel.has(s.id)) ? 'Clear all' : 'Select all'}</button><button type="button" class="sptx" data-act="rpickEnd">Done</button>`
     : h`${req.length > 2 ? h`<button type="button" class="sptx" data-act="rpick">Select</button>` : ''}<button type="button" class="sptx" data-act="approveMany" data-all="1">Approve all</button>`;
   const off = V.rsel.size ? '' : raw('disabled');
-  AX.set(body, h`${pay.length + req.length + del.length === 0 ? h`<div class="card">${UI.empty({ icon: 'checkCircle', title: 'Nothing to do', text: 'Payments to check, access requests and deletion requests show up here.' })}</div>` : h`<div class="spt">
+  put(body, h`${pay.length + req.length + del.length === 0 ? h`<div class="card">${UI.empty({ icon: 'checkCircle', title: 'Nothing to do', text: 'Payments to check, access requests and deletion requests show up here.' })}</div>` : h`<div class="spt">
     ${pay.length ? sec('Payments to check', pay.length, '', join(pay, o => { const s = stuByMob(o.mobile); return li(o.name || 'Student', s ? s.id : o.mobile, o.item_title || 'Order', h`UTR <span class="mono">${o.utr || '–'}</span> · ${fmt.ago(o.paid_at || o.created_at)}`, h`<b class="amt">${fmt.inr(o.amount)}</b><button class="btn sm pri" data-act="vOrder" data-code="${o.code}">Check</button>`, s ? '' : UI.pill('New student', 'info')); })) : ''}
     ${req.length ? sec(V.rpick ? V.rsel.size + ' selected' : 'Access requests', req.length, reqAct, join(req, reqRow), !V.rpick) : ''}
     ${del.length ? sec('Deletion requests', del.length, '', join(del, x => li(x.name || 'Student', (stuByMob(x.mobile) || {}).id || x.mobile, h`<span class="mono">${fmt.mobile(x.mobile)}</span>`, left(x), h`<button class="btn sm" data-act="delOpen">Review</button>`))) : ''}</div>`}
@@ -1397,16 +1430,20 @@ function drawTodo() {
 }
 /* ---------- Access: who has each paid series and how they got it (today: Enrolments + Access check) ---------- */
 async function drawAccess() {
+  // the last answer first, so the page is there at once; an old one is asked again behind it
+  const get = () => AX.cache.get('access_check', () => AX.api.call('cbt_admin_access_check', 'get'), 60000), old = AX.cache.peek('access_check');
   const body = document.getElementById('sx-body'); if (!body) return;
-  const E = enrolRows(), r = AX.isOwner() ? await AX.cache.get('access_check', () => AX.api.call('cbt_admin_access_check', 'get'), 60000) : null, by = new Map(((r && r.ok && r.series) || []).map(x => [x.id, x]));
+  if (!body.childElementCount) AX.set(body, skelP());   // seen only while the first answer is on its way
+  const E = enrolRows(), r = AX.isOwner() ? await (old || get()) : null, by = new Map(((r && r.ok && r.series) || []).map(x => [x.id, x]));
   if (!document.getElementById('sx-body') || V.tab !== 'access') return;
   const L = E.slice(0, 12);
   document.body.classList.remove('sx-picking');
-  AX.set(body, h`<div class="spt">${join(V.D.paid, x => { const n = members().filter(s => (s.access || []).includes(x.id)).length, a = by.get(x.id), t = a ? Math.max(1, a.access) : 1;
+  put(body, h`<div class="spt">${join(V.D.paid, x => { const n = members().filter(s => (s.access || []).includes(x.id)).length, a = by.get(x.id), t = a ? Math.max(1, a.access) : 1;
       return h`<a class="card spc" href="#/access/${x.id}"><span class="h"><b class="grow">${x.title}</b><b class="num">${fmt.num(n)}</b>${icon('chevR', 16)}</span>${a ? h`<span class="bar" role="img" aria-label="${a.order} with a paid order, ${a.other} with a payment but no series named, ${a.none} with no payment record"><i style="width:${a.order * 100 / t}%;background:var(--ok)"></i><i style="width:${a.other * 100 / t}%;background:var(--warn)"></i><i style="width:${a.none * 100 / t}%;background:var(--bad)"></i></span>
         <span class="k"><span class="ok"><b>${a.order}</b> Paid order</span><span class="wn"><b>${a.other}</b> Gift / other</span><span class="bd"><b>${a.none}</b> No record</span></span>` : ''}</a>`; })}
     <div class="spg"><b>Latest enrolments</b><span class="grow"></span><a class="sptx" href="#/students/enrol">See all ${E.length}</a></div>
     <div class="card pad0 spl">${join(L, enrolP)}</div></div>`);
+  if (old) get().then(n => { if (n !== r && n && n.ok && body.isConnected && V.tab === 'access') drawAccess(); });
 }
 /* ---------- filter and sort in one sheet (today's Segments page and batch list are in here, with their numbers) ---------- */
 function filterP() {

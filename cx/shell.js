@@ -403,7 +403,7 @@ async function heartbeat() {
 
 /* ---------- router ---------- */
 // top-left trail: a back arrow on every page but home; the group name goes home, the module name goes to its first page
-const NAV = [];
+const NAV = [], POS = {};   // POS: how far each page was scrolled when it was left
 // tab = {title, href} of the open tab (shown when the page has tabs), sub = name of an opened item (student, test…)
 function crumb(m, sub, tab) {
   // the first tab (or a tab named like the module) is the module's own page: it is not a level of its own
@@ -440,6 +440,13 @@ function iconify(pa) {
     b.classList.add('ico'); if (!b.title) b.title = name; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', name);
   });
 }
+// the same tabs again: move the mark and the numbers, keep the strip (so the black pill slides and nothing blinks)
+function retab(tb, o, m) {
+  const T = o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), A = [...tb.querySelectorAll(':scope>a')];
+  if (A.length !== T.length || T.some((t, i) => A[i].getAttribute('href') !== (t.href || '#/' + m.id + '/' + t.id))) return false;
+  T.forEach((t, i) => { const a = A[i], e = a.querySelector('em'); a.classList.toggle('on', t.id === o.tab); if (!t.count) { if (e) e.remove(); } else if (e) { if (e.textContent !== String(t.count)) e.textContent = t.count; } else a.append(Object.assign(document.createElement('em'), { textContent: t.count })); });
+  return true;
+}
 function route(opt) {
   const keep = !!(opt && opt.keep), y0 = keep ? scrollY : 0;   // keep = refresh the open page in place (after a change elsewhere)
   const p = AX.parseHash();
@@ -447,11 +454,14 @@ function route(opt) {
   if (!m) { history.replaceState(null, '', '#/home'); m = AX.mods.home; p.mod = 'home'; p.parts = []; }
   UI.closeAll();
   const n = ++ROUTE_N;
-  const PREV = CUR;
+  const PREV = CUR, hs = location.hash, left = NAV[NAV.length - 1];
+  // soft: a switch inside one section (the module says so). Only the content changes; the bar, the header and the tab strip stay as they are.
+  const soft = !keep && !!(PREV && m.soft && AX.allowed(m) && document.getElementById('ax-body') && m.soft(PREV));
+  const y1 = scrollY; if (left && left !== hs) POS[left] = y1;
   const viaTab = TABS.some(t => t.includes(location.hash));   // opened from the page's own tab strip (it may be another module, e.g. Orders ↔ Payments)
   CUR = { mod: m.id, parts: p.parts, q: p.q }; TABS = [];
   drawNav();
-  const hs = location.hash, wentBack = NAV[NAV.length - 2] === hs; if (wentBack) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
+  const wentBack = NAV[NAV.length - 2] === hs; if (wentBack) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
   // which way the page slides in: deeper = from the right, back = from the left, another section = by its place in the menu
   const secOf = id => depts().findIndex(d => d.L.some(it => it[1] && (it[1] === '#/' + id || it[1].startsWith('#/' + id + '/') || it[1].startsWith('#/' + id + '?'))));
   const dir = !PREV ? '' : viaTab ? 'tab' : wentBack ? 'back' : PREV.mod === m.id ? (p.parts.length > PREV.parts.length ? 'fwd' : p.parts.length < PREV.parts.length ? 'back' : 'tab')
@@ -460,7 +470,12 @@ function route(opt) {
   const page = document.getElementById('ax-page');
   const same = !!(PREV && (PREV.mod === m.id || viaTab)), oldTabs = document.getElementById('ax-tabs'), tx = same && oldTabs ? oldTabs.scrollLeft : 0;
   const oldBody = document.getElementById('ax-body'), holdH = oldBody ? Math.min(oldBody.offsetHeight, innerHeight) : 0;
-  if (!keep || !document.getElementById('ax-body')) {
+  if (soft) {
+    clearTimeout(ENTER_T); page.classList.remove('enter');
+    const ph = document.getElementById('ax-ph'), nh = document.createElement('div'), nb = document.createElement('div');   // new nodes: the listeners of the page before go with the old ones
+    nh.id = 'ax-ph'; nh.className = ph.className.replace(/\bsx-solo\b/, ''); ph.replaceWith(nh);
+    nb.id = 'ax-body'; if (PREV.mod !== m.id || PREV.parts.join('/') !== p.parts.join('/')) nb.className = 'swap'; oldBody.replaceWith(nb);
+  } else if (!keep || !document.getElementById('ax-body')) {
     page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
     window.scrollTo(0, 0); page.classList.remove('enter'); page.dataset.dir = dir; page.toggleAttribute('data-same', same); void page.offsetWidth; page.classList.add('enter');
     if (holdH) document.getElementById('ax-body').style.minHeight = holdH + 'px';   // the page below does not jump up while this one loads
@@ -475,8 +490,10 @@ function route(opt) {
       AX.set('#ax-ph', h`<div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
       iconify(document.querySelector('#ax-ph .pa'));
       const tb = document.getElementById('ax-tabs');
-      if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
+      if (o.tabs && o.tabs.length && soft && retab(tb, o, m)) tb.classList.remove('hide');
+      else if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
       else tb.classList.add('hide');
+      if (soft) thumbs();
       if (tx) tb.scrollLeft = tx;   // same section: the tab strip stays where it was
       { const on = tb.querySelector('a.on'); if (on && tb.scrollWidth > tb.clientWidth) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), c = tb.getBoundingClientRect(); if (r.left < c.left || r.right > c.right) tb.scrollTo({ left: Math.max(0, tb.scrollLeft + r.left - c.left - (tb.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' }); }); }
       TABS = (o.tabs || []).filter(t => !t.perm || AX.can(...[].concat(t.perm))).map((t, i) => [t.href || '#/' + m.id + '/' + t.id].concat(i ? [] : '#/' + m.id));
@@ -489,10 +506,10 @@ function route(opt) {
     refresh: () => route({ keep: true })
   };
   if (!AX.allowed(m)) { ctx.head({ title: m.title }); AX.set(body, UI.noAccess(m.title)); return; }
-  ctx.head({ title: m.title, sub: m.sub });
-  if (!keep) AX.set(body, UI.skeleton(5));
+  if (!soft) ctx.head({ title: m.title, sub: m.sub });
+  if (!keep && !soft) AX.set(body, UI.skeleton(5));
   const unhold = () => { if (n === ROUTE_N) requestAnimationFrame(() => { body.style.minHeight = ''; }); };
-  Promise.resolve().then(() => m.render(ctx)).then(() => { unhold(); if (keep && n === ROUTE_N) scrollTo(0, y0); }).catch(err => {
+  Promise.resolve().then(() => m.render(ctx)).then(() => { unhold(); if (keep && n === ROUTE_N) scrollTo(0, y0); else if (soft && n === ROUTE_N) scrollTo(0, wentBack ? POS[hs] || 0 : left === hs ? y1 : 0); }).catch(err => {
     console.error(err); unhold();
     if (n === ROUTE_N) AX.set(body, h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: 'This page hit a problem', text: String(err && err.message || err), action: h`<button class="btn sm" data-reload>${icon('refresh', 15)} Reload</button>` })}</div>`);
   });
@@ -532,11 +549,12 @@ function thumbs() {
     if (!t) {
       if (getComputedStyle(c).position === 'static') c.style.position = 'relative';   // the pill is placed against its own strip
       t = document.createElement('span'); t.className = 'thumb'; t.setAttribute('aria-hidden', 'true'); c.prepend(t); c.classList.add('has-thumb');
-      const was = THUMB[key]; t.style.transition = 'none'; put(was || r); void t.offsetWidth; t.style.transition = '';
+      const was = c.classList.contains('s3-tabs') ? null : THUMB[key]; /* a new profile strip is another student: no sliding in */ t.style.transition = 'none'; put(was || r); void t.offsetWidth; t.style.transition = '';
     }
     t.style.opacity = '1'; put(r); THUMB[key] = r;
   });
 }
+AX.thumbs = thumbs;
 function countUp() {
   const page = document.getElementById('ax-page'); if (!page || !page.classList.contains('enter')) return;
   page.querySelectorAll('.k-v:not([data-cu]), .pc-v:not([data-cu]), .s3-tile .v:not([data-cu]), [data-count]:not([data-cu])').forEach(el => {
