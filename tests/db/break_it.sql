@@ -3785,9 +3785,6 @@ select pg_temp.chk('152b bought and paid before the switch-off: listed', exists 
 update public.cbt_store_orders set paid_at = now() - interval '5 minutes' where code = 'GF142A';
 select pg_temp.chk('152c ordered before but paid after, no gift chosen: not listed, cannot be given', not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF142A')
   and public.cbt_admin_gift_missed(:'ow','set','{"code":"GF142A","gift":"13913913-0000-0000-0000-000000000006"}')->>'error' = 'offer');
-update public.cbt_store_orders set gift_items = '{13913913-0000-0000-0000-000000000006}' where code = 'GF142A';
-delete from cbt_private.series_access where student_id = (select id from cbt_private.students where mobile = '9000000139') and series_id = '13913913-0000-0000-0000-0000000000a3';
-select pg_temp.chk('152d gift chosen in time, paid after: still listed until it is open', exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF142A'));
 update public.cbt_store_orders set gift_items = '{}', created_at = now() - interval '6 minutes' where code = 'GF142A';
 select pg_temp.chk('152e bought after the switch-off, before the old end time: not listed, cannot be given', not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF142A')
   and public.cbt_admin_gift_missed(:'ow','set','{"code":"GF142A","gift":"13913913-0000-0000-0000-000000000006"}')->>'error' = 'offer');
@@ -3795,6 +3792,24 @@ select public.cbt_admin_store_gift(:'ow','switch','{"item":"13913913-0000-0000-0
 select pg_temp.chk('152f turned on again: the offer runs to its end time', :'sw152' = 'true'
   and (select off_at is null and active from cbt_private.store_gifts where item_id = '13913913-0000-0000-0000-000000000001')
   and exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF142A'));
+-- a gift chosen in time also needs the payment in time
+update public.cbt_store_orders set status = 'pending', payer = '', utr = '', paid_at = null where code = 'GF142A';
+update public.cbt_store_orders set gift_item = '13913913-0000-0000-0000-000000000006', gift_items = '{13913913-0000-0000-0000-000000000006}', gift_title = 'Gift two' where code = 'GF142A';
+select public.cbt_admin_gift_missed(:'ow','check','{"code":"GF142A"}')->>'over' as ov1, public.cbt_store_paid('GF142A','9000000139','Gift Payer','')::text as pd1 \gset
+select pg_temp.chk('152g paid while the offer runs: the gift stays', :'ov1' = 'false' and :'pd1'::jsonb->>'gift_over' = 'false' and (select cardinality(gift_items) = 1 from public.cbt_store_orders where code = 'GF142A'));
+update cbt_private.store_gifts set active = false, off_at = now();
+update public.cbt_store_orders set status = 'paid' where code = 'GF142A';
+select pg_temp.chk('152h paid in time, approved after the end: the gift stays', (select cardinality(gift_items) = 1 and gift_title = 'Gift two' from public.cbt_store_orders where code = 'GF142A'));
+update public.cbt_store_orders set status = 'pending', payer = '', paid_at = null where code = 'GF142A';
+select public.cbt_admin_gift_missed(:'ow','check','{"code":"GF142A"}')->>'over' as ov2, public.cbt_store_paid('GF142A','9000000139','Gift Payer','')::text as pd2 \gset
+select pg_temp.chk('152i chosen in time, paid after the end: the gift goes off, the page is told', :'ov2' = 'true' and :'pd2'::jsonb->>'gift_over' = 'true' and (select gift_item is null and gift_items = '{}' and gift_title = '' and payer = 'Gift Payer' from public.cbt_store_orders where code = 'GF142A'));
+update public.cbt_store_orders set status = 'pending', payer = '', paid_at = null where code = 'GF142A';
+update public.cbt_store_orders set gift_item = '13913913-0000-0000-0000-000000000006', gift_items = '{13913913-0000-0000-0000-000000000006}', gift_title = 'Gift two' where code = 'GF142A';
+update public.cbt_store_orders set status = 'paid' where code = 'GF142A';
+select pg_temp.chk('152j approved after the end without payment details: no gift, not listed', (select gift_items = '{}' from public.cbt_store_orders where code = 'GF142A')
+  and not exists (select 1 from jsonb_array_elements(public.cbt_admin_gift_missed(:'ow','get','{}')->'list') x where x->>'code' = 'GF142A'));
+select pg_temp.chk('152k rights: the new functions are closed, a view-only member cannot ask', not has_function_privilege('anon','cbt_private.gift_over(uuid)','execute')
+  and public.cbt_admin_gift_missed(:'vt','check','{"code":"GF142A"}')->>'error' = 'forbidden');
 delete from public.cbt_store_orders where code = 'GF142A';
 delete from cbt_private.students where mobile = '9000000139' and name = 'Gift Kid';
 select pg_temp.chk('139i rights: students call only the two store functions; the table is closed',

@@ -318,11 +318,13 @@ select 74, 'supabase_v151_change_number_safely.sql', case when pg_get_functionde
       to_regprocedure('public.cbt_admin_edit(text,text,jsonb)'))), '') like '%: every number change%'
   then 'ok' else 'MISSING — run this file (after v150; again after re-running v44 or v126)' end
 union all
--- v152: 'ok' when a student who bought after the gift offer was turned off is not listed for a gift
+-- v152: 'ok' when nobody who pays after the gift offer stopped gets or is listed for a gift
 select 75, 'supabase_v152_gift_time_over.sql', case when coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_gift_missed__core(text,text,jsonb)'),
     to_regprocedure('public.cbt_admin_gift_missed(text,text,jsonb)'))), '') like '%v152%'
     and coalesce(pg_get_functiondef(coalesce(to_regprocedure('cbt_private.cbt_admin_store_gift__core(text,text,jsonb)'),
     to_regprocedure('public.cbt_admin_store_gift(text,text,jsonb)'))), '') like '%v152%'
-  then 'ok' else 'MISSING — run this file (after v142; again after re-running v139, v141 or v142)' end
+    and pg_get_functiondef('public.cbt_store_paid(text,text,text,text)'::regprocedure) like '%gift_over%'
+    and exists (select 1 from pg_trigger where tgname = 'cbt_store_orders_gift_late')
+  then 'ok' else 'MISSING — run this file (after v142; again after re-running v53, v139, v141 or v142)' end
 ) x
 order by n;

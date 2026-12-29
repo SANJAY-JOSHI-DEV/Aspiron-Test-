@@ -314,7 +314,7 @@ async function load(){
   const nm=CFG.SITE_NAME||'Aspiron Education';$$('[data-sname]').forEach(e=>e.textContent=nm);
   const [r,lg,of,gf,pc]=await storeLists();
   PCN=!!(pc&&pc.ok&&pc.on);
-  GIFTS={};if(gf&&gf.ok)(gf.items||[]).forEach(g=>GIFTS[g.item]=g);
+  GIFTS={};GFOK=!!(gf&&gf.ok);if(gf&&gf.ok)(gf.items||[]).forEach(g=>GIFTS[g.item]=g);
   if(of&&of.ok)CPN=of.coupons!==false;
   if(lg&&lg.ok)LANGS=new Set((lg.items||[]).map(String));
   if(!r.ok){
@@ -1003,7 +1003,7 @@ async function buy(id,lang,gift){
    other series free (v142: all of them, or as many as the admin allows). Buy now opens this window: the series on top, the
    gifts below, each with its details; the student selects them and goes on to pay. No extra call: the offers come with the store lists (kept 10 minutes) and everything shown is
    already on the page. Only the choice is sent, once per order; the server checks it again. ---------- */
-let GIFTS={},GFT=null;
+let GIFTS={},GFT=null,GFOK=false;
 function giftOf(id){
   const g=GIFTS[id],now=Date.now();if(!g||now<+g.starts||now>=+g.ends)return null;
   const L=(g.gifts||[]).map(i=>ST.items.find(x=>x.id===i)).filter(x=>x&&x.id!==id&&!OWNS.has(x.id));
@@ -1061,6 +1061,9 @@ async function giftSave(v){
   }
   LSs('store_ord',o);
 }
+// v152: a gift needs the payment while the offer runs. Over before the payment → it goes off the order, and the page says so first
+const giftOff=()=>{ORD.gift='';ORD.gift_title='';LSs('store_ord',ORD);toast('The free gift offer is over, so this order has no free gift.','gift','bad')};
+function giftStale(){if(!ORD||!ORD.gift||ORD.payer||!GFOK)return;const g=GIFTS[ORD.item];if(!g||Date.now()>=+g.ends)giftOff()}
 // the gift on the pay page: what was added, or a way to add one while the offer runs
 function giftLine(){
   if(ORD.payer)return '';const g=giftOf(ORD.item);
@@ -1146,6 +1149,7 @@ let PAYTAB='qr';
 /* step 1: the coupon box, then the two ways to pay (Scan QR · UPI ID), the payee check; at the bottom
    "Save QR" (phones, Scan QR) and "Payment done" */
 function payStep(){
+  giftStale();
   if(!upiOk())return sheet(1,`${bigI('alert','bad')}<p class="sm mut center">Please message support. Do not pay anywhere else.</p>`,`<a class="btn tg lg block" target="_blank" rel="noopener" href="${esc(tgLink(''))}">${I('tg')}Message support</a>`,
    {k:'paused',hero:`<small>Payment</small><div class="ck-t">Payment is paused</div>`,head:['Payment is paused','For your safety','']});
   const s=ST.settings,mob=isMob();
@@ -1286,6 +1290,7 @@ async function walGo(){
   if(!r.ok&&r.error==='network'){if(b){b.disabled=false;b.innerHTML=`${I('check')}Confirm order ${I('next')}`}return toast('No internet. Please try again.','alert','bad')}
   // v53: the wallet no longer covers this order (used elsewhere, or the order is older than 2 days): pay the rest by UPI
   if(!r.ok&&r.error==='wallet'){if(r.amount)ORD.amount=r.amount;ORD.wallet_used=r.amount?0:ORD.wallet_used;WAL=null;LSs('store_ord',ORD);toast('Your wallet does not cover this order any more. Please pay the amount shown.','alert','bad');return payStep()}
+  if(r.gift_over)giftOff();
   ORD.payer='Wallet balance';ORD.utr='';LSs('store_ord',ORD);vStep();
 }
 
@@ -1410,13 +1415,14 @@ async function paidGo(){
     if(r.error==='network')return er.textContent='No internet. Please try again.';
     if(r.error==='order'){LSd('store_ord');return er.textContent='This order was not found. Please close and tap Buy again.'}
   }
+  if(r.gift_over)giftOff();
   // not saved on the server (busy): the details still go in the chat message, and are sent again when the store opens or the chat button is tapped
   ORD.payer=py;ORD.utr=pu;ORD.unsv=r.ok?0:1;LSs('store_ord',ORD);vStep();
 }
 async function paidAgain(o){
   if(!o||!o.unsv||!o.payer)return;
   const r=await rpc('cbt_store_paid',{p_code:o.code,p_mobile:o.mobile,p_payer:o.payer,p_utr:o.utr||''});
-  if(r.ok){o.unsv=0;const l=LSg('store_ord',null);if(l&&l.code===o.code)LSs('store_ord',o)}
+  if(r.ok){if(r.gift_over){o.gift='';o.gift_title=''}o.unsv=0;const l=LSg('store_ord',null);if(l&&l.code===o.code)LSs('store_ord',o)}
 }
 const tgLink=txt=>'https://t.me/'+encodeURIComponent(tgUser())+(txt?'?text='+encodeURIComponent(txt):'');
 // WhatsApp support from config.js. With the number (SUPPORT_WA_NUMBER) the message is already written in the chat,

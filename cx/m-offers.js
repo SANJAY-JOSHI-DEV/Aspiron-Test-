@@ -212,7 +212,7 @@ function gifts(el) {
       : h`<div class="card mt16">${UI.empty({ icon: 'gift', title: 'No gift offer yet', text: 'Choose a series and the series a student may take free with it. It shows on the store by itself and stops at the end time.', action: m ? h`<button class="btn pri" data-act="gnew">${icon('plus', 16)} New gift offer</button>` : '' })}</div>`}`);
   AX.act(el, { gnew: () => editGift(null), gedit: b => editGift(b.dataset.id), mgive: b => giveMissed(b),
     async gsw(b) { await UI.busy(b, async () => { const on = !!b.dataset.on, r = await AX.api.call('cbt_admin_store_gift', 'switch', { item: b.dataset.id, on }); if (!r.ok) return UI.toast(GERR[r.error] || AX.errText(r), { tone: 'bad' }); UI.toast(on ? 'Gift offer is on' : 'Gift offer is off'); repaint(); }); },
-    async grm(b) { if (!(await UI.confirm({ title: 'Remove this gift offer?', tone: 'danger', yes: 'Remove', text: h`Students stop getting a free gift with <b>${name(b.dataset.id)}</b>. Orders that already have a gift keep it.` }))) return;
+    async grm(b) { if (!(await UI.confirm({ title: 'Remove this gift offer?', tone: 'danger', yes: 'Remove', text: h`Students stop getting a free gift with <b>${name(b.dataset.id)}</b>. Orders already paid keep their gift; unpaid orders lose it.` }))) return;
       const r = await AX.api.call('cbt_admin_store_gift', 'remove', { item: b.dataset.id }); if (!r.ok) return UI.toast(AX.errText(r), { tone: 'bad' }); UI.toast('Gift offer removed'); repaint(); } });
 }
 // ---------- 28 Dec: a gift for students who have ALL of some series (three Pro series → Rankers free) ----------
