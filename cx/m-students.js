@@ -40,9 +40,11 @@ const who = () => AX.session.token + JSON.stringify((AX.session.me || {}).perms 
 const warm = () => !!(V.D && V.D.who === who());
 // set the HTML only when it is different: an update that brings nothing new touches nothing on the screen
 function put(el, html, always) { if (typeof el === 'string') el = document.querySelector(el); if (!el) return false; const t = AX.html(html); if (!always && el.__h === t) return false; el.innerHTML = t; el.__h = t; return true; }
+// the shared answers these lists were made from: when another page dropped or replaced one (a new series, an approved order), ask again at once
+const srcs = () => ['students', 'catalog', 'payments', 'store'].map(k => AX.cache.peek(k));
 let QUIET = null;
 async function quiet(ctx, draw) {
-  if (Date.now() - V.D.at < 20000) return;
+  if (Date.now() - V.D.at < 20000 && srcs().every((p, i) => p === V.D.src[i])) return;
   const [r] = await (QUIET = QUIET || Promise.all([load(true), loadDel(true)]).finally(() => { QUIET = null; }));
   if (!ctx.alive()) return;
   if (!r.ok) return UI.err(r.r);
@@ -52,7 +54,7 @@ async function quiet(ctx, draw) {
 const skelP = () => h`<div class="sp4">${join([1, 2, 3, 4, 5], () => h`<div class="skel" style="height:56px"></div>`)}</div><div class="skel" style="height:44px;margin-top:12px"></div><div class="card pad0 spl" style="margin-top:44px">${join([1, 2, 3, 4, 5, 6, 7], () => h`<div class="spr"><span class="skel" style="width:40px;height:40px;border-radius:50%;flex:none"></span><span class="m"><span class="skel" style="display:block;height:13px;width:55%"></span><span class="skel" style="display:block;height:11px;width:38%;margin-top:8px"></span></span></div>`)}</div>`;
 async function load(force) {
   const canR = AX.can('results'), canP = AX.can('payments'), canO = AX.can('store');
-  const [S, C, R, P, , O, MV] = await Promise.all([
+  const all = Promise.all([
     AX.data.students(force), AX.data.catalog(),
     canR ? AX.data.results() : Promise.resolve({ ok: false, error: 'forbidden' }),
     canP ? AX.data.payments(force) : Promise.resolve({ ok: false, error: 'forbidden' }),
@@ -60,6 +62,7 @@ async function load(force) {
     canO ? AX.data.store(force) : Promise.resolve(null),
     AX.api.call('cbt_admin_edit', 'info', { moves: true })   // v151: every number change; without v151 the list is just empty
   ]);
+  const src = srcs(), [S, C, R, P, , O, MV] = await all;
   MOVES = new Map(); ((MV && MV.ok && MV.moves) || []).forEach(c => { if (!MOVES.has(c.id)) MOVES.set(c.id, []); MOVES.get(c.id).push(c); });
   if (!S.ok) return { ok: false, r: S };
   // store orders waiting for a payment check, by mobile — shown on the student row and at the top of the profile
@@ -83,7 +86,7 @@ async function load(force) {
   ((R.ok && R.results) || []).forEach(r => { if (r.test_id) { if (!byTest.has(r.test_id)) byTest.set(r.test_id, []); byTest.get(r.test_id).push(r); } });
   byMob.forEach(l => l.sort((a, b) => b.at - a.at));
   const M = AX.money ? AX.money.build(P, students) : null;
-  V.D = { students, series, paid, paidSet, perf, byTest, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, orders, items, storeOk: !!(O && O.ok), at: Date.now(), who: who() };
+  V.D = { students, series, paid, paidSet, perf, byTest, results: byMob, resultsOk: !!R.ok, M, payOk: !!P.ok, payMissing: P.error === 'missing', pend, orders, items, storeOk: !!(O && O.ok), at: Date.now(), who: who(), src };
   return { ok: true };
 }
 const isPaid = s => (s.access || []).some(id => V.D.paidSet.has(id));
