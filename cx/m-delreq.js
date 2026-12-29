@@ -10,12 +10,15 @@ const { h, icon, join, ui: UI, fmt } = AX;
 const can = () => AX.can('students', 'manage');
 const DAY = 864e5;
 const D = { items: [], now: 0, pending: 0 };
-async function load() {
-  return AX.cache.get('delreq', async () => { const r = await AX.api.call('cbt_admin_delreq', 'get', {}); if (r.ok) { D.items = r.items || []; D.now = +r.now || Date.now(); D.pending = +r.pending || 0; } return r; });
+async function load(force) {
+  const r = await AX.cache.get('delreq', () => AX.api.call('cbt_admin_delreq', 'get', {}), 30000, force);
+  if (r && r.ok) { D.items = r.items || []; D.now = +r.now || Date.now(); D.pending = +r.pending || 0; }
+  return r;
 }
 const left = x => { const m = x.at + DAY - Date.now(); if (m <= 0) return null; const t = Math.ceil(m / 6e4); return Math.floor(t / 60) + 'h ' + String(t % 60).padStart(2, '0') + 'm left'; };
 
 AX.mod({
+  soft: from => !!AX.studentsSoft && AX.studentsSoft(from),
   id: 'delreq', title: 'Deletion requests', short: 'Deletions', icon: 'trash', group: 'Students & accounts', order: 18, perm: 'students',
   sub: 'Students who asked to delete their account and data. You decide: Accept (the account is deleted) or Reject.',
   async render(ctx) {
@@ -23,8 +26,9 @@ AX.mod({
     if (UI.isPhone() && AX.studentsHead) AX.studentsHead(ctx, 'todo');
     else ctx.head({ title: 'Deletion requests', sub: 'A student asks from the app (Profile → Account deletion) and is told the account will be deleted within 24 hours. Nothing is deleted until you press Accept and delete (Reject keeps the account). Store orders and payment records are kept for your accounts.' });
     AX.set(ctx.el, UI.skeleton(3));
-    AX.cache.drop('delreq');
-    const r = await load();
+    // phones: the last answer first, a newer one comes in behind it
+    const old = UI.isPhone() && AX.cache.peek('delreq') && await load(), r = old && old.ok ? old : await load(true);
+    if (r === old) load(true).then(n => { if (n && n.ok && ctx.alive() && JSON.stringify(n.items) !== JSON.stringify(r.items)) ctx.reload(); });
     if (!ctx.alive()) return;
     if (!r.ok) {
       AX.set(ctx.el, h`<div class="card">${r.error === 'missing' || r.error === 'server'
@@ -44,7 +48,7 @@ AX.mod({
         ${x.status === 'pending' && can() ? h`<div class="row wrap mt12 end dq-b"><button class="btn sm" data-act="rej" data-id="${x.id}">Reject</button><button class="btn sm danger" data-act="del" data-id="${x.id}">${icon('check', 14)} Accept and delete</button></div>` : ''}</div>`; };
     AX.set(ctx.el, h`${UI.isPhone() ? h`<div class="spk-h"><a class="spk-b" href="#/students/todo" aria-label="Back to To do">${icon('chevL', 20)}</a><b class="ell">Deletion requests</b></div>` : ''}<div class="chips">${join([['pending', 'Waiting'], ['done', 'Deleted'], ['rejected', 'Kept'], ['cancelled', 'Withdrawn'], ['all', 'All']], ([k, l]) => h`<a class="chip ${f === k ? 'on' : ''}" href="#/delreq?f=${k}">${l}${cnt(k) ? ' ' + cnt(k) : ''}</a>`)}</div>
       <div class="col gap16 mt16">${L.length ? join(L, row) : h`<div class="card">${UI.empty({ icon: 'trash', title: 'No requests here', text: 'When a student asks to delete their account it shows up here.' })}</div>`}</div>`);
-    const act = async (id, action, msg) => { const x = await AX.api.call('cbt_admin_delreq', action, { id }); if (!x.ok) return UI.err(x); UI.toast(msg); AX.cache.drop('delreq'); AX.cache.drop('students'); AX.emit('data:changed'); ctx.reload(); };
+    const act = async (id, action, msg) => { const x = await AX.api.call('cbt_admin_delreq', action, { id }); if (!x.ok) return UI.err(x); UI.toast(msg); AX.cache.drop('delreq'); AX.cache.drop('students'); AX.emit('data:changed'); await load(true); ctx.reload(); };
     AX.act(ctx.el, {
       async del(el) { const x = D.items.find(i => i.id === el.dataset.id); if (!x) return;
         if (!(await UI.confirm({ title: 'Accept the request and delete ' + (x.name || 'this student') + ' for good?', text: 'The account and everything tied to it (results, XP, notes, doubts, devices) is removed. This cannot be undone. Store orders and payment records stay. Their Supabase login (if they used email or Google) stays until you remove it in Supabase → Authentication → Users.', yes: 'Accept and delete', tone: 'danger' }))) return;

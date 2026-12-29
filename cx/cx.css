@@ -1379,6 +1379,11 @@ body.privacy::after{content:"";position:fixed;inset:0;z-index:999;background:var
   .ax-page.enter[data-same] #ax-ph{animation:none}
   .ax-bottom .on .bi{animation:none}
 }
+/* a switch inside one section (shell.js, soft): the parts come in lightly; the opacity is on the glass itself, never on its parent (that would switch the blur off and on) */
+@media (prefers-reduced-motion:no-preference){
+  .swap .card,.swap .spk,.swap .spf,.swap .spg,.swap .spk-h,.swap .sx-tools,.swap .ac-why,.swap .pk-h,.swap .sp-pl{animation:ax-swap 200ms var(--calm) backwards}
+}
+@keyframes ax-swap{from{opacity:.35;transform:translate3d(0,4px,0)}}
 #ax-page,#ax-body{overflow-anchor:none}
 .modal,.cmdk{animation-timing-function:var(--calm);animation-duration:var(--calm-t)}
 .pop{animation-timing-function:var(--calm)}

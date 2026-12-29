@@ -24,6 +24,7 @@ const detail = r => r.b === 'order'
     : h`No payment record · joined ${r.joined ? fmt.day(r.joined) : '—'}`;
 
 AX.mod({
+  soft: from => !!AX.studentsSoft && AX.studentsSoft(from),
   id: 'access', title: 'Access check', short: 'Access', icon: 'shieldCheck', group: 'Students & accounts', order: 12, perm: 'owner',
   sub: 'Who has each paid series, and what payment is on record for it. Read only.',
   async render(ctx) {
@@ -34,7 +35,8 @@ AX.mod({
     else ctx.head({ title: 'Access check', sub: 'Who has each paid series, and what payment is on record for it. Read only.',
       actions: h`<button class="btn sm" data-act="csv">${icon('download', 15)} CSV</button><button class="btn sm" data-act="ref">${icon('refresh', 15)} Refresh</button>` });
     AX.set(ctx.el, h`${UI.skeleton(2)}<div class="mt16">${UI.skeleton(5)}</div>`);
-    const r = await load(false);
+    const old = phone && AX.cache.peek('access_check'), r = await (old || load(false));   // phones: the last answer first, a newer one comes in behind it
+    if (old && r.ok) load(false).then(n => { const a = document.activeElement; if (n !== r && n && n.ok && ctx.alive() && !(a && a.matches('input')) && JSON.stringify(n.series) !== JSON.stringify(r.series)) ctx.reload(); });
     if (!ctx.alive()) return;
     const ph = document.getElementById('ax-ph');
     if (!r.ok) {
@@ -43,7 +45,7 @@ AX.mod({
     }
     const S = r.series || [], cur = S.find(x => x.id === sid) || null;
     if (ph) AX.act(ph, {
-      ref: async b => { await UI.busy(b, async () => { AX.cache.drop('access_check'); ctx.reload(); }); },
+      ref: async b => { await UI.busy(b, async () => { await load(true); ctx.reload(); }); },
       csv() {
         const lab = { order: 'Paid order for this series', other: 'Payment on record, series not named', none: 'No payment record' };
         AX.u.csvDownload('access-check.csv', [['Series', 'Name', 'Mobile', 'Result', 'Paid orders (this series)', 'Paid ₹ (this series)', 'Order code', 'Order deleted from Orders', 'Paid orders (other series)', 'Hand-added payments', 'Hand-added ₹', 'Joined'],
@@ -82,7 +84,7 @@ AX.mod({
 let LAST = null;
 async function phoneList(ctx, cur, bk) {
   // a series that came free with an order is written on that order (gift_items, v142): say so in place of "not named"
-  const st = await AX.data.store(), G = new Map(); if (!ctx.alive()) return;
+  const st = await (AX.cache.peek('store') || AX.data.store()), G = new Map(); if (!ctx.alive()) return;
   if (st && st.ok) { const it = new Set((st.items || []).filter(i => i.series_id === cur.id).map(i => i.id)); (st.orders || []).forEach(o => { if (o.status === 'paid' && (o.gift_items || (o.gift_item ? [o.gift_item] : [])).some(g => it.has(g))) G.set(String(o.mobile || '').slice(-10), o); }); }
   const gift = x => G.get(String(x.mobile || '').slice(-10));
   LAST = ctx;
@@ -101,7 +103,7 @@ async function phoneList(ctx, cur, bk) {
       return h`<button type="button" class="spr ac-row" data-act="open" data-id="${x.id}">${UI.avatar(x.name || 'Student', x.mobile)}<span class="m"><span class="n"><span class="ell">${nm}</span></span><span class="d"><span class="mono">${fmt.mobile(x.mobile)}</span></span><span class="d">${line(x)}</span></span><span class="e">${x.b === 'order' ? UI.pill(fmt.inr(x.amt), 'ok') : x.b === 'other' && gift(x) ? UI.pill('Gift', 'vio') : UI.pill(x.b === 'none' ? 'No record' : !x.manual ? 'Not bought' : +x.manual_amt ? fmt.inr(x.manual_amt) : 'By hand', B[x.b].tone)}<span class="w">${x.b === 'order' ? (x.at ? dS(x.at) : '') : x.joined ? 'Joined ' + dS(x.joined) : ''}</span></span></button>`; })}</div>${L.length > V.length ? h`<div class="row center mt12"><button class="btn" data-act="more">Show ${Math.min(60, L.length - V.length)} more · ${L.length - V.length} left</button></div>` : ''}`
       : h`<div class="card">${UI.empty({ icon: 'search', title: q ? 'No student matches' : 'Nobody here', text: q ? 'Try another name or mobile number.' : 'No student in this group.' })}</div>`);
   };
-  rows(); window.scrollTo(0, 0);
+  rows();
   AX.act(ctx.el, { open: b => { const id = b.dataset.id; if (AX.openStudent) AX.openStudent(id); else AX.go('students/' + id); }, more: () => { ST.n += 60; rows(); } });
   AX.act(ctx.el, { q: AX.u.debounce(el => { ST.q = el.value; ST.n = 60; rows(); }, 150) }, 'input');
 }
