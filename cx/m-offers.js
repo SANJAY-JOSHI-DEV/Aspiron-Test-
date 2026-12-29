@@ -205,7 +205,7 @@ function gifts(el) {
       ${UI.kpi({ label: 'Gifts given', value: fmt.num(sum('paid')), icon: 'check', tone: 'ok', foot: 'series, on approved orders' })}</div>
     ${missedCard(d.missed)}
     ${d.offers.length ? h`<div class="grid mt16" style="gap:12px">${join(d.offers, o => { const st = STATE[gstate(o, now)], it = by.get(o.item) || {}; return h`<div class="card">
-      <div class="row top gap10"><div class="grow"><b>${name(o.item)}</b><div class="xs mut">${o.label || 'Free gift'} · ${gstate(o, now) === 'soon' ? 'starts ' + fmt.dt(o.starts) + ' · ' : ''}till ${fmt.dt(o.ends)}${it.active === false ? ' · hidden on the store' : ''}</div></div>${UI.pill(st[0], st[1], true)}</div>
+      <div class="row top gap10"><div class="grow"><b>${name(o.item)}</b><div class="xs mut">${o.label || 'Free gift'} · ${gstate(o, now) === 'soon' ? 'starts ' + fmt.dt(o.starts) + ' · ' : ''}${gstate(o, now) === 'off' && o.off ? 'turned off ' + fmt.dt(o.off) : 'till ' + fmt.dt(o.ends)}${it.active === false ? ' · hidden on the store' : ''}</div></div>${UI.pill(st[0], st[1], true)}</div>
       <div class="lbl mt12" style="margin-bottom:6px">${gmax(o) === 1 ? 'The student chooses one of these' : gmax(o) < o.gifts.length ? 'The student chooses up to ' + gmax(o) + ' of these' : 'The student can take all of these'}</div>
       <div class="card flat pad0 list">${join(o.gifts, g => { const c = (d.chosen || []).find(x => x.item === o.item && x.gift === g), i = by.get(g); return h`<div class="li"><div class="grow"><b class="sm">${name(g)}</b>${!i || !i.active || !i.linked ? h`<div class="xs" style="color:var(--warn)">${!i ? 'Removed' : !i.active ? 'Hidden on the store' : 'Not linked to a series'}, so students do not see it</div>` : ''}</div><span class="xs mut">${c ? c.n + ' chose · ' + c.paid + ' given' : 'Not chosen yet'}</span></div>`; })}</div>
       ${m ? h`<div class="row wrap gap6 mt12"><button class="btn sm" data-act="gedit" data-id="${o.item}">${icon('edit', 15)} Edit</button>${gstate(o, now) === 'ended' ? '' : h`<button class="btn sm" data-act="gsw" data-id="${o.item}" data-on="${o.active ? '' : '1'}">${o.active ? 'Turn off' : 'Turn on'}</button>`}<span class="sp"></span><button class="btn sm ghost" data-act="grm" data-id="${o.item}" style="color:var(--bad)">${icon('trash', 15)} Remove</button></div>` : ''}</div>`; })}</div>`
@@ -218,14 +218,18 @@ function gifts(el) {
 // ---------- 28 Dec: a gift for students who have ALL of some series (three Pro series → Rankers free) ----------
 // Nothing is given by itself: the owner looks at each student and taps Give gift (the normal grant). No SQL of its own; the
 // series and the gift are guessed from the names the first time, and what is chosen is kept on this device (cx_gset).
+// The offer has a last date (29 Dec): who completes the series after it is not listed. The series count from the day the order was
+// paid; one opened by hand has no date, so with a last date it is left out too (only counted, never offered).
+const GTILL = '2026-12-27';   // the Christmas offer: the last day it ran
+const tillMs = d => d ? new Date(d + 'T23:59:59.999+05:30').getTime() : Infinity;
 const giftNav = on => h`<div class="seg gs-nav" role="tablist">${[['offers', 'Gift offers', '#/offers/gift'], ['set', 'Has all series', '#/offers/gift/set']].map(([k, t, go]) => h`<button type="button" role="tab" class="${on === k ? 'on' : ''}" aria-selected="${on === k}" data-gnav="${go}">${t}</button>`)}</div>`;
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-gnav]'); if (b) location.hash = b.dataset.gnav; });
 const GS = { f: 'all', q: '' };
 function setCfg(series) {
   const c = AX.ls.get('cx_gset', null), has = id => series.some(s => s.id === id);
-  if (c && Array.isArray(c.need) && c.need.length > 1 && c.need.every(has) && has(c.gift)) return { need: c.need, gift: c.gift };
+  if (c && Array.isArray(c.need) && c.need.length > 1 && c.need.every(has) && has(c.gift)) return { need: c.need, gift: c.gift, till: typeof c.till === 'string' ? c.till : GTILL };
   const pro = re => (series.find(s => /\bpro\b/i.test(s.title) && re.test(s.title)) || {}).id, need = [pro(/physic/i), pro(/chemis/i), pro(/bio/i)].filter(Boolean);
-  return { need: need.length === 3 ? need : [], gift: (series.find(s => /ranker/i.test(s.title)) || {}).id || '' };
+  return { need: need.length === 3 ? need : [], gift: (series.find(s => /ranker/i.test(s.title)) || {}).id || '', till: GTILL };
 }
 async function setPage(ctx) {
   if (!AX.can('students')) return AX.set(ctx.el, h`${giftNav('set')}${UI.noAccess('Students')}`);
@@ -239,33 +243,35 @@ async function setPage(ctx) {
     const g = L.find(o => AX.sto.giftsOf(o).some(x => serOf.get(x) === id)); return g ? { k: 'gift', t: 'Free gift', o: g } : { k: 'hand', t: 'Opened by hand' }; };
   let C = setCfg(series), edit = !(C.need.length && C.gift);
   const rows = () => D.students.filter(s => s.status !== 'pending' && C.need.length && C.need.every(id => (s.access || []).includes(id)))
-    .map(s => { const src = C.need.map(id => Object.assign({ id }, how(s, id))); return { s, src, all: src.every(x => x.k === 'buy'), has: (s.access || []).includes(C.gift) }; })
+    .map(s => { const src = C.need.map(id => Object.assign({ id }, how(s, id))); return { s, src, all: src.every(x => x.k === 'buy'), has: (s.access || []).includes(C.gift), late: !!C.till && !src.every(x => x.o && fmt.ms(x.o.paid_at || x.o.created_at) <= tillMs(C.till)) }; })
     .sort((a, b) => b.all - a.all || String(a.s.name).localeCompare(String(b.s.name)));
   AX.set(ctx.el, h`${giftNav('set')}<div class="card" id="gs-cfg"></div><div id="gs-list" class="mt16"></div>`);
   const $ = q => ctx.el.querySelector(q);
   const cfg = () => AX.set($('#gs-cfg'), edit ? h`<b>Who gets the gift</b><div class="xs mut mt4">Only students who have every ticked series are listed.</div>
       <div class="of-mc mt12" id="gs-need">${join(series, s => h`<label><input type="checkbox" value="${s.id}" ${C.need.includes(s.id) ? raw('checked') : ''}><span>${s.title}</span></label>`)}</div>
       <div class="fld mt16"><label for="gs-gift">Free gift</label><select class="inp" id="gs-gift"><option value="">Choose a series</option>${join(series, s => h`<option value="${s.id}" ${s.id === C.gift ? raw('selected') : ''}>${s.title}</option>`)}</select></div>
+      <div class="fld mt16"><label for="gs-till">Last date (optional)</label><input class="inp" id="gs-till" type="date" value="${C.till}"><div class="xs mut mt4">Students who complete the series after this day are not listed. Empty = no last date.</div></div>
       <div class="err sm" id="gs-err"></div><button class="btn pri mt12" data-act="cfgOk">Show the students</button>`
-    : h`<div class="row top gap10"><span class="gs-ic">${icon('gift', 20)}</span><div class="grow"><b>${title(C.gift)} free</b><div class="xs mut mt4">For students who have all ${C.need.length}: ${C.need.map(t => title(t).replace(/\s*test series\s*$/i, '')).join(', ')}</div></div><button class="btn sm" data-act="cfgEd">${icon('edit', 14)} Change</button></div>`);
+    : h`<div class="row top gap10"><span class="gs-ic">${icon('gift', 20)}</span><div class="grow"><b>${title(C.gift)} free</b><div class="xs mut mt4">For students who have all ${C.need.length}: ${C.need.map(t => title(t).replace(/\s*test series\s*$/i, '')).join(', ')}</div><div class="xs mut mt4">${C.till ? 'Bought by ' + fmt.date(tillMs(C.till)) + (Date.now() > tillMs(C.till) ? ' · time is over' : '') : 'No last date'}</div></div><button class="btn sm" data-act="cfgEd">${icon('edit', 14)} Change</button></div>`);
   const list = () => {
-    const R = edit ? [] : rows(), todo = R.filter(x => !x.has), n = { all: todo.filter(x => x.all).length, other: todo.filter(x => !x.all).length, has: R.length - todo.length };
-    const q = GS.q.trim().toLowerCase(), L = R.filter(x => (GS.f === 'has' ? x.has : !x.has && x.all === (GS.f === 'all')) && (!q || (x.s.name + ' ' + x.s.mobile).toLowerCase().includes(q)));
+    const R = edit ? [] : rows(), late = R.filter(x => !x.has && x.late).length, todo = R.filter(x => !x.has && !x.late), n = { all: todo.filter(x => x.all).length, other: todo.filter(x => !x.all).length, has: R.filter(x => x.has).length };
+    const q = GS.q.trim().toLowerCase(), L = R.filter(x => (GS.f === 'has' ? x.has : !x.has && !x.late && x.all === (GS.f === 'all')) && (!q || (x.s.name + ' ' + x.s.mobile).toLowerCase().includes(q)));
     AX.set($('#gs-b'), h`<div class="seg gs-seg">${[['all', 'Bought all ' + C.need.length, n.all], ['other', 'Other way', n.other], ['has', 'Has gift', n.has]].map(([k, t, c]) => h`<button type="button" class="${GS.f === k ? 'on' : ''}" data-act="gf" data-k="${k}">${t} · ${c}</button>`)}</div>
       ${GS.f === 'other' ? h`<div class="xs mut mt8">These have all the series too, but one or more came as a free gift or was opened by hand. You decide.</div>` : ''}
       ${L.length ? h`<div class="card pad0 list mt12">${join(L, x => h`<div class="li of-ms" data-sid="${x.s.id}"><div class="grow"><b class="sm">${x.s.name}</b>${x.s.status === 'blocked' ? h` ${UI.pill('Blocked', 'bad')}` : ''}<div class="xs mut">${fmt.mobile(x.s.mobile)}</div>
           <div class="gs-src">${join(x.src, y => h`<span class="${y.k}"><b>${title(y.id)}</b> ${y.t}${y.o ? ' · ' + (y.k === 'buy' ? fmt.inr(y.o.amount) + ' · ' : '') + y.o.code : ''}</span>`)}</div></div>
           ${x.has ? UI.pill('Has the gift', 'ok') : canGive() ? h`<button class="btn pri" data-act="give" data-id="${x.s.id}" data-busy="Giving…">${icon('gift', 16)} Give gift</button>` : h`<span class="xs mut">Giving needs full access to Store and Students</span>`}</div>`)}</div>`
-        : h`<div class="card mt12">${UI.empty({ icon: 'users', title: q ? 'Nobody matches' : 'Nobody here', text: q ? 'Try another name or number.' : GS.f === 'has' ? 'Nobody with all the series has the gift yet.' : 'Every student of this list has the gift.' })}</div>`}`);
+        : h`<div class="card mt12">${UI.empty({ icon: 'users', title: q ? 'Nobody matches' : 'Nobody here', text: q ? 'Try another name or number.' : GS.f === 'has' ? 'Nobody with all the series has the gift yet.' : 'Every student of this list has the gift.' })}</div>`}
+      ${late && GS.f !== 'has' ? h`<div class="xs mut mt12" id="gs-late">${fmt.plural(late, 'more student')} ${late > 1 ? 'have' : 'has'} all the series, but after the last date or opened by hand (no date). No gift for them.</div>` : ''}`);
   };
   const draw = () => { cfg(); if (edit) return AX.set($('#gs-list'), ''); AX.set($('#gs-list'), h`<div class="inp-wrap search">${icon('search', 16)}<input class="inp" id="gs-q" type="search" placeholder="Search name or number" aria-label="Search" value="${GS.q}"></div><div id="gs-b" class="mt12"></div>`); $('#gs-q').addEventListener('input', e => { GS.q = e.target.value; list(); }); list(); };
   AX.act(ctx.el, {
     cfgEd() { edit = true; draw(); }, gf(b) { GS.f = b.dataset.k; list(); },
-    cfgOk() { const need = [...ctx.el.querySelectorAll('#gs-need input:checked')].map(i => i.value), gift = $('#gs-gift').value;
+    cfgOk() { const need = [...ctx.el.querySelectorAll('#gs-need input:checked')].map(i => i.value), gift = $('#gs-gift').value, till = $('#gs-till').value;
       const e = need.length < 2 ? 'Tick at least two series.' : !gift ? 'Choose the free gift.' : need.includes(gift) ? 'The gift cannot be one of the ticked series.' : ''; if (e) { $('#gs-err').textContent = e; return; }
-      C = { need, gift }; AX.ls.set('cx_gset', C); edit = false; draw(); },
+      C = { need, gift, till }; AX.ls.set('cx_gset', C); edit = false; draw(); },
     async give(b) {
-      const x = rows().find(y => y.s.id === b.dataset.id); if (!x || x.has) return; const g = title(C.gift), s = x.s;
+      const x = rows().find(y => y.s.id === b.dataset.id); if (!x || x.has || x.late) return; const g = title(C.gift), s = x.s;
       if (!(await UI.confirm({ title: 'Give this gift?', yes: 'Give gift', text: h`<b>${g}</b> opens free for <b>${s.name}</b> (${fmt.mobile(s.mobile)}).` }))) return;
       await UI.busy(b, async () => {
         const r = await AX.api.admin('grant', { student_id: s.id, series_id: C.gift, on: true }); if (!r.ok) return UI.err(r);
