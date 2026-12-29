@@ -235,7 +235,14 @@ async function rpcRoute(route) {
       const had = (await q(`select s.id from cbt_private.students s join cbt_private.series_access a on a.student_id = s.id where a.series_id = '11111111-1111-1111-1111-111111111111' and s.status = 'approved' limit 1`))[0].id, n0 = +(await q(`select count(*) n from cbt_private.series_access where student_id = $1`, [had]))[0].n;
       await page.click(`.spr[data-id="${had}"]`); await page.waitForSelector('.sx-peek .sw'); await page.waitForTimeout(400); await page.click('.sx-peek .r:has(input:checked) .sw'); await page.waitForTimeout(500);
       ok(await page.evaluate(() => /Remove access\?/.test(document.body.innerText)) && +(await q(`select count(*) n from cbt_private.series_access where student_id = $1`, [had]))[0].n === n0, tag + ' students on a phone: taking a series away asks first');
+      const rq = (await q(`insert into cbt_private.students (id, name, mobile, status, salt, code_hash) values (gen_random_uuid(), 'Req Card', '9100000077', 'pending', 'x', 'x') returning id`))[0].id;
+      await page.evaluate(() => AX.cache.drop('students'));
       await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students/requests'); await page.waitForSelector('#ax-tabs a.on[href$=todo]'); ok(true, tag + ' students on a phone: the old requests link opens To do');
+      const rc = `.sprq:has([data-act=approve][data-id="${rq}"])`; await page.goto('about:blank'); await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students/todo'); await page.waitForSelector(rc);
+      ok(await page.$eval(rc, e => !!e.querySelector('a[href^="tel:"]') && !!e.querySelector('a[href*="wa.me"]') && !!e.querySelector('[data-act=reqMore]')), tag + ' request card: call, WhatsApp and more are in the corner');
+      await page.click(rc + ' [data-act=reject]'); await page.waitForTimeout(500);
+      ok(await page.evaluate(() => /cannot ask again/.test(document.body.innerText)) && (await q(`select status from cbt_private.students where id = $1`, [rq]))[0].status === 'pending', tag + ' request card: Reject asks first');
+      await page.goto('about:blank'); await q(`delete from cbt_private.students where id = $1`, [rq]);
       await page.goto(BASE + 'cp-dt764twzf54s5m.html#/students'); await page.waitForSelector('.spr'); await page.waitForTimeout(400); await page.click('.spr'); await page.click('.sx-peek [data-act=pkOpen]');
     } else await page.click('.sx-row[data-act=open] .sx-nm');
     await page.waitForSelector('.sp-card'); await page.waitForTimeout(500);
