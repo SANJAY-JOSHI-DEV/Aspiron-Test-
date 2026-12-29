@@ -34,16 +34,16 @@ async function extras(force) {
     AX.cache.get('store:notify', () => AX.api.call('cbt_admin_store_launch', 'get'), 30000, force),
     AX.cache.get('store:demos', () => AX.api.call('cbt_admin_store_explore', 'get'), 30000, force),
     AX.cache.get('store:sched', () => AX.api.rpc('cbt_store_schedules', {}, { auth: false }), 60000, force),
-    S.books(force).then(b => { T.bk = b; })
+    S.books().then(b => { T.bk = b; })   // asked for by S.load a moment ago
   ]);
   T.notify = n.ok ? (n.notify || []).reduce((m, r) => ((m[r.item_id] = m[r.item_id] || []).push(r), m), {}) : n.error === 'missing' ? null : undefined;
   T.demos = x.ok ? (x.demos || []).reduce((m, r) => ((m[r.item_id] = m[r.item_id] || {})[r.slot] = r, m), {}) : x.error === 'missing' ? null : 'err';
   T.sched = s.ok ? (s.items || []).reduce((m, r) => (m[r.id] = r, m), {}) : null;
 }
 async function loadAll(force) {
-  const [d, c] = await Promise.all([S.load(force), AX.data.catalog()]);
+  const l = S.load(force), x = extras(force).catch(() => {}), [d, c] = await Promise.all([l, AX.data.catalog()]);   // everything is asked for at once, not one after the other
   T.cat = c && c.ok ? c : { series: [], tests: [] };
-  if (d.ok) await extras(force);
+  await x;
   return d;
 }
 // after a store change: refetch and repaint the visible tab
@@ -155,9 +155,9 @@ AX.mod({
       actions: h`<a class="btn ghost" href="store.html" target="_blank" rel="noopener">${icon('external', 16)} Preview store</a>${m && tab === 'items' ? h`<button class="btn" data-act="addbk">${icon('book', 16)} Add book</button>${AX.can('content', 'manage') ? h`<a class="btn pri" href="#/series/new">${icon('plus', 16)} New test series</a>` : h`<button class="btn pri" data-act="add">${icon('plus', 16)} Add item</button>`}` : ''}` });
     const ph = document.getElementById('ax-ph');
     if (ph) AX.act(ph, { add: () => editItem(null), addbk: () => editItem(null, 'book') });
-    const d = await loadAll(tab === 'overview');
+    const money = tab === 'overview' && AX.can('payments') && AX.money ? AX.data.payments(true) : null, d = await loadAll(tab === 'overview');
     // money comes from the payments ledger (every approved order + payments added by hand), same numbers as Payments
-    if (tab === 'overview' && AX.can('payments') && AX.money) { const P = await AX.data.payments(true); T.money = P && P.ok ? AX.money.build(P, []).rows() : null; } else if (tab === 'overview') T.money = null;
+    if (money) { const P = await money; T.money = P && P.ok ? AX.money.build(P, []).rows() : null; } else if (tab === 'overview') T.money = null;
     if (!ctx.alive()) return;
     if (!d.ok) { AX.set(ctx.el, UI.errorBox(d, 'supabase_v13_store.sql')); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
     T.view = { alive: ctx.alive, paint: () => paint(ctx) };

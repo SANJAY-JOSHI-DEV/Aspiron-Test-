@@ -705,7 +705,7 @@ function drawSegments() {
   const SG = [['active', 'Active', 'Seen in the last 7 days', 'activity'], ['today', 'Active today', 'Seen in the last 24 hours', 'live'], ['inactive', 'Inactive', 'Not seen for 7 days or more', 'clock'],
     ['new', 'Recently joined', 'Joined in the last 7 days', 'userPlus'], ['month', 'New this month', 'Joined since the 1st', 'calendar'], ['paid', 'Paid', 'Have at least one paid series', 'crown'], ['free', 'Free only', 'No paid series yet', 'gift'], ['blocked', 'Blocked', 'Cannot sign in', 'ban']];
   const card = (go, ic, t, d, n) => h`<a class="card sx-sg" href="${go}"><span class="si">${icon(ic, 17)}</span><div class="grow"><b>${t}</b><div class="xs mut">${d}</div></div><div class="sx-sgn"><b class="num">${fmt.num(n)}</b><span class="xs mut">${AX.fmt.pct(n, all)}</span></div></a>`;
-  AX.set(body, h`${UI.isPhone() ? h`<div class="spk-h"><a class="spk-b" href="#/students" aria-label="Back to the students list">${icon('chevL', 20)}</a><b class="ell">Tap a group to see its students</b></div>` : ''}<div class="section-t" style="margin-top:0">By activity and joining</div><div class="grid g3 sx-sgg">${join(SG, ([k, t, d, ic]) => card('#/students?s=' + k, ic, t, d, c[k] || 0))}</div>
+  AX.set(body, h`${UI.isPhone() ? h`<div class="spk-h"><b class="ell">Tap a group to see its students</b></div>` : ''}<div class="section-t" style="margin-top:0">By activity and joining</div><div class="grid g3 sx-sgg">${join(SG, ([k, t, d, ic]) => card('#/students?s=' + k, ic, t, d, c[k] || 0))}</div>
     ${V.D.paid.length ? h`<div class="section-t">By batch (paid series)</div><div class="grid g3 sx-sgg">${join(V.D.paid, x => card('#/students?b=' + x.id, 'layers', x.title, 'Students with this series', members().filter(s => (s.access || []).includes(x.id)).length))}</div>` : ''}
     <p class="xs mut mt12">${icon('info', 13)} Segments are worked out live from the student list; they are not saved.</p>`);
 }
@@ -907,7 +907,7 @@ const tabOf = t => TABS.some(x => x[0] === t) ? t : 'overview';
 // the profile is one page: #/students/<id>[?tab=access]. DR is its state (also used by the quick drawer other modules open)
 async function profilePage(ctx, x) {
   DR = null;
-  ctx.head({ title: 'Student profile', crumb: 'Student' });
+  ctx.head({ title: 'Student profile', crumb: 'Student', bar: 'Student' });
   const had = warm() && findStudent(x);
   if (!had) AX.set(ctx.el, UI.skeleton(6));
   const r = had ? { ok: true } : await load(true);
@@ -915,8 +915,7 @@ async function profilePage(ctx, x) {
   if (!r.ok) { AX.set(ctx.el, UI.errorBox(r.r)); AX.act(ctx.el, { retry: () => ctx.reload() }); return; }
   const s = findStudent(x);
   if (!s) { AX.set(ctx.el, h`<div class="card">${UI.empty({ icon: 'user', title: 'Student not found', text: 'They may have been deleted.', action: h`<a class="btn sm" href="#/students">${icon('chevL', 15)} All students</a>` })}</div>`); return; }
-  ctx.head({ title: 'Student profile', crumb: nameOf(s) });
-  if (UI.isPhone()) { document.getElementById('ax-ph').classList.add('sx-hd'); const tt = document.querySelector('#ax-crumb .cb-ttl'); if (tt) tt.textContent = 'Student'; }
+  ctx.head({ title: 'Student profile', crumb: nameOf(s), bar: 'Student' });
   AX.set(ctx.el, h`<div class="sp-page"><div id="s3-head"></div><div id="s3-body"></div></div>`);
   const root = ctx.el.firstElementChild;
   DR = { id: s.id, tab: tabOf(ctx.q.tab), cheat: null, page: true, api: { el: root, close() { AX.go('students'); } } };
@@ -972,7 +971,7 @@ function drawDrawer(still) {
   const su = suspOf(s), M = money(s), R = V.D.results.get(s.mobile) || [], can = AX.can('students', 'manage'), isNew = s.created && Date.now() - s.created < 7 * DAY;
   const pv = pendOf(s), ok10 = unmasked(s);
   if (UI.isPhone()) put(el.querySelector('#s3-head'), h`<div class="sp-card">
-    <div class="pk-h"><button type="button" class="spk-b" data-act="spBack" aria-label="Back">${icon('chevL', 20)}</button>${UI.avatar(nameOf(s), s.id, 'lg')}<div class="grow"><h2 class="ell">${nameOf(s)}</h2><div class="pk-c"><span class="mono">${fmt.mobile(s.mobile)}</span>${ok10 ? h` <button type="button" class="ibtn xs" data-copy="${s.mobile}" aria-label="Copy number">${icon('copy', 14)}</button>` : ''}</div></div></div>
+    <div class="pk-h">${UI.avatar(nameOf(s), s.id, 'lg')}<div class="grow"><h2 class="ell">${nameOf(s)}</h2><div class="pk-c"><span class="mono">${fmt.mobile(s.mobile)}</span>${ok10 ? h` <button type="button" class="ibtn xs" data-copy="${s.mobile}" aria-label="Copy number">${icon('copy', 14)}</button>` : ''}</div></div></div>
     <div class="sp-pl">${statusPill(s, su)}${isNew ? UI.pill('New', 'info') : ''}${isPaid(s) ? UI.pill('Paid', 'gold') : ''}<span>Joined ${s.created ? fmt.date(s.created) : '–'}</span></div>
     ${infoOk() && DR.info.email ? h`<div class="sp-em mt8">${icon('inbox', 13)} ${DR.info.email}</div>` : ''}
     ${infoOk() && (DR.info.changes || []).length ? h`<div class="xs mt8" style="color:var(--gold)">${icon('refresh', 12)} Number changed ${fmt.ago(DR.info.changes[0].at)} · old: <span class="mono">${fmt.mobile(DR.info.changes[0].old)}</span></div>` : ''}
@@ -1161,7 +1160,6 @@ function wireDrawer(el) {
       if (DR.page) { history.replaceState(null, '', '#/students/' + DR.id + (DR.tab !== 'overview' ? '?tab=' + DR.tab : '')); const t = el.querySelector('.s3-tabs'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); }
     },
     dMsgMenu(b) { const s = cur(); if (s) pick(b, 'Message ' + first(s), msgItems(s)); },
-    spBack() { if (history.length > 1) history.back(); else AX.go('students'); },
     dMore(b) { const s = cur(); if (s) pick(b, nameOf(s), moreItems(s)); },
     dApprove: b => approve(DR.id, b),
     dReject: () => reject([DR.id]),
@@ -1298,15 +1296,12 @@ function dayGroup(t) {
 function headP(ctx, at, acts) {   // at: the tab that is on · acts: other buttons than Add and Export (Access check)
   // Segments is a page of its own: no tabs above it, so it never looks like the Directory
   if (!at && V.tab === 'segments') {
-    ctx.head({ title: 'Segments' }); const p = document.getElementById('ax-ph'), t = document.querySelector('#ax-crumb .cb-ttl');
-    if (p) p.classList.add('sx-hd', 'sx-solo'); if (t) t.textContent = 'Segments'; return;
+    return ctx.head({ title: 'Segments', crumb: 'Segments' });
   }
   const can = AX.can('students', 'manage'), n = V.D ? verifyList().length + pending().length + delWait().length : 0;
   ctx.head({ title: 'Students',
     tabs: [{ id: 'all', title: 'Directory', href: '#/students' }, { id: 'todo', title: 'To do', count: n, href: '#/students/todo' }, { id: 'access', title: 'Access', href: '#/students/access' }], tab: at || { verify: 'todo', requests: 'todo', enrol: 'access', segments: 'all' }[V.tab] || V.tab,
     actions: acts || h`${can ? h`<button class="btn" data-act="add">${icon('plus', 20)} Add student</button>` : ''}<button class="btn" data-act="exp">${icon('download', 19)} Export</button>` });
-  // the page's name stands in the top bar, on all three tabs; .sx-hd switches the phone header styles on
-  const ph = document.getElementById('ax-ph'), tt = document.querySelector('#ax-crumb .cb-ttl'); if (ph) ph.classList.add('sx-hd'); if (tt) tt.textContent = 'Students';
   headWire();
 }
 function drawDirP(keep) {
@@ -1449,17 +1444,29 @@ async function drawAccess() {
   if (old) get().then(n => { if (n !== r && n && n.ok && body.isConnected && V.tab === 'access') drawAccess(); });
 }
 /* ---------- filter and sort in one sheet (today's Segments page and batch list are in here, with their numbers) ---------- */
+// every choice sits in a grid, so all edges line up: the lists in two columns (name left, number right), the order in rows of four and three
 function filterP() {
-  if (!V.D) return; const c = counts(), M = members();
-  const set = (t, L) => h`<div class="fld"><label>${t}</label><div class="chips">${join(L, ([k, l, n, a, on]) => h`<button type="button" class="chip ${on ? 'on' : ''}" data-${a}="${k}">${l}${n == null ? '' : h`<em>${n}</em>`}</button>`)}</div></div>`;
-  const S = (k, l) => [k, l, c[k], 'fs', V.s === k];
-  const body = () => h`<div class="col gap16">${set('Show', [S('all', 'All'), S('today', 'Active today'), S('active', 'Active this week'), S('inactive', 'Inactive'), S('new', 'New this week'), S('month', 'New this month'), S('paid', 'Paid'), S('free', 'Free')].concat(c.blocked ? [S('blocked', 'Blocked')] : [], c.moved ? [S('moved', 'Number changed')] : []))}
-    ${set('Series', [['all', 'All series', null, 'fb', V.b === 'all']].concat(V.D.paid.map(x => [x.id, x.title, M.filter(s => (s.access || []).includes(x.id)).length, 'fb', V.b === x.id])))}
-    ${set('Sort by', [['new', 'Newest'], ['seen', 'Last seen'], ['name', 'Name'], ['tests', 'Most tests'], ['hi', 'Highest score'], ['lo', 'Lowest score']].concat(V.D.payOk ? [['money', 'Paid the most']] : []).map(([k, l]) => [k, l, null, 'fo', V.o === k]))}</div>`;
+  if (!V.D) return; const M = members();
+  // "NEET ASPIRON TEST SERIES" is "NEET ASPIRON" under the heading Test series; the full name stays when two would look the same
+  const cut = s => String(s || '').replace(/\s*\btest\s+series\b\s*/i, ' ').trim(), P = V.D.paid, C0 = P.map(x => cut(x.title)), nm = (x, i) => C0[i] && C0.filter(y => y.toLowerCase() === C0[i].toLowerCase()).length === 1 ? C0[i] : x.title;
+  const c0 = counts();
+  const SHOW = [['all', 'All students'], ['inactive', 'Inactive'], ['today', 'Active today'], ['active', 'Active this week'], ['new', 'New this week'], ['month', 'New this month'], ['paid', 'Paid'], ['free', 'Free']].concat(c0.blocked ? [['blocked', 'Blocked']] : [], c0.moved ? [['moved', 'Number changed']] : []);
+  const SORT = [['new', 'Newest'], ['seen', 'Last seen'], ['name', 'Name'], ['tests', 'Most tests'], ['hi', 'Top score'], ['lo', 'Low score']].concat(V.D.payOk ? [['money', 'Paid most']] : []);
+  const cell = (a, k, l, n, on, full) => h`<button type="button" class="fp-c ${on ? 'on' : ''} ${n === 0 ? 'nil' : ''} ${String(l).length > 15 ? 'lg' : ''}" data-${a}="${k}" aria-pressed="${on ? 'true' : 'false'}" ${full ? h`title="${full}"` : ''}><span>${l}</span>${n == null ? '' : h`<em>${fmt.num(n)}</em>`}</button>`;
+  const set = (t, cls, L) => h`<section class="fp-s"><h3>${t}</h3><div class="fp-g ${cls}">${L}</div></section>`;
+  const body = h`${set('Show', '', join(SHOW, ([k, l]) => cell('fs', k, l, c0[k], V.s === k)))}
+    ${P.length ? set('Test series', '', h`${cell('fb', 'all', 'All series', null, V.b === 'all')}${join(P, (x, i) => cell('fb', x.id, nm(x, i), M.filter(s => (s.access || []).includes(x.id)).length, V.b === x.id, x.title))}`) : ''}
+    ${set('Sort by', 'n' + SORT.length, join(SORT, ([k, l]) => cell('fo', k, l, null, V.o === k)))}`;
   const label = () => 'Show ' + fmt.plural(shown().length, 'student');
-  UI.modal({ title: 'Filter and sort', size: 'narrow sx-peek', body: body(), foot: h`<button class="btn ghost" data-act="fReset">Clear</button><button class="btn pri" id="fp-go" data-close>${label()}</button>`,
-    onOpen(el, close, api) {
-      const sync = () => { V.more = 0; const c2 = counts(); Object.assign(c, c2); api.set(h`${body()}`); const g = el.querySelector('#fp-go'); if (g) g.textContent = label(); drawTilesP(); drawListP(); };
+  UI.modal({ title: 'Filter and sort', size: 'narrow sx-peek fp', body, foot: h`<button class="btn" data-act="fReset">Clear</button><button class="btn pri" id="fp-go" data-close>${label()}</button>`,
+    onOpen(el) {
+      const mark = (a, v) => el.querySelectorAll('[data-' + a + ']').forEach(b => { const on = b.dataset[a] === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      const sync = () => {   // the sheet stays as it is: only the mark moves and the numbers change
+        V.more = 0; mark('fs', V.s); mark('fb', V.b); mark('fo', V.o); const c = counts();
+        el.querySelectorAll('[data-fs]').forEach(b => { const n = c[b.dataset.fs], e = b.querySelector('em'); if (e && n != null) { e.textContent = fmt.num(n); b.classList.toggle('nil', !n); } });
+        el.querySelector('[data-act=fReset]').disabled = V.s === 'all' && V.b === 'all' && V.o === 'new'; el.querySelector('#fp-go').textContent = label(); drawTilesP(); drawListP();
+      };
+      el.querySelector('[data-act=fReset]').disabled = V.s === 'all' && V.b === 'all' && V.o === 'new';
       el.addEventListener('click', e => { const b = e.target.closest('[data-fs],[data-fb],[data-fo],[data-act=fReset]'); if (!b) return; if (b.dataset.fs) V.s = b.dataset.fs; else if (b.dataset.fb) V.b = b.dataset.fb; else if (b.dataset.fo) V.o = b.dataset.fo; else { V.s = 'all'; V.b = 'all'; V.o = 'new'; } sync(); });
     } });
 }
@@ -1469,22 +1476,6 @@ function reqMore(b) {
 }
 AX.css('students-phone', `
 @media (max-width:759px){
-  body:has(#ax-ph.sx-hd) .ax-sub{display:none}
-  /* the three tabs are one place: no "back to Students" row above To do and Access */
-  body:has(#ax-ph.sx-hd) .ax-top .cb-up{display:none}
-  html.has-up:has(#ax-ph.sx-hd){--top:calc(56px + var(--sat))}
-  /* top bar: menu, the page's name in the middle, bell (search is in the page, the profile is in the menu) */
-  body:has(#ax-ph.sx-hd) .ax-top #ax-search,body:has(#ax-ph.sx-hd) .ax-top #ax-prof{display:none}
-  body:has(#ax-ph.sx-hd) .ax-top .cb-ttl{opacity:1;transform:none;text-align:center;font-size:19px;letter-spacing:-.02em}
-  body:has(#ax-ph.sx-hd) .ax-top .ibtn{background:transparent;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-  /* one row: the tabs in a glass pill, and round Add and Export buttons; it stays in view while scrolling */
-  body:has(#ax-ph.sx-hd) .ph{position:sticky;top:calc(var(--top) + 4px);z-index:22;height:46px;min-height:0;margin:4px 0 -46px;padding:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;pointer-events:none}
-  body:has(#ax-ph.sx-hd) .ph .pt{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  body:has(#ax-ph.sx-hd) .ph .pa{width:auto;flex:none;display:flex;flex-wrap:nowrap;gap:8px;margin:0;pointer-events:auto}
-  body:has(#ax-ph.sx-hd) .ph .pa .btn{width:44px;height:44px;min-width:0;padding:0;border-radius:50%;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--tx)}
-  body:has(#ax-ph.sx-hd) .ptabs{top:calc(var(--top) + 4px);width:calc(100% - 106px);height:46px;margin:0 0 16px;padding:3px;gap:0;border:1px solid var(--mglass-brd);border-radius:var(--r-pill);background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 10px 30px -18px rgba(30,30,60,.22)}
-  body:has(#ax-ph.sx-hd) .ptabs a{flex:1 1 auto;justify-content:center;height:38px;padding:0 8px;background:transparent;box-shadow:none;font-size:14px}
-  body:has(#ax-ph.sx-hd) .ptabs.has-thumb>a:not(.on){box-shadow:none}
   /* five tiles in one row: the number, and what it is below */
   .sp4{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
   .spk{--b:var(--p-lav);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;padding:0 2px;border:1px solid var(--mglass-brd);border-radius:17px;background:var(--b);color:var(--tx);text-align:center;font:inherit;min-width:0;transition:transform var(--std) var(--ease),box-shadow var(--std) var(--ease)}
@@ -1532,6 +1523,24 @@ AX.css('students-phone', `
   /* the quick sheet: frosted like the side menu */
   .modal.sx-peek{position:relative;background:var(--grad-mist),color-mix(in srgb,var(--panel) 93%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--mglass-brd);border-bottom:0}
   .sx-peek .m-h{align-items:center;padding-bottom:4px}
+  /* filter and sort: equal boxes in straight columns */
+  .fp .m-h{padding-bottom:0}
+  .fp-s+.fp-s{margin-top:16px}
+  .fp-s h3{margin:0 2px 7px;font-size:13.5px;font-weight:500;color:var(--mut)}
+  .fp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .fp-g.n7,.fp-g.n6{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .fp-g.n7>*{grid-column:span 3}.fp-g.n7>:nth-child(n+5),.fp-g.n6>*{grid-column:span 4}
+  .fp-c{display:flex;align-items:center;gap:8px;min-width:0;height:40px;padding:0 12px;border:1px solid var(--mglass-line);border-radius:14px;background:color-mix(in srgb,var(--solid) 78%,transparent);color:var(--tx);font:inherit;font-size:14px;font-weight:500;letter-spacing:-.01em;text-align:left;-webkit-tap-highlight-color:transparent;transition:background-color 200ms var(--calm),color 200ms var(--calm),border-color 200ms var(--calm)}
+  .fp-c span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fp-c.lg span{font-size:12.5px;line-height:1.2;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .fp-c em{flex:none;font-style:normal;font-size:13px;font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums}
+  .fp-c.nil{color:var(--mut)}
+  .fp-c.on{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+  .fp-c.on em{color:color-mix(in srgb,var(--on-ink) 74%,transparent)}
+  .fp-g.n7 .fp-c,.fp-g.n6 .fp-c{justify-content:center;padding:0 4px;text-align:center;font-size:13.5px}
+  .fp .m-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px}
+  .fp .m-f .btn{height:48px;width:100%;border-radius:var(--r-pill)}
+  .fp .m-f .btn[disabled]{opacity:.45}
   .sx-peek .chip em{min-width:0;height:auto;padding:0;background:none;color:var(--mut)}.sx-peek .chip.on em{background:none;color:color-mix(in srgb,var(--on-ink) 74%,transparent)}
   .sx-peek .m-f{background:transparent;border-top:0;padding-top:4px}
   .sx-peek .m-f .btn.pri{flex:1;height:48px}
@@ -1568,7 +1577,6 @@ AX.css('students-phone', `
   .spk-b{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--mglass-brd);background:var(--mglass);color:var(--tx);text-decoration:none!important}
   .spk-h b{font-size:17px;font-weight:600;letter-spacing:-.02em;min-width:0}
   .sprq{padding:14px}
-  body:has(#ax-ph.sx-solo) #ax-ph.sx-solo{display:none}
   /* the student page: the same header, buttons and glass as the short sheet */
   .sp-page .pk-h h2{font-size:20px;line-height:1.25;margin:0}
   .sp-page .pk-h .av.lg{width:52px;height:52px;font-size:18px}
@@ -1583,7 +1591,7 @@ AX.css('students-phone', `
   .sp-page .s3-tabs button{height:38px;padding:0 13px;font-size:14px}
   .sp-page .sp-st{background:var(--mglass);border-color:var(--mglass-brd)}
   .sp-page .sp-lt,.sp-page .sp-ac{background:color-mix(in srgb,var(--solid) 60%,transparent)}
-  body:has(#ax-ph.sx-hd) #ax-body .section-t,.sp-page .section-t{font-size:13.5px;font-weight:500;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--tx-2) 84%,transparent)}
+  #sx-body .section-t,.sp-page .section-t{font-size:13.5px;font-weight:500;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--tx-2) 84%,transparent)}
   .sprq .t{display:flex;align-items:flex-start;gap:12px}
   .sprq .m{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
   .sprq .n{display:flex;min-width:0;font-size:15.5px;font-weight:600;letter-spacing:-.01em}

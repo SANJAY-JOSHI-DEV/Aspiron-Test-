@@ -161,7 +161,7 @@ function offline(r) {
 }
 AX.signOut = async (all) => {
   if (!S.legacy) await AX.api.rpc('cbt_admin_logout', {});
-  S.clear(); window.onhashchange = null; history.replaceState(null, '', location.pathname + location.search); login();
+  S.clear(); KEEP.clear(); window.onhashchange = null; history.replaceState(null, '', location.pathname + location.search); login();
 };
 
 /* ---------- app shell ---------- */
@@ -227,7 +227,7 @@ function start() {
   document.documentElement.classList.toggle('side-mini', !!AX.ls.get('cx_mini', false));
   drawNav();
   const $ = id => document.getElementById(id);
-  $('ax-search').onclick = palette;
+  $('ax-search').onclick = () => palette();
   $('ax-crumb').onclick = e => { const b = e.target.closest('[data-act=back]'); if (b) { e.preventDefault(); goBack(b.dataset.href); } };
   $('ax-new').onclick = () => createSheet();
   $('ax-menu').onclick = () => navSheet(true);
@@ -249,7 +249,8 @@ function start() {
     e.preventDefault(); const j = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : Math.max(0, Math.min(L.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
     L[j].focus();
   });
-  window.onhashchange = () => route();
+  try { history.scrollRestoration = 'manual'; } catch (e) {}   // the router puts each page back where it was
+  KEEP.clear(); window.onhashchange = () => route();
   // the installed app opens with ?app=control (its app id); keep the address short
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   if (!location.hash || location.hash === '#' || location.hash === '#/') history.replaceState(null, '', '#/home');
@@ -281,11 +282,14 @@ function applyDup(title) {
   const names = d && vis.length ? [d.name].concat(vis.map(a => a.textContent)).map(x => x.trim().toLowerCase()) : [];
   if (ph) ph.classList.toggle('dup', names.includes(String(TITLE).toLowerCase()));
 }
+// writes only when the text is another one: a bar that stays the same is not drawn again, so nothing in it blinks
+const setH = (el, v) => { el = typeof el === 'string' ? document.querySelector(el) : el; if (!el) return false; const t = AX.html(v); if (el.__h === t && el.childNodes.length) return false; el.__h = t; el.innerHTML = t; return true; };
 function drawNav() {
   const nav = document.getElementById('ax-nav'); if (!nav) return;
-  AX.set(nav, railHtml());
+  setH(nav, railHtml());
   const sub = document.getElementById('ax-sub'), sh = subHtml(), sx = (sub.querySelector('.sub-l') || sub).scrollLeft;
-  AX.set(sub, sh); sub.classList.toggle('hide', !sh); (sub.querySelector('.sub-l') || sub).scrollLeft = sx;   // no swoosh back from the start
+  if (setH(sub, sh)) (sub.querySelector('.sub-l') || sub).scrollLeft = sx;   // no swoosh back from the start
+  sub.classList.toggle('hide', !sh);
   { // the open page is always in view in the sliding page row (phones), without moving the page itself
     const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
     if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
@@ -294,20 +298,36 @@ function drawNav() {
   // the search lists every Create action (28 Dec: the middle button opens the page #/make, cx/m-series.js)
   const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
-  const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
-  AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', ['students', 'access', 'delreq'].includes(cm), badge('students')) : ''}
-    ${AX.can('content', 'manage') ? h`<a href="#/make" id="ax-make" class="ax-make ${cm === 'make' ? 'on' : ''}" aria-label="New test or test series"><span class="bi">${icon('edit')}</span><span class="bt">New test</span></a>` : ''}
-    ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')) : ''}
-    ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);
+  dock([['#/home', 'home', 'Home', cm === 'home', 0], AX.can('students') && ['#/students', 'users', 'Students', ['students', 'access', 'delreq'].includes(cm), badge('students')],
+    AX.can('content', 'manage') && ['#/make', 'edit', 'New test', cm === 'make'],
+    AX.can('content') && ['#/tests', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')],
+    AX.can('store') && ['#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments' || cm === 'wallets', badge('orders')]].filter(Boolean));
   // the ☰ button carries no count: the bell shows the total, and the menu shows each part's count once it is open
   const mb = document.getElementById('ax-menu');
-  if (mb) AX.set(mb, icon('menu'));
+  if (mb) setH(mb, icon('menu'));
   const bell = document.getElementById('ax-bell'), tot = ATT.reduce((s, a) => s + (a.count || 0), 0);
-  if (bell) AX.set(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
-  const mw = document.getElementById('ax-mewrap'); if (mw) AX.set(mw, meCard());
+  if (bell) setH(bell, h`${icon('bell')}${tot ? h`<span class="dot">${tot > 99 ? '99+' : tot}</span>` : ''}`);
+  const mw = document.getElementById('ax-mewrap'); if (mw) setH(mw, meCard());
   applyDup();
 }
 AX.redrawNav = drawNav;
+// the bottom bar is drawn once; after that the black pill slides to the open part and only a changed number is written
+function dock(L) {
+  const el = document.getElementById('ax-bottom'); if (!el) return;
+  setH(el, h`<i class="dk" aria-hidden="true"></i>${join(L, ([go, ic, t]) => go === '#/make' ? h`<a href="${go}" id="ax-make" class="ax-make" aria-label="New test or test series"><span class="bi">${icon(ic)}</span><span class="bt">${t}</span></a>` : h`<a href="${go}"><span class="bi">${icon(ic)}</span><span class="bt">${t}</span></a>`)}`);
+  L.forEach(([go, , , on, n]) => {
+    const a = el.querySelector(':scope>a[href="' + go + '"]'), b = a.querySelector('.nb'), v = n ? (n > 99 ? '99+' : String(n)) : ''; a.classList.toggle('on', !!on);
+    if (!v) { if (b) b.remove(); } else if (!b) a.querySelector('.bi').insertAdjacentHTML('beforeend', AX.html(nb(n))); else if (b.textContent !== v) b.textContent = v;
+  });
+  dockPill();
+}
+function dockPill() {
+  const el = document.getElementById('ax-bottom'), d = el && el.querySelector('.dk'), on = el && el.querySelector(':scope>a.on:not(.ax-make)'); if (!d) return;
+  if (!on || !on.offsetWidth) { d.style.opacity = 0; return; }
+  const x = on.offsetLeft + on.offsetWidth / 2 - d.offsetWidth / 2, hid = d.style.opacity !== '1';
+  if (hid) d.style.transition = 'opacity .2s ease'; d.style.setProperty('--x', x + 'px'); d.style.opacity = 1;   // it slides only when it was in sight
+  if (hid) { void d.offsetWidth; d.style.transition = ''; }
+}
 
 /* ---------- privacy screen + auto sign-out after 15 minutes without use ---------- */
 let LAST = Date.now();
@@ -329,18 +349,21 @@ function navSheet() {
   const me = S.me || {}, dk = AX.theme.get() === 'dark';
   UI.drawer({ title: 'Menu', size: 'side left md-drawer',
     body: h`<div class="md-hero md-top"><button type="button" class="md-me" id="md-me">${UI.avatar(me.name || 'Owner', me.username || 'owner')}<span class="grow" style="min-width:0"><b class="ell">${me.name || 'Owner'}</b><small class="ell">${me.owner ? 'Owner · full access' : 'Team · @' + (me.username || '')}</small></span>${icon('chevR', 15)}</button>
-        <button type="button" class="md-tt" id="md-tt" aria-label="Switch to ${dk ? 'light' : 'dark'} theme" title="Theme">${icon(dk ? 'sun' : 'moon', 18)}</button></div>
-      <div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Find a page…" autocomplete="off" aria-label="Find a page"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>
+        <button type="button" class="md-tt" id="md-sr" aria-label="Search students, orders and tests" title="Search">${icon('search', 18)}</button><button type="button" class="md-tt" id="md-tt" aria-label="Switch to ${dk ? 'light' : 'dark'} theme" title="Theme">${icon(dk ? 'sun' : 'moon', 18)}</button></div>
+      <div class="inp-wrap search md-q">${icon('search', 16)}<input class="inp" id="md-q" type="search" placeholder="Search pages, students, orders" autocomplete="off" aria-label="Search pages, students, orders"></div><nav class="ax-md" id="md-nav" aria-label="Pages">${menuHtml()}</nav>
       <div class="md-ft"><a class="btn" href="#/settings" data-close>${icon('settings', 16)} Settings</a><button type="button" class="btn" id="md-help">${icon('info', 16)} Help</button></div>`,
     onOpen(el, close) {
       const q = el.querySelector('#md-q'), nav = el.querySelector('#md-nav');
       const tt = el.querySelector('#md-tt');   // one button: sun in dark mode, moon in light mode
       tt.addEventListener('click', () => { AX.theme.toggle(); const d = AX.theme.get() === 'dark'; AX.set(tt, icon(d ? 'sun' : 'moon', 18)); tt.setAttribute('aria-label', 'Switch to ' + (d ? 'light' : 'dark') + ' theme'); try { navigator.vibrate && navigator.vibrate(6); } catch (e) {} });
       el.querySelector('#md-me').addEventListener('click', () => { close(); setTimeout(profile, 80); });
+      el.querySelector('#md-sr').addEventListener('click', () => { close(); setTimeout(palette, 80); });
       el.querySelector('#md-help').addEventListener('click', () => { close(); setTimeout(help, 80); });
-      q.addEventListener('input', () => AX.set(nav, menuHtml(q.value)));
-      q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = nav.querySelector('a.md-i'); if (a) { e.preventDefault(); a.click(); } } });
-      nav.addEventListener('click', e => { if (e.target.closest('a.md-i')) return close();
+      // the search of the top bar lives here on phones: pages first, then one row that searches students, orders and tests
+      const all = () => { const v = q.value.trim(); return v ? h`<button type="button" class="md-all" data-all>${icon('search', 17)}<span class="grow">Search students, orders and tests for “${v}”</span>${icon('chevR', 16)}</button>` : ''; };
+      q.addEventListener('input', () => AX.set(nav, h`${all()}${menuHtml(q.value)}`));
+      q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = nav.querySelector('a.md-i') || nav.querySelector('[data-all]'); if (a) { e.preventDefault(); a.click(); } } });
+      nav.addEventListener('click', e => { if (e.target.closest('a.md-i')) return close(); if (e.target.closest('[data-all]')) { const v = q.value.trim(); close(); return setTimeout(() => palette(v), 80); }
         const g = e.target.closest('[data-mdg]'); if (!g || q.value.trim()) return;
         const O = mdOpen(), n = g.dataset.mdg; if (O.has(n)) O.delete(n); else O.add(n);
         AX.ls.set('cx_md_open', [...O]);
@@ -405,26 +428,31 @@ async function heartbeat() {
 // top-left trail: a back arrow on every page but home; the group name goes home, the module name goes to its first page
 const NAV = [], POS = {};   // POS: how far each page was scrolled when it was left
 // tab = {title, href} of the open tab (shown when the page has tabs), sub = name of an opened item (student, test…)
-function crumb(m, sub, tab) {
+// ttl, tip: the page's name in the middle of the phone's top bar; a tap on it says what the page is for
+function crumb(m, sub, tab, ttl, tip) {
   // the first tab (or a tab named like the module) is the module's own page: it is not a level of its own
   if (!sub && tab && (tab.title === m.title || (TABS[0] && tab.href === TABS[0][0]))) tab = null;
-  const sep = icon('chevR', 14), last = sub || (tab && tab.title) || m.title;
+  const sep = icon('chevR', 14), last = sub || (tab && tab.title) || m.title, name = ttl || last;
   // logical parent of this page: the opened item's tab or module, else the module, else Home
   let up = null;
   if (sub) up = tab ? { t: tab.title, href: tab.href } : { t: m.title, href: '#/' + m.id };
   else if (tab && tab.href !== '#/' + m.id) up = { t: m.title, href: '#/' + m.id };
   else if (CUR.parts.length && m.id !== 'home') up = { t: m.title, href: '#/' + m.id };
-  const real = !!up;                                       // a parent inside the module (phone shows it as a row)
+  const real = up && (sub || !TABS.length);                 // phones: a page inside another one has a back arrow in place of the menu button; tabs of one page do not
   if (!up && m.id !== 'home') up = { t: m.group || 'Home', href: '#/home' };
   const back = up ? h`<button type="button" class="ibtn sm line cb-back" data-act="back" data-href="${up.href}" aria-label="${'Back to ' + up.t}" title="${'Back to ' + up.t}">${icon('chevL', 16)}</button>` : '';
   const grp = m.group && m.id !== 'home' ? h`<a href="#/home" class="cb-grp">${m.group}</a>${sep}` : '';
   const trail = !sub && !tab ? h`${grp}<b class="ell" aria-current="page">${m.title}</b>`
     : h`${grp}<a href="#/${m.id}" class="cb-mod">${m.title}</a>${sep}${sub && tab ? h`<a href="${tab.href}" class="cb-tab">${tab.title}</a>${sep}` : ''}<b class="ell" aria-current="page">${last}</b>`;
-  const row = real ? h`<a class="cb-up" href="${up.href}" data-act="back" data-href="${up.href}" aria-label="${'Back to ' + up.t}">${icon('chevL', 20)}<span class="ell">${up.t}</span></a>` : '';
-  return h`${back}<nav class="cb-trail" aria-label="Breadcrumb">${trail}</nav><span class="cb-ttl ell">${last}</span>${row}`;
+  const row = real ? h`<a class="cb-up" href="${up.href}" data-act="back" data-href="${up.href}" aria-label="${'Back to ' + up.t}">${icon('chevL', 22)}<span>${up.t}</span></a>` : '';
+  return h`${back}<nav class="cb-trail" aria-label="Breadcrumb">${trail}</nav><span class="cb-ttl ${String(name).length > 22 ? 'long' : ''}" ${tip ? h`data-tip="${tip}"` : ''}>${name}</span>${row}`;
 }
-// the phone top bar grows a second row only when the page has a parent: tell the CSS so sticky tabs sit below it
-function setCrumb(x) { AX.set('#ax-crumb', x); document.documentElement.classList.toggle('has-up', !!document.querySelector('#ax-crumb .cb-up')); }
+let TTL = '';
+function setCrumb(x) {
+  if (!setH('#ax-crumb', x)) return;
+  document.documentElement.classList.toggle('has-up', !!document.querySelector('#ax-crumb .cb-up'));
+  const t = document.querySelector('#ax-crumb .cb-ttl'), v = t ? t.textContent : ''; if (t && TTL && v !== TTL) t.classList.add('new'); TTL = v;   // another name comes in softly
+}
 // back goes to the logical parent: real history when the previous page is that parent, else straight to it
 function goBack(href) {
   if (!href) href = CUR.mod !== 'home' && CUR.parts.length ? '#/' + CUR.mod : '#/home';
@@ -433,19 +461,80 @@ function goBack(href) {
 // page-header buttons other than the main one show just their icon (the name stays as the tooltip and for screen readers)
 function iconify(pa) {
   if (!pa) return;
-  pa.querySelectorAll('.btn:not(.pri)').forEach(b => {
-    if (b.classList.contains('ico') || !b.querySelector('svg, .ax-ic')) return;
+  pa.querySelectorAll('.btn').forEach(b => {
+    if (b.classList.contains('ico') || b.querySelector('.bl') || !b.querySelector('svg, .ax-ic')) return;
     const name = [...b.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join('').trim(); if (!name) return;
     [...b.childNodes].forEach(x => { if (x.nodeType === 3 && x.textContent.trim()) { const s = document.createElement('span'); s.className = 'bl'; s.textContent = x.textContent.trim(); x.replaceWith(s); } });
-    b.classList.add('ico'); if (!b.title) b.title = name; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', name);
+    if (!b.classList.contains('pri')) b.classList.add('ico'); if (!b.title) b.title = name; if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', name);
   });
 }
+// phones (owner, 29 Dec 2026): every page has the same top as Students: menu, the page's name, bell; below it one row with the
+// tabs in a glass pill and the page's buttons as round glass buttons. More than two buttons go into one "more" button.
+function fitHead() {
+  const ph = document.getElementById('ax-ph'), tb = document.getElementById('ax-tabs'), page = document.getElementById('ax-page'); if (!ph || !tb || !page) return;
+  const on = UI.isPhone(), pa = ph.querySelector('.pa'), rich = !!(pa && pa.querySelector('.seg,select,input'));   // rich: Home in the dark theme has its own controls here
+  const cls = (e, c, v) => { if (e.classList.contains(c) !== !!v) e.classList.toggle(c, !!v); };
+  cls(ph, 'hd', on && !rich); let n = 0;
+  if (on && !rich && pa) {
+    const up = document.querySelector('#ax-crumb .cb-up'), to = up && up.getAttribute('href'), tabs = !tb.classList.contains('hide');
+    const all = [...pa.children].filter(b => b.matches('.btn') && !b.matches('.pa-more')), B = all.filter(b => { const own = !!to && b.getAttribute('href') === to; cls(b, 'mv', own); return !own; });   // the back arrow does this already
+    let more = pa.querySelector('.pa-more'); const fold = tabs && B.length > 2;
+    if (fold) { const main = B.find(b => b.matches('.pri')); B.forEach(b => cls(b, 'mv', b !== main)); n = main ? 2 : 1; } else n = B.length;
+    if (fold && !more) { more = document.createElement('button'); more.type = 'button'; more.className = 'btn pa-more'; more.setAttribute('aria-label', 'More'); more.innerHTML = AX.html(icon('moreV', 20)); pa.append(more); }
+    else if (!fold && more) more.remove();
+    cls(ph, 'solo', !tabs);
+  }
+  cls(ph, 'none', on && !rich && !n);
+  const w = n ? n * 44 + (n - 1) * 8 + 10 + 'px' : '0px'; if (tb.style.getPropertyValue('--paw') !== w) tb.style.setProperty('--paw', w);   // on the strip itself: on the page it would restyle every row
+  cls(document.documentElement, 'has-tabs', on && !tb.classList.contains('hide'));
+  if (!on) cls(tb, 'tight', false); else if (!tb.classList.contains('hide')) { const k = tb.clientWidth + '|' + tb.textContent; if (tb.__fit !== k) { tb.classList.remove('tight'); const over = tb.scrollWidth - tb.clientWidth; cls(tb, 'tight', over > 0 && over < tb.childElementCount * 12); tb.__fit = k; } }
+}
+document.addEventListener('click', e => {
+  const m = e.target.closest && e.target.closest('.pa-more'); if (!m) return;
+  UI.menu(m, [...m.parentElement.querySelectorAll('.btn.mv')].map(b => ({ label: b.getAttribute('aria-label') || b.textContent.trim(), svg: (b.querySelector('svg') || {}).outerHTML, fn: () => b.click() })));
+});
 // the same tabs again: move the mark and the numbers, keep the strip (so the black pill slides and nothing blinks)
 function retab(tb, o, m) {
   const T = o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), A = [...tb.querySelectorAll(':scope>a')];
   if (A.length !== T.length || T.some((t, i) => A[i].getAttribute('href') !== (t.href || '#/' + m.id + '/' + t.id))) return false;
   T.forEach((t, i) => { const a = A[i], e = a.querySelector('em'); a.classList.toggle('on', t.id === o.tab); if (!t.count) { if (e) e.remove(); } else if (e) { if (e.textContent !== String(t.count)) e.textContent = t.count; } else a.append(Object.assign(document.createElement('em'), { textContent: t.count })); });
   return true;
+}
+/* ---------- smooth switching ----------
+   A page that was open before is shown again at once, just as it was left. The fresh one is drawn behind it, out of sight, and
+   takes its place when it is complete: no grey boxes, no jump, and not one request more than before. The same happens when a page
+   loads itself again after a change. Kept in memory only, for the signed-in person only, the last KEEP_MAX pages. */
+const KEEP = new Map(), KEEP_MAX = 10, KEEP_WAIT = 6000;   // KEEP: address → {el, head, cls, who}
+const whoAmI = () => S.token + '|' + JSON.stringify((S.me || {}).perms || '') + ((S.me || {}).owner ? 1 : 0);
+let LIVE_BODY = null, HEAD_O = null, FRESH = false;         // the body in use, its last header, and whether it is complete
+const isForm = i => i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.tagName === 'SELECT' ? i.options.length && i.selectedIndex !== Math.max(0, [...i.options].findIndex(o => o.defaultSelected)) : i.type !== 'file' && i.value !== i.defaultValue;
+const touched = el => [...el.querySelectorAll('input,select,textarea')].some(isForm);   // something typed or picked: never shown again as if it were still there
+AX.on('auth:lost', () => KEEP.clear());
+const waits = el => [...el.querySelectorAll('.skel')].some(x => !x.closest('[data-later]'));   // [data-later]: a part that loads only when it is looked at
+function putAway(hs) {
+  if (!hs || !LIVE_BODY || !FRESH || LIVE_BODY.querySelector('[data-err]') || waits(LIVE_BODY) || touched(LIVE_BODY)) return;
+  const ph = document.getElementById('ax-ph'), scr = []; for (const e of LIVE_BODY.getElementsByTagName('*')) if (e.scrollLeft || e.scrollTop) scr.push([e, e.scrollLeft, e.scrollTop]);   // rows that were moved sideways stay moved
+  KEEP.delete(hs); KEEP.set(hs, { el: LIVE_BODY, head: HEAD_O, cls: ph ? ph.className : 'ph', who: whoAmI(), scr });
+  if (KEEP.size > KEEP_MAX) KEEP.delete(KEEP.keys().next().value);
+}
+// the page shown again is a picture of itself: links work, any other tap waits for the fresh page and is made there
+function still(el, body) {
+  el.classList.remove('enter', 'arr'); el.classList.add('ax-was'); el.setAttribute('aria-hidden', 'true');
+  if (el.__still) { el.__still.to = body; el.__still.tap = null; return; }
+  const st = el.__still = { to: body, tap: null }, stop = e => { if (el.classList.contains('ax-was')) { e.stopPropagation(); return true; } };
+  ['mousedown', 'touchstart', 'pointerdown', 'pointerup', 'input', 'change', 'keydown', 'submit'].forEach(t => el.addEventListener(t, e => { if (stop(e) && t === 'mousedown' && e.target.closest('input,select,textarea')) e.preventDefault(); }, { capture: true, passive: t === 'touchstart' }));
+  el.addEventListener('click', e => {
+    if (!stop(e)) return; const a = e.target.closest('a[href]'); if (a && !a.dataset.act) return;
+    e.preventDefault(); const b = e.target.closest('[data-act],button,input,select,textarea,summary'); if (b) st.tap = { b, at: Date.now() };
+  }, true);
+}
+// the same button on the fresh page: same action, same row (its data), same part of the page, same words; if several are alike, the one at the same place
+const twin = (b, was, body) => { const d = o => { const up = o.parentElement.closest('[id]:not(#ax-body):not(#ax-page)'); return JSON.stringify([o.tagName, o.id, o.name || '', Object.assign({}, o.dataset), up ? up.id : '', o.textContent.trim().slice(0, 80)]); };
+  const k = d(b), f = r => [...r.querySelectorAll(b.tagName)].filter(o => d(o) === k), A = f(was), B = f(body); return A.length === B.length || B.length === 1 ? B[B.length === 1 ? 0 : A.indexOf(b)] : null; };
+function takeOver(body) {   // the fresh page is complete: it takes the place of the one shown meanwhile
+  const was = document.querySelector('#ax-page>.ax-was'); tidy(); fitHead(); body.classList.remove('buf'); if (!was) return;
+  const t = was.__still && was.__still.tap, to = t && Date.now() - t.at < 1500 && twin(t.b, was, body); was.remove(); thumbs();
+  if (to) { if (to.matches('input:not([type=checkbox]):not([type=radio]),select,textarea')) to.focus({ preventScroll: true }); else to.click(); }
 }
 function route(opt) {
   const keep = !!(opt && opt.keep), y0 = keep ? scrollY : 0;   // keep = refresh the open page in place (after a change elsewhere)
@@ -459,59 +548,91 @@ function route(opt) {
   const soft = !keep && !!(PREV && m.soft && AX.allowed(m) && document.getElementById('ax-body') && m.soft(PREV));
   const y1 = scrollY; if (left && left !== hs) POS[left] = y1;
   const viaTab = TABS.some(t => t.includes(location.hash));   // opened from the page's own tab strip (it may be another module, e.g. Orders ↔ Payments)
+  const page = document.getElementById('ax-page'), tb = document.getElementById('ax-tabs');
+  if (!keep && left) putAway(left);
   CUR = { mod: m.id, parts: p.parts, q: p.q }; TABS = [];
   drawNav();
   const wentBack = NAV[NAV.length - 2] === hs; if (wentBack) NAV.pop(); else if (NAV[NAV.length - 1] !== hs) NAV.push(hs);
-  // which way the page slides in: deeper = from the right, back = from the left, another section = by its place in the menu
+  // which way the page slides in: deeper = from the right, back = from the left, another tab or section = by its place in the strip or menu
   const secOf = id => depts().findIndex(d => d.L.some(it => it[1] && (it[1] === '#/' + id || it[1].startsWith('#/' + id + '/') || it[1].startsWith('#/' + id + '?'))));
-  const dir = !PREV ? '' : viaTab ? 'tab' : wentBack ? 'back' : PREV.mod === m.id ? (p.parts.length > PREV.parts.length ? 'fwd' : p.parts.length < PREV.parts.length ? 'back' : 'tab')
-    : (() => { const a = secOf(PREV.mod), b = secOf(m.id); return a < 0 || b < 0 || a === b ? 'tab' : b > a ? 'right' : 'left'; })();
-  setCrumb(crumb(m));
-  const page = document.getElementById('ax-page');
-  const same = !!(PREV && (PREV.mod === m.id || viaTab)), oldTabs = document.getElementById('ax-tabs'), tx = same && oldTabs ? oldTabs.scrollLeft : 0;
+  const tabAt = f => tb ? [...tb.querySelectorAll(':scope>a')].findIndex(f) : -1;
+  const side = (a, b) => a < 0 || b < 0 || a === b ? 'tab' : b > a ? 'right' : 'left';
+  const dir = !PREV ? '' : viaTab || soft ? side(tabAt(a => a.classList.contains('on')), tabAt(a => a.getAttribute('href') === hs)) : wentBack ? 'back' : PREV.mod === m.id ? (p.parts.length > PREV.parts.length ? 'fwd' : p.parts.length < PREV.parts.length ? 'back' : 'tab') : side(secOf(PREV.mod), secOf(m.id));
   const oldBody = document.getElementById('ax-body'), holdH = oldBody ? Math.min(oldBody.offsetHeight, innerHeight) : 0;
+  let body = oldBody, was = null;
   if (soft) {
     clearTimeout(ENTER_T); page.classList.remove('enter');
     const ph = document.getElementById('ax-ph'), nh = document.createElement('div'), nb = document.createElement('div');   // new nodes: the listeners of the page before go with the old ones
-    nh.id = 'ax-ph'; nh.className = ph.className.replace(/\bsx-solo\b/, ''); ph.replaceWith(nh);
-    nb.id = 'ax-body'; if (PREV.mod !== m.id || PREV.parts.join('/') !== p.parts.join('/')) nb.className = 'swap'; oldBody.replaceWith(nb);
-  } else if (!keep || !document.getElementById('ax-body')) {
-    page.innerHTML = '<div class="ph" id="ax-ph"></div><nav class="ptabs hide" id="ax-tabs"></nav><div id="ax-body"></div>';
-    window.scrollTo(0, 0); page.classList.remove('enter'); page.dataset.dir = dir; page.toggleAttribute('data-same', same); void page.offsetWidth; page.classList.add('enter');
-    if (holdH) document.getElementById('ax-body').style.minHeight = holdH + 'px';   // the page below does not jump up while this one loads
-    clearTimeout(ENTER_T); ENTER_T = setTimeout(() => { if (n === ROUTE_N) { page.classList.remove('enter'); const b = document.getElementById('ax-body'); if (b) b.style.minHeight = ''; } }, 2600);
+    nh.id = 'ax-ph'; nh.className = ph.className; ph.replaceWith(nh);
+    nb.id = 'ax-body'; page.dataset.dir = dir; if (PREV.mod !== m.id || PREV.parts.join('/') !== p.parts.join('/')) { nb.className = 'enter'; nb.addEventListener('animationend', e => { if (e.target === nb) nb.classList.remove('enter'); }); }
+    page.querySelectorAll(':scope>.ax-was').forEach(e => e.remove()); oldBody.replaceWith(nb); body = nb;
+  } else if (!keep || !oldBody) {
+    const seen = page.querySelector(':scope>.ax-was'), K = KEEP.get(hs), again = left === hs && oldBody;   // again: the page loads itself once more after a change
+    was = !AX.allowed(m) ? null : again ? (seen || (oldBody.querySelector('.skel') || !oldBody.childElementCount ? null : oldBody)) : K && K.who === whoAmI() ? K.el : null;
+    const nh = document.createElement('div'); nh.id = 'ax-ph'; nh.className = 'ph'; if (K && was === K.el) nh.className = K.cls;
+    body = document.createElement('div'); body.id = 'ax-body';
+    let strip = tb; if (!strip) { page.innerHTML = ''; strip = document.createElement('nav'); strip.className = 'ptabs hide'; strip.id = 'ax-tabs'; page.append(strip); }
+    const at = again && scrollY;
+    [...page.children].forEach(e => { if (e !== strip && e !== was) e.remove(); });   // the strip itself is never taken out: its pill slides
+    strip.before(nh); strip.after(body);
+    page.classList.remove('enter'); page.dataset.dir = again ? '' : dir;
+    if (was) {
+      body.className = 'buf'; still(was, body); if (!again) was.classList.add('enter');
+      if (!was.isConnected) { body.after(was); (K.scr || []).forEach(([e, x, y]) => { e.scrollLeft = x; e.scrollTop = y; }); }
+      window.scrollTo(0, again ? at : wentBack ? POS[hs] || 0 : 0);
+    } else {
+      window.scrollTo(0, 0); void page.offsetWidth; page.classList.add('enter'); body.className = 'enter';
+      if (holdH) body.style.minHeight = holdH + 'px';   // the page below does not jump up while this one loads
+      clearTimeout(ENTER_T); ENTER_T = setTimeout(() => { if (n === ROUTE_N) { page.classList.remove('enter'); const b = document.getElementById('ax-body'); if (b) { b.style.minHeight = ''; b.classList.remove('enter'); } } }, 2600);
+    }
   } else page.classList.remove('enter');
-  const body = document.getElementById('ax-body');
+  LIVE_BODY = body; FRESH = false; const kept = was && KEEP.get(hs) && KEEP.get(hs).head, t0 = performance.now(); if (!keep) HEAD_O = null;
   const ctx = {
-    el: body, mod: m, parts: p.parts, q: p.q,
+    el: body, mod: m, parts: p.parts, q: p.q, again: !!was,   // again: the page is on the screen already, so the fresh one must not play its opening effects
     alive: () => n === ROUTE_N,
-    head(o) {
+    head(o, first) {
       if (n !== ROUTE_N) return;
+      if (!first) HEAD_O = o;
       AX.set('#ax-ph', h`<div class="pt"><h1>${o.title || m.title}${o.sub ? h`<button type="button" class="ph-tip" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}</h1>${o.lead ? h`<p class="ph-lead">${o.lead}</p>` : ''}</div>${o.actions || o.sub ? h`<div class="pa">${o.sub ? h`<button type="button" class="ph-tip ph-tip-m" data-tip="${o.sub}" aria-label="About this page">${icon('info', 15)}</button>` : ''}${o.actions || ''}</div>` : ''}`);
       iconify(document.querySelector('#ax-ph .pa'));
-      const tb = document.getElementById('ax-tabs');
-      if (o.tabs && o.tabs.length && soft && retab(tb, o, m)) tb.classList.remove('hide');
-      else if (o.tabs && o.tabs.length) { tb.classList.remove('hide'); AX.set(tb, join(o.tabs.filter(t => !t.perm || AX.can(...[].concat(t.perm))), t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
+      const tb = document.getElementById('ax-tabs'), T = (o.tabs || []).filter(t => !t.perm || AX.can(...[].concat(t.perm)));
+      if (T.length && !tb.classList.contains('hide') && retab(tb, o, m)) { /* the same strip: only the mark and the numbers moved */ }
+      else if (T.length) { tb.classList.remove('hide', 'has-thumb'); tb.scrollLeft = 0; AX.set(tb, join(T, t => h`<a href="${t.href || '#/' + m.id + '/' + t.id}" class="${t.id === o.tab ? 'on' : ''}">${t.icon ? icon(t.icon, 16) : ''}${t.title}${t.count ? h`<em>${t.count}</em>` : ''}</a>`)); }
+      else if (first && viaTab) tb.querySelectorAll(':scope>a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === hs));   // the tab just tapped is marked at once
       else tb.classList.add('hide');
-      if (soft) thumbs();
-      if (tx) tb.scrollLeft = tx;   // same section: the tab strip stays where it was
-      { const on = tb.querySelector('a.on'); if (on && tb.scrollWidth > tb.clientWidth) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), c = tb.getBoundingClientRect(); if (r.left < c.left || r.right > c.right) tb.scrollTo({ left: Math.max(0, tb.scrollLeft + r.left - c.left - (tb.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' }); }); }
-      TABS = (o.tabs || []).filter(t => !t.perm || AX.can(...[].concat(t.perm))).map((t, i) => [t.href || '#/' + m.id + '/' + t.id].concat(i ? [] : '#/' + m.id));
-      applyDup(o.title || m.title);
+      TABS = T.map((t, i) => [t.href || '#/' + m.id + '/' + t.id].concat(i ? [] : '#/' + m.id));
       const ot = o.crumbTab !== false && o.tabs && o.tab != null && o.tabs.find(t => t.id === o.tab), tab = ot ? { title: ot.title, href: ot.href || '#/' + m.id + '/' + ot.id } : null;
-      if (o.crumb || tab) setCrumb(crumb(m, o.crumb, tab));
+      if (first && viaTab) TABS = [[hs]];
+      setCrumb(crumb(m, o.crumb, tab, o.bar || (o.crumb && o.crumb !== o.title && !o.title ? o.crumb : o.title || m.title), o.sub));
+      fitHead(); thumbs();
+      { const on = tb.querySelector('a.on'); if (on && tb.scrollWidth > tb.clientWidth) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), c = tb.getBoundingClientRect(); if (r.left < c.left || r.right > c.right) tb.scrollTo({ left: Math.max(0, tb.scrollLeft + r.left - c.left - (tb.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' }); }); }
+      applyDup(o.title || m.title);
       document.title = (o.title || m.title) + ' · Aspiron Control';
     },
     reload: () => route(),
     refresh: () => route({ keep: true })
   };
   if (!AX.allowed(m)) { ctx.head({ title: m.title }); AX.set(body, UI.noAccess(m.title)); return; }
-  if (!soft) ctx.head({ title: m.title, sub: m.sub });
-  if (!keep && !soft) AX.set(body, UI.skeleton(5));
+  if (!soft && !keep) { if (kept) ctx.head(kept); else ctx.head({ title: m.title, sub: m.sub }, true); }
+  if (!keep && !soft) {
+    AX.set(body, UI.skeleton(5));
+    if (!was) { const mo = new MutationObserver(() => { if (body.querySelector('.skel') && !body.textContent.trim()) return; mo.disconnect(); tidy(); if (performance.now() - t0 > 60) { body.classList.remove('enter'); void body.offsetWidth; body.classList.add('arr'); } }); mo.observe(body, { childList: true }); }   // the content comes in softly over the grey boxes
+  }
   const unhold = () => { if (n === ROUTE_N) requestAnimationFrame(() => { body.style.minHeight = ''; }); };
-  Promise.resolve().then(() => m.render(ctx)).then(() => { unhold(); if (keep && n === ROUTE_N) scrollTo(0, y0); else if (soft && n === ROUTE_N) scrollTo(0, wentBack ? POS[hs] || 0 : left === hs ? y1 : 0); }).catch(err => {
+  // done: everything is there (some pages draw in two steps: then the last grey box decides)
+  const done = () => {
+    if (n !== ROUTE_N) return; const late = performance.now() - t0;
+    if (waits(body) && late < KEEP_WAIT) return setTimeout(done, 60);
+    FRESH = true; if (!body.classList.contains('buf')) return;
+    const gap = page.dataset.dir ? 240 - late : 0;   // never in the middle of the page's own coming in
+    if (gap > 0) setTimeout(() => { if (n === ROUTE_N) takeOver(body); }, gap); else takeOver(body);
+  };
+  if (body.classList.contains('buf')) setTimeout(() => { if (n === ROUTE_N && body.classList.contains('buf')) takeOver(body); }, KEEP_WAIT);
+  // the page shown again is painted first, only then the fresh one is worked out (a long list would hold up the tap for half a second on a slow phone)
+  const first = was ? new Promise(r => { const t = setTimeout(r, 90); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); }) : Promise.resolve();
+  first.then(() => n === ROUTE_N && m.render(ctx)).then(() => { unhold(); if (keep && n === ROUTE_N) scrollTo(0, y0); else if (soft && n === ROUTE_N) scrollTo(0, wentBack ? POS[hs] || 0 : left === hs ? y1 : 0); else if (!was && wentBack && POS[hs] && n === ROUTE_N && scrollY < 2) scrollTo(0, POS[hs]); done(); }).catch(err => {
     console.error(err); unhold();
-    if (n === ROUTE_N) AX.set(body, h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: 'This page hit a problem', text: String(err && err.message || err), action: h`<button class="btn sm" data-reload>${icon('refresh', 15)} Reload</button>` })}</div>`);
+    if (n === ROUTE_N) { AX.set(body, h`<div class="card" data-err>${UI.empty({ tone: 'bad', icon: 'alert', title: 'This page hit a problem', text: String(err && err.message || err), action: h`<button class="btn sm" data-reload>${icon('refresh', 15)} Reload</button>` })}</div>`); done(); }
   });
 }
 AX.route = route;
@@ -549,10 +670,11 @@ function thumbs() {
     if (!t) {
       if (getComputedStyle(c).position === 'static') c.style.position = 'relative';   // the pill is placed against its own strip
       t = document.createElement('span'); t.className = 'thumb'; t.setAttribute('aria-hidden', 'true'); c.prepend(t); c.classList.add('has-thumb');
-      const was = c.classList.contains('s3-tabs') ? null : THUMB[key]; /* a new profile strip is another student: no sliding in */ t.style.transition = 'none'; put(was || r); void t.offsetWidth; t.style.transition = '';
+      const was = c.matches('.s3-tabs,.ptabs') ? null : THUMB[key]; /* a new strip is another page: no sliding in */ t.style.transition = 'none'; put(was || r); void t.offsetWidth; t.style.transition = '';
     }
     t.style.opacity = '1'; put(r); THUMB[key] = r;
   });
+  dockPill();
 }
 AX.thumbs = thumbs;
 function countUp() {
@@ -579,10 +701,11 @@ function bumps() {
     b.dataset.v = v;
   });
 }
-const tidyLater = AX.u.debounce(() => { tidy(); thumbs(); countUp(); bumps(); }, 40);
-addEventListener('resize', AX.u.debounce(thumbs, 120));
+const tidyLater = AX.u.debounce(() => { tidy(); fitHead(); thumbs(); countUp(); bumps(); }, 40);
+addEventListener('resize', AX.u.debounce(() => { fitHead(); thumbs(); }, 120));
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.has-thumb')) requestAnimationFrame(() => requestAnimationFrame(thumbs)); });
-new MutationObserver(tidyLater).observe(document.documentElement, { childList: true, subtree: true });
+// new content is folded and carded before it is painted (no jump a moment later); the rest can wait 40 ms
+new MutationObserver(L => { if (L.some(m => [...m.addedNodes].some(n => n.nodeType === 1))) { tidy(); countUp(); } tidyLater(); }).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('.callout.fold'); if (!c || e.target.closest('a,button,input,select,textarea,label')) return;
   const on = c.classList.toggle('open'); c.setAttribute('aria-expanded', on ? 'true' : 'false');
@@ -678,7 +801,7 @@ function help() {
 }
 
 /* ---------- command palette ---------- */
-function palette() {
+function palette(q0) {
   if (document.querySelector('.cmdk')) return;
   let items = [], sel = 0, seq = 0;
   const it = UI.modal({ title: null, foot: null, size: '', body: '', sheet: false });
@@ -719,6 +842,7 @@ function palette() {
   });
   res.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) open(items[+b.dataset.i]); });
   box.addEventListener('click', e => { if (e.target.closest('[data-close]')) it.close(); });
+  if (typeof q0 === 'string') inp.value = q0;
   search(); setTimeout(() => inp.focus(), 30);
 }
 AX.palette = palette;

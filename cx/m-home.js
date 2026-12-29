@@ -64,7 +64,7 @@ AX.mod({
     const V = { gm: 'new', s: 0, v: VIEWS.some(x => x[0] === AX.ls.get('hm_view', 'line')) ? AX.ls.get('hm_view', 'line') : 'line' };
     const setR = () => { if (phone()) { const n = nr(AX.ls.get('hm_grp', 'd')); V.g = n[0]; V.r = n[2]; } else { V.r = RANGES.some(x => x[0] === AX.ls.get('hm_rng', '30')) ? AX.ls.get('hm_rng', '30') : '30'; V.g = autoGran(V.r); } };
     V.op = AX.ls.get('hm_op', null) || {}; setR(); if (TRY && Date.now() - TRY.t < 3e5) { V.res = TRY.L; V.resMax = TRY.max; }
-    const head = () => phone() ? ctx.head({ title: 'Home', actions: h`<i class="hm-hh"></i>` }) : ctx.head({ title: greet() + ', ' + first,
+    const head = () => phone() ? ctx.head({ title: 'Home', actions: h`<i class="hm-hh"></i>` }) : ctx.head({ title: greet() + ', ' + first, bar: 'Home',
       lead: new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Here’s what’s happening across Aspiron Education today.',
       actions: h`<div class="seg hm-rng" role="radiogroup" aria-label="Date range">${join(RANGES, ([v, l]) => h`<button type="button" data-act="rng" data-v="${v}" class="${V.r === v ? 'on' : ''}" role="radio" aria-checked="${V.r === v ? 'true' : 'false'}">${l}</button>`)}</div>
         <button class="btn hm-rf" data-act="refresh" data-busy="Refreshing…" aria-label="Refresh" data-tip="Refresh the numbers">${icon('refresh', 16)}</button>
@@ -95,7 +95,7 @@ AX.mod({
     if (!ctx.alive()) return;
     const ms_ = ms;
 
-    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches; if (ctx.again) V.seen = V.rv = 1;
     const paint = part => {
       const an = !calm && (part === 'top' || !V.seen) ? 'an' : ''; V.seen = 1;
       const N = phone(); ctx.el.classList.toggle('hm-n', N);
@@ -210,7 +210,7 @@ AX.mod({
           kc('Average score', noRes ? '…' : P.length ? Math.round(P.reduce((t, r) => t + r.p, 0) / P.length) + '%' : '—', 'target', 'last 30 days', '#/results')]; } };
       V.K = T.map(x => cards[x.tab]()); if (V.first == null) { V.first = 1; V.s = Math.max(0, T.findIndex(x => x.tab === LAST)); }
       const tNums = x => { const L = x.data.filter(d => d.value).reverse(), m = V.tn ? L.length : 6; return L.length ? h`<div class="hm-tn">${join(L.slice(0, m), d => h`<div><span>${d.label}</span><b class="num">${x.money ? fmt.inr(d.value) : fmt.num(d.value)}</b></div>`)}</div>${L.length > 6 ? h`<button type="button" class="btn ghost block hm-more" data-act="tn">${V.tn ? 'Show less' : 'Show all ' + L.length} ${icon(V.tn ? 'chevU' : 'chevD', 14)}</button>` : ''}` : h`<p class="hm-t0">Nothing in this time</p>`; };
-      const tBody = x => x.wait ? UI.skeleton(3) : V.v === 'num' ? tNums(x) : h`<div class="hm-z"></div>`;
+      const tBody = x => x.wait ? h`<div data-later>${UI.skeleton(3)}</div>` : V.v === 'num' ? tNums(x) : h`<div class="hm-z"></div>`;
       const fs = v => Math.min(50, Math.floor((innerWidth - 112) / (String(v).length * .53)));
       V.s = Math.min(V.s, Math.max(0, T.length - 1)); V.n = T.length;
       const slides = () => h`${join(T, x => h`<div class="hm-sl" data-t="${x.tab}"><div class="hm-si"><a class="hm-go" href="${x.go}" draggable="false" aria-label="${x.cap}: ${x.val}. Open the full page"><span class="c">${x.cap}</span><b class="v num" style="font-size:${fs(x.val)}px">${x.val}</b></a><span class="s">${x.wait ? (x.wtx || 'Counting all orders') : h`${delta(x.head(V.g).d)}${x.head(V.g).sub}`}</span><div class="hm-tg ${an}">${tBody(x)}</div></div></div>`)}`;

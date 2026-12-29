@@ -39,7 +39,7 @@ function overlay(cls, inner, opt) {
   const close = (v) => {
     if (item.closed) return; item.closed = true;
     const i = stack.indexOf(item); if (i >= 0) stack.splice(i, 1);
-    ov.classList.add('out'); setTimeout(() => ov.remove(), 160);
+    ov.classList.add('out'); setTimeout(() => ov.remove(), isPhone() ? 230 : 160);   // phones: the sheet slides all the way down
     if (!stack.length) document.body.style.overflow = '';
     if (opt && opt.onClose) opt.onClose(v);
     if (item.focus && item.focus.focus) try { item.focus.focus(); } catch (e) {}
@@ -123,16 +123,17 @@ UI.menu = (anchor, items) => {
   p.className = 'pop'; p.setAttribute('role', 'menu');
   p.innerHTML = AX.html(join(items.filter(Boolean), (it, i) => it.sep ? raw('<hr>') : it.head ? h`<div class="ph">${it.head}</div>`
     : it.href ? h`<a href="${it.href}" target="${it.target || '_blank'}" rel="noopener" data-i="${i}" class="${it.tone || ''}">${it.icon ? icon(it.icon, 17) : ''}<span class="grow">${it.label}</span></a>`
-    : h`<button data-i="${i}" class="${it.tone || ''}" role="menuitem">${it.icon ? icon(it.icon, 17) : ''}<span class="grow">${it.label}</span>${it.hint ? h`<span class="xs faint">${it.hint}</span>` : ''}</button>`));
+    : h`<button data-i="${i}" class="${it.tone || ''}" role="menuitem">${it.svg ? raw(it.svg) : it.icon ? icon(it.icon, 17) : ''}<span class="grow">${it.label}</span>${it.hint ? h`<span class="xs faint">${it.hint}</span>` : ''}</button>`));
   document.body.appendChild(p);
   const r = anchor.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
   let x = Math.min(r.right - pw, innerWidth - pw - 12); x = Math.max(12, x);
   let y = r.bottom + 6; if (y + ph > innerHeight - 12) y = Math.max(12, r.top - ph - 6);
   p.style.left = x + 'px'; p.style.top = y + 'px';
   const list = items.filter(Boolean);
-  const off = e => { if (!p.contains(e.target)) { p.remove(); document.removeEventListener('mousedown', off, true); } };
-  setTimeout(() => document.addEventListener('mousedown', off, true), 0);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const it = list[+b.dataset.i]; p.remove(); document.removeEventListener('mousedown', off, true); if (it && it.fn) it.fn(); });
+  const end = () => { p.remove(); document.removeEventListener('mousedown', off, true); removeEventListener('scroll', away); removeEventListener('keydown', esc, true); };
+  const off = e => { if (!p.contains(e.target)) end(); }, y0 = scrollY, away = () => { if (Math.abs(scrollY - y0) > 24) end(); }, esc = e => { if (e.key === 'Escape') { e.stopPropagation(); end(); } };
+  setTimeout(() => { if (!p.isConnected) return; document.addEventListener('mousedown', off, true); addEventListener('scroll', away, { passive: true }); addEventListener('keydown', esc, true); }, 0);
+  p.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const it = list[+b.dataset.i]; end(); if (it && it.fn) it.fn(); });
   return p;
 };
 
@@ -311,7 +312,7 @@ UI.kpi = o => {
   return tag === 'a' ? h`<a class="kpi glass ${o.tone || ''} ${o.hero ? 'hero' : ''}" href="${o.go}">${inner}</a>` : h`<div class="kpi glass ${o.tone || ''} ${o.hero ? 'hero' : ''}">${inner}</div>`;
 };
 UI.empty = o => h`<div class="empty ${o.tone || ''}"><div class="e-ic">${icon(o.icon || 'inbox', 26)}</div><h4>${o.title}</h4>${o.text ? h`<p class="sm" style="max-width:46ch">${o.text}</p>` : ''}${o.action || ''}</div>`;
-UI.errorBox = (r, what) => h`<div class="card">${UI.empty({ tone: 'bad', icon: 'alert', title: r && r.error === 'forbidden' ? 'No access' : 'Could not load', text: AX.errText(r, what), action: h`<button class="btn sm" data-act="retry">${icon('refresh', 15)} Try again</button>` })}</div>`;
+UI.errorBox = (r, what) => h`<div class="card" data-err>${UI.empty({ tone: 'bad', icon: 'alert', title: r && r.error === 'forbidden' ? 'No access' : 'Could not load', text: AX.errText(r, what), action: h`<button class="btn sm" data-act="retry">${icon('refresh', 15)} Try again</button>` })}</div>`;
 UI.noAccess = (what) => h`<div class="card">${UI.empty({ tone: 'lock', icon: 'lock', title: 'No access', text: 'Your team account cannot open ' + (what || 'this part') + '. Ask the owner to give you access.' })}</div>`;
 UI.skeleton = (n = 4, kind = 'line') => kind === 'kpi' ? h`<div class="kpis">${join(Array(n).fill(0), () => raw('<div class="skel box"></div>'))}</div>` : h`<div class="card">${join(Array(n).fill(0), (x, i) => raw('<div class="skel line" style="width:' + (92 - (i * 13) % 40) + '%"></div>'))}</div>`;
 UI.copyBtn = (text, label) => h`<button class="btn xs ghost" data-copy="${text}" title="Copy">${icon('copy', 13)}${label ? h`<span>${label}</span>` : ''}</button>`;
