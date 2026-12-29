@@ -295,7 +295,7 @@ function drawNav() {
   const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   const tab = (go, ic, t, on, n) => h`<a href="${go}" class="${on ? 'on' : ''}"><span class="bi">${icon(ic)}${nb(n)}</span><span class="bt">${t}</span></a>`;
-  AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', cm === 'students', badge('students')) : ''}
+  AX.set('#ax-bottom', h`${tab('#/home', 'home', 'Home', cm === 'home', 0)}${AX.can('students') ? tab('#/students', 'users', 'Students', ['students', 'access', 'delreq'].includes(cm), badge('students')) : ''}
     ${AX.can('content', 'manage') ? h`<a href="#/make" id="ax-make" class="ax-make ${cm === 'make' ? 'on' : ''}" aria-label="New test or test series"><span class="bi">${icon('edit')}</span><span class="bt">New test</span></a>` : ''}
     ${AX.can('content') ? tab('#/tests', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')) : ''}
     ${AX.can('store') ? tab('#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments', badge('orders')) : ''}`);

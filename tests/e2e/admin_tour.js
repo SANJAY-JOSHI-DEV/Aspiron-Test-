@@ -152,32 +152,35 @@ async function rpcRoute(route) {
       await page.waitForSelector('.lv-pane .lv-board .k-v'); await page.waitForTimeout(1800);
       const nots2 = await page.$$eval('.lv-pane', a => Object.fromEntries(a.map(p => [p.querySelector('h3').textContent.trim(), p.querySelector('.lv-stat.mut .k-v').textContent.trim()])));
       ok(nots2['Chem Live'] === '2' && nots2['Paid Live'] === '1' && nots2['Free Live'] === '20', tag + ' new series: its live board counts only its own 2 students, the others are unchanged ' + JSON.stringify(nots2));
-      await page.goto(U('access')); await page.waitForSelector('.ac-card'); await page.waitForTimeout(300);
-      const acs = await page.$$eval('.ac-card', a => a.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-      ok(acs.some(c => /CHEM Series/.test(c) && /2 students have it/.test(c)) && acs.some(c => /PAID Series/.test(c)) && !acs.some(c => /FREE Series/.test(c)), tag + ' access check: every paid series is listed, the new one too, the free one is not: ' + acs.map(x => x.slice(0, 34)).join(' / '));
+      // phones: #/access is the Access tab of Students, and a series opens in the look of the Students list
+      const ph = vw.width < 760, CARD = ph ? '.spc' : '.ac-card', SHEET = ph ? '.sx-peek' : '.drawer';
+      await page.goto(U('access')); await page.waitForSelector(CARD); await page.waitForTimeout(ph ? 900 : 300);
+      if (ph) ok(/#\/students\/access$/.test(page.url()), tag + ' access check: on a phone it is the Access tab of Students');
+      const acs = await page.$$eval(CARD, a => a.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
+      ok(acs.some(c => /CHEM Series/.test(c) && (ph ? /CHEM Series\s*2/ : /2 students have it/).test(c)) && acs.some(c => /PAID Series/.test(c)) && !acs.some(c => /FREE Series/.test(c)), tag + ' access check: every paid series is listed, the new one too, the free one is not: ' + acs.map(x => x.slice(0, 34)).join(' / '));
       await sh('access');
       // like on a phone: scrolled down, tap the card (not its title) → that series and its students are on screen at once
       const vs0 = page.viewportSize(); await page.setViewportSize({ width: vs0.width, height: 300 });   // short screen, so the page really scrolls
-      const bar = await page.$('.ac-card:has-text("CHEM Series") .ac-bar');
+      const bar = await page.$(CARD + ':has-text("CHEM Series") ' + (ph ? '.bar' : '.ac-bar'));
       await bar.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
       ok(await page.evaluate(() => scrollY > 0), tag + ' access check: (test set-up) the card list is scrolled down');
       const bb = await bar.boundingBox();
       await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.waitForSelector('#ac-rows .ac-row'); await page.waitForTimeout(400);
       const inView = sel => page.$eval(sel, e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
       const backSeen = await page.evaluate(() => scrollY === 0); await page.setViewportSize(vs0); await page.waitForTimeout(200);
-      ok(backSeen && await inView('#ac-rows .ac-row') && (await page.$$eval('.ac-card', a => a.length)) === 1 && /access\/33333333-3333-3333-3333-333333333333$/.test(page.url()), tag + ' access check: a tap on the card (scrolled down) shows that series\' students on screen, without the other cards');
-      await page.click('.ac-card .ac-chip.bad'); await page.waitForTimeout(400);
+      ok(backSeen && await inView('#ac-rows .ac-row') && (await page.$$eval(CARD, a => a.length)) === (ph ? 0 : 1) && /access\/33333333-3333-3333-3333-333333333333$/.test(page.url()), tag + ' access check: a tap on the card (scrolled down) shows that series\' students on screen, without the other cards');
+      await page.click(ph ? '.ac-t a[href$="/none"]' : '.ac-card .ac-chip.bad'); await page.waitForTimeout(400);
       ok(/\/none$/.test(page.url()) && (await page.$$eval('#ac-rows .ac-row', a => a.length)) === 2, tag + ' access check: a number on the card filters the list');
       // opening and closing a student does not redraw the list (the place in a long list is kept)
       await page.evaluate(() => { document.getElementById('ac-rows').dataset.mark = '1'; });
-      await page.click('#ac-rows .ac-row'); await page.waitForSelector('.drawer'); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+      await page.click('#ac-rows .ac-row'); await page.waitForSelector(SHEET); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
       ok(await page.$eval('#ac-rows', e => e.dataset.mark === '1'), tag + ' access check: closing a student keeps the list as it was');
       await sh('access_open');
-      await page.click('.ac-back'); await page.waitForSelector('.ac-card'); await page.waitForTimeout(300);
-      ok((await page.$$eval('.ac-card', a => a.length)) >= 2, tag + ' access check: "All series" goes back to every card');
+      await page.click('.ac-back'); await page.waitForSelector(CARD); await page.waitForTimeout(300);
+      ok((await page.$$eval(CARD, a => a.length)) >= 2, tag + ' access check: "All series" goes back to every card');
       await page.goto(U('access/' + CS + '/none')); await page.waitForSelector('#ac-rows .ac-row'); await page.waitForTimeout(300);
       ok((await page.$$eval('#ac-rows .ac-row', a => a.length)) === 2 && /No payment record/.test(await page.textContent('#ac-rows')), tag + ' access check: the students without a payment record are listed');
-      await page.click('#ac-rows .ac-row'); await page.waitForSelector('.drawer'); ok(/Chem/.test(await page.textContent('.drawer')), tag + ' access check: a row opens the student'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.click('#ac-rows .ac-row'); await page.waitForSelector(SHEET); ok(/Chem/.test(await page.textContent(SHEET)), tag + ' access check: a row opens the student'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
       await q(`delete from cbt_private.tests where id = $1`, [cid]); await q(`delete from cbt_private.series_access where series_id = $1`, [CS]); await q(`delete from cbt_private.students where mobile in ('9100000011', '9100000012')`); await q(`delete from cbt_private.series where id = $1`, [CS]);
       LIVE.pop(); STU.chem = null; await page.evaluate(() => { AX.cache.drop('catalog'); AX.cache.drop('students'); AX.cache.drop('access_check'); });
       // a series shaped like the owner's (5 folders: one hidden, two empty; 7 tests; long titles) — every action is one tab away
