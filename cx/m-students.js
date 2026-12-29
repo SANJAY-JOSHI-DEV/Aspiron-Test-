@@ -1349,17 +1349,19 @@ function drawTodo() {
   document.body.classList.toggle('sx-picking', !!V.rpick);
   const left = x => { const m = x.at + DAY - Date.now(); return m <= 0 ? 'Overdue' : Math.floor(m / 36e5) + ' h left to answer'; };
   const hasOrder = s => (V.D.orders || []).some(o => o.mobile === s.mobile);
-  const sec = (t, n, act, rows) => h`<div class="spg"><b>${t}</b><em>${n}</em><span class="grow"></span>${act}</div><div class="card pad0 spl">${rows}</div>`;
+  const sec = (t, n, act, rows, cards) => h`<div class="spg"><b>${t}</b><em>${n}</em><span class="grow"></span>${act}</div>${cards ? h`<div class="col gap10">${rows}</div>` : h`<div class="card pad0 spl">${rows}</div>`}`;
   const li = (name, seed, l1, l2, right, pill) => h`<div class="spd">${UI.avatar(name, seed)}<div class="m"><span class="n"><span class="ell">${name}</span>${pill || ''}</span><span class="d">${l1}</span><span class="d">${l2}</span></div><div class="e">${right}</div></div>`;
   const reqRow = s => { const on = V.rsel.has(s.id), pill = hasOrder(s) ? UI.pill('Has a store order', 'info') : '';
     return V.rpick ? h`<button type="button" class="spr ${on ? 'on' : ''}" data-act="rtick" data-id="${s.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="tk">${on ? icon('check', 14) : ''}</span>${UI.avatar(nameOf(s), s.id)}<span class="m"><span class="n"><span class="ell">${nameOf(s)}</span>${pill}</span><span class="d"><span class="mono">${fmt.mobile(s.mobile)}</span></span></span><span class="e"><span class="w">${fmt.ago(s.created)}</span></span></button>`
-      : li(nameOf(s), s.id, h`<span class="mono">${fmt.mobile(s.mobile)}</span>`, 'Asked ' + fmt.ago(s.created), can ? h`<div class="row gap6"><button class="ibtn sm line" data-act="reqMore" data-id="${s.id}" aria-label="More for ${nameOf(s)}">${icon('more', 18)}</button><button class="btn sm pri" data-act="approve" data-id="${s.id}">Approve</button></div>` : '', pill); };
+      // one card for each request: ways to reach the student in the corner, the two answers below
+      : h`<div class="card sprq"><div class="t">${UI.avatar(nameOf(s), s.id)}<div class="m"><span class="n"><span class="ell">${nameOf(s)}</span></span><span class="d"><span class="mono">${fmt.mobile(s.mobile)}</span></span><span class="d">Asked ${fmt.ago(s.created)}</span></div>${can ? h`<div class="c"><a class="ibtn cl" href="${AX.u.tel(s.mobile)}" aria-label="Call ${nameOf(s)}">${icon('phone', 18)}</a><a class="ibtn wa" href="${AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ')}" target="_blank" rel="noopener" aria-label="WhatsApp ${nameOf(s)}">${icon('whatsapp', 19)}</a><button type="button" class="ibtn" data-act="reqMore" data-id="${s.id}" aria-label="More for ${nameOf(s)}">${icon('more', 18)}</button></div>` : ''}</div>${pill ? h`<div class="o">${pill}</div>` : ''}
+        ${can ? h`<div class="b"><button type="button" class="btn no" data-act="reject" data-id="${s.id}">${icon('x', 17)} Reject</button><button type="button" class="btn pri" data-act="approve" data-id="${s.id}">${icon('check', 17)} Approve</button></div>` : ''}</div>`; };
   const reqAct = !can || req.length < 2 ? '' : V.rpick ? h`<button type="button" class="sptx" data-act="rtickAll">${req.every(s => V.rsel.has(s.id)) ? 'Clear all' : 'Select all'}</button><button type="button" class="sptx" data-act="rpickEnd">Done</button>`
     : h`${req.length > 2 ? h`<button type="button" class="sptx" data-act="rpick">Select</button>` : ''}<button type="button" class="sptx" data-act="approveMany" data-all="1">Approve all</button>`;
   const off = V.rsel.size ? '' : raw('disabled');
   AX.set(body, h`${pay.length + req.length + del.length === 0 ? h`<div class="card">${UI.empty({ icon: 'checkCircle', title: 'Nothing to do', text: 'Payments to check, access requests and deletion requests show up here.' })}</div>` : h`<div class="spt">
     ${pay.length ? sec('Payments to check', pay.length, '', join(pay, o => { const s = stuByMob(o.mobile); return li(o.name || 'Student', s ? s.id : o.mobile, o.item_title || 'Order', h`UTR <span class="mono">${o.utr || '–'}</span> · ${fmt.ago(o.paid_at || o.created_at)}`, h`<b class="amt">${fmt.inr(o.amount)}</b><button class="btn sm pri" data-act="vOrder" data-code="${o.code}">Check</button>`, s ? '' : UI.pill('New student', 'info')); })) : ''}
-    ${req.length ? sec(V.rpick ? V.rsel.size + ' selected' : 'Access requests', req.length, reqAct, join(req, reqRow)) : ''}
+    ${req.length ? sec(V.rpick ? V.rsel.size + ' selected' : 'Access requests', req.length, reqAct, join(req, reqRow), !V.rpick) : ''}
     ${del.length ? sec('Deletion requests', del.length, '', join(del, x => li(x.name || 'Student', (stuByMob(x.mobile) || {}).id || x.mobile, h`<span class="mono">${fmt.mobile(x.mobile)}</span>`, left(x), h`<button class="btn sm" data-act="delOpen">Review</button>`))) : ''}</div>`}
     ${blockedHtml(can)}
     ${V.rpick ? h`<div class="spb" role="toolbar" aria-label="Selected requests"><button type="button" data-act="approveMany" ${off}>${icon('check', 20)}<span>Approve</span></button><button type="button" data-act="rdelMany" ${off}>${icon('trash', 20)}<span>Delete</span></button><button type="button" data-act="rejectMany" ${off}>${icon('ban', 20)}<span>Reject</span></button></div>` : ''}`);
@@ -1398,7 +1400,7 @@ function filterP() {
 }
 function reqMore(b) {
   const s = V.D.students.find(x => x.id === b.dataset.id); if (!s) return;
-  UI.menu(b, [{ label: 'WhatsApp', icon: 'whatsapp', href: AX.u.wa(s.mobile, 'Hi ' + first(s) + ', ') }, { label: 'Profile', icon: 'user', fn: () => goStudent(s.id) }, { sep: true }, { label: 'Delete request', icon: 'trash', fn: () => reject([s.id], 'delete') }, { label: 'Reject and stop this number', icon: 'ban', tone: 'danger', fn: () => reject([s.id]) }]);
+  UI.menu(b, [{ label: 'Open profile', icon: 'user', fn: () => goStudent(s.id) }, { label: 'Copy number', icon: 'copy', fn: async () => { if (await AX.u.copy(s.mobile)) UI.toast('Number copied'); } }, { sep: true }, { label: 'Delete, can ask again', icon: 'trash', fn: () => reject([s.id], 'delete') }]);
 }
 AX.css('students-phone', `
 @media (max-width:759px){
@@ -1497,6 +1499,20 @@ AX.css('students-phone', `
   .spt>.spg:first-child{margin-top:-6px}
   .spg em{background:var(--solid);color:var(--tx-2);box-shadow:inset 0 0 0 1px var(--line-2)}
   .spd{padding:13px 14px;align-items:center}
+  .sprq{padding:14px}
+  .sprq .t{display:flex;align-items:flex-start;gap:12px}
+  .sprq .m{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .sprq .n{display:flex;min-width:0;font-size:15.5px;font-weight:600;letter-spacing:-.01em}
+  .sprq .d{font-size:12.5px;color:var(--mut);line-height:1.4}
+  .sprq .c{flex:none;display:flex;gap:6px;margin:-2px -2px 0 0}
+  .sprq .c .ibtn{position:relative;width:38px;height:38px;border-radius:50%;border:1px solid var(--line-2);background:var(--solid);color:var(--tx)}
+  .sprq .c .ibtn::after{content:"";position:absolute;inset:-4px -3px}
+  .sprq .c .cl{background:var(--p-blue);border-color:transparent}
+  .sprq .c .wa{background:var(--p-grn);border-color:transparent}
+  .sprq .o{margin-top:10px}
+  .sprq .b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .sprq .b .btn{--h:44px;width:100%;justify-content:center;font-size:14.5px}
+  .sprq .b .no{color:var(--bad)}
   .spd .e{gap:6px}
   .spd .amt{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
   .spd .btn.sm{--h:36px;padding:0 15px}
