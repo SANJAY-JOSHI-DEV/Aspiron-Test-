@@ -28,7 +28,10 @@ AX.mod({
   sub: 'Who has each paid series, and what payment is on record for it. Read only.',
   async render(ctx) {
     const sid = ctx.parts[0] ? decodeURIComponent(ctx.parts[0]) : '', bk = ['order', 'other', 'none'].includes(ctx.parts[1]) ? ctx.parts[1] : 'all';
-    ctx.head({ title: 'Access check', sub: 'Who has each paid series, and what payment is on record for it. Read only.',
+    const phone = UI.isPhone() && AX.studentsHead;
+    if (phone && !sid) return location.replace('#/students/access');   // phones: the Access tab of Students is the list of series
+    if (phone) AX.studentsHead(ctx, 'access', h`<button class="btn" data-act="csv">${icon('download', 19)} Access list (CSV)</button><button class="btn" data-act="ref">${icon('refresh', 19)} Refresh</button>`);
+    else ctx.head({ title: 'Access check', sub: 'Who has each paid series, and what payment is on record for it. Read only.',
       actions: h`<button class="btn sm" data-act="csv">${icon('download', 15)} CSV</button><button class="btn sm" data-act="ref">${icon('refresh', 15)} Refresh</button>` });
     AX.set(ctx.el, h`${UI.skeleton(2)}<div class="mt16">${UI.skeleton(5)}</div>`);
     const r = await load(false);
@@ -48,6 +51,7 @@ AX.mod({
       }
     });
     if (!S.length) return AX.set(ctx.el, h`<div class="card">${UI.empty({ icon: 'layers', title: 'No paid series yet', text: 'Series that are not free show here, with the students who have them.' })}</div>`);
+    if (phone) return cur ? phoneList(ctx, cur, bk) : location.replace('#/students/access');
     const card = s => { const t = Math.max(1, s.access), w = k => (s[k] || 0) * 100 / t;
       return h`<div class="card ac-card ${cur && cur.id === s.id ? 'on' : ''}"><a class="ac-h" href="${link(s.id)}"><b class="ell">${s.title}</b><span class="mut sm">${fmt.plural(s.access, 'student')} ${s.access === 1 ? 'has' : 'have'} it</span>${icon('chevR', 16)}</a>
         <div class="ac-bar" role="img" aria-label="${s.order} with a paid order, ${s.other} with a payment but no series named, ${s.none} with no payment record"><i style="width:${w('order')}%;background:var(--ok)"></i><i style="width:${w('other')}%;background:var(--warn)"></i><i style="width:${w('none')}%;background:var(--bad)"></i></div>
@@ -74,7 +78,43 @@ AX.mod({
   }
 });
 
+/* Phones: one series, in the same look as the Students list. The four tiles are the filter. */
+let LAST = null;
+async function phoneList(ctx, cur, bk) {
+  // a series that came free with an order is written on that order (gift_items, v142): say so in place of "not named"
+  const st = await AX.data.store(), G = new Map(); if (!ctx.alive()) return;
+  if (st && st.ok) { const it = new Set((st.items || []).filter(i => i.series_id === cur.id).map(i => i.id)); (st.orders || []).forEach(o => { if (o.status === 'paid' && (o.gift_items || (o.gift_item ? [o.gift_item] : [])).some(g => it.has(g))) G.set(String(o.mobile || '').slice(-10), o); }); }
+  const gift = x => G.get(String(x.mobile || '').slice(-10));
+  LAST = ctx;
+  const dS = t => new Date(fmt.ms(t)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const T = [['all', 'All', cur.access, 'lav'], ['order', 'Paid order', cur.order, 'grn'], ['other', 'Gift / other', cur.other, 'yel'], ['none', 'No record', cur.none, 'pink']];
+  const why = { other: 'They did not buy this series itself: it came as a gift, was opened by hand, or was paid for by hand. “Gift” shows only when the gift is written on an order.', none: '“No record” is not “did not pay”: students who joined before the store were paid by hand.' }[bk];
+  const line = x => x.b === 'order' ? 'Order ' + x.code + (x.orders > 1 ? ' · +' + (x.orders - 1) + ' more' : '') + (x.trashed ? ' · deleted from Orders' : '')
+    : x.b === 'other' ? gift(x) ? 'Free with order ' + gift(x).code : [x.manual ? 'Added by hand' + (x.manual_on ? ', last ' + dS(x.manual_on) : '') : '', x.other ? fmt.plural(x.other, 'paid order') + ' for other series' : ''].filter(Boolean).join(' · ') : 'No payment record';
+  AX.set(ctx.el, h`<div class="spk-h"><a class="spk-b ac-back" href="#/students/access" aria-label="All series">${icon('chevL', 20)}</a><b class="ell">${cur.title}</b></div>
+    <div class="sp4 ac-t">${join(T, ([k, l, n, t]) => h`<a class="spk t-${t} ${bk === k ? 'on' : ''}" href="${link(cur.id, k)}" ${bk === k ? AX.raw('aria-current="true"') : ''}><b>${fmt.num(n)}</b><span class="l">${l}</span></a>`)}</div>
+    <div class="spf"><div class="inp-wrap search">${icon('search', 17)}<input class="inp" type="search" data-act="q" placeholder="Search name or mobile" value="${ST.q}" aria-label="Search students"></div></div>
+    ${why ? h`<div class="ac-why">${why}</div>` : ''}<div id="ac-rows" class="mt12"></div>`);
+  const rows = () => {
+    const q = ST.q.trim().toLowerCase(), L = (cur.rows || []).filter(x => (bk === 'all' || x.b === bk) && (!q || String(x.name || '').toLowerCase().includes(q) || String(x.mobile || '').includes(q))), V = L.slice(0, ST.n);
+    AX.set('#ac-rows', L.length ? h`<div class="card pad0 spl">${join(V, x => { const nm = x.name && !/^\d+$/.test(x.name) ? x.name : 'No name';
+      return h`<button type="button" class="spr ac-row" data-act="open" data-id="${x.id}">${UI.avatar(x.name || 'Student', x.mobile)}<span class="m"><span class="n"><span class="ell">${nm}</span></span><span class="d"><span class="mono">${fmt.mobile(x.mobile)}</span></span><span class="d">${line(x)}</span></span><span class="e">${x.b === 'order' ? UI.pill(fmt.inr(x.amt), 'ok') : x.b === 'other' && gift(x) ? UI.pill('Gift', 'vio') : UI.pill(x.b === 'none' ? 'No record' : !x.manual ? 'Not bought' : +x.manual_amt ? fmt.inr(x.manual_amt) : 'By hand', B[x.b].tone)}<span class="w">${x.b === 'order' ? (x.at ? dS(x.at) : '') : x.joined ? 'Joined ' + dS(x.joined) : ''}</span></span></button>`; })}</div>${L.length > V.length ? h`<div class="row center mt12"><button class="btn" data-act="more">Show ${Math.min(60, L.length - V.length)} more · ${L.length - V.length} left</button></div>` : ''}`
+      : h`<div class="card">${UI.empty({ icon: 'search', title: q ? 'No student matches' : 'Nobody here', text: q ? 'Try another name or mobile number.' : 'No student in this group.' })}</div>`);
+  };
+  rows(); window.scrollTo(0, 0);
+  AX.act(ctx.el, { open: b => { const id = b.dataset.id; if (AX.openStudent) AX.openStudent(id); else AX.go('students/' + id); }, more: () => { ST.n += 60; rows(); } });
+  AX.act(ctx.el, { q: AX.u.debounce(el => { ST.q = el.value; ST.n = 60; rows(); }, 150) }, 'input');
+}
+// the phone turned on its side: draw the layout that fits
+matchMedia('(max-width:759px)').addEventListener('change', () => { if (LAST && LAST.alive() && document.getElementById('ac-rows')) LAST.reload(); });
+
 AX.css('access', `
+@media (max-width:759px){
+  .ac-t .spk{text-decoration:none!important}.ac-t .t-grn{--b:var(--p-grn)}
+  .ac-why{margin:10px 4px 0;font-size:12.5px;line-height:1.45;color:var(--tx-2)}
+  .dq-b{display:grid!important;grid-template-columns:1fr 1.35fr;gap:10px}
+  .dq-b .btn{--h:44px;width:100%;justify-content:center;font-size:14px;padding:0 10px}
+}
 .ac-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
 .ac-card{display:flex;flex-direction:column;gap:10px;padding:14px 16px;position:relative}
 .ac-h::after{content:'';position:absolute;inset:0;border-radius:inherit}   /* the whole card opens the series */
