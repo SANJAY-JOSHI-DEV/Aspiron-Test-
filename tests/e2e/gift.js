@@ -155,6 +155,20 @@ const S = [['NEET Ranker Test Series', 999, 2499, ['20 full syllabus tests', 'NT
   await p.evaluate(() => { localStorage.removeItem('store_ord'); localStorage.removeItem('store_cache3'); }); await p.goto(BASE + 'store.html'); await p.waitForSelector(`#p_${U(2)}`); await wait(800);
   ok(!(await p.$('.gf-tag')), 'after the end nothing about a gift is shown');
   await p.click(`#p_${U(1)} [data-buy]`); await p.waitForSelector('[data-scrnext], .ck-pay'); ok(!(await p.$('.modal.gf')), 'after the end Buy now goes straight to Pay');
+  // ---------- v152: the gift was chosen in time, the payment comes after the end ----------
+  { const M4 = '9000001393', live = `update cbt_private.store_gifts set pick = 0, active = true, off_at = null, starts_at = now() - interval '1 day', ends_at = now() + interval '1 day'`, over = `update cbt_private.store_gifts set active = false, off_at = now()`;
+    const toPay = async (pg, m) => { await pg.evaluate(m => { localStorage.setItem('store_me', JSON.stringify({ name: 'Late Payer', mobile: m, course: 'neet' })); localStorage.removeItem('store_ord'); localStorage.removeItem('store_cache3'); }, m); await pg.goto(BASE + 'store.html'); await pg.waitForSelector(`#p_${U(1)}`); await wait(800);
+      await pg.click(`#p_${U(1)} [data-buy]`); await pg.waitForSelector('.modal.gf'); await pg.click('[data-gall]'); await pg.click('[data-gpay]'); await pg.waitForSelector('[data-scrnext], .ck-pay'); if (await pg.$('[data-scrnext]')) await pg.click('[data-scrnext]'); await pg.waitForSelector('.ck-pay'); };
+    const ord = async () => (await q(`select * from public.cbt_store_orders where mobile = $1 order by created_at desc limit 1`, [M4]))[0];
+    await q(`delete from cbt_private.rate_hits`); await q(live); await toPay(p, M4); ok((await ord()).gift_items.length === 3, 'late payment: three gifts chosen in time'); await q(over);
+    await p.click('[data-step=paid]'); await p.fill('#py', 'Late Payer'); await p.click('[data-paidgo]'); await p.waitForSelector('[data-verify]');
+    ok((await ord()).gift_items.length === 0 && !/Free gift/.test(await p.evaluate(() => tgText())) && /offer is over/.test(await p.innerText('body')), 'paid after the end: no gift on the order or in the message, and the student is told');
+    await q(`delete from public.cbt_store_orders where mobile = $1`, [M4]); await q(live); await toPay(p, M4); await q(over);
+    await p.evaluate(() => localStorage.removeItem('store_cache3')); await p.goto(BASE + 'store.html'); await p.waitForSelector(`#p_${U(1)}`); await wait(800); await p.click(`#p_${U(1)} [data-buy]`); await p.waitForSelector('.ck-pay');
+    ok(!(await p.$('.ov .gf-ln')) && /offer is over/.test(await p.innerText('body')), 'coming back after the end: the pay page says there is no gift, before the payment'); await shot(p, 'e1-over');
+    const o4 = await ord(); await a.evaluate(() => { AX.cache.drop('store'); location.hash = '#/orders'; }); await wait(1500); await a.evaluate(c => { AX.sto.load(true).then(() => AX.sto.approve(c)); }, o4.code); await a.waitForSelector('.oc-done', { timeout: 15000 });
+    ok((await q(`select count(*)::int n from cbt_private.series_access ac join cbt_private.students s on s.id = ac.student_id where s.mobile = $1`, [M4]))[0].n === 1 && (await ord()).status === 'paid' && (await ord()).gift_items.length === 0, 'admin: approving an unpaid order after the end opens only the bought series');
+    await q(`delete from public.cbt_store_orders where mobile = $1`, [M4]); await q(`delete from cbt_private.students where mobile = $1`, [M4]); }
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await q(`delete from public.cbt_store_orders where mobile in ($1, '9000001391', '9000001392')`, [MOB]); await q(`delete from cbt_private.students where mobile in ($1, '9000001391', '9000001392')`, [MOB]);
   await q(`delete from public.cbt_store_items where id::text like '13913913-%'`); await q(`delete from cbt_private.series where id::text like '13913913-%'`);

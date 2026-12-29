@@ -111,6 +111,10 @@ S.stuMsg = o => AX.amsg.make(o);
 S.sidOf = o => (((S.cur && S.cur.items) || []).find(x => x.id === o.item_id) || {}).series_id || null;
 // the bought series, and the free gift with it (v139)
 S.giftsOf = o => (o.gift_items && o.gift_items.length ? o.gift_items : [o.gift_item]).filter(Boolean);
+// v152: an order without payment details gets its gift only while the offer runs. Asked fresh, before the gift is named or opened.
+S.giftCheck = async o => { if (o.paid_at || !S.giftsOf(o).length) return true;
+  const r = await AX.api.call('cbt_admin_gift_missed', 'check', { code: o.code }); if (!r.ok) return r.error === 'action' || r.error === 'missing' || (UI.err(r), false);   // action = v152 not run yet: as before
+  if (r.over) { Object.assign(o, { gift_item: null, gift_items: [], gift_title: '' }); UI.toast('The gift offer is over and this order was not paid in time, so it opens without a free gift.', { tone: 'warn', ms: 6000 }); } return true; };
 S.titleOf = o => o.item_title + (o.gift_item && o.gift_title ? ' + ' + o.gift_title + (S.giftsOf(o).length > 1 ? ' (free gifts)' : ' (free gift)') : '');
 S.ordMsg = o => {
   const f = firstName(o.name), sg = S.seg(o);
@@ -200,6 +204,7 @@ S.approve = async (code) => {
   if (!o) return UI.toast('This order is not in the list any more. Refresh the page.', { tone: 'warn' });
   const bk = S.bookOf(o.item_id, D);
   if (bk) return approveBook(o, bk, D);
+  if (!(await S.giftCheck(o))) return;
   if (!AX.can('students', 'manage')) return UI.toast('Approving creates the student and unlocks the series, so it needs full access to Students. Ask the owner.', { tone: 'warn', ms: 6000 });
   const [cat] = await Promise.all([AX.data.catalog(), AX.amsg.load()]);
   const it = D.items.find(x => x.id === o.item_id), sid = it && it.series_id;
@@ -424,7 +429,7 @@ function orderCard(o, D, full) {
   return h`<article class="card oc s-${sg}" data-code="${o.code}">
     <header class="row top">${UI.avatar(o.name, o.mobile || o.code)}<div class="grow"><button class="oc-name ell" data-act="open" data-code="${o.code}">${o.name || 'Student'}</button><div class="xs mut ell">${fmt.mobile(m10(o.mobile))} · ${fmt.ago(o.created_at)}</div></div>${UI.pill(P[0], P[1], true)}</header>
     <div class="oc-item"><div class="grow"><div class="oc-ih"><span class="xs mut">${bk ? h`${icon('book', 13)} Book · ${bk.book.format === 'print' ? 'Printed' : 'PDF'}${bk.book.format !== 'print' && !bk.file ? h` · <span style="color:var(--warn)">no PDF link</span>` : ''}` : h`${icon('book', 13)} Series${it && !it.series_id ? h` · <span style="color:var(--warn)">not linked</span>` : ''}`}</span><span class="oc-code mono">${o.code}</span></div><b class="oc-t">${o.item_title || '—'}</b>${o.prebook ? h` <span class="pill gold" title="Paid before the series launched (Pre-booking on) — approve & unlock when it launches">${icon('calendar', 12)} Pre-booking</span>` : ''}${(o.lang || OLANG[o.code]) ? h` <span class="pill ${(o.lang || OLANG[o.code]) === 'hi' ? 'vio' : ''}" title="Medium chosen at Buy — set for the student when you unlock">${icon('globe', 12)} ${(o.lang || OLANG[o.code]) === 'hi' ? 'हिंदी medium' : 'English medium'}</span>` : ''}</div><div class="oc-pr"><div class="oc-amt">${amtTxt(o)}${o.amount_was != null ? h`<div class="xs mut" style="font-weight:600;text-decoration:line-through" title="${o.amount_note || 'Amount corrected'}">${fmt.inr(o.amount_was)}</div>` : ''}</div>${man ? h`<div class="oc-ab"><button class="btn xs oc-mini" data-act="amt" data-code="${o.code}" title="Correct the amount">${icon('edit', 13)} Amount</button><button class="btn xs oc-mini" data-act="wallet" data-code="${o.code}" title="Student paid more: keep the extra in their wallet">${icon('wallet', 13)} To wallet</button></div>` : ''}</div></div>
-    ${o.gift_item ? h`<div class="callout ok sm">${icon('gift', 16)}<div>Free gift: <b>${o.gift_title}</b><div class="xs mut">${sg === 'done' ? 'Chosen with this order.' : 'Unlocked together with the series when you approve.'}</div></div></div>` : ''}
+    ${o.gift_item ? h`<div class="callout ok sm">${icon('gift', 16)}<div>Free gift: <b>${o.gift_title}</b><div class="xs mut">${sg === 'done' ? 'Chosen with this order.' : o.paid_at ? 'Unlocked together with the series when you approve.' : 'Opens only if the student pays while the offer is running.'}</div></div></div>` : ''}
     ${bk && bk.book.format === 'print' ? (ship ? h`<div class="callout info sm">${icon('home', 16)}<div><b>Deliver to</b> · ${S.shipTxt(ship)}</div></div>` : h`<div class="callout warn sm">${icon('home', 16)}<div>Printed book — no delivery address yet. Ask the student for it.</div></div>`) : ''}
     ${o.payer || o.utr ? h`<div class="oc-pay"><div><div class="k">Paid from</div><div class="v">${o.payer || '—'}</div></div><div><div class="k">UTR</div><div class="v row gap4"><span class="mono ell">${o.utr || '—'}</span>${o.utr ? UI.copyBtn(o.utr) : ''}</div></div></div>` : ''}
     ${o.paid_at || full ? h`<div class="xs mut row wrap gap6">${o.paid_at ? h`<span>Details sent ${fmt.ago(o.paid_at)}</span>` : ''}${full ? h`<span>${o.paid_at ? '· ' : ''}Ordered ${fmt.dt(o.created_at)}</span>` : ''}</div>` : ''}
