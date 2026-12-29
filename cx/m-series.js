@@ -33,6 +33,7 @@ AX.mod({
   async render(ctx) {
     const [p, tab] = ctx.parts;
     if (p === 'banner') return banner(ctx);
+    AX.lang.load(); if (!['files', 'page'].includes(tab)) store(false).catch(() => {});   // all asked for at once; the parts below read these same answers
     const c = await T().load(); if (!ctx.alive()) return;
     if (!c || !c.ok) { AX.set(ctx.el, UI.errorBox(c || {})); return AX.act(ctx.el, { retry: () => ctx.reload() }); }
     if (!p) return list(ctx, c);
@@ -60,7 +61,7 @@ AX.mod({
   id: 'make', title: 'Create', short: 'New', icon: 'edit', group: 'Content', order: 9, perm: 'content',
   sub: 'New series, tests and study material.',
   async render(ctx) {
-    ctx.head({ title: 'What do you want to make?' });
+    ctx.head({ title: 'What do you want to make?', bar: 'Create' });
     const A = AX.createList(), run = t => { const x = A.find(y => y.t === t); return x && x.run; };
     const big = MAKE_BIG.filter(x => run(x[0])), sets = MAKE.map(([g, L]) => [g, L.filter(x => run(x[0]))]).filter(x => x[1].length);
     if (!big.length && !sets.length) return AX.set(ctx.el, UI.noAccess('Create'));

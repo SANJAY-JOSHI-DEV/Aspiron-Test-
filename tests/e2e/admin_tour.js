@@ -113,7 +113,7 @@ async function rpcRoute(route) {
         await page.screenshot({ path: path.join(__dirname, 'shots', 'profile_edit.png') }); await page.click('.modal [data-act=save]'); await page.waitForTimeout(1200);
         ok((await q(`select value::jsonb->>'mobile' m from cbt_private.settings where key = 'owner_profile'`))[0].m === '9876543210' && /Sanjay/.test(await page.textContent('#ax-page')), tag + ' owner profile: saved, and the name shows on the page');
       }
-      if (id === 'home') { await page.click('#ax-prof'); await page.waitForTimeout(500); ok(/Sign out/.test(await page.textContent('.modal')), tag + ' profile sheet opens'); await page.screenshot({ path: path.join(__dirname, 'shots', `profile_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
+      if (id === 'home') { if (vw.width < 760) { ok(!(await page.isVisible('#ax-prof')) && !(await page.isVisible('#ax-search')), tag + ' top bar on a phone: only the menu, the name and the bell'); await page.click('#ax-menu'); await page.click('#md-me'); } else await page.click('#ax-prof'); await page.waitForTimeout(500); ok(/Sign out/.test(await page.textContent('.modal')), tag + ' profile sheet opens'); await page.screenshot({ path: path.join(__dirname, 'shots', `profile_${vw.width}_${theme}.png`) }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); }
       if (['home', 'storage', 'billing', 'students', 'orders', 'offers', 'tests', 'team'].includes(id)) await page.screenshot({ path: path.join(__dirname, 'shots', `${id}_${vw.width}_${theme}.png`), fullPage: vw.width > 500 });
     }
     if (theme === 'light') {   // live monitor + Home: series boards, swipe, history, search
@@ -197,8 +197,8 @@ async function rpcRoute(route) {
       ok(JSON.stringify(tabsTxt) === '["Details","Schedule & files","Tests","Page design","Students","Messages"]' && firstOk, tag + ' series page: the same tabs as Test series, and the first test is on the first screen ' + JSON.stringify(tabsTxt) + ' ' + firstOk);
       ok((await page.$$eval('.ts-fold', a => a.length)) === 5 && (await page.$$eval('.ts-tr', a => a.length)) === 7 && (await page.$$('[data-act=newFolder]')).length === 1, tag + ' series page: every folder and test, New folder next to them');
       await sh('series_tests');
-      // every visible piece of the trail must end before the search button, unless (phone) it sits on its own row below it
-      const sb = await page.$eval('#ax-search', e => e.getBoundingClientRect()), sx0 = sb.left;
+      // every visible piece of the trail must end before the search button (on a phone: before the bell)
+      const sb = await page.$eval(vw.width < 760 ? '#ax-bell' : '#ax-search', e => e.getBoundingClientRect()), sx0 = sb.left;
       const cb = await page.$eval('#ax-crumb', (e, sb) => ({ t: e.textContent, over: [...e.children].map(c => c.getBoundingClientRect()).filter(r => r.width > 0).map(r => r.top >= sb.bottom - 1 ? Math.max(0, r.right - innerWidth) : Math.max(0, r.right - sb.left)).filter(d => d > 1) }), sb);
       const sx = sx0; cb.r = sx + (cb.over.length ? Math.max(...cb.over) : 0);
       ok(/BIOLOGY PRO/.test(cb.t) && !(await page.$('#ax-crumb .cb-tab')) && cb.r <= sx + 1, tag + ' series page: the top trail names the series and stays clear of the search button ' + JSON.stringify(cb.t) + ' ' + Math.round(cb.r) + '/' + Math.round(sx));

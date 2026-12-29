@@ -180,7 +180,7 @@ const qSoon = AX.u.debounce(() => { if (CUR && CUR.ctx.alive()) draw(false, true
 async function draw(skel, keepFocus) {
   const ctx = CUR.ctx;
   if (skel) AX.set(ctx.el, h`${UI.skeleton(4, 'kpi')}<div class="mt16">${UI.skeleton(5)}</div>`);
-  const cat = await AX.data.catalog();
+  AX.lang.load(); const cat = await AX.data.catalog();   // both asked for at once
   if (!ctx.alive()) return;
   if (!cat || !cat.ok) { ctx.head({ title: 'Test studio' }); AX.set(ctx.el, UI.errorBox(cat || {})); return; }
   C = cat; if (!C.practice) C.practice = new Set();

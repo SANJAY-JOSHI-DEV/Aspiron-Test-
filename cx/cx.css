@@ -623,7 +623,6 @@ a.ov-c:hover{border-color:var(--line-2)}
 }
 @media (max-width:759px){
   :root{--sat:env(safe-area-inset-top,0px);--top:calc(56px + var(--sat))}
-  html.has-up{--top:calc(100px + var(--sat))}
   body{font-size:14px}
   .ax-app{display:block}
   .ax-side{display:none}
@@ -645,8 +644,6 @@ a.ov-c:hover{border-color:var(--line-2)}
   .ax-sub .sub-h{display:flex;align-items:center;gap:8px;padding:0 0 8px;font-size:16px}
   .ax-sub .sub-h b{font-weight:600}
   .ax-sub .sub-h .ax-ic{color:var(--pri)}
-  html.has-up .ax-sub .sub-h{display:none}
-  html.has-up .ax-sub{padding-top:10px}
   .ax-sub .sub-l{margin:0 -16px;padding:0 16px 2px}
   .ax-sub a{height:36px;padding:0 14px}
   .ax-page{padding:16px 16px calc(var(--dock) + 28px + env(safe-area-inset-bottom))}
@@ -806,7 +803,7 @@ a.ov-c:hover{border-color:var(--line-2)}
 .ts-ro .r.over{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri-soft)}
 @media (hover:none){.ts-ro .r .grip{display:none}}
 @media (max-width:560px){
-  .ts-fh .btn .lbx{display:none}.ts-fh .btn{width:32px;padding:0;justify-content:center}
+  .ts-fh .btn .lbx{display:none}.ts-fh .btn:has(.lbx),.ts-fh .btn.icon{width:32px;padding:0;justify-content:center}
   .ts-res{flex-wrap:wrap;padding-left:12px}.ts-res .grow{flex:1 1 60%}.ts-acc{order:3;flex-basis:100%;padding-left:48px}
   .ts-k.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .ts-k .kpi{padding:10px;min-height:0}
@@ -1233,20 +1230,6 @@ html[data-theme="dark"] .cc-grid .cc-r .si{background:rgba(255,255,255,.08)}
 .cc-grid>:nth-child(2){animation-delay:30ms}.cc-grid>:nth-child(3){animation-delay:60ms}.cc-grid>:nth-child(n+4){animation-delay:90ms}
 @media (max-width:759px){.cc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-grid .cc-r{min-height:88px;padding:12px}}
 
-/* ---------- page transitions: direction follows where you go ---------- */
-.ax-page.enter[data-dir=fwd] #ax-body>*{animation-name:ax-in-r}
-.ax-page.enter[data-dir=back] #ax-body>*{animation-name:ax-in-l}
-.ax-page.enter[data-dir=right] #ax-body>*,.ax-page.enter[data-dir=right] #ax-ph{animation-name:ax-in-r}
-.ax-page.enter[data-dir=left] #ax-body>*,.ax-page.enter[data-dir=left] #ax-ph{animation-name:ax-in-l}
-.ax-page.enter[data-dir=tab] #ax-body>*{animation-name:ax-in-up}
-@keyframes ax-in-r{from{opacity:0;transform:translateX(28px)}}
-@keyframes ax-in-l{from{opacity:0;transform:translateX(-28px)}}
-@keyframes ax-in-up{from{opacity:0;transform:translateY(10px) scale(.985)}}
-@media (max-width:759px){
-  .ax-page.enter[data-dir=fwd] #ax-ph,.ax-page.enter[data-dir=right] #ax-ph{animation:ax-in-r var(--slow) var(--ease) backwards}
-  .ax-page.enter[data-dir=back] #ax-ph,.ax-page.enter[data-dir=left] #ax-ph{animation:ax-in-l var(--slow) var(--ease) backwards}
-  .ax-bottom .on .bi{animation:ax-bump var(--slow) var(--spring)}
-}
 
 /* =====================================================================
    ROUND 5 — matte glass (owner's feedback): visible pill edges, frosted cards on phones,
@@ -1280,7 +1263,7 @@ html[data-theme="dark"] .chip.on,html[data-theme="dark"] .ptabs a.on,html[data-t
   .ax-top{background:transparent;border-bottom:1px solid transparent;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;transition:background-color var(--std) var(--ease),border-color var(--std) var(--ease)}
   html.scrolled .ax-top{background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom-color:var(--mglass-line)}
   .ax-top .cb-ttl{font-size:17px;opacity:0;transform:translateY(6px);transition:opacity var(--std) var(--ease),transform var(--std) var(--ease)}
-  html.scrolled .ax-top .cb-ttl,html.has-up .ax-top .cb-ttl{opacity:1;transform:none}
+  html.scrolled .ax-top .cb-ttl{opacity:1;transform:none}
   .ax-top .ibtn,.ax-prof,.ax-top .ax-sbtn{width:40px;height:40px;border-radius:50%;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 4px 14px -8px rgba(30,30,60,.25)}
   .ax-top .ibtn .ax-ic{width:19px;height:19px}
   .ax-top .ibtn .dot{top:-2px;right:-2px;min-width:8px;height:16px;font-size:9.5px;padding:0 4px;border-width:2px;border-color:var(--canvas)}
@@ -1330,16 +1313,9 @@ html[data-theme="dark"] .chip.on,html[data-theme="dark"] .ptabs a.on,html[data-t
 @media (min-width:760px) and (max-width:1099px){.ax-top .ax-sbtn{width:40px;padding:0;background:var(--solid);border:1px solid var(--line-2);border-radius:12px;justify-content:center}}
 .ax-sbtn{box-shadow:inset 0 0 0 1px var(--mglass-line)}
 /* ---------- motion: entrance stagger, hero blur-in, draw/fill/grow, count-up hooks ---------- */
-.ax-page.enter #ax-ph{animation:ax-blurin var(--hero) var(--ease) backwards}
-.ax-page.enter #ax-tabs{animation:ax-rise var(--slow) var(--ease) 60ms backwards}
-.ax-page.enter #ax-body>*,.ax-page.enter #ax-body>*>.kpis>*,.ax-page.enter #ax-body>*>.pcs>*,.ax-page.enter .kpis>*,.ax-page.enter .pcs>*{animation:ax-rise var(--slow) var(--ease) backwards;animation-delay:calc(90ms + var(--i,0) * var(--stagger))}
-.ax-page.enter :is(.kpis,.pcs,#ax-body)>:nth-child(2){--i:1}.ax-page.enter :is(.kpis,.pcs,#ax-body)>:nth-child(3){--i:2}.ax-page.enter :is(.kpis,.pcs,#ax-body)>:nth-child(4){--i:3}
-.ax-page.enter :is(.kpis,.pcs,#ax-body)>:nth-child(5){--i:4}.ax-page.enter :is(.kpis,.pcs,#ax-body)>:nth-child(6){--i:5}.ax-page.enter :is(.kpis,.pcs,#ax-body)>:nth-child(7){--i:6}.ax-page.enter :is(.kpis,.pcs,#ax-body)>:nth-child(n+8){--i:7}
 .ax-page.enter .bar-meter i,.ax-page.enter .progress i{transform-origin:left;animation:ax-fill 900ms var(--ease) 200ms backwards}
 .ax-page.enter .bars .bv{transform-origin:bottom;animation:ax-grow var(--hero) var(--ease) 160ms backwards}
 .ax-page.enter .chart,.ax-page.enter .spark-in{animation:ax-draw 1.1s var(--ease) 180ms backwards}
-@keyframes ax-rise{from{opacity:0;transform:translateY(14px)}}
-@keyframes ax-blurin{from{opacity:0;transform:translateY(8px);filter:blur(10px)}}
 @keyframes ax-fill{from{transform:scaleX(0)}}
 @keyframes ax-grow{from{transform:scaleY(0)}}
 @keyframes ax-draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
@@ -1351,9 +1327,6 @@ html[data-theme="dark"] .chip.on,html[data-theme="dark"] .ptabs a.on,html[data-t
 .skel::after{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--solid) 70%,transparent),transparent);animation-duration:1.6s}
 
 /* ---------- motion ---------- */
-/* one entrance per page: shell.js adds .enter when the address changes, not when a page redraws */
-.ax-page.enter{animation:none}   /* the page itself stays still; only its parts fade in */
-@keyframes ax-in{from{opacity:0;transform:translateY(6px)}}
 @media print{.ax-side,.ax-top,.ax-bottom,#ax-toasts{display:none!important}.ax-app{display:block}}
 /* privacy screen when the app is in the background */
 body.privacy .ax-app,body.privacy .ax-bottom,body.privacy .ov,body.privacy .ws{filter:blur(18px)}
@@ -1361,29 +1334,21 @@ body.privacy::after{content:"";position:fixed;inset:0;z-index:999;background:var
 /* ---------- round 6: calm motion. No jolts: small distances, no overshoot, no blur filters, the header and tabs stay still inside one section ---------- */
 :root{--calm:cubic-bezier(.25,.8,.3,1);--calm-t:380ms}
 .thumb{transition:transform var(--calm-t) var(--calm),width var(--calm-t) var(--calm),height var(--calm-t) var(--calm),opacity var(--fast) var(--ease)}
-@keyframes ax-in-r{from{opacity:0;transform:translate3d(10px,0,0)}}
-@keyframes ax-in-l{from{opacity:0;transform:translate3d(-10px,0,0)}}
-@keyframes ax-in-up{from{opacity:0;transform:translate3d(0,6px,0)}}
 @keyframes ax-rise{from{opacity:0;transform:translate3d(0,8px,0)}}
-@keyframes ax-blurin{from{opacity:0;transform:translate3d(0,4px,0)}}
 @keyframes ax-soft{from{opacity:0}}
-.ax-page.enter #ax-ph{animation:ax-blurin var(--calm-t) var(--calm) backwards}
-.ax-page.enter #ax-tabs{animation:ax-soft var(--calm-t) var(--calm) backwards}
-.ax-page.enter #ax-body>*,.ax-page.enter .kpis>*,.ax-page.enter .pcs>*{animation-duration:var(--calm-t);animation-timing-function:var(--calm);animation-delay:calc(40ms + var(--i,0) * 30ms)}
-.ax-page.enter[data-dir] #ax-body>*{animation-duration:var(--calm-t);animation-timing-function:var(--calm)}
-.ax-page.enter[data-same] #ax-ph,.ax-page.enter[data-same] #ax-tabs{animation:none}
-.ax-page.enter[data-same][data-dir=tab] #ax-body>*,.ax-page.enter[data-same][data-dir=tab] .kpis>*,.ax-page.enter[data-same][data-dir=tab] .pcs>*{animation-name:ax-soft}
-.ax-page.enter #ax-body>.card:has(>.skel){animation:ax-soft 200ms linear backwards}
-@media (max-width:759px){
-  .ax-page.enter[data-dir] #ax-ph{animation:ax-soft var(--calm-t) var(--calm) backwards}
-  .ax-page.enter[data-same] #ax-ph{animation:none}
-  .ax-bottom .on .bi{animation:none}
-}
-/* a switch inside one section (shell.js, soft): the parts come in lightly; the opacity is on the glass itself, never on its parent (that would switch the blur off and on) */
-@media (prefers-reduced-motion:no-preference){
-  .swap .card,.swap .spk,.swap .spf,.swap .spg,.swap .spk-h,.swap .sx-tools,.swap .ac-why,.swap .pk-h,.swap .sp-pl{animation:ax-swap 200ms var(--calm) backwards}
-}
-@keyframes ax-swap{from{opacity:.35;transform:translate3d(0,4px,0)}}
+/* a page comes in as one piece, a few pixels from the side it lies on; .arr: the content takes the place of the grey boxes */
+#ax-body.enter,.ax-was.enter{animation:ax-in-up 240ms var(--calm) backwards}
+[data-dir=fwd]>#ax-body.enter,[data-dir=right]>#ax-body.enter,[data-dir=fwd]>.ax-was.enter,[data-dir=right]>.ax-was.enter{animation-name:ax-in-r}
+[data-dir=back]>#ax-body.enter,[data-dir=left]>#ax-body.enter,[data-dir=back]>.ax-was.enter,[data-dir=left]>.ax-was.enter{animation-name:ax-in-l}
+#ax-body.arr{animation:ax-arr 260ms var(--calm) backwards}
+@keyframes ax-in-r{from{opacity:.2;transform:translate3d(18px,0,0)}}
+@keyframes ax-in-l{from{opacity:.2;transform:translate3d(-18px,0,0)}}
+@keyframes ax-in-up{from{opacity:.2;transform:translate3d(0,6px,0)}}
+@keyframes ax-arr{from{opacity:.25}}
+/* the fresh page is drawn here, out of sight, while .ax-was (the page as it was left) is shown (shell.js, smooth switching) */
+#ax-body.buf{height:0;overflow:hidden;visibility:hidden}
+.ax-was{-webkit-user-select:none;user-select:none}
+.ax-was *,.ax-was *::before,.ax-was *::after{animation:none!important}   /* put back on the screen, the cards must not play their opening again */
 #ax-page,#ax-body{overflow-anchor:none}
 .modal,.cmdk{animation-timing-function:var(--calm);animation-duration:var(--calm-t)}
 .pop{animation-timing-function:var(--calm)}
@@ -1553,3 +1518,77 @@ html[data-theme="dark"] .dx-band{background:rgba(255,255,255,.08);box-shadow:0 8
   html:not([data-theme="dark"]) .md-drawer .md-ft{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:10px 0 0;border-top:1px solid var(--line-2)}
   html:not([data-theme="dark"]) .md-drawer .md-ft .btn{--h:44px;width:100%;min-width:0;margin:0;padding:0 8px;justify-content:center;white-space:nowrap}
 }
+/* ---------- round 11 (owner, 29 Dec 2026): one top for every page on phones, and nothing that makes a phone stutter ---------- */
+@media (max-width:759px){
+  /* the coloured background stands still in two fixed layers; before, it moved all the time and every glass card was blurred anew in every frame */
+  html{background-image:none}
+  body::before{background-image:var(--grad-side);opacity:1;mix-blend-mode:normal}
+  body::after{animation:none}
+  .card,.kpi:not(.hero),.sp-st,.px-i:not(.px-tg):not(.px-fu),.hm-lc,.tbl-wrap,.list.card,.inp,.dtf,.hm-sc,.hm-tr,.st-tags .pill{-webkit-backdrop-filter:none;backdrop-filter:none}   /* a soft blur of a soft gradient cannot be seen; the bars, buttons and sheets keep theirs */
+
+  /* top bar: menu (or back), the page's name in the middle, bell. The search and the profile are in the menu */
+  .ax-top #ax-search,.ax-top #ax-prof,.ax-sub,.ax-sub:not(.hide){display:none}
+  .ax-top>.ibtn,.ax-top .cb-up{background:transparent;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .ax-top .cb-ttl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;opacity:1;transform:none;transition:none;text-align:center;font-size:19px;line-height:1.3;letter-spacing:-.02em;word-break:break-word}
+  .ax-top .cb-ttl.long{font-size:15px;line-height:1.2;-webkit-line-clamp:2;letter-spacing:-.01em}
+  .ax-top .cb-ttl.new{animation:ax-soft 220ms var(--calm)}
+  .ax-top .cb-up{display:grid;place-items:center;order:-2;flex:0 0 42px;width:42px;height:42px;margin:0;padding:0;border-radius:50%;color:var(--tx)}
+  .ax-top .cb-up .ax-ic{width:24px;height:24px;margin:0 2px 0 0;color:var(--tx);opacity:1}
+  .ax-top .cb-up>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ax-top>.ibtn:active,.ax-top .cb-up:active{background:var(--hover)}
+  html.has-up #ax-menu{display:none}
+
+  /* one row below it: the tabs in a glass pill, the page's buttons as round glass buttons; it stays in view while scrolling */
+  .ph.hd{position:sticky;top:calc(var(--top) + 4px);z-index:22;height:46px;min-height:0;margin:4px 0 -46px;padding:0;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:0;pointer-events:none}
+  .ph.hd .pt{display:block;position:absolute;flex:none;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ph.hd.dup .pt{display:block}
+  .ph.hd .pa,.ph.hd:not(.dup) .pa:not(:has(.btn.pri)){width:auto;flex:none;display:flex;flex-wrap:nowrap;gap:8px;margin:0;pointer-events:auto}
+  .ph.hd .pa .ph-tip,.ph.hd.dup .ph-tip-m,.ph.hd .pa .mv,.ph.hd.none{display:none}
+  .ph.hd .pa .btn,.ph.hd .pa .btn.ico{width:44px;height:44px;min-width:0;padding:0;border-radius:50%;background:var(--mglass);border:1px solid var(--mglass-brd);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--tx);font-size:14px;font-weight:500;box-shadow:0 10px 30px -18px rgba(30,30,60,.22)}
+  .ph.hd .pa .btn.danger{color:var(--bad)}
+  .ph.hd .pa .btn>svg{width:20px!important;height:20px!important}
+  .ph.hd .pa .btn .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .ptabs{top:calc(var(--top) + 4px);z-index:20;width:calc(100% - var(--paw,0px));height:46px;margin:0 0 16px;padding:3px;gap:0;border:1px solid var(--mglass-brd);border-radius:var(--r-pill);background:var(--mglass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:0 10px 30px -18px rgba(30,30,60,.22);overscroll-behavior-x:contain}
+  html.scrolled .ptabs{background:var(--mglass)}
+  .ph.hd.none+.ptabs{margin-top:4px}
+  html.has-tabs .ax-page::after{content:"";position:fixed;z-index:19;left:0;right:0;top:var(--top);height:66px;background:linear-gradient(color-mix(in srgb,var(--canvas) 95%,transparent) 74%,transparent);opacity:0;transition:opacity .32s ease;pointer-events:none}   /* what scrolls by does not show between the tabs and the buttons */
+  html.has-tabs.scrolled-1 .ax-page::after{opacity:1}
+  html.has-tabs .ax-top::before{border-bottom-color:transparent}
+  .ptabs.tight a,.ptabs.tight.has-thumb>a:not(.on){padding:0 8px;font-size:13.5px}   /* a few pixels too wide: closer together instead of cut off */
+  .ptabs a,.ptabs.has-thumb>a:not(.on){flex:1 0 auto;justify-content:center;height:38px;padding:0 13px;background:transparent;box-shadow:none;font-size:14px;transition:color var(--calm-t) var(--calm)}
+  .ptabs a>.ax-ic{display:none}
+  html[data-theme="dark"] .ptabs a{background:transparent}
+  /* a page without tabs: its buttons share the row, with their names */
+  .ph.hd.solo{position:static;margin:4px 0 14px;height:44px}
+  .ph.hd.solo .pa,.ph.hd.solo:not(.dup) .pa:not(:has(.btn.pri)){flex:1;width:100%}
+  .ph.hd.solo .pa .btn,.ph.hd.solo .pa .btn.ico{flex:1 1 auto;width:auto;gap:8px;padding:0 14px;border-radius:var(--r-pill)}
+  .ph.hd.solo .pa .btn .bl,.ph.hd.solo .pa .btn.ico .bl{position:static;width:auto;height:auto;overflow:hidden;text-overflow:ellipsis;clip:auto;clip-path:none}
+  @media (max-width:389px){.ph.hd.solo .pa .btn,.ph.hd.solo .pa .btn.ico{padding:0 11px;gap:6px;font-size:13px}.ph.hd.solo .pa .btn:not(.pri)>svg{display:none}}
+  .ph.hd.none+.ptabs.hide+#ax-body:not(.buf),.ph.hd.none+.ptabs.hide+#ax-body.buf+.ax-was{padding-top:6px}
+
+  /* bottom bar: one black pill that slides */
+  .ax-bottom a{z-index:1;-webkit-tap-highlight-color:transparent}
+  .ax-bottom .dk{position:absolute;z-index:0;left:0;top:50%;width:44px;height:36px;margin-top:-18px;border-radius:var(--r-pill);background:var(--ink);box-shadow:var(--shadow-pill);opacity:0;pointer-events:none;transform:translate3d(var(--x,0),0,0);transition:transform var(--calm-t) var(--calm),opacity var(--std) var(--ease)}
+  .ax-bottom .on:not(.ax-make) .bi{background:transparent;box-shadow:none}
+
+  /* sheets and the menu: they slide all the way, over a plain shade (a blur of the whole screen is what made them stutter) */
+  .ov{background:rgba(12,12,20,.42);-webkit-backdrop-filter:none;backdrop-filter:none;animation:ax-fade 220ms linear}
+  .ov.out{pointer-events:none;animation:ax-fadeout 220ms linear forwards}
+  .ov.sheetable .modal{animation:ax-sheet 340ms var(--calm);will-change:transform}
+  .ov.sheetable.out .modal{animation:ax-sheet-out 220ms cubic-bezier(.4,0,.9,.6) forwards}
+  .modal,.modal.sx-peek{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .modal.sx-peek{background:var(--grad-mist),var(--panel)}
+  .drawer-ov .drawer:not(.side){animation:ax-over 320ms var(--calm)}
+  .drawer-ov.out .drawer:not(.side){animation:ax-over-out 220ms cubic-bezier(.4,0,.9,.6) forwards}
+  .drawer.side.left.md-drawer,html[data-theme="dark"] .drawer.side.left.md-drawer{background:var(--grad-mist),var(--canvas);animation:ax-menu-in 300ms var(--calm);-webkit-backdrop-filter:none;backdrop-filter:none;will-change:transform}
+  .drawer-ov.out .drawer.side.left.md-drawer{animation:ax-menu-out 220ms cubic-bezier(.4,0,.9,.6) forwards}
+  .ax-md .md-i{animation:none}
+  .md-all{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0 0 8px;padding:8px 12px;border:1px solid var(--line-2);border-radius:14px;background:var(--solid);color:var(--tx);font:inherit;font-size:13.5px;font-weight:500;text-align:left}
+  html[data-theme="dark"] #md-sr{display:none}   /* the dark menu has the search box itself */
+}
+@keyframes ax-menu-in{from{transform:translate3d(-100%,0,0)}}
+@keyframes ax-menu-out{to{transform:translate3d(-100%,0,0)}}
+@keyframes ax-over{from{transform:translate3d(28%,0,0);opacity:0}}
+@keyframes ax-over-out{to{transform:translate3d(28%,0,0);opacity:0}}
+/* touch screens: the button tapped last keeps ":hover", so the small lift stayed on it; no lift there */
+@media (hover:none){.btn.pri:hover:not(:active),.btn.gold:hover:not(:active),.chip:hover:not(:active),button.kpi:hover:not(:active),a.kpi:hover:not(:active),a.ov-c:hover:not(:active),.lift:hover:not(:active),button.pc:hover:not(:active),a.pc:hover:not(:active),.ax-md .md-i:hover:not(:active),.cc-r.cc-chip:hover:not(:active),.cc-grid .cc-r:hover:not(:active){transform:none}}
