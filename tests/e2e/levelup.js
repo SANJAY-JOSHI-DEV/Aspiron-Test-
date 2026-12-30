@@ -146,9 +146,16 @@ async function real() {
   const k = (await q(`select keep->'pf' pf from cbt_private.students where id=$1`, [A]))[0].pf; ok(k && k.av === 'f5' && k.bg === 3 && k.fr === 1 && k.target === '650', 'account 1 the avatar, background, frame and goal are on the account');
   await q(`update cbt_private.students set keep = jsonb_set(keep, '{pf,photo}', '"data:image/png;base64,AAAA"') where id=$1`, [A]); await p.context().close(); await q(`update cbt_private.students set devices='{}' where mobile=$1`, [A1[0]]);
   p = await open(PHONE, ...A1); await wait(1500); ok(await p.evaluate(() => { const o = pfGet(); return o.av === 'f5' && o.bg === 3 && o.target === '650'; }), 'account 2 a new phone gets them back'); await p.context().close();
+  // v154: details typed on an old phone go up by themselves and come back on a new one
+  await q(`update cbt_private.students set devices='{}' where mobile=$1`, [A1[0]]);
+  p = await open(PHONE, ...A1, { cbt_pf_9000000001: JSON.stringify({ gender: 'Female', dob: '2008-05-14', state: 'Bihar' }) }); await wait(2500);
+  const d2 = (await q(`select keep->'pf' pf from cbt_private.students where id=$1`, [A]))[0].pf; ok(d2.gender === 'Female' && d2.dob === '2008-05-14' && d2.state === 'Bihar' && d2.av === 'f5', 'account 3 gender, date of birth and state go to the account, nothing else is lost'); await p.context().close();
+  await q(`update cbt_private.students set devices='{}' where mobile=$1`, [A1[0]]);
+  p = await open(PHONE, ...A1); await wait(1500); let ups = 0; p.on('request', r => { if (/cbt_keep/.test(r.url()) && /"save"/.test(r.postData() || '')) ups++; }); await go(p, '#/lvl'); await click(p, '.lu-avb'); await wait(700); const pt = await text(p);
+  ok(/Female/.test(pt) && /Bihar/.test(pt) && /14 May 2008|14\/05\/2008|2008/.test(pt), 'account 4 a new phone shows them on the profile'); ok(!ups, 'account 5 and nothing is sent again and again'); await p.context().close(); await q(`update cbt_private.students set devices='{}' where mobile=$1`, [A1[0]]);
   p = await open(PHONE, ...B2); const seen = []; p.on('response', async r => { if (/cbt_league|cbt_xp_board/.test(r.url())) try { seen.push(await r.text()); } catch (e) {} }); await go(p, '#/xpb'); await until(() => S(p, 'return root.querySelectorAll(".lu-r").length>1'));
   ok(await S(p, 'return [...root.querySelectorAll(".lu-r:not(.me) .lu-pf img")].some(i=>/f_f5/.test(i.src))'), 'others 1 another student sees the chosen avatar in the league'); await shot(p, 'real league'); await tab(p, 'ranks'); await until(() => S(p, 'return !root.querySelector(".lu-wait")')); await wait(400); ok(await S(p, 'return [...root.querySelectorAll(".lu-pod .lu-pf img")].some(i=>/f_f5/.test(i.src))'), 'others 2 and on the ranks'); await look(p, 'ranks with few students'); await shot(p, 'real ranks');
-  ok(seen.length >= 2 && !seen.some(x => /data:image|"photo"/.test(x)), 'others 3 the photo is never sent to anyone else'); await p.context().close();
+  ok(seen.length >= 2 && !seen.some(x => /data:image|"photo"|"dob"|2008-05-14|Bihar/.test(x)), 'others 3 the photo is never sent to anyone else'); await p.context().close();
 }
 const PARTS = { fresh: () => tabs('fresh', PHONE, 'phone'), mid: () => tabs('mid', { width: 360, height: 760 }, 'small phone'), dr: () => tabs('dr', PHONE, 'phone'), tablet: () => tabs('mid', { width: 768, height: 1024 }, 'tablet'), desk: () => tabs('mid', { width: 1366, height: 860 }, 'computer'), setup, box, offline, real };
 (async () => {

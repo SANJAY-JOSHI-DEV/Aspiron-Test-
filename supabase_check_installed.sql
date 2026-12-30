@@ -333,5 +333,10 @@ select 76, 'supabase_v153_avatars.sql', case when to_regprocedure('cbt_private.k
     and pg_get_functiondef('public.cbt_league(text,text,text)'::regprocedure) like '%face_of%'
     and pg_get_functiondef('public.cbt_xp_board(text,text,text,text)'::regprocedure) like '%face_of%'
   then 'ok' else 'MISSING — run this file (after v99; again after re-running v66, v98 or v99)' end
+union all
+-- v154: 'ok' when gender, date of birth and state are kept on the account
+select 77, 'supabase_v154_profile_details.sql', case when
+    pg_get_functiondef('public.cbt_keep(text,text,text,text,jsonb)'::regprocedure) like '%more2%'
+  then 'ok' else 'MISSING — run this file (after v153 avatars; again after re-running it or v66)' end
 ) x
 order by n;
