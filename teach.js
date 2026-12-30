@@ -17,7 +17,7 @@ button:disabled{opacity:.35;cursor:default}
 .top{display:flex;align-items:center;gap:10px}.top b{flex:1;font-size:16px}
 .lg{display:flex;gap:4px;background:#e9e9e5;border-radius:13px;padding:4px;margin-top:10px}
 .lg button{flex:1;height:34px;border:0;background:none;color:#5e6066;border-radius:10px}
-.lg button.on{background:#1d1e22;color:#fff}.lg button.no{color:#a3a5a9}
+.lg button.on{background:#1d1e22;color:#fff}.lg[hidden],.lg button[hidden]{display:none}
 .pr{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#5e6066;margin-top:10px}
 .pr b{color:#1d1e22}
 .tr{height:3px;background:#e4e4e0;border-radius:3px;margin-top:5px;overflow:hidden}.tr i{display:block;height:100%;width:0;background:#b08945;transition:width .35s}
@@ -115,8 +115,11 @@ function open(d){
   if(d.img){const i=new Image();i.src=d.img;i.alt='Question picture';qbox.appendChild(i)}
   const before=document.activeElement,over=document.body.style.overflow;document.body.style.overflow='hidden';
   document.body.appendChild(host);$('[data-k=x]').focus();
-  const texts=split(d.explanation),first=Object.keys(texts)[0]||'en';
-  let lang=texts[store.get('asp_tch_lang')]?store.get('asp_tch_lang'):first,steps=fine(parse(d,lang)),at=null;
+  let texts=split(d.explanation),lang=Object.keys(texts)[0]||'en',steps=[],at=null;
+  const tagged=/^\s*\[\s*(hi|hindi|हिंदी|en|english|hinglish)\s*\]\s*$/im.test(d.explanation||'');
+  // the text of one language for parse(): the explanation as typed, or the other medium's solution from the server
+  const of=l=>parse(tagged?d:Object.assign({},d,{explanation:`[${l==='hing'?'hinglish':l}]\n${texts[l]||''}`}),l);
+  function choose(){const want=store.get('asp_tch_lang');lang=texts[want]?want:texts[d.medium]?d.medium:texts[lang]?lang:Object.keys(texts)[0]||'en';steps=fine(of(lang))}
   let cur=0,tok=0,paused=false,playing=false,voice=!!synth,sp=1,instant=false,msPer=75,utt=null,done=false;
   const alive=t=>{if(t!==tok)throw 0};
   const frame=()=>new Promise(requestAnimationFrame);
@@ -181,7 +184,7 @@ function open(d){
     $('[data-k=p]').textContent=playing?(paused?'Play':'Pause'):done?'Watch again':'Play';
     $('[data-k=b]').disabled=cur<=0;$('[data-k=n]').disabled=cur>=steps.length-1;
     $('[data-k=v]').classList.toggle('on',voice);
-    root.querySelectorAll('[data-l]').forEach(b=>{b.classList.toggle('on',b.dataset.l===lang);b.classList.toggle('no',!texts[b.dataset.l])})}
+    const many=Object.keys(texts).length>1;$('.lg').hidden=!many;root.querySelectorAll('[data-l]').forEach(b=>{b.hidden=!texts[b.dataset.l];b.classList.toggle('on',b.dataset.l===lang)})}
   function clear(){[...paper.children].forEach(c=>c!==pen&&c.remove());at=null;pen.style.opacity=0;sc.scrollTop=0}
   const newLine=x=>{const line=document.createElement('div');line.className='l '+(x.c||'');paper.appendChild(line);let into=line;if(x.box){into=document.createElement('div');into.className='box';line.appendChild(into)}return into};
   const head=i=>{if(i)newLine({c:'h'}).textContent=steps[i].title};
@@ -212,9 +215,7 @@ function open(d){
       playing=false;done=true;pen.style.opacity=0;ui()
     }catch(e){if(e!==0)throw e}}
   function pause(v){if(!playing||paused===v)return;paused=v;if(synth)v?synth.pause():synth.resume();ui()}
-  function setLang(l){
-    if(!texts[l]){caption('');const name=LANGS.find(x=>x[0]===l)[1];cap.textContent=`This explanation is not written in ${name} yet.`;return}
-    lang=l;store.set('asp_tch_lang',l);steps=fine(parse(d,l));fillVoices();run(0)}
+  function setLang(l){if(!texts[l])return;lang=l;store.set('asp_tch_lang',l);steps=fine(of(l));fillVoices();run(0)}
   root.addEventListener('click',e=>{const b=e.target.closest('button'),k=b&&b.dataset.k;
     if(b&&b.dataset.l){if(b.dataset.l!==lang)setLang(b.dataset.l)}
     else if(k==='x')close();
@@ -225,8 +226,7 @@ function open(d){
     else if(k==='s'){sp=sp===1?1.25:sp===1.25?1.5:sp===1.5?.8:1;b.textContent=sp+'×'}
     else if(!b&&e.target.closest('.paper'))pause(!paused)});
   sel.addEventListener('change',()=>{store.set('asp_tch_voice_'+code(),sel.value);run(cur)});
-  if(synth){synth.onvoiceschanged=fillVoices}else $('[data-k=v]').disabled=true;
-  fillVoices();
+  if(synth){synth.onvoiceschanged=()=>fillVoices()}else $('[data-k=v]').disabled=true;
   const key=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
   // the phone's Back button closes this page only
   // (window.TCHPOP tells v3.js that this step back is not its own; it is cleared after every listener has run)
@@ -239,7 +239,16 @@ function open(d){
     removeEventListener('keydown',key,true);removeEventListener('popstate',pop);document.removeEventListener('visibilitychange',hide);
     if(!fromBack){if(history.state&&history.state.teach){addEventListener('popstate',()=>setTimeout(()=>{if(!live)window.TCHPOP=false}),{once:true});history.back()}else window.TCHPOP=false}
     before&&before.focus&&before.focus()}};
-  run(0);
+  // the other medium's solution is asked for once; without it (or offline) the explanation plays as it is
+  const begin=()=>{choose();fillVoices();run(0)};
+  if(tagged||!d.both)begin();
+  else{const me=live,late=new Promise(ok=>setTimeout(ok,3000));
+    Promise.race([Promise.resolve().then(d.both).catch(()=>null),late]).then(r=>{if(live!==me)return;
+      if(r&&r.ok){const t={};for(const k of ['hi','en'])if(String(r[k]||'').trim())t[k]=r[k];
+        // the same words saved in both places are one language, not two
+        if(t.hi&&t.en&&t.hi.trim()===t.en.trim())delete t[hasHi(t.hi)?'en':'hi'];
+        if(Object.keys(t).length)texts=t}
+      begin()})}
 }
 function close(silent,fromBack){const x=live;live=null;if(x)x.end(fromBack||(silent===true))}
 window.Teach={open,close,parse,split};
