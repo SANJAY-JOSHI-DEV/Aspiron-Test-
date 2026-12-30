@@ -81,10 +81,15 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 
 ## Explain like a teacher (`teach.js`)
 
-On a result's Solutions, a question with a written explanation has the button *Explain like a teacher*: a small pen writes the
-explanation and the phone's own voice reads it (no paid service, nothing stored, no extra database call). The admin types the
-explanation as usual. Optional lines: a blank line = a pause, a line ending with `:` = heading, `Answer:` / `उत्तर:` = circled,
-`Remember:` / `याद रखो:` = highlighted, `Mistake C:` / `गलती C:` = shown only to a student who chose C.
+On a result's Solutions the written solution stays closed until tapped, and a question with an explanation has the button
+*Explain like a teacher*: a small pen writes on a board while the phone's own voice explains (no paid service, nothing
+stored, no extra database call). The admin types the explanation as usual. All of these are optional:
+
+- `[HI]`, `[EN]`, `[HINGLISH]` on their own line start that language (the student picks it at the top).
+- `Step: title` or a blank line starts a new step.
+- A line starting `>` is only spoken (and shown under the board): the teacher's talk for the lines above it.
+- `Answer:` / `उत्तर:` = circled, `Remember:` / `याद रखो:` = highlighted, `Mistake C:` / `गलती C:` = only for a student who chose C.
+
 The font is in `lib/kalam/`. After changing `teach.js`, raise `teach.js?v=` in `app4.js` (`teachOpen`).
 
 ## My purchases, receipts and account deletion (`v3.js`, `supabase_v101_orders_delete.sql`)
@@ -358,7 +363,7 @@ The font is in `lib/kalam/`. After changing `teach.js`, raise `teach.js?v=` in `
   *All students* (all-time XP, every test series); rows show the level crest, Dr. title, test series, questions, awards and streak.
   Only the first name is shown (as on the test ranks). The board copy (`cbt_private.xp_board`) is brought up to date when someone opens it
   (at most every 2 minutes, 300 students per time): no scheduled job, no extra cost.
-- **3D design (v181, 30 Dec):** one *Level Up* page with four tabs, **Level · League · Ranks · Medals**; a dark studio fills the top of the
+- **3D design (v183, 30 Dec):** one *Level Up* page with four tabs, **Level · League · Ranks · Medals**; a dark studio fills the top of the
   screen behind the header, a sheet lies over it, and *My profile* has the same top. Badges, medals, avatars, frames and scenes are pictures
   made in Blender, in `lvl-img/` (about 5 MB, WebP; the turning ones load only when a medal is opened, never in lite mode). To change
   one, keep its name and raise `?v=` in `LIM` (`v3.js`). *Level* has three tasks for the day (25 questions, 15 practice questions, one full

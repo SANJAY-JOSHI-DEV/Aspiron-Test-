@@ -1,4 +1,4 @@
-// Level Up and My profile (v181): the four tabs, the league, ranks and medals, the profile set-up (3D avatar, background,
+// Level Up and My profile (v183): the four tabs, the league, ranks and medals, the profile set-up (3D avatar, background,
 // frame, own photo, goal), the share card and the daily box, for a new student, one in the middle and an Aspiron Doctor.
 // XP, league and ranks are made up here (stubs), everything else is answered by the throw-away test database; the last part
 // uses the real functions (supabase_v153_avatars.sql): the chosen avatar comes back on another phone and another student
