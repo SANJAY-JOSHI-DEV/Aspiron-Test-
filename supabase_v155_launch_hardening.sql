@@ -4,7 +4,8 @@
 --   1. IPv6: every limit counts the whole /64 network as one address (one person holds billions of IPv6 addresses)
 --   2. sign-in: a waiting student is not told apart from an unknown number (A26-04)
 --   3. one attempt, one phone: cbt_submit checks the phone again (v107)
---   4. pictures: the old full lists are closed; the other picture / PDF calls have a limit in bytes
+--   4. pictures: the old full lists are closed; the other picture / PDF calls have a limit in bytes;
+--      a list, test or review that did not change is not sent to the same phone again (cbt_lite, p_have)
 --   5. caps for everyone together, so nobody can fill the database
 --   6. longer order codes; the name on "Notify me" and the refer lookup cannot be misused
 -- =====================================================================================================
@@ -323,8 +324,10 @@ CREATE OR REPLACE FUNCTION public.cbt_lite(p_fn text, p_args jsonb DEFAULT '{}':
  SET search_path TO 'cbt_private', 'public', 'pg_temp'
 AS $function$
 declare a jsonb := coalesce(p_args, '{}'::jsonb); m text := a->>'p_mobile'; c text := a->>'p_code'; v text := a->>'p_device'; r jsonb;
+        k text; h text; pth text[]; hv jsonb := '{}'::jsonb;
 begin
   case p_fn
+    when 'cbt_catalog'        then r := public.cbt_catalog(m, c, v);
     when 'cbt_start'          then r := public.cbt_start(m, c, v, (a->>'p_test')::uuid);
     when 'cbt_review'         then r := public.cbt_review(m, c, v, (a->>'p_result')::uuid);
     when 'cbt_store_schedule' then r := cbt_private.store_schedule_raw((a->>'p_item')::uuid);
@@ -336,7 +339,21 @@ begin
     when 'cbt_notice_img'     then r := public.cbt_notice_img(m, c, v, (a->>'p_id')::uuid);
     else return jsonb_build_object('ok', false, 'error', 'fn');
   end case;
-  return cbt_private.pics_out(r);
+  r := cbt_private.pics_out(r);
+  -- v155: big parts the phone already has are not sent again. The phone sends the fingerprint of each part it keeps (p_have);
+  -- a part with the same fingerprint is left out. The sign-in and every other check above ran first, as always.
+  if jsonb_typeof(a->'p_have') = 'object' and r->>'ok' = 'true' then
+    foreach k in array case p_fn when 'cbt_catalog' then array['series','folders','tests','results','pending','bookmarks']
+                                 when 'cbt_start' then array['questions'] when 'cbt_review' then array['review'] else '{}'::text[] end loop
+      pth := case when k = 'questions' then array['test','questions'] else array[k] end;
+      if r #> pth is not null then
+        h := md5((r #> pth)::text); hv := hv || jsonb_build_object(k, h);
+        if a->'p_have'->>k = h then r := r #- pth; end if;
+      end if;
+    end loop;
+    r := r || jsonb_build_object('hv', hv);
+  end if;
+  return r;
 end $function$;
 
 -- ---------- 5 + 6. caps, order codes, small leaks ----------

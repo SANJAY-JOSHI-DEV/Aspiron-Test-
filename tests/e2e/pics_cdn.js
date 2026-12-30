@@ -74,6 +74,16 @@ const n = f => calls.filter(c => c === f).length;
   ok(n('cbt_lite:cbt_start') === 1 && n('cbt_start') === 0 && n('cbt_pic') === 0 && cdn === 3, 'pictures came from Cloudflare, not from Supabase', { calls, cdn, supabaseBytes: bytes });
   ok(bytes < 3000, 'the Supabase answer is small', bytes); await c.close();
   [c, p, same] = await start(); ok(same && kv.size >= 3 && n('cbt_pic') === 0, 'a second student: pictures from the Cloudflare copy'); await c.close();
+  // v155: the same phone opens the same test and the list again: nothing that did not change is sent again
+  [c, p, same] = await start(); const first = await p.evaluate(() => JSON.stringify(T.questions)), cat1 = await p.evaluate(() => JSON.stringify([CAT.tests, CAT.series]));
+  const sizes = {}; p.on('response', async r => { if (/rpc\/cbt_lite/.test(r.url())) try { const b = JSON.parse(r.request().postData()); sizes[b.p_fn] = (await r.text()).length } catch (e) {} });
+  bytes = 0; cdn = 0; const again = await p.evaluate(async id => { const r = await rpc('cbt_start', { p_test: id }); return JSON.stringify(r.test.questions) }, TID); await p.evaluate(() => loadCat(true));
+  const cat2 = await p.evaluate(() => JSON.stringify([CAT.tests.map(x => x.id), CAT.series])), ids = JSON.stringify([JSON.parse(cat1)[0].map(x => x.id), JSON.parse(cat1)[1]]);
+  await p.waitForTimeout(300); const full = (await call('cbt_catalog', await p.evaluate(() => ({ p_mobile: AUTH.mobile, p_code: AUTH.code, p_device: DEV })))).length;
+  ok(again === first && cdn === 0 && cat2 === ids && sizes.cbt_start < 900, 'the test again on the same phone: the same questions, not sent again', { sizes, cdn });
+  await p.evaluate(() => loadCat(true)); await p.waitForTimeout(300);
+  ok(sizes.cbt_catalog * 5 < full, 'the list again: only the fingerprints come', { now: sizes.cbt_catalog, full });
+  await p.evaluate(() => cbtLite.forget()); ok(!(await p.evaluate(() => caches.has('cbt-media-ans-v1'))), 'signing out removes the kept answers'); await c.close();
   cdnUp = false; [c, p, same] = await start(); ok(same && n('cbt_pic') === 3, 'Cloudflare down: the pictures come from Supabase', calls); await c.close(); cdnUp = true;
   lite = false; [c, p, same] = await start(); ok(same && n('cbt_start') === 1, 'v143 not installed: the old full answer', calls); await c.close(); lite = true;
   calls = []; cdn = 0; [c, p] = await open('store.html'); await p.waitForTimeout(2500); calls = []; cdn = 0;

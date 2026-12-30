@@ -4111,6 +4111,19 @@ select pg_temp.chk('155i cbt_submit still checks the phone and sign-in does not 
   pg_get_functiondef('public.cbt_submit(text,text,text,uuid,jsonb,text)'::regprocedure) like '%running_elsewhere%'
   and pg_get_functiondef('cbt_private.auth(text,text,text)'::regprocedure) like '%A26-04%');
 
+-- p_have: an unchanged part is left out, a changed one comes, a wrong sign-in still opens nothing
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+select t155.p, set_config('t155.p', t155.p::text, false) from (select jsonb_build_object('p_mobile', mobile, 'p_code', 'AAAA1111', 'p_device', coalesce(devices[1], 'dev-155155'), 'p_have', '{}'::jsonb) p from cbt_private.students where mobile = '9000000001') t155 \gset x_
+select public.cbt_lite('cbt_catalog', :'x_p'::jsonb) as f155 \gset
+select public.cbt_lite('cbt_catalog', jsonb_set(:'x_p'::jsonb, '{p_have}', :'f155'::jsonb->'hv')) as l155,
+       public.cbt_lite('cbt_catalog', jsonb_set(:'x_p'::jsonb, '{p_have}', (:'f155'::jsonb->'hv') || '{"tests":"x"}')) as c155b,
+       public.cbt_lite('cbt_catalog', jsonb_set(:'x_p'::jsonb, '{p_have}', :'f155'::jsonb->'hv') || '{"p_code":"WRONG155"}') as w155b \gset
+select pg_temp.chk('155j an unchanged list is not sent again; a changed part is; a wrong code gets nothing',
+  :'f155'::jsonb->>'ok' = 'true' and jsonb_array_length(:'f155'::jsonb->'tests') > 0 and :'l155'::jsonb->>'ok' = 'true' and not (:'l155'::jsonb ?| array['series','folders','tests','results','pending','bookmarks'])
+  and :'l155'::jsonb->'hv' = :'f155'::jsonb->'hv' and :'c155b'::jsonb->'tests' = :'f155'::jsonb->'tests' and not (:'c155b'::jsonb ? 'series')
+  and :'w155b'::jsonb->>'ok' = 'false' and not (:'w155b'::jsonb ? 'hv'), length(:'f155') || ' -> ' || length(:'l155'));
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+
 -- ===== report =====
 \t off
 \a

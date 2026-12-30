@@ -82,7 +82,10 @@ const RPC_RETRY=new Set(['cbt_catalog','cbt_start','cbt_save','cbt_leaderboard',
 // answers with pictures (a test, a review, a cover ...): the pictures come from Cloudflare, see heavy() in media.js
 async function rpc(fn,args,noAuth){
   const a=noAuth?args:Object.assign({p_mobile:AUTH.mobile,p_code:AUTH.code,p_device:DEV},args||{});
-  return window.cbtLite&&cbtLite.heavyOn(fn)?cbtLite.heavy(rpcRaw,fn,a):rpcRaw(fn,a);
+  const r=await(window.cbtLite&&cbtLite.heavyOn(fn)?cbtLite.heavy(rpcRaw,fn,a):rpcRaw(fn,a));
+  // the number changed while this call was on its way (cbt_moved): a late "invalid" for the old number must not sign the phone out
+  if(!noAuth&&r&&r.ok===false&&r.error==='invalid'&&AUTH&&AUTH.mobile!==a.p_mobile&&(!args||!args.p_mobile))return rpc(fn,args);
+  return r;
 }
 async function rpcRaw(fn,args){
   const body=JSON.stringify(args);
@@ -251,6 +254,7 @@ function doSignOut(){
     const out=()=>{try{fetch(API+'/rest/v1/rpc/cbt_logout',{method:'POST',keepalive:true,headers:{apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+CFG.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(a)}).catch(()=>{})}catch(e){}};
     Promise.race([Promise.resolve(window.__pushOff),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(out)}
   try{if(typeof sbOut==='function')sbOut()}catch(e){}   // an email / Google session is ended too
+  try{window.cbtLite&&cbtLite.forget&&cbtLite.forget()}catch(e){}
   closeModal();MKC=null;BMC=null;PREF=0;AUTH=null;ANN=null;LS.del('cbt_auth');CAT=null;login()}
 
 /* ---------- catalog / routing ---------- */
