@@ -40,6 +40,12 @@ function hiProblems(q) {
   q.options.forEach((o, j) => { if (o.trim() && !h.options[j].trim()) p.push('Hindi option ' + L[j]); });
   return p;
 }
+// put the saved Hindi list next to the questions; false when it does not belong to them (another number of questions)
+function hiAttach(Q, hi) {
+  if (!Array.isArray(hi) || hi.length !== Q.length) return false;
+  Q.forEach((q, i) => { const x = normHi(hi[i]); q.hi = hiEmpty(x) ? null : x; });
+  return true;
+}
 const hiOk = q => !hiProblems(q).length;
 const hiSolMissing = q => !!q.explanation.trim() && !(q.hi && q.hi.explanation.trim());
 function problems(q) {
@@ -387,8 +393,7 @@ AX.openTest = async (id, o = {}) => {
     const hr = await AX.api.call('cbt_admin_lang', 'test_get', { id });
     if (!WS) return;
     if (!hr.ok) st.noLang = hr.error || 'server';
-    else if (Array.isArray(hr.hi) && hr.hi.length === st.Q.length) {
-      st.Q.forEach((q, i) => { const x = normHi(hr.hi[i]); q.hi = hiEmpty(x) ? null : x; });
+    else if (hiAttach(st.Q, hr.hi)) {
       st.hiServer = { ready: !!hr.ready, fresh: !!hr.fresh, done: hr.done || 0 };
     } else if (hr.hi) st.hiServer = { ready: false, fresh: false, done: hr.done || 0, lost: true };
   } else {
@@ -720,6 +725,7 @@ function qTools(el) {
     { label: 'Find & replace', icon: 'search', fn: findModal },
     { label: B.view.selMode ? 'Stop selecting' : 'Select several', icon: 'checkCircle', fn: () => { B.view.selMode = !B.view.selMode; B.view.sel.clear(); fillList(); } },
     { label: 'Add more questions (import)', icon: 'upload', fn: () => go(S_Q) },
+    { label: 'Download as TXT (EN + हिंदी + key + solution)', icon: 'fileText', fn: () => txtModal(B.meta.title, B.Q, B.noLang && B.noLang !== 'missing' ? 'load' : B.hiServer && B.hiServer.lost && !stats().hiAny ? 'lost' : '') },
     { label: 'Download as .json file', icon: 'download', fn: () => AX.u.download((B.meta.title || 'test').replace(/[^\w]+/g, '_') + '.json', JSON.stringify({ title: B.meta.title, duration: +B.meta.duration || 180, correct: +B.meta.correct, wrong: +B.meta.wrong, lockBack: !!B.meta.lock_back, questions: B.Q.map(outQ) }), 'application/json') },
     { sep: true },
     { label: 'Delete all questions', icon: 'trash', tone: 'danger', fn: async () => { if (await UI.confirm({ title: 'Delete all ' + B.Q.length + ' questions?', text: 'The questions are removed from this editor. The published test changes only when you publish.', yes: 'Delete all', tone: 'danger' })) delQ(B.Q.map((q, i) => i)); } }
@@ -958,6 +964,91 @@ function explainModal(lang) {
     onClose() { refreshQ(); }
   });
 }
+/* ---------- the test as TXT (admin only): tick what is needed, everything ticked goes into one file.
+   The text is written exactly as it is saved. One thing alone is in the form the import (parser.js) reads.
+   No request is made here: ticking and downloading again use the test that is already loaded. ---------- */
+const picTxt = u => /^https?:/i.test(u) ? '[picture: ' + u + ']' : '[picture]';
+const withPic = (t, u, sep) => [String(t || '').trim(), u ? picTxt(u) : ''].filter(Boolean).join(sep);
+function txtPaper(Q, hi, mark) {
+  let sec = '';
+  return Q.map((q, i) => {
+    const x = hi ? q.hi : q, out = [];
+    if (q.sec && q.sec !== sec) out.push(q.sec, '');
+    sec = q.sec;
+    if (!x) out.push((i + 1) + '. ' + (mark ? '[हिंदी नहीं है]' : ''));
+    else {
+      out.push((i + 1) + '. ' + withPic(x.q, q.img, '\n'));
+      x.options.forEach((o, j) => out.push('(' + L[j] + ') ' + withPic(o, q.oimg[j], ' ')));
+    }
+    return out.join('\n');
+  }).join('\n\n') + '\n';
+}
+function txtKey(Q) {
+  const rows = [];
+  for (let i = 0; i < Q.length; i += 5) rows.push(Q.slice(i, i + 5).map((q, k) => (i + k + 1) + '. ' + (q.answer == null ? '-' : L[q.answer])).join('   '));
+  return rows.join('\n') + '\n';
+}
+// every number is written, also without a solution: the import stops at a long gap in the numbers
+const txtSol = (Q, hi) => Q.map((q, i) => (i + 1) + '. ' + withPic(hi ? q.hi && q.hi.explanation : q.explanation, q.eimg, '\n')).join('\n\n') + '\n';
+function txtParts(Q) {
+  const hi = Q.some(q => q.hi), n = Q.length;
+  return [
+    { id: 'en', name: 'English questions', head: 'ENGLISH QUESTIONS', n, text: m => txtPaper(Q, false, m) },
+    { id: 'hi', name: 'हिंदी questions', head: 'HINDI QUESTIONS (हिंदी प्रश्न)', n: Q.filter(q => q.hi).length, text: m => txtPaper(Q, true, m) },
+    { id: 'key', name: 'English answer key', head: 'ENGLISH ANSWER KEY', n: Q.filter(q => q.answer != null).length, text: () => txtKey(Q) },
+    { id: 'hikey', name: 'हिंदी answer key', head: 'HINDI ANSWER KEY (हिंदी उत्तर कुंजी)', n: hi ? Q.filter(q => q.answer != null).length : 0, text: () => txtKey(Q) },
+    { id: 'sol', name: 'English solutions', head: 'ENGLISH SOLUTIONS', n: Q.filter(q => q.explanation.trim() || q.eimg).length, text: () => txtSol(Q, false) },
+    { id: 'hisol', name: 'हिंदी solutions', head: 'HINDI SOLUTIONS (हिंदी हल)', n: Q.filter(q => q.hi && q.hi.explanation.trim()).length, text: () => txtSol(Q, true) }
+  ];
+}
+function txtFile(title, Q, P) {
+  if (P.length === 1) return P[0].text(false);
+  const bar = '='.repeat(48);
+  return (title || 'Test') + '\nTotal questions: ' + Q.length + '\n\n' + P.map(p => bar + '\n' + p.head + '\n' + bar + '\n\n' + p.text(true)).join('\n\n');
+}
+const numText = a => a.slice(0, 12).join(', ') + (a.length > 12 ? ' … (' + a.length + ')' : '');
+function txtModal(title, Q, hiState) {
+  if (!Q.length) return UI.toast('This test has no questions yet', { tone: 'warn' });
+  const P = txtParts(Q), base = (String(title || '').replace(/[\\/:*?"<>|\s]+/g, ' ').trim() || 'Test').slice(0, 80);
+  const nums = f => Q.map((q, i) => f(q) ? i + 1 : 0).filter(Boolean);
+  const links = nums(q => [q.img, q.eimg, ...q.oimg].some(u => u && /^https?:/i.test(u))), pics = nums(q => [q.img, q.eimg, ...q.oimg].some(u => u && !/^https?:/i.test(u)));
+  const noAns = nums(q => q.answer == null), noHi = Q.some(q => q.hi) ? nums(q => !hiOk(q)) : [];
+  const notes = [
+    hiState === 'load' && 'The Hindi could not be loaded. Close this and try again.',
+    hiState === 'lost' && 'The saved Hindi does not match the questions of this test, so it cannot be downloaded.',
+    noHi.length && 'Hindi is not complete in question ' + numText(noHi) + '.',
+    noAns.length && 'No answer is set in question ' + numText(noAns) + '.',
+    links.length && 'Pictures are written as a link: question ' + numText(links) + '.',
+    pics.length && 'A TXT file cannot hold pictures. [picture] marks the place in question ' + numText(pics) + '.'
+  ].filter(Boolean);
+  UI.modal({
+    title: 'Download as TXT', sub: title, size: 'narrow',
+    body: h`<p class="sm mut">Tick what you need. Everything ticked comes in one TXT file.</p>
+      <div class="bw-sw mt12" id="tx-p">${join(P, p => h`<label class="row gap6" style="padding:11px 14px;min-height:46px;${p.n ? '' : 'opacity:.5'}"><input type="checkbox" value="${p.id}" ${p.n ? raw('checked') : raw('disabled')}><span class="grow">${p.name}</span><span class="xs mut">${p.n ? p.n + ' of ' + Q.length : 'Not added'}</span></label>`)}</div>
+      ${notes.length ? h`<div class="callout ${hiState ? 'warn' : 'info'} mt12" id="tx-notes">${icon(hiState ? 'alert' : 'info')}<div class="sm">${join(notes, n => h`<div>${n}</div>`)}</div></div>` : ''}`,
+    foot: h`<button class="btn ghost" data-act="cp">${icon('copy', 16)} Copy</button><span class="sp"></span><button class="btn pri" data-act="dl">${icon('download', 16)} Download TXT</button>`,
+    onOpen(el) {
+      const btns = el.querySelectorAll('[data-act=cp],[data-act=dl]'), picked = () => P.filter(p => { const c = el.querySelector('#tx-p input[value="' + p.id + '"]'); return c && c.checked; });
+      el.querySelector('#tx-p').addEventListener('change', () => { const no = !picked().length; btns.forEach(b => { b.disabled = no; }); });
+      AX.act(el, {
+        dl() { const S = picked(); if (!S.length) return; AX.u.download(base + ' - ' + (S.length === P.filter(p => p.n).length && S.length > 1 ? 'Full test' : S.map(p => p.name.replace('हिंदी', 'Hindi')).join(' + ')) + '.txt', '\ufeff' + txtFile(title, Q, S)); UI.toast('TXT downloaded'); },
+        async cp() { const S = picked(); if (!S.length) return; const y = await AX.u.copy(txtFile(title, Q, S)); UI.toast(y ? 'Copied' : 'Could not copy. Use the download button.', y ? {} : { tone: 'bad' }); }
+      });
+    }
+  });
+}
+// from the ⋮ menu of a test: the published questions and Hindi are read from the server
+let txtBusy = false;
+AX.testTxt = async t => {
+  if (txtBusy || !AX.can('content', 'manage')) return;
+  txtBusy = true; UI.toast('Preparing the test…');
+  try {
+    const [r, hr] = await Promise.all([AX.api.admin('test_get', { id: t.id }), AX.api.call('cbt_admin_lang', 'test_get', { id: t.id })]);
+    if (!r.ok || !r.test) return UI.err(r.ok ? { error: 'not_found' } : r);
+    const Q = (r.test.data || []).map(normQ), fits = hr.ok && hiAttach(Q, hr.hi);
+    txtModal(r.test.title || t.title, Q, !hr.ok ? (hr.error === 'missing' ? '' : 'load') : hr.hi && !fits ? 'lost' : '');
+  } finally { txtBusy = false; }
+};
 /* ---------- replace questions: new English + हिंदी question, answer and solution for chosen numbers, in one go ---------- */
 // "41-45, 50" → [41,42,43,44,45,50] (only numbers this test has, each once)
 function numList(s, max) {

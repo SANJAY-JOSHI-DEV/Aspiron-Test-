@@ -24,3 +24,4 @@ CI: `.github/workflows/tests.yml` on every push and pull request.
 - `e2e/levelup.js`: v183, Level Up and My profile (four tabs for a new student, one in the middle and a Dr.; profile set-up, own photo, share card, daily box; the chosen avatar on the account, the photo never sent to others). `PART=setup,box` runs only those parts, `SHOTS=<folder>` keeps pictures. Run by hand (not in CI).
 - `e2e/one_open.js`: v110, one open test per account. An attempt whose time ran out with nothing saved does not stop the next test,
   and a second test on the same phone says which test is still running (with a button back to it). Run by hand (not in CI).
+- `e2e/test_txt.js`: Admin → ⋮ of a test → Download as TXT: six tick boxes, everything ticked in one file, nothing left out, the import reads the files back the same, and no request beyond loading the test once. Run by hand (not in CI).
