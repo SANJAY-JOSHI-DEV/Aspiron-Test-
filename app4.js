@@ -19,12 +19,13 @@ function rvTime(A){
 /* "Explain like a teacher" (teach.js): loaded on the first tap. The empty utterance inside the tap lets iPhones speak
    after the file has loaded. */
 let TCH=null;
+const TCHB={};
 function teachOpen(q,i,pick,rid,medium){
   try{const s=window.speechSynthesis;if(s){s.cancel();s.speak(new SpeechSynthesisUtterance(''))}}catch(e){}
   const src=u=>/^(https:|data:image\/)/.test(u||'')?u:'';
-  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=5';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
+  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=6';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
   TCH.then(()=>Teach.open({n:i,q:q.q,img:src(q.img),options:q.options,answer:q.answer,pick,explanation:q.explanation,eimg:src(q.eimg),medium,
-    both:rid?()=>rpc('cbt_solution_langs',{p_result:rid,p_i:i}):null}))
+    both:rid?()=>TCHB[rid+':'+i]||(TCHB[rid+':'+i]=rpc('cbt_solution_langs',{p_result:rid,p_i:i}).then(r=>{if(!r||!r.ok)delete TCHB[rid+':'+i];return r},e=>{delete TCHB[rid+':'+i];throw e})):null}))
     .catch(()=>alert('Could not open the explanation. Check your internet and try again.'));
 }
 /* the explanation as plain reading text: one language (the one last picked in the teacher page), without the [HI] / ">" marks */

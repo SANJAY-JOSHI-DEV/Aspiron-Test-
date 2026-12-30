@@ -11,7 +11,7 @@ const CSS=`:host{position:fixed;inset:0;z-index:2147483000;display:block}
 *{box-sizing:border-box;margin:0;padding:0}
 .ap{position:absolute;inset:0;display:flex;flex-direction:column;background:#f5f5f3;color:#1d1e22;font:15px/1.5 system-ui,-apple-system,sans-serif}
 .in{width:100%;max-width:620px;margin:0 auto;padding:0 12px}
-button,select{font:600 14px system-ui,-apple-system,sans-serif;color:#1d1e22;background:#fff;border:1px solid #e4e4e0;border-radius:12px;height:42px;padding:0 13px;cursor:pointer}
+button{font:600 14px system-ui,-apple-system,sans-serif;color:#1d1e22;background:#fff;border:1px solid #e4e4e0;border-radius:12px;height:42px;padding:0 13px;cursor:pointer}
 button:disabled{opacity:.35;cursor:default}
 .hd{flex:none;padding-top:10px}
 .top{display:flex;align-items:center;gap:10px}.top b{flex:1;font-size:16px}
@@ -43,8 +43,7 @@ summary{font-weight:600;cursor:pointer}
 .cap small{display:block;font-size:12px;font-weight:700;color:#8a6a2c}.cap mark{background:#f6dfa0;color:inherit;border-radius:3px}
 .cap:empty{display:none}
 .ctl{display:flex;gap:8px}.ctl .go{flex:1;background:#1d1e22;border-color:#1d1e22;color:#fff;height:48px}.ctl button{height:48px}
-.set{display:flex;gap:8px;margin-top:8px}.set button,.set select{height:36px;font-size:13px}.set select{flex:1;min-width:0}
-.set select[hidden]{display:none}.set select[hidden]~button{margin-left:auto}
+.set{display:flex;gap:8px;margin-top:8px}.set button{height:36px;font-size:13px}.set button:last-child{margin-left:auto}
 .set button.on{background:#f4ecdc;border-color:#b08945}`;
 
 // a small ball pen; the nib is the bottom left corner
@@ -68,15 +67,16 @@ function split(text){
   for(const k in out)out[k]=out[k].join('\n').trim();
   for(const k in out)if(!out[k])delete out[k];
   return out}
-const TITLES={hi:{start:'चलिए शुरू करें',step:'कदम',mist:'गलती कहाँ हुई',pic:'चित्र देखो',right:'शाबाश, एकदम सही लगाया! चलो एक बार पक्का कर लेते हैं कि ये सही क्यों है।',wrong:(a,b)=>`अच्छा, तो आपने ${a} लगाया था। सही जवाब ${b} है। कोई बात नहीं, चलो साथ में देखते हैं।`,skip:b=>`ये वाला आपने छोड़ दिया था ना? सही जवाब ${b} है। डरने की कोई बात नहीं, आसान है।`},
-  hing:{start:'Chalo shuru karein',step:'Step',mist:'Galti kahan hui',pic:'Picture dekho',right:'शाबाश, एकदम सही! चलो एक बार पक्का कर लेते हैं कि ये सही क्यों है।',wrong:(a,b)=>`अच्छा, तो आपने ${a} लगाया था। सही answer ${b} है। कोई बात नहीं, चलो साथ में देखते हैं।`,skip:b=>`ये वाला आपने छोड़ दिया था ना? सही answer ${b} है। डरो मत, easy है।`},
-  en:{start:"Let's start",step:'Step',mist:'Where it slipped',pic:'Look at this',right:"Nice, you got it! Let's just make sure you know why.",wrong:(a,b)=>`Okay, so you went with ${a}. It's actually ${b}. No problem at all, let's look at it together.`,skip:b=>`You left this one, didn't you? It's ${b}. Don't worry, it's an easy one.`}};
+// open: what the teacher says first, before explaining
+const TITLES={hi:{open:'देखो बेटा, इसका solution ये है।',start:'चलिए शुरू करें',step:'कदम',mist:'गलती कहाँ हुई',pic:'चित्र देखो'},
+  hing:{open:'देखो बेटा, इसका solution ये है।',start:'Chalo shuru karein',step:'Step',mist:'Galti kahan hui',pic:'Picture dekho'},
+  en:{open:'Look, here is how we solve this one.',start:"Let's start",step:'Step',mist:'Where it slipped',pic:'Look at this'}};
 // text of one language -> steps; a step is [ {lines:[{t,c,box}], say} ]. Lines starting ">" are only spoken.
 function parse(d,lang){
   const W=WORDS[lang],T=TITLES[lang],L='ABCD',has=j=>j!=null&&j>=0&&j<4,opt=j=>`${L[j]}${d.options&&d.options[j]?'. '+d.options[j]:''}`;
   const steps=[];
   if(has(d.answer)){const lines=[];if(has(d.pick)&&d.pick!==d.answer)lines.push({t:`${W.you}: ${opt(d.pick)}`,c:'red'});lines.push({t:`${W.right}: ${opt(d.answer)}`,c:'green'});
-    steps.push({title:T.start,beats:[{lines,say:!has(d.pick)?T.skip(L[d.answer]):d.pick===d.answer?T.right:T.wrong(L[d.pick],L[d.answer])}]})}
+    steps.push({title:T.start,beats:[{lines,say:T.open}]})}
   let step=null,open=null,skip=false;
   const end=()=>{if(open){if(!open.say)open.auto=true,open.say=open.lines.map(x=>x.t).join(hasHi(open.lines.map(x=>x.t).join(''))?'। ':'. ');step.beats.push(open);open=null}};
   const newStep=title=>{end();if(step&&!step.beats.length)steps.pop();step={title:title||'',beats:[]};steps.push(step)};
@@ -100,13 +100,18 @@ function parse(d,lang){
 // lines with no ">" talk are read one at a time, so the voice stays with the pen
 function fine(steps){steps.forEach(s=>{s.beats=[].concat(...s.beats.map(b=>b.auto&&b.lines.length>1?b.lines.map(x=>({lines:[x],say:x.t})):[b]))});return steps}
 
+// Hinglish is spoken as a class teacher speaks: Hindi sentences, the science words in English ("atom", not "परमाणु")
+const TERMS=new Map('परमाणु=atom अणु=molecule इलेक्ट्रॉन=electron प्रोटॉन=proton आयन=ion द्रव्यमान=mass ऊर्जा=energy आवेश=charge विभव=potential ऊष्मा=heat ताप=temperature दाब=pressure आयतन=volume घनत्व=density क्षेत्रफल=area त्रिज्या=radius व्यास=diameter दूरी=distance विस्थापन=displacement वेग=velocity चाल=speed त्वरण=acceleration संवेग=momentum आघूर्ण=moment घर्षण=friction गतिज=kinetic स्थितिज=potential विद्युत=electric प्रकाश=light कोण=angle रेखा=line बिंदु=point वक्र=curve अक्ष=axis समीकरण=equation सूत्र=formula अनुपात=ratio प्रतिशत=percent औसत=average गुणांक=coefficient मात्रक=unit अभिक्रिया=reaction अभिकारक=reactant उत्पाद=product अम्ल=acid क्षार=base विलयन=solution विलेय=solute सांद्रता=concentration मोलरता=molarity मोललता=molality ऑक्सीकरण=oxidation अपचयन=reduction ऑक्सीकारक=oxidising_agent अपचायक=reducing_agent आबंध=bond बंध=bond तत्व=element यौगिक=compound धातु=metal ठोस=solid द्रव=liquid मिश्रण=mixture साम्य=equilibrium एन्थैल्पी=enthalpy एन्ट्रॉपी=entropy कक्षक=orbital ऑक्सीजन=oxygen हाइड्रोजन=hydrogen नाइट्रोजन=nitrogen कार्बन=carbon वायु=air विसरण=diffusion परासरण=osmosis कोशिका=cell कोशिकाद्रव्य=cytoplasm केंद्रक=nucleus केंद्रिका=nucleolus झिल्ली=membrane भित्ति=wall गुणसूत्र=chromosome ऊतक=tissue अंग=organ रक्त=blood रुधिर=blood हृदय=heart फेफड़े=lungs फेफड़ों=lungs वृक्क=kidney यकृत=liver मस्तिष्क=brain त्वचा=skin अस्थि=bone उपास्थि=cartilage पेशी=muscle तंत्रिका=nerve धमनी=artery शिरा=vein निलय=ventricle अलिंद=atrium कपाट=valve ग्रंथि=gland मूत्र=urine श्वसन=respiration अवशोषण=absorption संश्लेषण=synthesis विभाजन=division जनन=reproduction बीजाणु=spore जीवाणु=bacteria कवक=fungi पादप=plant जंतु=animal वसा=fat वर्णक=pigment कथन=statement अभिकथन=assertion कारण=reason विकल्प=option उत्तर=answer व्याख्या=explanation चरण=step सत्य=true असत्य=false अतः=इसलिए तथा=और परंतु=लेकिन परन्तु=लेकिन'.split(' ').map(x=>x.split('=')));
+const english=s=>s.replace(/[ऀ-ॣ॰-ॿ]+/g,w=>{if(TERMS.has(w))return TERMS.get(w).replace('_',' ');
+  const m=/^(.+?)(ओं|एँ)$/.exec(w),t=m&&TERMS.get(m[1]);return t?t.replace('_',' ')+(/[^s]$/.test(t)?'s':''):w});
+
 // Both solutions, no typed Hinglish: the pen writes the English one and the voice says the Hindi one. The two need not have
 // the same number of lines, so the spoken parts are spread over the written ones in order.
 function mix(d,en,hi){
   const get=(t,l)=>fine(parse(Object.assign({},d,{explanation:`[${l}]\n${t}`,eimg:''}),l));
   const has=d.answer!=null&&d.answer>=0&&d.answer<4,w=get(en,'en'),h=get(hi,'hi'),n=has?1:0;
   const flat=s=>[].concat(...s.slice(n).map(x=>x.beats)),wb=flat(w),says=flat(h).map(b=>b.say);
-  wb.forEach((b,i)=>{const got=says.slice(Math.floor(i*says.length/wb.length),Math.floor((i+1)*says.length/wb.length));b.say=got.join(' ')});
+  wb.forEach((b,i)=>{const got=says.slice(Math.floor(i*says.length/wb.length),Math.floor((i+1)*says.length/wb.length));b.say=english(got.join(' '))});
   if(has)w[0].beats[0].say=parse(Object.assign({},d,{explanation:'',eimg:''}),'hing')[0].beats[0].say;
   if(d.eimg)w.push({title:TITLES.en.pic,pic:d.eimg,beats:[]});
   return w}
@@ -120,8 +125,8 @@ function open(d){
   root.innerHTML=`<style>${CSS}</style><div class="ap" role="dialog" aria-modal="true" aria-label="Teacher explains">
 <div class="hd"><div class="in"><div class="top"><b>Q${(d.n|0)+1} · Teacher explains</b><button data-k="x" aria-label="Close">✕</button></div><div class="lg">${LANGS.map(l=>`<button data-l="${l[0]}">${l[1]}</button>`).join('')}</div><div class="pr"><b class="tt"></b><span class="of"></span></div><div class="tr"><i></i></div></div></div>
 <div class="sc"><div class="in"><details><summary>Question</summary><div class="q"></div></details><div class="paper">${PEN}</div></div></div>
-<div class="ft"><div class="in"><div class="cap" aria-live="off"></div><div class="ctl"><button data-k="b">Back</button><button class="go" data-k="p">Pause</button><button data-k="n">Next</button></div><div class="set"><button data-k="v">Voice</button><select aria-label="Choose a voice"></select><button data-k="s">1×</button></div></div></div></div>`;
-  const $=s=>root.querySelector(s),sc=$('.sc'),paper=$('.paper'),pen=$('.pen'),cap=$('.cap'),sel=$('select'),qbox=$('.q'),synth=window.speechSynthesis;
+<div class="ft"><div class="in"><div class="cap" aria-live="off"></div><div class="ctl"><button data-k="b">Back</button><button class="go" data-k="p">Pause</button><button data-k="n">Next</button></div><div class="set"><button data-k="v">Voice</button><button data-k="s">1×</button></div></div></div></div>`;
+  const $=s=>root.querySelector(s),sc=$('.sc'),paper=$('.paper'),pen=$('.pen'),cap=$('.cap'),qbox=$('.q'),synth=window.speechSynthesis;
   qbox.textContent=d.q||'';
   if(d.img){const i=new Image();i.src=d.img;i.alt='Question picture';qbox.appendChild(i)}
   const before=document.activeElement,over=document.body.style.overflow;document.body.style.overflow='hidden';
@@ -168,9 +173,6 @@ function open(d){
   const voices=code=>{const all=synth?synth.getVoices():[];return all.filter(v=>v.lang.slice(0,2)===code).sort((a,b)=>score(b)-score(a))};
   const score=v=>(/in$/i.test(v.lang)?4:0)+(/natural|neural|online|premium|enhanced/i.test(v.name)?3:0)+(/google/i.test(v.name)?2:0);
   const code=()=>lang==='en'?'en':'hi';
-  function fillVoices(){const list=synth?voices(code()):[],want=store.get('asp_tch_voice_'+code());
-    sel.textContent='';if(!list.length){sel.add(new Option(synth?'Phone voice':'No voice on this phone',''));sel.disabled=true;sel.hidden=true;return}
-    sel.disabled=false;sel.hidden=list.length<2;list.slice(0,12).forEach((v,i)=>sel.add(new Option(`Voice ${i+1} · ${v.name}`.slice(0,40),v.name)));if(list.some(v=>v.name===want))sel.value=want}
   // the words being said are shown under the board, the current one marked
   function caption(text,a,n){cap.textContent='';if(!text)return;const s=document.createElement('small');s.textContent=lang==='en'?'Listen':lang==='hi'?'सुनिए':'Suniye';cap.append(s);
     if(n){const m=document.createElement('mark');m.textContent=text.slice(a,a+n);cap.append(text.slice(0,a),m,text.slice(a+n));cap.scrollTop=m.offsetTop-cap.offsetTop-30}else cap.append(text)}
@@ -182,7 +184,7 @@ function open(d){
     let base=0;
     for(const bit of bits(text)){
       alive(t);if(!voice||instant)break;
-      const c=hasHi(bit)?'hi':code()==='hi'&&lang!=='en'?'hi':'en',u=new SpeechSynthesisUtterance(spoken(bit)),list=voices(c),pick=list.find(v=>v.name===sel.value)||list[0];
+      const c=hasHi(bit)?'hi':code()==='hi'&&lang!=='en'?'hi':'en',u=new SpeechSynthesisUtterance(spoken(bit)),list=voices(c),pick=list[0];
       u.lang=c==='hi'?'hi-IN':'en-IN';if(pick)u.voice=pick;u.rate=Math.min(2,.95*sp);
       const b0=base,same=u.text===bit;u.onboundary=e=>{if(t===tok&&same&&e.name!=='sentence'){const w=/^\S+/.exec(bit.slice(e.charIndex));if(w)caption(text,b0+e.charIndex,w[0].length)}};
       const t0=performance.now();utt=u;
@@ -228,7 +230,7 @@ function open(d){
       playing=false;done=true;pen.style.opacity=0;ui()
     }catch(e){if(e!==0)throw e}}
   function pause(v){if(!playing||paused===v)return;paused=v;if(synth)v?synth.pause():synth.resume();ui()}
-  function setLang(l){if(!texts[l])return;lang=l;store.set('asp_tch_lang',l);steps=of(l);fillVoices();run(0)}
+  function setLang(l){if(!texts[l])return;lang=l;store.set('asp_tch_lang',l);steps=of(l);run(0)}
   root.addEventListener('click',e=>{const b=e.target.closest('button'),k=b&&b.dataset.k;
     if(b&&b.dataset.l){if(b.dataset.l!==lang)setLang(b.dataset.l)}
     else if(k==='x')close();
@@ -238,8 +240,7 @@ function open(d){
     else if(k==='v'){voice=!voice&&!!synth;if(!voice)stop();run(cur)}
     else if(k==='s'){sp=sp===1?1.25:sp===1.25?1.5:sp===1.5?.8:1;b.textContent=sp+'×'}
     else if(!b&&e.target.closest('.paper'))pause(!paused)});
-  sel.addEventListener('change',()=>{store.set('asp_tch_voice_'+code(),sel.value);run(cur)});
-  if(synth){synth.onvoiceschanged=()=>fillVoices()}else $('[data-k=v]').disabled=true;
+  if(!synth) $('[data-k=v]').disabled=true;
   const key=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
   // the phone's Back button closes this page only
   // (window.TCHPOP tells v3.js that this step back is not its own; it is cleared after every listener has run)
@@ -248,12 +249,12 @@ function open(d){
   const hide=()=>{if(document.hidden)pause(true)};
   addEventListener('keydown',key,true);addEventListener('popstate',pop);document.addEventListener('visibilitychange',hide);
   try{history.pushState(Object.assign({},history.state,{teach:1}),'');window.TCHPOP=true}catch(e){}
-  live={end(fromBack){tok++;stop();if(synth)synth.onvoiceschanged=null;host.remove();document.body.style.overflow=over;
+  live={end(fromBack){tok++;stop();host.remove();document.body.style.overflow=over;
     removeEventListener('keydown',key,true);removeEventListener('popstate',pop);document.removeEventListener('visibilitychange',hide);
     if(!fromBack){if(history.state&&history.state.teach){addEventListener('popstate',()=>setTimeout(()=>{if(!live)window.TCHPOP=false}),{once:true});history.back()}else window.TCHPOP=false}
     before&&before.focus&&before.focus()}};
   // the other medium's solution is asked for once; without it (or offline) the explanation plays as it is
-  const begin=()=>{choose();fillVoices();run(0)};
+  const begin=()=>{choose();run(0)};
   if(tagged||!d.both)begin();
   else{const me=live,late=new Promise(ok=>setTimeout(ok,3000));
     Promise.race([Promise.resolve().then(d.both).catch(()=>null),late]).then(r=>{if(live!==me)return;
