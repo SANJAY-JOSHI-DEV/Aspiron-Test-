@@ -22,9 +22,17 @@ let TCH=null;
 function teachOpen(q,i,pick){
   try{const s=window.speechSynthesis;if(s){s.cancel();s.speak(new SpeechSynthesisUtterance(''))}}catch(e){}
   const src=u=>/^(https:|data:image\/)/.test(u||'')?u:'';
-  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=1';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
+  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=2';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
   TCH.then(()=>Teach.open({n:i,q:q.q,img:src(q.img),options:q.options,answer:q.answer,pick,explanation:q.explanation,eimg:src(q.eimg)}))
     .catch(()=>alert('Could not open the explanation. Check your internet and try again.'));
+}
+/* the explanation as plain reading text: one language (the one last picked in the teacher page), without the [HI] / ">" marks */
+function expText(e){
+  const t=String(e||''),re=/^\s*\[\s*(hi|hindi|हिंदी|en|english|hinglish)\s*\]\s*$/i;if(!t.split('\n').some(l=>re.test(l)))return t.replace(/^\s*>\s?/gm,'');
+  const L={};let cur=null;
+  for(const l of t.split('\n')){const m=l.match(re);if(m){const k=/^(hi$|hindi|हिंदी)/i.test(m[1])?'hi':/^hinglish/i.test(m[1])?'hing':'en';cur=L[k]=L[k]||[]}else if(cur)cur.push(l)}
+  let want=null;try{want=localStorage.getItem('asp_tch_lang')}catch(x){}
+  return(L[want]||L[Object.keys(L)[0]]).join('\n').trim().replace(/^\s*>\s?/gm,'');
 }
 function teachRv(i){const x=rAnalyse().all.find(x=>x.i===i);if(x)teachOpen(x.q,i,x.a)}
 function rvSol(A){
@@ -38,7 +46,7 @@ function rvSol(A){
     <div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
     ${q.options.map((o,j)=>{if(!o&&!(q.oimg&&q.oimg[j]))return '';const isC=j===q.answer,isY=j===a;return `<div class="ro ${isC?'c':(isY?'w':'')}"><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}${imgTag(q.oimg&&q.oimg[j],'oi')}${isC||isY?`<span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${isC?'<span class="tag g" style="margin:0">Correct answer</span>':''}${isY&&!isC?'<span class="tag r" style="margin:0">Your answer</span>':''}${isY&&isC?'<span class="tag g" style="margin:0">Your answer</span>':''}</span>`:''}</span></div>`}).join('')}
     ${q.answer==null?'<div class="sm mut" style="margin-top:6px">No answer key was set for this question, so it is not marked.</div>':''}
-    ${q.explanation||q.eimg?`<div class="exp"><b>Explanation:</b> ${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''}${String(q.explanation||'').trim()?`<button class="btn sm ghost" style="margin-top:10px" onclick="teachRv(${i})">Explain like a teacher</button>`:''}</div>`).join('')||'<div class="card empty">Nothing to show here.</div>'}
+    ${q.explanation||q.eimg?`<details class="exp"><summary style="cursor:pointer;font-weight:700">Written solution</summary>${esc(expText(q.explanation))}${imgTag(q.eimg)}</details>`:''}${String(q.explanation||'').trim()?`<button class="btn sm ghost" style="margin-top:10px" onclick="teachRv(${i})">Explain like a teacher</button>`:''}</div>`).join('')||'<div class="card empty">Nothing to show here.</div>'}
    <div style="text-align:center;margin-top:8px"><button class="btn" onclick="doneResult()">Back to tests</button></div>`;
 }
 function rBody(){const A=rAnalyse();return RV.tab==='his'?rvHis(A):RV.tab==='sub'?rvSub(A):RV.tab==='time'?rvTime(A):RV.tab==='sol'?rvSol(A):rvOv(A)}

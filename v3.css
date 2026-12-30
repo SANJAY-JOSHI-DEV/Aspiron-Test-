@@ -922,9 +922,14 @@ button.opt3:active{transform:scale(.985)}
 .exp3{padding:14px;border-radius:14px;background:var(--surface2);font-size:14.5px;line-height:1.6}
 .exp3 b{display:block;margin-bottom:4px;font-size:13.5px}
 .exp3 p{white-space:pre-wrap}
+.exp3.fold{padding:0}.exp3.fold summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;font-weight:600;font-size:13.5px;cursor:pointer;list-style:none}
+.exp3.fold summary::-webkit-details-marker{display:none}
+.exp3.fold summary::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s;margin-right:3px}
+.exp3.fold[open] summary::after{transform:rotate(-135deg)}.exp3.fold>:not(summary){margin:0 14px 12px}
 .qc3-n{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
 .qc3-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .qc3-act .btn{flex:1 1 0;min-width:120px}
+.qc3-act .btn.tch{flex-basis:100%;height:44px;font-size:14px}
 .dbc-t .st{display:inline-flex;gap:4px;align-items:center;vertical-align:middle}
 .qc3-r{font-size:14px;font-weight:600}
 .qc3-r.ok{color:var(--ok)}.qc3-r.bad{color:var(--err)}
