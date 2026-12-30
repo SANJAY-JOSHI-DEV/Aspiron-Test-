@@ -22,7 +22,7 @@ let TCH=null;
 function teachOpen(q,i,pick,rid,medium){
   try{const s=window.speechSynthesis;if(s){s.cancel();s.speak(new SpeechSynthesisUtterance(''))}}catch(e){}
   const src=u=>/^(https:|data:image\/)/.test(u||'')?u:'';
-  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=3';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
+  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=4';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
   TCH.then(()=>Teach.open({n:i,q:q.q,img:src(q.img),options:q.options,answer:q.answer,pick,explanation:q.explanation,eimg:src(q.eimg),medium,
     both:rid?()=>rpc('cbt_solution_langs',{p_result:rid,p_i:i}):null}))
     .catch(()=>alert('Could not open the explanation. Check your internet and try again.'));
