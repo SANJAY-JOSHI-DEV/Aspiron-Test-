@@ -326,5 +326,12 @@ select 75, 'supabase_v152_gift_time_over.sql', case when coalesce(pg_get_functio
     and pg_get_functiondef('public.cbt_store_paid(text,text,text,text)'::regprocedure) like '%gift_over%'
     and exists (select 1 from pg_trigger where tgname = 'cbt_store_orders_gift_late')
   then 'ok' else 'MISSING — run this file (after v142; again after re-running v53, v139, v141 or v142)' end
+union all
+-- v153: 'ok' when the chosen 3D avatar is kept on the account and shown in the league and the ranks
+select 76, 'supabase_v153_avatars.sql', case when to_regprocedure('cbt_private.keep_face(jsonb)') is not null
+    and pg_get_functiondef('public.cbt_keep(text,text,text,text,jsonb)'::regprocedure) like '%keep_face%'
+    and pg_get_functiondef('public.cbt_league(text,text,text)'::regprocedure) like '%face_of%'
+    and pg_get_functiondef('public.cbt_xp_board(text,text,text,text)'::regprocedure) like '%face_of%'
+  then 'ok' else 'MISSING — run this file (after v99; again after re-running v66, v98 or v99)' end
 ) x
 order by n;
