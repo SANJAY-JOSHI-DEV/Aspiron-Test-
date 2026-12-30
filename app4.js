@@ -16,6 +16,17 @@ function rvTime(A){
    <div class="card tipc1" style="margin-top:12px">${ic('info',18)}<span>${msg}</span></div>
    <div class="h2s" style="font-size:16px">${ic('clock',18)} Slowest questions</div><div class="card">${slow.map(x=>`<div class="lb" onclick="jumpQ(${x.i})" style="cursor:pointer"><span class="n">${x.i+1}</span><span style="flex:1">${esc((x.q.q||'').slice(0,46))}${(x.q.q||'').length>46?'…':''}</span><span class="chip ${x.st==='c'?'ok':''}">${lab[x.st]}</span><b>${fs(x.t)}</b></div>`).join('')}</div>`;
 }
+/* "Explain like a teacher" (teach.js): loaded on the first tap. The empty utterance inside the tap lets iPhones speak
+   after the file has loaded. */
+let TCH=null;
+function teachOpen(q,i,pick){
+  try{const s=window.speechSynthesis;if(s){s.cancel();s.speak(new SpeechSynthesisUtterance(''))}}catch(e){}
+  const src=u=>/^(https:|data:image\/)/.test(u||'')?u:'';
+  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=1';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
+  TCH.then(()=>Teach.open({n:i,q:q.q,img:src(q.img),options:q.options,answer:q.answer,pick,explanation:q.explanation,eimg:src(q.eimg)}))
+    .catch(()=>alert('Could not open the explanation. Check your internet and try again.'));
+}
+function teachRv(i){const x=rAnalyse().all.find(x=>x.i===i);if(x)teachOpen(x.q,i,x.a)}
 function rvSol(A){
   const {all,names,hasSec}=A,f=RV.filter,sf=RV.sec||'*',tid=A.rec.test_id;
   const items=all.filter(x=>(f==='all'||x.st===f)&&(!hasSec||sf==='*'||(x.q.sec||'')===sf));
@@ -27,7 +38,7 @@ function rvSol(A){
     <div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
     ${q.options.map((o,j)=>{if(!o&&!(q.oimg&&q.oimg[j]))return '';const isC=j===q.answer,isY=j===a;return `<div class="ro ${isC?'c':(isY?'w':'')}"><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}${imgTag(q.oimg&&q.oimg[j],'oi')}${isC||isY?`<span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${isC?'<span class="tag g" style="margin:0">Correct answer</span>':''}${isY&&!isC?'<span class="tag r" style="margin:0">Your answer</span>':''}${isY&&isC?'<span class="tag g" style="margin:0">Your answer</span>':''}</span>`:''}</span></div>`}).join('')}
     ${q.answer==null?'<div class="sm mut" style="margin-top:6px">No answer key was set for this question, so it is not marked.</div>':''}
-    ${q.explanation||q.eimg?`<div class="exp"><b>Explanation:</b> ${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''}</div>`).join('')||'<div class="card empty">Nothing to show here.</div>'}
+    ${q.explanation||q.eimg?`<div class="exp"><b>Explanation:</b> ${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''}${String(q.explanation||'').trim()?`<button class="btn sm ghost" style="margin-top:10px" onclick="teachRv(${i})">Explain like a teacher</button>`:''}</div>`).join('')||'<div class="card empty">Nothing to show here.</div>'}
    <div style="text-align:center;margin-top:8px"><button class="btn" onclick="doneResult()">Back to tests</button></div>`;
 }
 function rBody(){const A=rAnalyse();return RV.tab==='his'?rvHis(A):RV.tab==='sub'?rvSub(A):RV.tab==='time'?rvTime(A):RV.tab==='sol'?rvSol(A):rvOv(A)}

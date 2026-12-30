@@ -79,6 +79,14 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 > **Every time `v3.css` or `v3.js` changes, raise BOTH numbers together:** `const V3VER=…` at the top of `v3.js` (this is the `?v=` of `v3.css`) and `v3.js?v=…` in `index.html`.
 > If `V3VER` is left alone, phones keep the old stylesheet and new screens look unstyled. `tests/e2e/purchases.js` checks that the two match.
 
+## Explain like a teacher (`teach.js`)
+
+On a result's Solutions, a question with a written explanation has the button *Explain like a teacher*: a small pen writes the
+explanation and the phone's own voice reads it (no paid service, nothing stored, no extra database call). The admin types the
+explanation as usual. Optional lines: a blank line = a pause, a line ending with `:` = heading, `Answer:` / `उत्तर:` = circled,
+`Remember:` / `याद रखो:` = highlighted, `Mistake C:` / `गलती C:` = shown only to a student who chose C.
+The font is in `lib/kalam/`. After changing `teach.js`, raise `teach.js?v=` in `app4.js` (`teachOpen`).
+
 ## My purchases, receipts and account deletion (`v3.js`, `supabase_v101_orders_delete.sql`)
 - **Profile** is ONE calm page (v130): a dark hero (photo with the pencil badge outside the circle, name, level, XP / Average / Day streak as plain numbers, no boxes); the details slide over it as you scroll, the hero fades and the photo + name move into the top bar. Details are read-only; **Edit** opens a sheet (v131): First | Last name, E-mail, mobile with a fixed +91 (read-only, Change goes to support), Male / Female, State | City (pick from a list or type), date of birth, then Optional: school or coaching, parent | dream college, about; *Update details* stays at the bottom. The edit icon everywhere (student app, store, admin) is a plain pencil. A ⋮ menu has: My purchases, Exam countdown, Settings, Chat with support, Account deletion, Log out.
 - **My purchases** (Profile ⋮, Settings, menu): the student's own PAID store orders, free ones too (`cbt_my_orders`). An order opens as a receipt printer (v140): a small POS printer (cutter teeth on its slot, a window with the paper roll turning, a green LCD, a status light) prints a real-looking thermal slip that rises out of the slot header first, one phone tick per printed line. Pull the slip sideways: it bends at the cutter, tears off (torn edge, a stub stays in the cutter), follows the finger anywhere, and you drop it on **Download** (the paper window then closes in place; *Print it again* reprints). Tapping Download first tears it by itself. The slip shows receipt no., date & time, billed to, mobile, e-mail, paid via (v105), item, coupon / wallet, total and the amount in words, with a barcode.
