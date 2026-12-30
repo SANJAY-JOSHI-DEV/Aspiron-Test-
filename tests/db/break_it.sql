@@ -4124,6 +4124,22 @@ select pg_temp.chk('155j an unchanged list is not sent again; a changed part is;
   and :'w155b'::jsonb->>'ok' = 'false' and not (:'w155b'::jsonb ? 'hv'), length(:'f155') || ' -> ' || length(:'l155'));
 update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
 
+begin;
+select id as t155 from cbt_private.tests where id in (select test_id from cbt_private.results) limit 1 \gset
+insert into cbt_private.students(name, mobile, status, salt, code_hash) select 'R155', '7' || lpad(g::text, 9, '5'), 'approved', 's', 'x' from generate_series(1, 5) g;
+insert into cbt_private.results(student_id, test_id, test_title, score, max_score, correct, wrong, skipped, answers, used_seconds) select id, :'t155', 'r', right(mobile, 1)::int, 8, 1, 0, 0, '{}', 60 from cbt_private.students where name = 'R155';
+create function pg_temp.same155(p uuid) returns boolean language sql as $$ select not exists ((select * from cbt_private.test_ranks(p) except select * from cbt_private.kept_ranks(p)) union all (select * from cbt_private.kept_ranks(p) except select * from cbt_private.test_ranks(p))) $$;
+select pg_temp.same155(:'t155') as k1 \gset
+update cbt_private.results set score = 8 where student_id = (select id from cbt_private.students where name = 'R155' order by mobile limit 1);
+select pg_temp.same155(:'t155') as k2 \gset
+insert into public.cbt_cheat_flags(student_id, test_id) select id, :'t155' from cbt_private.students where name = 'R155' order by mobile limit 1;
+select pg_temp.same155(:'t155') as k3 \gset
+delete from cbt_private.results where student_id = (select id from cbt_private.students where name = 'R155' order by mobile desc limit 1);
+select pg_temp.same155(:'t155') as k4, (select count(*) from cbt_private.kept_ranks(:'t155')) as n155r \gset
+rollback;
+select pg_temp.chk('155k kept ranks are always the same as the ranks worked out anew: new result, changed score, cheating mark, deleted result',
+  :'k1'::boolean and :'k2'::boolean and :'k3'::boolean and :'k4'::boolean and :n155r >= 4, :'k1' || :'k2' || :'k3' || :'k4' || ' ' || :'n155r');
+
 -- ===== report =====
 \t off
 \a

@@ -1,6 +1,6 @@
 -- =====================================================================================================
 -- v155: launch hardening (audit 2026-12-30). Run once, after v154. Safe to run again.
--- Run it AGAIN after re-running v13, v31, v34, v42, v45, v53, v76, v81, v95, v107, v115, v116, v126, v131, v132 or v143.
+-- Run it AGAIN after re-running v13, v31, v34, v42, v45, v53, v76, v81, v86, v95, v107, v115, v116, v126, v131, v132 or v143.
 --   1. IPv6: every limit counts the whole /64 network as one address (one person holds billions of IPv6 addresses)
 --   2. sign-in: a waiting student is not told apart from an unknown number (A26-04)
 --   3. one attempt, one phone: cbt_submit checks the phone again (v107)
@@ -8,6 +8,7 @@
 --      a list, test or review that did not change is not sent to the same phone again (cbt_lite, p_have)
 --   5. caps for everyone together, so nobody can fill the database
 --   6. longer order codes; the name on "Notify me" and the refer lookup cannot be misused
+--   7. the ranks of a test are kept, not worked out again for every student who looks
 -- =====================================================================================================
 
 -- ---------- 1. IPv6 ----------
@@ -541,6 +542,97 @@ begin
   if random() < 0.01 then delete from security_events where at < now() - interval '180 days'; end if;
 exception when others then
   null;   -- an alert must never break a sign-in or a test
+end $function$;
+
+-- ---------- 7. ranks of a test: worked out once, not for every student who looks ----------
+-- With 2,000 students one look at the ranks took about 0.8 s of the server (section marks of every student), so a few students
+-- a second were enough to keep the database busy. The ranks are now kept, and worked out again only when a result, a cheating
+-- mark or the test itself changed (xmin changes with every update). One at a time: meanwhile the others get the kept ranks.
+create table if not exists cbt_private.rank_kept (test_id uuid not null references cbt_private.tests(id) on delete cascade,
+  o_student uuid not null, o_result uuid, o_rank bigint, o_score numeric, o_cheat boolean, primary key (test_id, o_student));
+create table if not exists cbt_private.rank_sig (test_id uuid primary key references cbt_private.tests(id) on delete cascade, sig text not null, at timestamptz not null default now());
+alter table cbt_private.rank_kept enable row level security;
+alter table cbt_private.rank_sig enable row level security;
+revoke all on cbt_private.rank_kept, cbt_private.rank_sig from public, anon, authenticated;
+
+create or replace function cbt_private.rank_sig_now(p_test uuid) returns text
+language sql volatile security definer set search_path = cbt_private, pg_temp as $$
+  -- the place of a row (ctid) and its xmin: every insert, update and delete changes the sum
+  select concat_ws('.', (select count(*) || '.' || coalesce(sum(hashtextextended(r.ctid::text, r.xmin::text::bigint)::numeric), 0) from results r where r.test_id = p_test),
+                        (select count(*) || '.' || coalesce(sum(hashtextextended(f.ctid::text, f.xmin::text::bigint)::numeric), 0) from public.cbt_cheat_flags f where f.test_id = p_test::text),
+                        (select t.ctid::text || t.xmin::text from tests t where t.id = p_test))
+$$;
+create or replace function cbt_private.kept_ranks(p_test uuid)
+returns table(o_student uuid, o_result uuid, o_rank bigint, o_score numeric, o_cheat boolean)
+language plpgsql volatile security definer set search_path = cbt_private, pg_temp as $$
+#variable_conflict use_column
+declare s_now text := rank_sig_now(p_test); s_old text; k bigint := hashtextextended('cbt_ranks ' || p_test::text, 0);
+begin
+  select sig into s_old from rank_sig where test_id = p_test;
+  if s_old is distinct from s_now then
+    if s_old is null then perform pg_advisory_xact_lock(k); end if;       -- the first time: wait for the one working it out
+    if s_old is null or pg_try_advisory_xact_lock(k) then
+      s_now := rank_sig_now(p_test); select sig into s_old from rank_sig where test_id = p_test;
+      if s_old is distinct from s_now then
+        delete from rank_kept where test_id = p_test;
+        insert into rank_kept select p_test, r.o_student, r.o_result, r.o_rank, r.o_score, r.o_cheat from test_ranks(p_test) r where r.o_student is not null;
+        insert into rank_sig (test_id, sig) values (p_test, s_now) on conflict (test_id) do update set sig = excluded.sig, at = now();
+      end if;
+    end if;
+  end if;
+  return query select r.o_student, r.o_result, r.o_rank, r.o_score, r.o_cheat from rank_kept r where r.test_id = p_test;
+end $$;
+revoke all on function cbt_private.rank_sig_now(uuid), cbt_private.kept_ranks(uuid) from public, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.cbt_leaderboard(p_mobile text, p_code text, p_device text, p_test uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'cbt_private', 'pg_temp'
+AS $function$
+declare a jsonb; sid uuid; total int; myrank int; top jsonb; avg_sc numeric; top_sc numeric; my_sc numeric;
+        mx numeric; pctl int; dist jsonb; mybk int; below int; honest int; mych boolean; ra bigint; cut bigint;
+begin
+  a := auth(p_mobile,p_code,p_device);
+  if not (a->>'ok')::boolean then return a; end if;
+  sid := (a->>'id')::uuid;
+
+  -- ra = when a held-back test's results are shown (v47: the result time, or else "Live ends"; null = at once, e.g. practice)
+  -- (v86: `cut` is no longer used for the rank: a first attempt counts whenever it was taken)
+  select res_at(id), case when not practice then coalesce(closes_at, result_at) end into ra, cut
+    from tests where id = p_test;
+  if ra is not null and ra > now_ms() then
+    return jsonb_build_object('ok',true,'hidden',true,'result_at',ra,'total',0,'my_rank',null,'top','[]'::jsonb,
+      'dist','[]'::jsonb,'my_cheat',false);
+  end if;
+  perform autosubmit(null, p_test);   -- expired, auto-saved attempts of this test get their result before ranking
+
+  select max(max_score) into mx from results where test_id = p_test;
+
+  -- v86: one row per student: their FIRST attempt (live or later, not a late submit), in ONE order — see cbt_private.test_ranks
+  with r as (select o_student student_id, o_score sc, o_cheat ch, o_rank rk from kept_ranks(p_test))
+  select (select count(*) from r), (select rk from r where student_id = sid),
+         (select coalesce(jsonb_agg(jsonb_build_object('name',short_name(s.name),'score',r.sc,'rank',r.rk,'me',(r.student_id = sid),'cheat',r.ch)
+                  order by r.rk, s.name),'[]'::jsonb) from r join students s on s.id = r.student_id where r.rk <= 10 or r.ch),
+         (select round(avg(sc),1) from r where not ch), (select max(sc) from r where not ch), (select sc from r where student_id = sid),
+         (select count(*) from r where not ch and sc <= (select sc from r where student_id = sid)),
+         (select count(*) from r where not ch), (select ch from r where student_id = sid)
+  into total, myrank, top, avg_sc, top_sc, my_sc, below, honest, mych;
+
+  pctl := case when mych then 0
+               when coalesce(honest,0) > 0 and my_sc is not null then round(100.0*below/honest)::int else null end;
+
+  if coalesce(mx,0) > 0 then
+    with b as (select kr.o_score sc from rank_kept kr where kr.test_id = p_test and not kr.o_cheat),   -- v155: the same students as the ranks above
+         k as (select least(9, greatest(0, floor(b.sc / mx * 10)::int)) bk from b)
+    select coalesce(jsonb_agg(coalesce((select count(*) from k where k.bk = g), 0) order by g), '[]'::jsonb)
+      into dist from generate_series(0,9) g;
+    mybk := case when my_sc is null or mych then null else least(9, greatest(0, floor(my_sc / mx * 10)::int)) end;
+  end if;
+
+  return jsonb_build_object('ok',true,'total',coalesce(total,0),'my_rank',myrank,'top',coalesce(top,'[]'::jsonb),
+    'avg',avg_sc,'top_score',top_sc,'my_score',my_sc,'max',mx,'percentile',pctl,
+    'dist',coalesce(dist,'[]'::jsonb),'my_bucket',mybk,'my_cheat',coalesce(mych,false));
 end $function$;
 
 notify pgrst, 'reload schema';
