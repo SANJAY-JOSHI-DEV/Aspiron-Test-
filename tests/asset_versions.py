@@ -2,7 +2,7 @@
 """A ?v= number must never be used again for a different file: a phone keeps a versioned file until the number changes (sw.js).
 27 Dec 2026: chart.js?v=1 was used on 25 Dec and again on 27 Dec, and Orders did not open on the owner's phone.
 Run before a pull request that changes a ?v= number (needs the full git history):  python3 tests/asset_versions.py"""
-import re, subprocess, sys
+import base64, hashlib, re, subprocess, sys
 git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True).stdout
 REF = re.compile(r'(?:src|href)="([\w/.-]+\.(?:js|css))\?v=(\d+)"')
 OLD = {('app22.js', '3'), ('cx/m-doubts.js', '1')}   # from before this check
@@ -15,4 +15,10 @@ for page in ['cp-dt764twzf54s5m.html', 'store.html', 'index.html']:
             old = git('rev-parse', '--verify', '-q', c + ':' + k[0]).strip()
             if old and old != now[k]:
                 print('USED BEFORE: %s?v=%s had other content in %s: give it a new number' % (*k, c)); bad += 1; cur.discard(k)
+# index.html: every inline <script> must have its hash in script-src-elem (audit 2026-12-30), or the browser does not run it
+page = open('index.html', encoding='utf-8').read()
+have = set(re.findall(r"'sha256-([^']+)'", page))
+want = {base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() for x in re.findall(r'<script(?![^>]*\bsrc=)(?![^>]*ld\+json)[^>]*>(.*?)</script>', page, re.S)}
+for h in sorted(want ^ have):
+    print("CSP in index.html: %s 'sha256-%s'" % ('add' if h in want else 'remove', h)); bad += 1
 print('FAILED' if bad else 'ok'); sys.exit(1 if bad else 0)

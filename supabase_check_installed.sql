@@ -338,5 +338,18 @@ union all
 select 77, 'supabase_v154_profile_details.sql', case when
     pg_get_functiondef('public.cbt_keep(text,text,text,text,jsonb)'::regprocedure) like '%more2%'
   then 'ok' else 'MISSING — run this file (after v153 avatars; again after re-running it or v66)' end
+union all
+-- v155: 'ok' when the launch hardening is in place (also catches a later re-run of an old file that undid it)
+select 78, 'supabase_v155_launch_hardening.sql', case when to_regprocedure('public.cbt_media_v(text,text,text)') is not null
+    and to_regprocedure('cbt_private.ip_net(text)') is not null
+    and pg_get_functiondef('cbt_private.adm_raw_ip()'::regprocedure) like '%ip_net%' and pg_get_functiondef('public.cbt_store_ip()'::regprocedure) like '%ip_net%'
+    and pg_get_functiondef('cbt_private.book_ip()'::regprocedure) like '%ip_net%' and pg_get_functiondef('public.cbt_request_access(text,text)'::regprocedure) like '%ip_net%'
+    and pg_get_functiondef('cbt_private.auth(text,text,text)'::regprocedure) like '%A26-04%'
+    and pg_get_functiondef('public.cbt_submit(text,text,text,uuid,jsonb,text)'::regprocedure) like '%running_elsewhere%'
+    and pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%media_raw%' and pg_get_functiondef('public.cbt_pic(text)'::regprocedure) like '%pic_ok%'
+    and pg_get_functiondef('public.cbt_store_order(uuid,text,text)'::regprocedure) like '%gen_random_uuid%'
+    and not has_function_privilege('anon', 'public.cbt_store()', 'execute') and not has_function_privilege('anon', 'public.cbt_banners()', 'execute')
+    and not has_function_privilege('anon', 'public.cbt_store_look()', 'execute') and not has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute')
+  then 'ok' else 'MISSING — run this file (last of all; again after re-running an older file)' end
 ) x
 order by n;

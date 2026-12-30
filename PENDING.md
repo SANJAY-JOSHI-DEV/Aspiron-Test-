@@ -277,6 +277,7 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **5.2 "New look" design (`design-v2.css`):** file pehle hi hat chuki hai (scan 2026-12-01 me confirm).
 - [ ] **5.4 🤖 Student app CSP (`index.html`):** abhi `script-src 'unsafe-inline'` hai (inline `onclick` bahut jagah). Dheere-dheere inline handlers hata kar
   `unsafe-inline` band karna, taaki koi XSS galti se bach bhi jaye to script na chale. Bada kaam, ek-ek page karke.
+  *30 Dec, pehla hissa:* bahar se ghusa `<script>` aur `javascript:` link ab nahi chalte (`script-src-elem`), aur data sirf hamare Supabase project ko ja sakta hai. Baaki: `onclick` / `onerror` jaise attributes.
 - [x] **5.5 👤 Website par sirf zaruri files (scan 2026-12-01):** `_config.yml` ab `*.md`, `*.sql`, `tests/`, `scripts/`, `supabase/`, `security-audit/` ko website par publish nahi karta ✅ (7 Dec: GitHub ki live jaanch "live" hari)
   (repo me rehte hain). *Check (merge ke 5 minute baad):* `https://aspironeducation.com/PENDING.md` aur `https://aspironeducation.com/supabase_v35_admin_team.sql` dono "404" dikhayein,
   aur homepage, store, admin page normal khulein.
@@ -337,3 +338,4 @@ Live database Claude ko nahi dikhta. Jo kaam pehle hi ho chuka ho, use seedha ti
 - [x] **9.12 👤 Ek jagah se test series (28 Dec):** Supabase → SQL Editor: `supabase_v150_series_schedule.sql` ek baar chalao (v149 ke baad; v35 ki zarurat nahi). Isse schedule ka Google Drive link store par bhi khulega. *Check:* `supabase_check_installed.sql` row 73 "ok". ✅ (28 Dec: v150 chal gaya)
 - [x] **9.13 👤 Level Up me chuna hua 3D avatar sabko dikhe (30 Dec):** Supabase → SQL Editor: `supabase_v153_avatars.sql` ek baar chalao (v99 ke baad; v35 ki zarurat nahi). Bina iske bhi sab chalta hai, bas avatar usi phone par rehta hai. Student ki apni photo kisi aur ko kabhi nahi jaati. *Check:* `supabase_check_installed.sql` row 76 "ok". ✅ (30 Dec: v153 chal gaya)
 - [ ] **9.14 👤 Gender, Date of birth aur State account me rahe (30 Dec):** Supabase → SQL Editor: `supabase_v154_profile_details.sql` ek baar chalao (v153_avatars ke baad; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 77 "ok".
+- [ ] **9.15 👤 Launch se pehle ki suraksha (30 Dec):** Supabase → SQL Editor: `supabase_v155_launch_hardening.sql` ek baar chalao (sabse aakhir me; v35 ki zarurat nahi). *Check:* `supabase_check_installed.sql` row 78 "ok". Picture Worker `aspiron-media` merge ke baad khud deploy hota hai. `supabase/functions/send-push` dobara deploy karo (Verify JWT OFF).
