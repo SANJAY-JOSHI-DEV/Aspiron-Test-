@@ -19,11 +19,12 @@ function rvTime(A){
 /* "Explain like a teacher" (teach.js): loaded on the first tap. The empty utterance inside the tap lets iPhones speak
    after the file has loaded. */
 let TCH=null;
-function teachOpen(q,i,pick){
+function teachOpen(q,i,pick,rid,medium){
   try{const s=window.speechSynthesis;if(s){s.cancel();s.speak(new SpeechSynthesisUtterance(''))}}catch(e){}
   const src=u=>/^(https:|data:image\/)/.test(u||'')?u:'';
-  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=2';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
-  TCH.then(()=>Teach.open({n:i,q:q.q,img:src(q.img),options:q.options,answer:q.answer,pick,explanation:q.explanation,eimg:src(q.eimg)}))
+  TCH=TCH||new Promise((ok,no)=>{const s=document.createElement('script');s.src='teach.js?v=4';s.onload=ok;s.onerror=()=>{s.remove();TCH=null;no()};document.head.appendChild(s)});
+  TCH.then(()=>Teach.open({n:i,q:q.q,img:src(q.img),options:q.options,answer:q.answer,pick,explanation:q.explanation,eimg:src(q.eimg),medium,
+    both:rid?()=>rpc('cbt_solution_langs',{p_result:rid,p_i:i}):null}))
     .catch(()=>alert('Could not open the explanation. Check your internet and try again.'));
 }
 /* the explanation as plain reading text: one language (the one last picked in the teacher page), without the [HI] / ">" marks */
@@ -34,7 +35,7 @@ function expText(e){
   let want=null;try{want=localStorage.getItem('asp_tch_lang')}catch(x){}
   return(L[want]||L[Object.keys(L)[0]]).join('\n').trim().replace(/^\s*>\s?/gm,'');
 }
-function teachRv(i){const x=rAnalyse().all.find(x=>x.i===i);if(x)teachOpen(x.q,i,x.a)}
+function teachRv(i){const x=rAnalyse().all.find(x=>x.i===i);if(x)teachOpen(x.q,i,x.a,RV.result.id,RV.result.lang)}
 function rvSol(A){
   const {all,names,hasSec}=A,f=RV.filter,sf=RV.sec||'*',tid=A.rec.test_id;
   const items=all.filter(x=>(f==='all'||x.st===f)&&(!hasSec||sf==='*'||(x.q.sec||'')===sf));

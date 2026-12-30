@@ -17,7 +17,7 @@ button:disabled{opacity:.35;cursor:default}
 .top{display:flex;align-items:center;gap:10px}.top b{flex:1;font-size:16px}
 .lg{display:flex;gap:4px;background:#e9e9e5;border-radius:13px;padding:4px;margin-top:10px}
 .lg button{flex:1;height:34px;border:0;background:none;color:#5e6066;border-radius:10px}
-.lg button.on{background:#1d1e22;color:#fff}.lg button.no{color:#a3a5a9}
+.lg button.on{background:#1d1e22;color:#fff}.lg[hidden],.lg button[hidden]{display:none}
 .pr{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#5e6066;margin-top:10px}
 .pr b{color:#1d1e22}
 .tr{height:3px;background:#e4e4e0;border-radius:3px;margin-top:5px;overflow:hidden}.tr i{display:block;height:100%;width:0;background:#b08945;transition:width .35s}
@@ -100,6 +100,17 @@ function parse(d,lang){
 // lines with no ">" talk are read one at a time, so the voice stays with the pen
 function fine(steps){steps.forEach(s=>{s.beats=[].concat(...s.beats.map(b=>b.auto&&b.lines.length>1?b.lines.map(x=>({lines:[x],say:x.t})):[b]))});return steps}
 
+// Both solutions, no typed Hinglish: the pen writes the English one and the voice says the Hindi one. The two need not have
+// the same number of lines, so the spoken parts are spread over the written ones in order.
+function mix(d,en,hi){
+  const get=(t,l)=>fine(parse(Object.assign({},d,{explanation:`[${l}]\n${t}`,eimg:''}),l));
+  const has=d.answer!=null&&d.answer>=0&&d.answer<4,w=get(en,'en'),h=get(hi,'hi'),n=has?1:0;
+  const flat=s=>[].concat(...s.slice(n).map(x=>x.beats)),wb=flat(w),says=flat(h).map(b=>b.say);
+  wb.forEach((b,i)=>{const got=says.slice(Math.floor(i*says.length/wb.length),Math.floor((i+1)*says.length/wb.length));b.say=got.join(' ')});
+  if(has)w[0].beats[0].say=parse(Object.assign({},d,{explanation:'',eimg:''}),'hing')[0].beats[0].say;
+  if(d.eimg)w.push({title:TITLES.en.pic,pic:d.eimg,beats:[]});
+  return w}
+
 const LANGS=[['hi','हिंदी'],['en','English'],['hing','Hinglish']];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let live=null;
@@ -115,8 +126,13 @@ function open(d){
   if(d.img){const i=new Image();i.src=d.img;i.alt='Question picture';qbox.appendChild(i)}
   const before=document.activeElement,over=document.body.style.overflow;document.body.style.overflow='hidden';
   document.body.appendChild(host);$('[data-k=x]').focus();
-  const texts=split(d.explanation),first=Object.keys(texts)[0]||'en';
-  let lang=texts[store.get('asp_tch_lang')]?store.get('asp_tch_lang'):first,steps=fine(parse(d,lang)),at=null;
+  let texts=split(d.explanation),lang=Object.keys(texts)[0]||'en',steps=[],at=null;
+  const tagged=/^\s*\[\s*(hi|hindi|हिंदी|en|english|hinglish)\s*\]\s*$/im.test(d.explanation||'');
+  // the text of one language for parse(): the explanation as typed, or the other medium's solution from the server
+  let mixed=false;
+  const of=l=>l==='hing'&&mixed?mix(d,texts.en,texts.hi):fine(parse(tagged?d:Object.assign({},d,{explanation:`[${l==='hing'?'hinglish':l}]\n${texts[l]||''}`}),l));
+  function choose(){if(texts.en&&texts.hi&&!texts.hing){texts=Object.assign({},texts,{hing:texts.en});mixed=true}
+    const want=store.get('asp_tch_lang');lang=texts[want]?want:texts[d.medium]?d.medium:texts[lang]?lang:Object.keys(texts)[0]||'en';steps=of(lang)}
   let cur=0,tok=0,paused=false,playing=false,voice=!!synth,sp=1,instant=false,msPer=75,utt=null,done=false;
   const alive=t=>{if(t!==tok)throw 0};
   const frame=()=>new Promise(requestAnimationFrame);
@@ -156,13 +172,13 @@ function open(d){
     sel.textContent='';if(!list.length){sel.add(new Option(synth?'Phone voice':'No voice on this phone',''));sel.disabled=true;sel.hidden=true;return}
     sel.disabled=false;sel.hidden=list.length<2;list.slice(0,12).forEach((v,i)=>sel.add(new Option(`Voice ${i+1} · ${v.name}`.slice(0,40),v.name)));if(list.some(v=>v.name===want))sel.value=want}
   // the words being said are shown under the board, the current one marked
-  function caption(text,a,n){cap.textContent='';if(!text||(lang==='hing'&&hasHi(text)))return;const s=document.createElement('small');s.textContent=lang==='en'?'Listen':lang==='hi'?'सुनिए':'Suniye';cap.append(s);
+  function caption(text,a,n){cap.textContent='';if(!text)return;const s=document.createElement('small');s.textContent=lang==='en'?'Listen':lang==='hi'?'सुनिए':'Suniye';cap.append(s);
     if(n){const m=document.createElement('mark');m.textContent=text.slice(a,a+n);cap.append(text.slice(0,a),m,text.slice(a+n));cap.scrollTop=m.offsetTop-cap.offsetTop-30}else cap.append(text)}
   // long talk is said a sentence at a time (some phones stop a long one half way)
   const bits=s=>s.match(/.+?(?:(?:।|[.?!](?=\s|$))|$)\s*/g)||[s];
   async function say(text,t,state){
     caption(text);
-    if(!voice||!synth||instant){state.done=true;return}
+    if(!text||!voice||!synth||instant){state.done=true;return}
     let base=0;
     for(const bit of bits(text)){
       alive(t);if(!voice||instant)break;
@@ -181,7 +197,7 @@ function open(d){
     $('[data-k=p]').textContent=playing?(paused?'Play':'Pause'):done?'Watch again':'Play';
     $('[data-k=b]').disabled=cur<=0;$('[data-k=n]').disabled=cur>=steps.length-1;
     $('[data-k=v]').classList.toggle('on',voice);
-    root.querySelectorAll('[data-l]').forEach(b=>{b.classList.toggle('on',b.dataset.l===lang);b.classList.toggle('no',!texts[b.dataset.l])})}
+    const many=Object.keys(texts).length>1;$('.lg').hidden=!many;root.querySelectorAll('[data-l]').forEach(b=>{b.hidden=!texts[b.dataset.l];b.classList.toggle('on',b.dataset.l===lang)})}
   function clear(){[...paper.children].forEach(c=>c!==pen&&c.remove());at=null;pen.style.opacity=0;sc.scrollTop=0}
   const newLine=x=>{const line=document.createElement('div');line.className='l '+(x.c||'');paper.appendChild(line);let into=line;if(x.box){into=document.createElement('div');into.className='box';line.appendChild(into)}return into};
   const head=i=>{if(i)newLine({c:'h'}).textContent=steps[i].title};
@@ -212,9 +228,7 @@ function open(d){
       playing=false;done=true;pen.style.opacity=0;ui()
     }catch(e){if(e!==0)throw e}}
   function pause(v){if(!playing||paused===v)return;paused=v;if(synth)v?synth.pause():synth.resume();ui()}
-  function setLang(l){
-    if(!texts[l]){caption('');const name=LANGS.find(x=>x[0]===l)[1];cap.textContent=`This explanation is not written in ${name} yet.`;return}
-    lang=l;store.set('asp_tch_lang',l);steps=fine(parse(d,l));fillVoices();run(0)}
+  function setLang(l){if(!texts[l])return;lang=l;store.set('asp_tch_lang',l);steps=of(l);fillVoices();run(0)}
   root.addEventListener('click',e=>{const b=e.target.closest('button'),k=b&&b.dataset.k;
     if(b&&b.dataset.l){if(b.dataset.l!==lang)setLang(b.dataset.l)}
     else if(k==='x')close();
@@ -225,8 +239,7 @@ function open(d){
     else if(k==='s'){sp=sp===1?1.25:sp===1.25?1.5:sp===1.5?.8:1;b.textContent=sp+'×'}
     else if(!b&&e.target.closest('.paper'))pause(!paused)});
   sel.addEventListener('change',()=>{store.set('asp_tch_voice_'+code(),sel.value);run(cur)});
-  if(synth){synth.onvoiceschanged=fillVoices}else $('[data-k=v]').disabled=true;
-  fillVoices();
+  if(synth){synth.onvoiceschanged=()=>fillVoices()}else $('[data-k=v]').disabled=true;
   const key=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
   // the phone's Back button closes this page only
   // (window.TCHPOP tells v3.js that this step back is not its own; it is cleared after every listener has run)
@@ -239,7 +252,16 @@ function open(d){
     removeEventListener('keydown',key,true);removeEventListener('popstate',pop);document.removeEventListener('visibilitychange',hide);
     if(!fromBack){if(history.state&&history.state.teach){addEventListener('popstate',()=>setTimeout(()=>{if(!live)window.TCHPOP=false}),{once:true});history.back()}else window.TCHPOP=false}
     before&&before.focus&&before.focus()}};
-  run(0);
+  // the other medium's solution is asked for once; without it (or offline) the explanation plays as it is
+  const begin=()=>{choose();fillVoices();run(0)};
+  if(tagged||!d.both)begin();
+  else{const me=live,late=new Promise(ok=>setTimeout(ok,3000));
+    Promise.race([Promise.resolve().then(d.both).catch(()=>null),late]).then(r=>{if(live!==me)return;
+      if(r&&r.ok){const t={};for(const k of ['hi','en'])if(String(r[k]||'').trim())t[k]=r[k];
+        // the same words saved in both places are one language, not two
+        if(t.hi&&t.en&&t.hi.trim()===t.en.trim())delete t[hasHi(t.hi)?'en':'hi'];
+        if(Object.keys(t).length)texts=t}
+      begin()})}
 }
 function close(silent,fromBack){const x=live;live=null;if(x)x.end(fromBack||(silent===true))}
 window.Teach={open,close,parse,split};

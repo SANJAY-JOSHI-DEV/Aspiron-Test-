@@ -90,6 +90,11 @@ stored, no extra database call). The admin types the explanation as usual. All o
 - A line starting `>` is only spoken (and shown under the board): the teacher's talk for the lines above it.
 - `Answer:` / `उत्तर:` = circled, `Remember:` / `याद रखो:` = highlighted, `Mistake C:` / `गलती C:` = only for a student who chose C.
 
+A test that has Hindi text (test builder) also gets the हिंदी / English buttons: run `supabase_v153_solution_langs.sql` once
+(after v152). `cbt_solution_langs` sends the student's own result only, one question at a time, when the teacher page opens.
+Only languages that exist have a button. When both exist there is also Hinglish: the pen writes the English solution and the
+voice speaks the Hindi one (an explanation with its own `[HINGLISH]` part uses that instead).
+
 The font is in `lib/kalam/`. After changing `teach.js`, raise `teach.js?v=` in `app4.js` (`teachOpen`).
 
 ## My purchases, receipts and account deletion (`v3.js`, `supabase_v101_orders_delete.sql`)

@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=183;
+const V3VER=184;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -2570,7 +2570,7 @@ function rsSol(A){const {all,names,hasSec}=A,f=RS3.f,sf=RS3.sec,cnt=k=>all.filte
      note:q.answer==null?'<p class="qc3-n">No answer key was set for this question, so it is not marked.</p>':'',
      foot:(()=>{const te=String(q.explanation||'').trim()?`<button class="btn sm tch" data-a="rsTeach" data-i="${i}">${ic('play',15)}Explain like a teacher</button>`:'';
        return tid||te?`<div class="qc3-act">${te}${tid?`<button class="btn sm ghost" data-a="dbtAsk" data-i="${i}">${ic('doubt',16)}Ask doubt</button><button class="btn sm ghost" data-a="qrRep" data-i="${i}">${ic('flag',16)}Report</button>`:''}</div>`:''})()})).join(''):`<div class="card empty"><b>Nothing to show here</b><p>Pick another filter above.</p></div>`}`}
-A.rsTeach=el=>{const i=+el.dataset.i,a=(RS3.rec.answers||{})[i];if(RS3.Q[i])teachOpen(RS3.Q[i],i,a!=null?+a:null)};
+A.rsTeach=el=>{const i=+el.dataset.i,a=(RS3.rec.answers||{})[i];if(RS3.Q[i])teachOpen(RS3.Q[i],i,a!=null?+a:null,RS3.rec.id,RS3.rec.lang)};
 function rsHis(A){const tid=A.rec.test_id,L=allRes().filter(r=>r.test_id===tid).slice().sort((a,b)=>(a.at||0)-(b.at||0));
   if(!L.length)return `<div class="card empty"><b>No other attempts</b><p>Every attempt of this test shows up here.</p></div>`;
   const P=L.map(x=>pct3(x.score,x.max)),best=Math.max(...P);
