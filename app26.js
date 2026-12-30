@@ -33,8 +33,11 @@ async function keepPush(n){
 }
 // text values the server keeps, the same way it cleans them
 const KEEP_PF=['name','email','phone','school','city','cls','exam','about','photo'];
-function keepNorm(o){const r={};if(o&&typeof o==='object')KEEP_PF.forEach(k=>{const v=typeof o[k]==='string'?o[k].trim():'';if(v)r[k]=v});return r}
-const keepSame=(a,b)=>KEEP_PF.every(k=>(a[k]||'')===(b[k]||''));
+/* v153: the server also keeps the 3D avatar and the goal; it says so with "more", so nothing is sent again and again before that */
+const KEEP_MORE=['dream','target','av','bg','fr','box','pins'];
+function keepNorm(o){const r={};if(o&&typeof o==='object'){KEEP_PF.forEach(k=>{const v=typeof o[k]==='string'?o[k].trim():'';if(v)r[k]=v});
+  if(KEEP.more)KEEP_MORE.forEach(k=>{const v=typeof o[k]==='string'?o[k].trim():o[k];if(v!=null&&v!=='')r[k]=v})}return r}
+const keepSame=(a,b)=>KEEP_PF.concat(KEEP.more?KEEP_MORE:[]).every(k=>JSON.stringify(a[k]==null?'':a[k])===JSON.stringify(b[k]==null?'':b[k]));
 
 async function keepPull(){
   if(!AUTH||KEEP.on===false||KEEP.busy||KEEP.mob===AUTH.mobile)return;
@@ -47,10 +50,11 @@ async function keepPull(){
       else if(r&&authErr(r))return;
       return;                                   // network trouble: try again on the next page
     }
-    KEEP.on=true;KEEP.mob=mob;
+    KEEP.on=true;KEEP.mob=mob;KEEP.more=r.more===true;
     const up={};let back=false;
     // profile: this phone's values win; the account fills the gaps; anything the account lacks is sent up
     const lp=keepNorm(pfGet()),sp=keepNorm(r.pf),mg=Object.assign({},sp,lp);
+    if(sp.box||lp.box)mg.box=Math.max(+sp.box||0,+lp.box||0);
     if(!keepSame(mg,lp)){
       const full=Object.assign({},pfGet(),mg);
       KEEP.skip=1;try{LS.set('cbt_pf_'+mob,full)}finally{KEEP.skip=0}

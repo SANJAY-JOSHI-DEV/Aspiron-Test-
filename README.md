@@ -350,6 +350,17 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   *All students* (all-time XP, every test series); rows show the level crest, Dr. title, test series, questions, awards and streak.
   Only the first name is shown (as on the test ranks). The board copy (`cbt_private.xp_board`) is brought up to date when someone opens it
   (at most every 2 minutes, 300 students per time): no scheduled job, no extra cost.
+- **3D design (v181, 30 Dec):** one *Level Up* page with four tabs, **Level · League · Ranks · Medals**; a dark studio fills the top of the
+  screen behind the header, a sheet lies over it, and *My profile* has the same top. Badges, medals, avatars, frames and scenes are pictures
+  made in Blender, in `lvl-img/` (about 5 MB, WebP; the turning ones load only when a medal is opened, never in lite mode). To change
+  one, keep its name and raise `?v=` in `LIM` (`v3.js`). *Level* has three tasks for the day (25 questions, 15 practice questions, one full
+  test); all three done open the **daily box**, which gives a background for the avatar (6 in all), never XP. The full road is *All 10 levels*.
+- **Profile set-up (`custom` in `FEAT`):** a 3D avatar (12; the two doctors open at Level 10) with a background and a frame (they open at
+  Levels 1, 3, 5 and 10), or the student's own photo with zoom and drag; then name, exam, class, city; then target and dream college.
+  The best medals can be shown on the profile, and *Share card* makes a picture on the phone.
+  **The own photo is seen by that student only.** The others see the 3D avatar, and one worked out from the name if none was chosen.
+- `supabase_v153_avatars.sql` (once, after v99; v35 not needed; check row 76) keeps the avatar, background, frame, boxes, shown medals,
+  target and dream college on the account and shows the avatar in the league and the ranks. Before it is run they stay on that phone.
 - **Explained in stories (v111):** full-screen pages with bars on top, Next / Back and a tap on either side; colours and art
   animate on every page. *Level Up story* (7 pages: XP, tests, practice, weekly league, 10 levels, the two keys) plays once on
   the first open (`cbt_v3_lvintro`) and from the quick buttons on Level Up and the ⓘ on the league. *Streak story* (4 pages: the
@@ -362,7 +373,7 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
   Results → Leaderboard, `#/lvl`, `#/xpb`. A new level plays a full-screen celebration (confetti off in lite mode / reduced motion);
   new XP since the last look shows a small "+N XP".
 - **Before the SQL is run** the app works out the same test XP on the phone (no practice XP), and the leaderboard says *coming soon*.
-- Tests: `tests/db/break_it.sql` sections 56 (XP) and 57 (leagues); `tests/e2e/v3_xss.js` opens Level Up and the leaderboard with a script payload in names.
+- Tests: `tests/e2e/levelup.js` (tabs, profile set-up, photo, card, box, account); `tests/db/break_it.sql` sections 56 (XP) and 57 (leagues); `tests/e2e/v3_xss.js` opens Level Up and the leaderboard with a script payload in names.
 
 ## Promotions board (`supabase_v95_promo_board.sql`, `cx/m-promos.js`, `store.js`)
 - **Board:** Admin → Sales & billing → Promotions opens as a table, one line per influencer: code, clicks, leads, orders,
