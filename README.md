@@ -81,10 +81,15 @@ the OCR worker and language data still load from jsDelivr / tessdata as before),
 
 ## Explain like a teacher (`teach.js`)
 
-On a result's Solutions, a question with a written explanation has the button *Explain like a teacher*: a small pen writes the
-explanation and the phone's own voice reads it (no paid service, nothing stored, no extra database call). The admin types the
-explanation as usual. Optional lines: a blank line = a pause, a line ending with `:` = heading, `Answer:` / `उत्तर:` = circled,
-`Remember:` / `याद रखो:` = highlighted, `Mistake C:` / `गलती C:` = shown only to a student who chose C.
+On a result's Solutions the written solution stays closed until tapped, and a question with an explanation has the button
+*Explain like a teacher*: a small pen writes on a board while the phone's own voice explains (no paid service, nothing
+stored, no extra database call). The admin types the explanation as usual. All of these are optional:
+
+- `[HI]`, `[EN]`, `[HINGLISH]` on their own line start that language (the student picks it at the top).
+- `Step: title` or a blank line starts a new step.
+- A line starting `>` is only spoken (and shown under the board): the teacher's talk for the lines above it.
+- `Answer:` / `उत्तर:` = circled, `Remember:` / `याद रखो:` = highlighted, `Mistake C:` / `गलती C:` = only for a student who chose C.
+
 The font is in `lib/kalam/`. After changing `teach.js`, raise `teach.js?v=` in `app4.js` (`teachOpen`).
 
 ## My purchases, receipts and account deletion (`v3.js`, `supabase_v101_orders_delete.sql`)

@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=180;
+const V3VER=182;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -2050,7 +2050,7 @@ function qCard(q,o){const rev=o.rev,pick=o.pick;
   <div class="qc3-q">${esc3(q.q||'')}</div>${qImg(q.img)}
   <div class="qc3-o">${(q.options||[]).map((op,j)=>{if(!op&&!(q.oimg&&q.oimg[j]))return '';const cls=rev?(j===q.answer?' c':j===pick?' w':''):'';
     return `<${o.tap&&!rev?`button data-a="${o.tap}" data-n="${o.n}" data-j="${j}"`:'div'} class="opt3${cls}"><span class="k">${LT[j]}</span><span class="ot">${esc3(op||'')}${qImg(q.oimg&&q.oimg[j],'oi')}</span>${rev&&j===q.answer?ic('check',16):''}</${o.tap&&!rev?'button':'div'}>`}).join('')}</div>
-  ${o.note||''}${rev&&(q.explanation||q.eimg)?`<div class="exp3"><b>Explanation</b><p>${esc3(q.explanation||'')}</p>${qImg(q.eimg)}</div>`:''}${o.foot||''}</article>`}
+  ${o.note||''}${rev&&(q.explanation||q.eimg)?`<details class="exp3 fold"><summary>Written solution</summary><p>${esc3(expText(q.explanation))}</p>${qImg(q.eimg)}</details>`:''}${o.foot||''}</article>`}
 
 /* ---------- Saved questions ---------- */
 let BM3=null;
@@ -2560,7 +2560,7 @@ function rsSol(A){const {all,names,hasSec}=A,f=RS3.f,sf=RS3.sec,cnt=k=>all.filte
    ${items.length?items.map(({q,i,a,t,st})=>qCard(Object.assign({qidx:i},q),{id:'rq'+i,rev:true,pick:a,badge:`${st==='c'?'<span class="st ok">Correct</span>':st==='w'?'<span class="st err">Wrong</span>':'<span class="st">Skipped</span>'}${q.sec?`<span class="tag">${esc3(q.sec)}</span>`:''}${t?`<span class="mut" style="font-size:12.5px">${fsec(t)}</span>`:''}`,
      tools:tid?`<button class="ib sm${RS3.bm.has(i)?' on':''}" data-a="rsBm" data-i="${i}" aria-label="${RS3.bm.has(i)?'Remove from saved':'Save this question'}">${ic('bookmark',17)}</button>`:'',
      note:q.answer==null?'<p class="qc3-n">No answer key was set for this question, so it is not marked.</p>':'',
-     foot:(()=>{const te=String(q.explanation||'').trim()?`<button class="btn sm ghost" data-a="rsTeach" data-i="${i}">Explain like a teacher</button>`:'';
+     foot:(()=>{const te=String(q.explanation||'').trim()?`<button class="btn sm tch" data-a="rsTeach" data-i="${i}">${ic('play',15)}Explain like a teacher</button>`:'';
        return tid||te?`<div class="qc3-act">${te}${tid?`<button class="btn sm ghost" data-a="dbtAsk" data-i="${i}">${ic('doubt',16)}Ask doubt</button><button class="btn sm ghost" data-a="qrRep" data-i="${i}">${ic('flag',16)}Report</button>`:''}</div>`:''})()})).join(''):`<div class="card empty"><b>Nothing to show here</b><p>Pick another filter above.</p></div>`}`}
 A.rsTeach=el=>{const i=+el.dataset.i,a=(RS3.rec.answers||{})[i];if(RS3.Q[i])teachOpen(RS3.Q[i],i,a!=null?+a:null)};
 function rsHis(A){const tid=A.rec.test_id,L=allRes().filter(r=>r.test_id===tid).slice().sort((a,b)=>(a.at||0)-(b.at||0));
