@@ -368,7 +368,10 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     p10.on('pageerror', e => e10.push(e.message));
     await p10.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
     await p10.route(SUPA + '/rest/v1/rpc/**', async r => { const u = r.request().url(), J = o => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
-      if (/rpc\/cbt_catalog(\?|$)/.test(u)) { const rs = await new Promise(z => { const f = { fulfill: o => z(JSON.parse(o.body)), request: () => r.request() }; rpcRoute(f); });
+      // v155: the list comes through cbt_lite; asked here without p_have, so the whole list comes and the test items can be added
+      const pb = r.request().postData() || '{}', viaLite = /rpc\/cbt_lite(\?|$)/.test(u) && JSON.parse(pb).p_fn === 'cbt_catalog';
+      if (viaLite || /rpc\/cbt_catalog(\?|$)/.test(u)) { const rs = await new Promise(z => { const b = JSON.parse(pb); if (b.p_args) delete b.p_args.p_have;
+          const f = { fulfill: o => z(JSON.parse(o.body)), request: () => ({ url: () => u, headers: () => r.request().headers(), postData: () => JSON.stringify(b) }) }; rpcRoute(f); });
         rs.folders = (rs.folders || []).concat(FO.map(([id, title], i) => ({ id, series_id: SID, title, sort_order: i, active: true })));
         rs.tests = (rs.tests || []).concat(TX.map(([id, title, folder_id, n], i) => ({ id, series_id: SID, folder_id, title, questions: 45, duration: 45, correct: 4, wrong: 1, attempts: n, best: n ? 10 : null, best_max: n ? 180 : null, sort: i, opens_at: Date.now() - 86400000 * (3 - i) })));
         return J(rs); }
@@ -723,7 +726,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   { const c2 = await br.newContext({ viewport: { width: 390, height: 844 } }); await c2.addInitScript(() => { try { localStorage.setItem('cbt_v3', 'false'); } catch (e) {} });
     const p2 = await c2.newPage(); const e2 = []; p2.on('pageerror', e => e2.push(e.message)); let offline = false;
     await p2.route(u => !u.href.startsWith(BASE) && !u.href.startsWith(SUPA), r => r.abort());
-    await p2.route(SUPA + '/rest/v1/rpc/**', r => offline && /cbt_catalog/.test(r.request().url()) ? r.abort() : rpcRoute(r));
+    await p2.route(SUPA + '/rest/v1/rpc/**', r => offline && /cbt_catalog/.test(r.request().url() + (r.request().postData() || '')) ? r.abort() : rpcRoute(r));
     await p2.goto(BASE + 'index.html'); await codeScreen(p2); await p2.fill('#ph', '9000000002'); await p2.fill('#cd', 'BBBB2222'); await p2.click('#lbtn'); await p2.waitForTimeout(3500);
     const cls = () => p2.evaluate(() => [document.body.classList.contains('v3on'), document.body.classList.contains('v3old')]);
     let st = await cls(); ok(st[0] && !st[1], 'old choice cbt_v3=false is ignored: new design (' + st.join(',') + ')');
