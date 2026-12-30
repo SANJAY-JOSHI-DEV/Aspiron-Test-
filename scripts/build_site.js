@@ -14,7 +14,7 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'dist');
 
 const DIRS = new Set(['blog', 'cx', 'hi', 'landing', 'lib', 'lvl-img', 'pyq-data', 'store-img', '.well-known']);
-const EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.webp', '.svg', '.ico', '.webmanifest', '.xml', '.txt', '.json']);
+const EXT = new Set(['.html', '.css', '.js', '.png', '.jpg', '.webp', '.svg', '.ico', '.webmanifest', '.xml', '.txt', '.json', '.woff2']);
 const isPublic = f => {
   const top = f.split('/');
   if (top.length > 1 ? !DIRS.has(top[0]) : f.startsWith('.')) return false;

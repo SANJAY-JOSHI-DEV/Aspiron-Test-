@@ -348,7 +348,7 @@ function back(){if(!STK.length)return;history.back()}
 /* close every page first, wait for the browser history to settle, then run cb (so a hash change is never undone) */
 let afterUnwind=null;
 function unwind(cb){if(popIgnore){settled(()=>unwind(cb));return}if(!STK.length){cb();return}const n=STK.length;while(STK.length)pop();afterUnwind=cb;try{history.go(-n)}catch(e){const f=afterUnwind;afterUnwind=null;f()}}
-addEventListener('popstate',()=>{if(document.getElementById('aspiron-3d-lab'))return;if(popIgnore){if(!--popIgnore)flushSettle();return}if(STY){stClose(false,true);return}if(layer){closeLayer(true);return}if(afterUnwind){const f=afterUnwind;afterUnwind=null;setTimeout(f,0);return}if(STK.length)pop()});
+addEventListener('popstate',()=>{if(document.getElementById('aspiron-3d-lab')||window.TCHPOP)return;if(popIgnore){if(!--popIgnore)flushSettle();return}if(STY){stClose(false,true);return}if(layer){closeLayer(true);return}if(afterUnwind){const f=afterUnwind;afterUnwind=null;setTimeout(f,0);return}if(STK.length)pop()});
 function redraw(){const b=$('#scrB'),y=b.scrollTop;drawScr('');b.scrollTop=y}
 
 /* ---------- actions: one delegated handler ---------- */
@@ -2568,7 +2568,9 @@ function rsSol(A){const {all,names,hasSec}=A,f=RS3.f,sf=RS3.sec,cnt=k=>all.filte
    ${items.length?items.map(({q,i,a,t,st})=>qCard(Object.assign({qidx:i},q),{id:'rq'+i,rev:true,pick:a,badge:`${st==='c'?'<span class="st ok">Correct</span>':st==='w'?'<span class="st err">Wrong</span>':'<span class="st">Skipped</span>'}${q.sec?`<span class="tag">${esc3(q.sec)}</span>`:''}${t?`<span class="mut" style="font-size:12.5px">${fsec(t)}</span>`:''}`,
      tools:tid?`<button class="ib sm${RS3.bm.has(i)?' on':''}" data-a="rsBm" data-i="${i}" aria-label="${RS3.bm.has(i)?'Remove from saved':'Save this question'}">${ic('bookmark',17)}</button>`:'',
      note:q.answer==null?'<p class="qc3-n">No answer key was set for this question, so it is not marked.</p>':'',
-     foot:tid?`<div class="qc3-act"><button class="btn sm ghost" data-a="dbtAsk" data-i="${i}">${ic('doubt',16)}Ask doubt</button><button class="btn sm ghost" data-a="qrRep" data-i="${i}">${ic('flag',16)}Report</button></div>`:''})).join(''):`<div class="card empty"><b>Nothing to show here</b><p>Pick another filter above.</p></div>`}`}
+     foot:(()=>{const te=String(q.explanation||'').trim()?`<button class="btn sm ghost" data-a="rsTeach" data-i="${i}">Explain like a teacher</button>`:'';
+       return tid||te?`<div class="qc3-act">${te}${tid?`<button class="btn sm ghost" data-a="dbtAsk" data-i="${i}">${ic('doubt',16)}Ask doubt</button><button class="btn sm ghost" data-a="qrRep" data-i="${i}">${ic('flag',16)}Report</button>`:''}</div>`:''})()})).join(''):`<div class="card empty"><b>Nothing to show here</b><p>Pick another filter above.</p></div>`}`}
+A.rsTeach=el=>{const i=+el.dataset.i,a=(RS3.rec.answers||{})[i];if(RS3.Q[i])teachOpen(RS3.Q[i],i,a!=null?+a:null)};
 function rsHis(A){const tid=A.rec.test_id,L=allRes().filter(r=>r.test_id===tid).slice().sort((a,b)=>(a.at||0)-(b.at||0));
   if(!L.length)return `<div class="card empty"><b>No other attempts</b><p>Every attempt of this test shows up here.</p></div>`;
   const P=L.map(x=>pct3(x.score,x.max)),best=Math.max(...P);
