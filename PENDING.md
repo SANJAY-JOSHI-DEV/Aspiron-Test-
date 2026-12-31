@@ -8,7 +8,7 @@ Shuru: 4 Nov 2026. Ek-ek task karke chalenge. Jo task ho jaye, uska `[ ]` badal 
 1. Free JEE series ki setting (1.44)
 2. Influencer codes, commission, check (PB.2–PB.4)
 3. PYQ: free chapters, limits, answer key, baaki papers (P.2–P.5)
-4. Notification email `VAPID_SUBJECT` (2.3), Google login ka check (4.3), header check computer se (1.30)
+4. Notification email `VAPID_SUBJECT` (2.3) + `send-push` function dobara deploy (31 Dec ka fix, Verify JWT off), Google login ka check (4.3), header check computer se (1.30)
 
 **👤 Owner, baad me:**
 5. Purane backup hatane par haan / na, phir repo private (7.7)

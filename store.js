@@ -1287,7 +1287,9 @@ function walletPaidStep(){
 async function walGo(){
   const b=$('#wgo');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span>Saving…'}
   const r=await rpc('cbt_store_paid',{p_code:ORD.code,p_mobile:ORD.mobile,p_payer:'Wallet balance',p_utr:''});
-  if(!r.ok&&r.error==='network'){if(b){b.disabled=false;b.innerHTML=`${I('check')}Confirm order ${I('next')}`}return toast('No internet. Please try again.','alert','bad')}
+  if(!r.ok&&r.error==='order'){LSd('store_ord');return toast('This order was not found. Please close and tap Buy again.','alert','bad')}
+  // not saved on the server: never show it as placed (nothing was paid by UPI, so the student only taps again)
+  if(!r.ok&&r.error!=='wallet'&&r.error!=='missing'){if(b){b.disabled=false;b.innerHTML=`${I('check')}Confirm order ${I('next')}`}return toast(r.error==='network'?'No internet. Please try again.':r.error==='busy'?'Too many tries. Please wait a while and try again.':'Could not confirm the order. Please try again.','alert','bad')}
   // v53: the wallet no longer covers this order (used elsewhere, or the order is older than 2 days): pay the rest by UPI
   if(!r.ok&&r.error==='wallet'){if(r.amount)ORD.amount=r.amount;ORD.wallet_used=r.amount?0:ORD.wallet_used;WAL=null;LSs('store_ord',ORD);toast('Your wallet does not cover this order any more. Please pay the amount shown.','alert','bad');return payStep()}
   if(r.gift_over)giftOff();
@@ -1730,7 +1732,7 @@ async function editSave(){
   }
   const r=await rpc('cbt_store_paid',{p_code:ORD.code,p_mobile:ORD.mobile,p_payer:py,p_utr:pu});
   if(!r.ok&&r.error==='network'){LSs('store_ord',ORD);return fail('No internet. Please try again.')}
-  ORD.payer=py;ORD.utr=pu;LSs('store_ord',ORD);
+  ORD.payer=py;ORD.utr=pu;ORD.unsv=r.ok?0:1;LSs('store_ord',ORD);   // not saved: sent again later (paidAgain)
   closeEdit();if($('.ov'))vStep();
 }
 

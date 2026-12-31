@@ -24,8 +24,8 @@ function lbOverall(b){
    ${b.my_rank?`<div class="lbme"><div class="lbmr"><span>Your rank</span><b>#${b.my_rank}</b></div><div class="grow"><div class="sm">Ahead of <b>${beat}%</b> students</div><div class="bar"><i style="width:${beat}%"></i></div><div class="sm mut" style="margin-top:4px">Your avg ${b.my_pct}% · Topper ${b.top[0].pct}%</div></div></div>`:''}
    ${lbPodium(b.top,b.my_rank)}${lbRows(b.top.slice(0,10),b.my_rank,b.my_pct+'%')}</div>`;
 }
-// a cached "ranks after <time>" reply is dropped once that time has passed, so the ranks load by themselves
-const lbStale=id=>{const c=LBC[id];if(c&&c.hidden&&srvNow()>=c.result_at)delete LBC[id]};
+// a cached "ranks after <time>" reply is dropped once that time has passed, and one that did not load is asked for again
+const lbStale=id=>{const c=LBC[id];if(c&&(!c.ok||(c.hidden&&srvNow()>=c.result_at)))delete LBC[id]};
 // my submitted attempts whose result is not out yet (live tests): shown on top of Results
 function pendCard(){
   const L=(CAT&&CAT.pending)||[];if(!L.length)return '';

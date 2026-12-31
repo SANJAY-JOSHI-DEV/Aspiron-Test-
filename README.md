@@ -1091,3 +1091,11 @@ Never put the admin password or a secret / service_role key in `config.js` or an
 - Now the heavy list is asked ONLY when the light function answers 404 (not installed). On any other failure the last kept light copy is shown (or the page's normal error).
 - The last good light answers (`cbt_store_lite` 10 minutes, banners / poster / reviews 30 minutes) are kept in `localStorage` keys `cbt_lite_<function>` (a few KB, no picture text); within that time the page does not ask the server at all. `?fresh=1` on the page address skips them; the admin panel clears them on the owner's phone after a store, banner, coupon, promo or refer change (`cx/core.js`). Pictures stay in Cache Storage once per version, as before.
 - Tests: `tests/e2e/media_cache.js` (new: server busy → no heavy list, an old kept copy is shown).
+
+## Code audit fixes (31 Dec 2026, no SQL)
+- Store: an order paid fully from the wallet is shown as placed only when the server saved it (before, a busy server also looked like success). Details changed with *Edit* that were not saved are sent again later (`unsv`).
+- Exam: an old test still waiting to be sent no longer takes over the screen of a test that is running; *Submit* tapped after the time already ended the test gives no error; the online copy sent when the app is closed is sent again if it did not arrive.
+- Student app: the store list, series details and ranks that did not load are asked for again when the internet is back, or on the next tab after 15 s (before: empty until the app was reopened). Home no longer redraws every second when a running test is past its live end. An edited series review shows at once. *Retake* tapped twice makes one test.
+- Admin: answer key text like `13 Bonus` is not read as question 1 = option 3; *Money this month* shows the month in its heading when the arrows are tapped fast.
+- `send-push`: *Check setup* can again say that the VAPID key is a different one (a comment had swallowed `key_ok`), and one phone address that is skipped no longer ends the sending early. **Owner: deploy `supabase/functions/send-push` again (Verify JWT off).**
+- Test: `node tests/e2e/audit_fixes.js` (no database needed; by hand, not in CI).

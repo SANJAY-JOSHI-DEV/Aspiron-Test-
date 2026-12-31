@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=184;
+const V3VER=185;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -483,7 +483,7 @@ let rvIO=null;
 function reveal(r){if(RM||!r||!('IntersectionObserver' in window))return;
   if(!rvIO)rvIO=new window.IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('rvin');rvIO.unobserve(e.target)}}),{rootMargin:'0px 0px -4% 0px'});
   const H=window.innerHeight;r.querySelectorAll('.list>*,.sh,.chips,.rail,.qgrid,.off3,.obtn,.sec>.card,.sec>.dots').forEach(el=>{if(el.classList.contains('rv'))return;if(el.getBoundingClientRect().top>H){el.classList.add('rv');rvIO.observe(el)}})}
-function go(tab,then){closeLayer();unwind(()=>{const h=tab==='home'?'#/':'#/x/'+tab;if(tab===S.tab&&location.hash===h){scrollTo({top:0,behavior:RM?'auto':'smooth'});then&&then();return}goThen=then||null;location.hash=h})}
+function go(tab,then){closeLayer();dlAgain();unwind(()=>{const h=tab==='home'?'#/':'#/x/'+tab;if(tab===S.tab&&location.hash===h){scrollTo({top:0,behavior:RM?'auto':'smooth'});then&&then();return}goThen=then||null;location.hash=h})}
 let goThen=null;
 A.tab=el=>go(el.dataset.tab);
 function countUp(r){if(RM)return;r.querySelectorAll('[data-n]').forEach(el=>{const to=+el.dataset.n,dec=(el.dataset.n.split('.')[1]||'').length,t0=performance.now(),D=900;
@@ -526,7 +526,13 @@ const avatar=(cls)=>{const f=myFace();return f.photo||stuProf().av?`<span class=
 const stuMeta=()=>{const o=stuProf();return [o.exam,o.cls].filter(Boolean).join(', ')||('+91 '+(typeof maskMob==='function'&&AUTH?maskMob(AUTH.mobile):''))};
 /* store items (public, the same call the store page makes) */
 let STORE=null,storeBusy=null;
-function loadStore(){if(STORE||storeBusy)return storeBusy;storeBusy=(window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true)).then(r=>{STORE=r&&r.ok?(r.items||[]).filter(x=>x&&x.kind!=='book'):[];return STORE}).catch(()=>(STORE=[])).finally(()=>{storeBusy=null;if(S.tab==='test')drawT();else if(S.tab==='home')softRender()});return storeBusy}
+/* a list that did not load (no internet) is not kept as empty for the whole visit: it is asked for again when the internet
+   is back, or when the student moves to a tab and at least 15 s have passed */
+const DLF={};
+function dlAgain(now){const due=k=>{if(!DLF[k]||(!now&&Date.now()-DLF[k]<15000))return false;DLF[k]=0;return true};
+  if(due('store')){STORE=null;loadStore()}if(due('x')){XD=null;holdT0=0;loadExtras()}if(due('meta')){META=null;loadMeta()}if(due('ext')){EXT=null;loadExt()}}
+addEventListener('online',()=>setTimeout(()=>{if(booted&&!INTEST)dlAgain(true)},1200));
+function loadStore(){if(STORE||storeBusy)return storeBusy;storeBusy=(window.cbtLite?cbtLite.store(rpc):rpc('cbt_store',{},true)).then(r=>{if(!r||!r.ok)DLF.store=Date.now();STORE=r&&r.ok?(r.items||[]).filter(x=>x&&x.kind!=='book'):[];return STORE}).catch(()=>{DLF.store=Date.now();return STORE=[]}).finally(()=>{storeBusy=null;if(S.tab==='test')drawT();else if(S.tab==='home')softRender()});return storeBusy}
 const storeUrl=x=>'store.html#p='+encodeURIComponent(x.id);
 const courseOf=x=>({neet:'NEET',jee:'JEE',cbse:'CBSE',cuet:'CUET'})[x.course]||'';
 let NOTES=null;
@@ -645,7 +651,7 @@ function evLive(x){const t=x.t,t0=nowMs(),op=t.opens_at||t0,cl=t.closes_at||0,s=
   const pct=cl>op?Math.min(100,Math.max(0,Math.round((t0-op)*100/(cl-op)))):0;
   const bell=typeof alOn==='function'?`<button class="evD-bell" data-a="evBell" aria-label="Notifications">${ic('bell',18)}</button>`:'';
   return `<article class="evD"><i class="evD-glow" aria-hidden="true"></i><i class="evD-grain" aria-hidden="true"></i>
-   <div class="evD-top"><span class="evD-live"><i></i>LIVE</span>${xpTag(t)}<span class="evD-r">${cl?`<span class="evD-end">Ends in <b data-cd="${cl}">${cdTxt(cl-t0)}</b></span>`:''}${bell}</span></div>
+   <div class="evD-top"><span class="evD-live"><i></i>LIVE</span>${xpTag(t)}<span class="evD-r">${cl>t0?`<span class="evD-end">Ends in <b data-cd="${cl}">${cdTxt(cl-t0)}</b></span>`:''}${bell}</span></div>
    <button class="evD-b" data-a="openSD" data-id="${esc3(t.series_id)}" data-t="t"><b>${esc3(t.title)}</b><small>${esc3(s.title||'')}</small></button>
    ${cl?`<div class="evD-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Live window used"><i style="width:${pct}%"></i></div>`:''}
    <small class="evD-t">Started ${fT(op)}${cl?` · Live till ${fT(cl)}`:''}</small>
@@ -800,7 +806,7 @@ function loadExtras(){if(extrasBusy||XD)return extrasBusy;const q=(fn,auth)=>rpc
   const fresh=c&&c.m===mob&&Date.now()-c.t<EXTTL&&c.d&&c.d.length===5;
   const got=fresh?Promise.resolve(c.d):Promise.all([q('cbt_store_explore'),window.cbtLite?cbtLite.reviews(rpc).catch(()=>null):q('cbt_store_reviews'),q('cbt_store_schedules'),q('cbt_store_langs'),q('cbt_store_map',true)]);
   extrasBusy=got.then(async d=>{
-   const [x,r,s,l,m]=d;
+   const [x,r,s,l,m]=d;if(d.every(v=>!v||!v.ok))DLF.x=Date.now();
    if(fresh&&window.cbtLite&&r&&r.lite)await Promise.all((r.items||[]).map(it=>cbtLite.fill(rpc,'review',it&&it.list,'photo','photo_v')));
    if(!fresh&&d.every(v=>v&&v.ok)){try{localStorage.setItem(EXK,JSON.stringify({t:Date.now(),m:mob,d:d.map((v,k)=>k===1?stripPh(v):v)}))}catch(e){}}
    XD={};(x&&x.ok?x.items||[]:[]).forEach(i=>XD[i.id]=i);SRV={};(r&&r.ok?r.items||[]:[]).forEach(i=>SRV[i.id]=i);SCHD={};(s&&s.ok?s.items||[]:[]).forEach(i=>SCHD[i.id]=i);
@@ -1100,11 +1106,11 @@ A.toStore=()=>{closeLayer();unwind(()=>{if(S.tab==='test'){scrollTo({top:0,behav
    Validity, upgrade plans, test syllabus and the Tests-tab banner come from Admin → Series page (cbt_series_meta, v64).
    Without that SQL the page still works: no dates, no plans, no syllabus. */
 let META=null,metaBusy=null;
-function loadMeta(){if(META||metaBusy)return metaBusy;metaBusy=rpc('cbt_series_meta',{},true).then(r=>{META=r&&r.ok?r:{series:{},syl:{},promo:'',promo_link:''}}).catch(()=>{META={series:{},syl:{},promo:'',promo_link:''}})
+function loadMeta(){if(META||metaBusy)return metaBusy;metaBusy=rpc('cbt_series_meta',{},true).then(r=>{if(!r||!r.ok)DLF.meta=Date.now();META=r&&r.ok?r:{series:{},syl:{},promo:'',promo_link:''}}).catch(()=>{META={series:{},syl:{},promo:'',promo_link:''}})
   .finally(()=>{metaBusy=null;if(scrOpen()&&top()&&(top().key==='my'||top().key==='sp'))redraw();if(S.tab==='test'&&!scrOpen()){const t=$('.tt2');t&&(t.outerHTML=tabs2())}});return metaBusy}
 /* v104: video, other details, FAQs and study material of a series (Admin → Series page); without the SQL they are simply left out */
 let EXT=null,extBusy=null;
-function loadExt(){if(EXT||extBusy)return extBusy;extBusy=rpc('cbt_series_extra',{},true).then(r=>{EXT=r&&r.ok?r:{series:{}}}).catch(()=>{EXT={series:{}}})
+function loadExt(){if(EXT||extBusy)return extBusy;extBusy=rpc('cbt_series_extra',{},true).then(r=>{if(!r||!r.ok)DLF.ext=Date.now();EXT=r&&r.ok?r:{series:{}}}).catch(()=>{EXT={series:{}}})
   .finally(()=>{extBusy=null;if(scrOpen()&&top()&&top().key==='sp')redraw()});return extBusy}
 const EX=sid=>((EXT||{}).series||{})[sid]||{};
 const MT=sid=>((META||{}).series||{})[sid]||{};
@@ -2876,7 +2882,7 @@ async function openGen(){closeLayer();GX=null;if(!(top()&&top().key==='gen'))pus
   GX=r.ok?{}:{err:qbMissing(r)?'soon':qbErr(r)};if(top()&&top().key==='gen')redraw()}
 A.genOpen=()=>openGen();A.qbOpen=()=>openQB();
 A.genGo=el=>{closeLayer();unwind(()=>{genStart(el.dataset.id)})};
-A.genAgain=async el=>{let r=null;try{r=await rpc('cbt_gen_create',{p_d:{copy:el.dataset.id}})}catch(e){}if(!r||!r.ok){toast3(qbErr(r));return}QB.list=null;unwind(()=>genStart(r.id))};
+A.genAgain=async el=>{if(el.disabled)return;el.disabled=true;let r=null;try{r=await rpc('cbt_gen_create',{p_d:{copy:el.dataset.id}})}catch(e){}el.disabled=false;if(!r||!r.ok){toast3(qbErr(r));return}QB.list=null;unwind(()=>genStart(r.id))};
 A.genDel=el=>{const id=el.dataset.id;openSheet(`<h2 id="sheetT">Delete this test?</h2><p class="sub">It will be removed from your list.</p><div class="sheet-ft"><button class="btn ghost" data-a="close">Keep</button><button class="btn danger3" data-a="genDelGo" data-id="${esc3(id)}">Delete</button></div>`)};
 A.genDelGo=async el=>{closeLayer();let r=null;try{r=await rpc('cbt_gen_edit',{p_id:el.dataset.id,p_action:'delete',p_at:null})}catch(e){}if(!r||!r.ok){toast3(qbErr(r));return}toast3('Deleted');openGen()};
 const genTimes=()=>{const o=[];for(let m=0;m<1440;m+=15){let h=Math.floor(m/60),ap=h>=12?'PM':'AM';h=h%12||12;o.push([m,`${h}:${String(m%60).padStart(2,'0')} ${ap}`])}return o};
@@ -4464,7 +4470,7 @@ async function rvAsk(sid,title,manual,test,pre){
     go.disabled=true;go.textContent='Sending…';er.textContent='';let r=null;
     try{r=test?await rpc('cbt_test_review_save',{p_test:test.id,p_rating:rating,p_body:body}):await rpc('cbt_review_save',{p_series:sid,p_rating:rating,p_body:body,p_photo:''})}catch(e){}
     if(!r||!r.ok){go.textContent='Submit review';sync();er.textContent=r&&r.error==='busy'?'Please wait a few seconds and try again.':r&&r.error==='not_unlocked'?'Reviews open once this series is unlocked for you.':r&&r.error==='short'?`Please write at least ${RVMIN} letters.`:'Could not send. Please check your internet and try again.';return}
-    if(!test){try{SRV&&delete SRV[(itemOfSeries(sid)||{}).id];XD=null}catch(e){}}
+    if(!test){try{SRV&&delete SRV[(itemOfSeries(sid)||{}).id];XD=null;localStorage.removeItem(EXK)}catch(e){}}
     B.innerHTML=`<div class="ty"><div class="ic">${RVI.heart}</div><h2>Thank you!</h2><p class="s">${test?'Your feedback has reached our team. It helps us make every test better.':r.status==='pending'?'Your review will show after a quick check.':'Your review is live on the series page.'}</p></div>`;
     setTimeout(rvClose,1800);if(scrOpen()&&top()&&top().key==='sp')setTimeout(()=>{loadExtras();redraw()},400)};
   const nudge=()=>{nudged=true;B.innerHTML=`<div class="ty"><div class="ic">${RVI.heart}</div><h2 id="rvT">Just 20 seconds?</h2><p class="s">${test?'Two lines from you tell us what to improve in the next test.':'Two lines from you help hundreds of students pick the right test series, and tell us what to improve next.'}</p></div>

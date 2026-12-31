@@ -447,7 +447,7 @@ async function monthCard(box, ctx) {
     mmNext: () => { V.mmo = Math.max(0, (V.mmo || 0) - 1); monthCard(box, ctx); }
   }); }
   const r = await AX.api.call('cbt_admin_money', 'month', { month: mKey(a) });
-  if (ctx && !ctx.alive()) return;
+  if ((ctx && !ctx.alive()) || mKey(MTH(V.mmo || 0)) !== mKey(a)) return;   // another month was chosen while this one loaded
   if (!r.ok) { AX.set(box, h`<div class="card">${UI.errorBox(r, 'supabase_v59_money_month.sql')}</div>`); return; }
   const inr = fmt.inr;
   const row = (l, v, cls, note) => h`<div class="mm-r ${cls || ''}"><span>${l}${note ? h`<small>${note}</small>` : ''}</span><b>${v}</b></div>`;

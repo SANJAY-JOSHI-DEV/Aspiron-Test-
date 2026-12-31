@@ -11,7 +11,7 @@ function splitKey(t){
   return{q:t,k:''};
 }
 function parseKey(t){
-  const re=/(\d{1,3})\s*[\.\-–:\)]*\s*\(?\s*([A-Da-d1-4])\s*\)?(?=\s|$|,|;)/g;
+  const re=/(\d{1,3})(?!\d)\s*[\.\-–:\)]*\s*\(?\s*([A-Da-d1-4])\s*\)?(?=\s|$|,|;)/g;
   const map={};let m,count=0;
   while((m=re.exec(t))){
     const n=+m[1],c=m[2];

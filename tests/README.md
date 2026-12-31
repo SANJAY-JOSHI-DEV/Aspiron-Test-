@@ -24,3 +24,4 @@ CI: `.github/workflows/tests.yml` on every push and pull request.
 - `e2e/levelup.js`: v183, Level Up and My profile (four tabs for a new student, one in the middle and a Dr.; profile set-up, own photo, share card, daily box; the chosen avatar on the account, the photo never sent to others). `PART=setup,box` runs only those parts, `SHOTS=<folder>` keeps pictures. Run by hand (not in CI).
 - `e2e/one_open.js`: v110, one open test per account. An attempt whose time ran out with nothing saved does not stop the next test,
   and a second test on the same phone says which test is still running (with a button back to it). Run by hand (not in CI).
+- `e2e/audit_fixes.js`: the bugs fixed in the audit of 31 Dec 2026 (exam submit and auto-save, wallet order, answer key text, lists after no internet). Made-up server answers, no database. Run by hand (not in CI).

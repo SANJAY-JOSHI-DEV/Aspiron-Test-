@@ -191,6 +191,7 @@ function submitAsk(){
   <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Keep going</button><button class="btn danger" style="flex:1" onclick="closeModal();finish(false)">Submit</button></div>`);
 }
 async function finish(auto){
+  if(!P)return;   // already submitted (the time ended while "Submit test?" was open)
   clearInterval(timer);window.onbeforeunload=null;flushT();
   const it={tid:P.tid,cid:P.cid,ans:P.ans,times:P.times||{},title:(T&&T.title)||P.title,ts:Date.now()};
   addPend(it);LS.del(progKey(P.tid));LS.del(tdKey(P.tid));
@@ -204,6 +205,8 @@ let CURPEND=null;
 const subAns=it=>Object.assign({},it.ans,{_t:it.times||{}});
 // next try after a failed submit: 5 s, 10 s, 20 s … up to 60 s, each a little random so phones spread out
 const retryIn=it=>{it.tries=(it.tries||0)+1;return Math.min(60000,5000*2**(it.tries-1))*(0.6+Math.random()*0.8)};
+// a try that comes due while another test is running waits: it must not take over the screen of that test
+const retryLater=(it,ms)=>{clearTimeout(retryT);retryT=setTimeout(()=>INTEST?retryLater(it,30000):sendPending(it),ms)};
 async function sendPending(it){
   CURPEND=it;clearTimeout(retryT);loading('Submitting your answers…');
   const r=await rpc('cbt_submit',{p_test:it.tid,p_answers:subAns(it),p_client_id:it.cid});
@@ -217,13 +220,13 @@ async function sendPending(it){
     setApp(`<div class="wrap"><div class="card empty">${ic('wifi',32)}<h3 style="margin:10px 0 4px">No connection</h3>
       <p class="sm">Your answers are saved on this phone. We will keep trying to submit them. Please stay on this page.</p>
       <button class="btn" onclick="sendPending(CURPEND)">Try again now</button></div></div>`);
-    retryT=setTimeout(()=>sendPending(it),retryIn(it));return;
+    retryLater(it,retryIn(it));return;
   }
   if(r.error==='locked'){   // account locked for a while: never drop the answers, try again in a minute
     setApp(`<div class="wrap"><div class="card empty">${ic('lock',32)}<h3 style="margin:10px 0 4px">Please wait a few minutes</h3>
       <p class="sm">Your answers are saved on this phone. Too many wrong access codes were typed for your number, so it is locked for ${r.wait||15} minutes. Your test will be submitted by itself after that.</p>
       <button class="btn" onclick="sendPending(CURPEND)">Try again now</button></div></div>`);
-    retryT=setTimeout(()=>sendPending(it),60000);return;
+    retryLater(it,60000);return;
   }
   if(authErr(r))return;
   delPend(it.cid);CAT=null;
@@ -271,8 +274,9 @@ async function syncNow(){
 function syncBeacon(){
   if(!INTEST||!P||!AUTH)return;
   const sig=syncSig();if(sig===SYNCED)return;
+  SYNCED=sig;const again=()=>{if(SYNCED===sig)SYNCED=''};   // not saved: the next save sends it again
   try{fetch(API+'/rest/v1/rpc/cbt_save',{method:'POST',keepalive:true,headers:{apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+CFG.SUPABASE_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({p_mobile:AUTH.mobile,p_code:AUTH.code,p_device:DEV,p_test:P.tid,p_answers:subAns(P),p_client_id:P.cid})});SYNCED=sig}catch(e){}
+    body:JSON.stringify({p_mobile:AUTH.mobile,p_code:AUTH.code,p_device:DEV,p_test:P.tid,p_answers:subAns(P),p_client_id:P.cid})}).then(r=>r.ok?r.json():null).then(r=>{if(!r||!r.ok)again()}).catch(again)}catch(e){again()}
 }
 addEventListener('pagehide',syncBeacon);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)syncBeacon()});

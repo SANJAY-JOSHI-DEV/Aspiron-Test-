@@ -90,7 +90,7 @@ const clean = async () => {
     p = await page(() => { try { localStorage.setItem('adm_k', 'e2eKey2026'); } catch (e) {} });
     await p.goto(BASE + 'cp-dt764twzf54s5m.html#/orders'); await p.waitForSelector('#lg-p'); await p.fill('#lg-p', 'OwnerPass2026x'); await p.click('#lg-go'); await p.waitForSelector('#oc-k .kpi');
     await shot(p, 'orders_tabs'); await p.locator('#ax-page a[href="#/wallets"]:visible, #ax-tabs a[href="#/wallets"]:visible').first().click(); await p.waitForSelector('#wl-l'); ok(true, '6b admin: Wallets opens from the row Orders / Payments / Wallets');
-    const lost = await p.evaluate(async () => { const t = await (await fetch('cx/shell.js')).text(), menu = t.slice(t.indexOf('const DEPTS'), t.indexOf('const DSUB')); return Object.values(AX.mods).filter(m => m.nav !== false && !menu.includes("'#/" + m.id + "'")).map(m => m.id); });
+    const lost = await p.evaluate(async () => { const t = await (await fetch('cx/shell.js')).text(), menu = t.slice(t.indexOf('const DEPTS'), t.indexOf('const DSUB')) + t.slice(t.indexOf('dock([['), t.indexOf("getElementById('ax-menu')")); return Object.values(AX.mods).filter(m => m.nav !== false && !menu.includes("'#/" + m.id + "'")).map(m => m.id); });
     ok(!lost.length, '6c admin: every page is in the menu' + (lost.length ? ' (missing: ' + lost + ')' : ''));
     const row = m => p.locator('.wl').filter({ has: p.locator(`[data-m="${m}"]`) });
     let t = await row(MOB).innerText(), t2 = await row(NEW).innerText();
