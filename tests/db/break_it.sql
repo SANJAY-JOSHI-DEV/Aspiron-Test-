@@ -4140,6 +4140,16 @@ rollback;
 select pg_temp.chk('155k kept ranks are always the same as the ranks worked out anew: new result, changed score, cheating mark, deleted result',
   :'k1'::boolean and :'k2'::boolean and :'k3'::boolean and :'k4'::boolean and :n155r >= 4, :'k1' || :'k2' || :'k3' || :'k4' || ' ' || :'n155r');
 
+begin;
+insert into cbt_private.mistake_done(student_id, test_id, qidx) select 'bbbbbbbb-0000-0000-0000-00000000000b', 'aaaaaaaa-0000-0000-0000-000000000004', g from generate_series(-5, 5000) g on conflict do nothing;
+select count(*) as md155 from cbt_private.mistake_done where test_id = 'aaaaaaaa-0000-0000-0000-000000000004' and student_id = 'bbbbbbbb-0000-0000-0000-00000000000b' \gset
+insert into public.cbt_push_subs(endpoint, mobile, p256dh, auth, seen_at) values ('https://fcm.googleapis.com/fcm/send/other155', '7000000155', 'p', 'a', now() - interval '1 year');
+do $$ begin for g in 1..60 loop insert into public.cbt_push_subs(endpoint, mobile, p256dh, auth, seen_at) values ('https://fcm.googleapis.com/fcm/send/f155-' || g, '7000000156', 'p', 'a', now() + g * interval '1 second'); end loop; end $$;
+select count(*) as pn155, bool_or(endpoint like '%f155-60') as plast, (select count(*) from public.cbt_push_subs where mobile = '7000000155') as poth from public.cbt_push_subs where mobile = '7000000156' \gset
+rollback;
+select pg_temp.chk('155l My mistakes: only questions of the test are marked (5,006 tries)', :md155 = 1, :'md155');
+select pg_temp.chk('155m notifications: 60 made-up phones leave the newest 20; another student''s phone stays', :pn155 = 20 and :'plast'::boolean and :poth = 1, :'pn155');
+
 -- ===== report =====
 \t off
 \a

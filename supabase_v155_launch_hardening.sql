@@ -9,6 +9,7 @@
 --   5. caps for everyone together, so nobody can fill the database
 --   6. longer order codes; the name on "Notify me" and the refer lookup cannot be misused
 --   7. the ranks of a test are kept, not worked out again for every student who looks
+--   8. one signed-in student cannot fill the database (My mistakes marks, notification phones)
 -- =====================================================================================================
 
 -- ---------- 1. IPv6 ----------
@@ -634,5 +635,30 @@ begin
     'avg',avg_sc,'top_score',top_sc,'my_score',my_sc,'max',mx,'percentile',pctl,
     'dist',coalesce(dist,'[]'::jsonb),'my_bucket',mybk,'my_cheat',coalesce(mych,false));
 end $function$;
+
+-- ---------- 8. one signed-in student cannot fill the database ----------
+-- "I know this now" in My mistakes: only a question that is really in the test is written (any number was taken before)
+create or replace function cbt_private.mistake_done_guard() returns trigger
+language plpgsql security definer set search_path = cbt_private, pg_temp as $$
+begin
+  if new.qidx >= 0 and new.qidx < coalesce((select t.question_count from tests t where t.id = new.test_id), 0) then return new; end if;
+  return null;   -- not written, no error
+end $$;
+revoke all on function cbt_private.mistake_done_guard() from public, anon, authenticated;
+drop trigger if exists mistake_done_guard on cbt_private.mistake_done;
+create trigger mistake_done_guard before insert on cbt_private.mistake_done for each row execute function cbt_private.mistake_done_guard();
+
+-- notifications: the newest 20 phones / browsers of a student are kept (31 Dec: the most anybody has is 15)
+create or replace function cbt_private.push_subs_cap() returns trigger
+language plpgsql security definer set search_path = pg_temp as $$
+begin
+  delete from public.cbt_push_subs s where s.mobile = new.mobile and s.endpoint <> new.endpoint
+     and s.endpoint in (select x.endpoint from public.cbt_push_subs x where x.mobile = new.mobile and x.endpoint <> new.endpoint
+                         order by x.seen_at desc, x.endpoint offset 19);
+  return null;
+end $$;
+revoke all on function cbt_private.push_subs_cap() from public, anon, authenticated;
+drop trigger if exists push_subs_cap on public.cbt_push_subs;
+create trigger push_subs_cap after insert on public.cbt_push_subs for each row execute function cbt_private.push_subs_cap();
 
 notify pgrst, 'reload schema';
