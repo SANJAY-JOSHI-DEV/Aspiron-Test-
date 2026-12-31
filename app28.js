@@ -151,6 +151,7 @@ function authScreen(card,mode,err){
   if(mode==='go')h=`<div class="au3-wait"><div class="au3-ring"></div>Signing you in…</div>`;
   else if(mode==='signup')h=`${top('Create your account','Use your own email. We will send you a link to confirm it.',"login()")}
      ${F.em()}${F.pw('Password (8+ characters)','new-password')}
+     <label class="au3-ok"><input type="checkbox" id="sok"><span>I agree to the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="terms.html" target="_blank" rel="noopener">Terms</a>. I am 18 or older, or my parent / guardian knows I am using this and agrees.</span></label>
      ${erBox}<button class="au3-btn pri" id="abtn" onclick="authSignup()">Create account ${ic('right')}</button>
      <div class="au3-row c">Already have an account?<button class="au3-link" onclick="login()">Sign in</button></div>`;
   else if(mode==='forgot')h=`${top('Reset password','Enter your email. We will send you a link to set a new password.',"login()")}
@@ -235,6 +236,7 @@ async function authSignup(){
   const e=$('#em').value.trim().toLowerCase(),p=$('#pw').value;
   if(!okMail(e))return authEr('Please enter a valid email address.');
   if(p.length<8||!/[a-z]/i.test(p)||!/\d/.test(p))return authEr('Password: at least 8 characters, with letters and numbers.');
+  if(!$('#sok')||!$('#sok').checked)return authEr('Please tick the box to agree and continue.');
   const b=$('#abtn');authBusy(b,'Creating…');authEr('');
   const r=await sbApi('signup?redirect_to='+encodeURIComponent(sbBack()),{email:e,password:p});
   if(!r.ok){authBusy(b);return authEr(sbErr(r))}

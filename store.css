@@ -658,6 +658,10 @@ html:not(.has-me) body{overflow:hidden}
 .gs-q{font-weight:700;font-size:15px;margin:-4px 0 10px;animation:rise .55s .18s var(--out) backwards}
 .gs-in{animation:rise .55s .2s var(--out) backwards}
 .gs-in .inp{height:56px;font-size:17px}
+.gs-note{color:var(--mut);font-size:13px;line-height:1.5;margin:12px 2px 0}
+.gs-ok{display:flex;gap:10px;align-items:flex-start;margin:12px 2px 0;font-size:13.5px;line-height:1.5;cursor:pointer}
+.gs-ok input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--pri)}
+.gs-ok a{text-decoration:underline}
 .gs-mob .gs-cc{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--mut);font-size:16px;pointer-events:none}
 .gs-mob .inp{padding-left:56px;letter-spacing:.04em}
 .gs-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

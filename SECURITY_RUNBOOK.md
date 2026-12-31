@@ -47,6 +47,16 @@ After any rotation: call once with the old key/password and confirm it is refuse
    personal-data breach (what happened, what data, what you did, whom to contact). Get legal advice on the deadline and wording.
 4. Give affected students new access codes; ask the team to change their passwords.
 
+### Breach notice: what to write (DPDP Act 2023)
+Fill every line; keep a copy with the date you sent it. Have a lawyer check the deadline and form before the first real use.
+- **To the Data Protection Board of India:** what happened and when; what data (names, mobile numbers, orders, results...);
+  how many students; the likely cause; what you did to stop it; who it may have affected and the harm to them; who you
+  are (the Grievance Officer's name and contact).
+- **To each affected student (and parent / guardian if under 18)**, in simple words (English and Hindi): what happened;
+  which of *their* data is involved; what it could mean for them; what we did; what they should do (for example "your
+  access code was reset, sign in with the new one; never share it"); who to contact.
+- **Inside the team:** write the time line (found, closed, told) in Admin → Activity log or a dated file; do not delete logs.
+
 ## 5. Website or database broken / defaced
 - Code: GitHub → the last good commit → revert the bad pull request (or restore the file) → GitHub Pages republishes.
 - Database: `RESTORE.md` A. Store: turn "Buy now" off while fixing.

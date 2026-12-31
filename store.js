@@ -135,7 +135,7 @@ function meUi(){
 const CLS=['Class 9','Class 10','Class 11','Class 12','Dropper'];
 const CLSD={'Class 9':['9','Foundation'],'Class 10':['10','Boards year'],'Class 11':['11','Starting the race'],'Class 12':['12','Final year'],'Dropper':['D','Repeat year']};
 const CITIES=['Delhi','Mumbai','Kota','Jaipur','Lucknow','Patna','Indore','Bhopal','Pune','Hyderabad','Kolkata','Chandigarh'];
-const GS={st:0,d:{name:'',mobile:'',cls:'',exam:'',city:''},busy:0};
+const GS={st:0,d:{name:'',mobile:'',cls:'',exam:'',city:'',ok:false},busy:0};   // ok = the privacy / age box on the mobile step (DPDP Act 2023)
 // the order of the steps: name, class, exam, then mobile and city. [key, icon, heading, line under it]
 const GSTEPS=[['name','user','Let’s start with your name','We will greet you with it and print it on your order.'],
   ['cls','books','Which class are you in?','Tap one — it moves on by itself.'],
@@ -151,7 +151,9 @@ function gsTile(k,v,big,t,sm,i){const on=GS.d[k]===v;return `<button type="butto
 function gsBody(){const d=GS.d;
   const k=gsK();
   if(k==='name')return `<div class="inp-wrap gs-in">${I('user')}<input class="inp" id="gn" autocomplete="name" maxlength="60" placeholder="e.g. Rahul Sharma" value="${esc(d.name)}" aria-label="Full name"></div>`;
-  if(k==='mobile')return `<div class="inp-wrap gs-in gs-mob"><span class="gs-cc">+91</span><input class="inp" id="gm" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="10-digit mobile number" value="${esc(d.mobile)}" aria-label="Mobile number"></div>`;
+  if(k==='mobile')return `<div class="inp-wrap gs-in gs-mob"><span class="gs-cc">+91</span><input class="inp" id="gm" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="10-digit mobile number" value="${esc(d.mobile)}" aria-label="Mobile number"></div>
+    <p class="gs-note">We use your name, mobile number, class and city only to unlock your test series and run your account. We never sell your data.</p>
+    <label class="gs-ok"><input type="checkbox" id="gok"${d.ok?' checked':''}><span>I agree to the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="terms.html" target="_blank" rel="noopener">Terms</a>. I am 18 or older, or my parent / guardian knows I am using this and agrees.</span></label>`;
   if(k==='cls')return `<div class="gs-tiles cls" role="radiogroup" aria-label="Your class">${CLS.map((c,i)=>gsTile('cls',c,`<span class="gs-n">${CLSD[c][0]}</span>`,c,CLSD[c][1],i)).join('')}</div>`;
   if(k==='exam')return `<div class="gs-tiles" role="radiogroup" aria-label="Your exam">${CRSL.map(([k,ic,t],i)=>gsTile('exam',k,`<i class="gs-ic">${I(ic)}</i>`,CN[k],t,i)).join('')}</div>`;
   return `<div class="inp-wrap gs-in">${I('pin')}<input class="inp" id="gcity" autocomplete="address-level2" maxlength="40" placeholder="Type your city" value="${esc(d.city)}" aria-label="City" list="gcities"></div><datalist id="gcities">${CITIES.map(c=>`<option value="${c}">`).join('')}</datalist>
@@ -169,9 +171,10 @@ function gsDraw(dir){
 function gsRead(){const d=GS.d,v=q=>{const e=$(q);return e?e.value:null};
   const n=v('#gn');if(n!=null)d.name=n.trim().replace(/\s+/g,' ').slice(0,60);
   const m=v('#gm');if(m!=null)d.mobile=m.replace(/\D/g,'').slice(-10);
+  const ck=$('#gok');if(ck)d.ok=ck.checked;
   const c=v('#gcity');if(c!=null)d.city=c.trim().replace(/\s+/g,' ').slice(0,40)}
 function gsBad(){const d=GS.d;return {name:d.name.length<2?'Please enter your name.':'',
-  mobile:!/^[6-9]\d{9}$/.test(d.mobile)?'Please enter a valid 10-digit mobile number.':'',cls:d.cls?'':'Please choose your class.',
+  mobile:!/^[6-9]\d{9}$/.test(d.mobile)?'Please enter a valid 10-digit mobile number.':d.ok?'':'Please tick the box to agree and continue.',cls:d.cls?'':'Please choose your class.',
   exam:CN[d.exam]?'':'Please choose your exam — NEET, JEE, CBSE or CUET.',city:d.city.length<2?'Please enter your city.':''}[gsK()]}
 function gateGo(){
   if(GS.busy)return;gsRead();const bad=gsBad();
@@ -188,7 +191,7 @@ function gateBack(){if(GS.busy||!GS.st)return;gsRead();GS.st--;gsDraw('bwd')}
 function gatePick(t){const k=t.dataset.gpick;GS.d[k]=t.dataset.v;$('#ger').textContent='';
   t.parentNode.querySelectorAll('[data-gpick]').forEach(b=>{const on=b===t;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
   const at=GS.st;setTimeout(()=>{if(GS.st===at&&!GS.busy)gateGo()},RM?0:430)}
-function gateStart(){GS.st=0;GS.busy=0;GS.d={name:'',mobile:'',cls:'',exam:'',city:''};gsFill();gsDraw('')}
+function gateStart(){GS.st=0;GS.busy=0;GS.d={name:'',mobile:'',cls:'',exam:'',city:'',ok:false};gsFill();gsDraw('')}
 // the store behind the welcome screen: closed to taps until the student is known, then it rises in
 function appIn(){
   $$('.app,.dock').forEach(e=>e.inert=false);
@@ -1773,7 +1776,7 @@ function meDraw(){
    <div class="pr-list">${row('data-go="help"','help','Help &amp; FAQ','How to buy, payments')}${help?row('data-help','chat','Chat with us','Telegram or WhatsApp'):''}</div>
    <p class="pr-g">Account</p>
    <div class="pr-list">${row('data-signout','logout','Sign out','Of this phone')}${row('data-delacct','trash','Delete account','Remove your saved details','dng')}</div>
-   <p class="sm faint center mt16 tipbox"><span class="tiph">${I('lock')} Your privacy</span><span class="tip">Your details are saved only on this phone and used for your orders.</span></p>`;
+   <p class="sm faint center mt16 tipbox"><span class="tiph">${I('lock')} Your privacy</span><span class="tip">Your name and mobile number are kept on this phone and on our server, only to run your orders. <a href="privacy.html">Privacy Policy</a></span></p>`;
 }
 // sign out (everything of this person on this phone) or delete (also the "Notify me" list and referral link). The student
 // app's own sign-in (cbt_auth) is a separate thing and stays. Orders and payments live on the server and stay there.

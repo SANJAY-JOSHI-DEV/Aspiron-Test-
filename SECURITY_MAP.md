@@ -204,7 +204,7 @@ None. The code never uses Supabase Storage **[C]** (no `storage/v1` call). PDFs,
 | 74 | Access review, old keys | **Partial** — Team & access review by owner; legacy keys: `send-push` ready for `SB_SECRET_KEY`, owner turns legacy keys off (R7) |
 | 75 | Spending alerts | **PASS** — Free plan, spend cap, no card, nothing paid |
 | 76 | Data minimised, no analytics | **PASS** — no trackers; IPs keyed-hashed, cleared after 30 days (R4, v48, test 18a/18b) |
-| 77 | Export / delete / privacy notice (DPDP) | **PASS (owner's choice)** — no self-service export/delete (owner decision); request on chat → admin delete removes all student data (trigger `student_wipe`, test 17f); notice updated `app6.js` section 6 |
+| 77 | Export / delete / privacy notice (DPDP) | **PARTIAL** — delete: in the app, Profile → More → Account deletion (v101/v102, owner completes it, trigger `student_wipe`); no self-service export (copy on request via chat); privacy notice + age / privacy tick box updated 31 Dec 2026; see `DPDP.md` for what is still open |
 | 78 | SPF/DKIM/DMARC | **N/A** — the app sends no e-mail |
 | 79 | Backup restore test, RESTORE.md | **PASS** — `restore-drill.yml` monthly + `RESTORE.md` |
 | 80 | SECURITY_RUNBOOK.md | **PASS** |
