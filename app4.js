@@ -11,10 +11,10 @@ function rvTime(A){
   const lab={c:'Correct',w:'Wrong',s:'Skipped'};
   return `<div class="tiles"><div><b>${ta?fs(ta):'–'}</b><span>Avg / question</span></div><div><b style="color:var(--ok)">${tc?fs(tc):'–'}</b><span>On correct</span></div><div><b style="color:var(--bad)">${tw?fs(tw):'–'}</b><span>On wrong</span></div></div>
    <div class="card" style="margin-top:12px"><b>Time per question</b><div class="sm mut">Tap a bar to open that question</div>
-   <div class="scroll"><div class="tchart" style="min-width:${Math.max(100,all.length*20)}px">${all.map(x=>`<button class="tb ${x.st}" onclick="jumpQ(${x.i})" aria-label="Q${x.i+1} ${fs(x.t)}"><i style="height:${x.t?Math.max(4,x.t/mx*100):2}%"></i><span>${x.i+1}</span></button>`).join('')}</div></div>
+   <div class="scroll"><div class="tchart" style="min-width:${Math.max(100,all.length*20)}px">${all.map(x=>`<button class="tb ${x.st}" data-click="jumpQ(${x.i})" aria-label="Q${x.i+1} ${fs(x.t)}"><i style="height:${x.t?Math.max(4,x.t/mx*100):2}%"></i><span>${x.i+1}</span></button>`).join('')}</div></div>
    <div class="row sm" style="gap:12px;margin-top:6px"><span class="dot c"></span>Correct <span class="dot w"></span>Wrong <span class="dot s"></span>Skipped</div></div>
    <div class="card tipc1" style="margin-top:12px">${ic('info',18)}<span>${msg}</span></div>
-   <div class="h2s" style="font-size:16px">${ic('clock',18)} Slowest questions</div><div class="card">${slow.map(x=>`<div class="lb" onclick="jumpQ(${x.i})" style="cursor:pointer"><span class="n">${x.i+1}</span><span style="flex:1">${esc((x.q.q||'').slice(0,46))}${(x.q.q||'').length>46?'…':''}</span><span class="chip ${x.st==='c'?'ok':''}">${lab[x.st]}</span><b>${fs(x.t)}</b></div>`).join('')}</div>`;
+   <div class="h2s" style="font-size:16px">${ic('clock',18)} Slowest questions</div><div class="card">${slow.map(x=>`<div class="lb" data-click="jumpQ(${x.i})" style="cursor:pointer"><span class="n">${x.i+1}</span><span style="flex:1">${esc((x.q.q||'').slice(0,46))}${(x.q.q||'').length>46?'…':''}</span><span class="chip ${x.st==='c'?'ok':''}">${lab[x.st]}</span><b>${fs(x.t)}</b></div>`).join('')}</div>`;
 }
 /* "Explain like a teacher" (teach.js): loaded on the first tap. The empty utterance inside the tap lets iPhones speak
    after the file has loaded. */
@@ -40,16 +40,16 @@ function teachRv(i){const x=rAnalyse().all.find(x=>x.i===i);if(x)teachOpen(x.q,i
 function rvSol(A){
   const {all,names,hasSec}=A,f=RV.filter,sf=RV.sec||'*',tid=A.rec.test_id;
   const items=all.filter(x=>(f==='all'||x.st===f)&&(!hasSec||sf==='*'||(x.q.sec||'')===sf));
-  const fb=(k,t)=>`<button class="${f===k?'on':''}" onclick="setFilter('${k}')">${t}</button>`;
-  const sb=(k,t)=>`<button class="${sf===k?'on':''}" onclick="setSecF(${esc(JSON.stringify(k))})">${esc(t)}</button>`;
+  const fb=(k,t)=>`<button class="${f===k?'on':''}" data-click="setFilter('${k}')">${t}</button>`;
+  const sb=(k,t)=>`<button class="${sf===k?'on':''}" data-click="setSecF(${esc(JSON.stringify(k))})">${esc(t)}</button>`;
   return `<div class="seg" style="width:100%;display:flex;margin-bottom:12px">${fb('all','All')}${fb('c','Correct')}${fb('w','Wrong')}${fb('s','Skipped')}</div>
    ${hasSec?`<div class="seg" style="margin-bottom:12px">${sb('*','All sections')}${names.map(s=>sb(s,s||'General')).join('')}</div>`:''}
    ${items.map(({q,i,a,t,st})=>`<div class="card rv" id="q${i}"><div class="row" style="margin-bottom:8px"><b>Q${i+1}</b>${st==='c'?'<span class="chip ok">Correct</span>':st==='w'?'<span class="chip" style="background:var(--badSoft);color:var(--bad)">Wrong</span>':'<span class="chip">Skipped</span>'}${q.sec?`<span class="chip">${esc(q.sec)}</span>`:''}${t>0?`<span class="chip">${ic('clock',12)} ${fs(t)}</span>`:''}<span style="flex:1"></span>${tid?bmBtn(tid,i)+rpBtn(tid,i):''}</div>
     <div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
     ${q.options.map((o,j)=>{if(!o&&!(q.oimg&&q.oimg[j]))return '';const isC=j===q.answer,isY=j===a;return `<div class="ro ${isC?'c':(isY?'w':'')}"><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}${imgTag(q.oimg&&q.oimg[j],'oi')}${isC||isY?`<span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${isC?'<span class="tag g" style="margin:0">Correct answer</span>':''}${isY&&!isC?'<span class="tag r" style="margin:0">Your answer</span>':''}${isY&&isC?'<span class="tag g" style="margin:0">Your answer</span>':''}</span>`:''}</span></div>`}).join('')}
     ${q.answer==null?'<div class="sm mut" style="margin-top:6px">No answer key was set for this question, so it is not marked.</div>':''}
-    ${q.explanation||q.eimg?`<details class="exp"><summary style="cursor:pointer;font-weight:700">Written solution</summary>${esc(expText(q.explanation))}${imgTag(q.eimg)}</details>`:''}${String(q.explanation||'').trim()?`<button class="btn sm ghost" style="margin-top:10px" onclick="teachRv(${i})">Explain like a teacher</button>`:''}</div>`).join('')||'<div class="card empty">Nothing to show here.</div>'}
-   <div style="text-align:center;margin-top:8px"><button class="btn" onclick="doneResult()">Back to tests</button></div>`;
+    ${q.explanation||q.eimg?`<details class="exp"><summary style="cursor:pointer;font-weight:700">Written solution</summary>${esc(expText(q.explanation))}${imgTag(q.eimg)}</details>`:''}${String(q.explanation||'').trim()?`<button class="btn sm ghost" style="margin-top:10px" data-click="teachRv(${i})">Explain like a teacher</button>`:''}</div>`).join('')||'<div class="card empty">Nothing to show here.</div>'}
+   <div style="text-align:center;margin-top:8px"><button class="btn" data-click="doneResult()">Back to tests</button></div>`;
 }
 function rBody(){const A=rAnalyse();return RV.tab==='his'?rvHis(A):RV.tab==='sub'?rvSub(A):RV.tab==='time'?rvTime(A):RV.tab==='sol'?rvSol(A):rvOv(A)}
 function rRefresh(){const b=$('#rbody');if(!b)return;b.innerHTML=rBody();document.querySelectorAll('#rtabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===RV.tab));countUp(b)}
@@ -61,8 +61,8 @@ function showResult(){
   document.body.classList.remove('intest');
   RV.tab=RV.tab||'ov';
   const A=rAnalyse(),rec=A.rec,p=pct(rec.score,rec.max),col=ringCol(p);
-  const tb=(k,t)=>`<button data-t="${k}" class="${RV.tab===k?'on':''}" onclick="rTab('${k}')">${t}</button>`;
-  setApp(`<div class="wrap"><div class="row" style="margin-bottom:12px"><button class="btn ghost sm" onclick="doneResult()">${ic('back')} Back</button><span class="mut sm" style="flex:1;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.title)}</span></div>
+  const tb=(k,t)=>`<button data-t="${k}" class="${RV.tab===k?'on':''}" data-click="rTab('${k}')">${t}</button>`;
+  setApp(`<div class="wrap"><div class="row" style="margin-bottom:12px"><button class="btn ghost sm" data-click="doneResult()">${ic('back')} Back</button><span class="mut sm" style="flex:1;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(rec.title)}</span></div>
    <div class="card rhero">
    <div class="ring">${ring(p,150,12,col)}<div class="c"><div><b data-cu="${rec.score}">${rec.score}</b><span class="sm mut">out of ${rec.max}</span></div></div></div>
    <h2>${p>=75?'Excellent work! 🎉':p>=50?'Good effort 👍':'Keep practising 💪'}</h2><div class="mut sm" style="margin-top:4px">${p}%${rec.late?' · Submitted late':''}</div>
@@ -122,7 +122,7 @@ async function loadIns(){
 function insHtml(I){
   let o='';const a=I.a,b=I.b;
   if(b&&b.my_rank)o+=`<div class="card rankc" style="margin-top:12px"><div class="rk"><span class="sm">Overall rank</span><b data-cu="${b.my_rank}">${b.my_rank}</b><span class="sm">of ${b.total}</span></div><div class="rkr"><div><b>${b.my_pct}%</b><span>Your avg score</span></div><div><b>${b.top[0]?b.top[0].pct:'–'}%</b><span>Topper avg</span></div></div></div>`;
-  if(a&&a.mistakes>0)o+=`<div class="card mkcard" onclick="location.hash='#/m'"><span class="mki">${ic('notebook',22)}</span><div class="grow"><b>Mistake notebook</b><div class="sm mut">${a.mistakes} wrong / skipped questions to revise</div></div><span class="btn sm">Revise</span></div>`;
+  if(a&&a.mistakes>0)o+=`<div class="card mkcard" data-click="nav('#/m')"><span class="mki">${ic('notebook',22)}</span><div class="grow"><b>Mistake notebook</b><div class="sm mut">${a.mistakes} wrong / skipped questions to revise</div></div><span class="btn sm">Revise</span></div>`;
   const sub=a?(a.subjects||[]).filter(s=>s.correct+s.wrong>0||s.total>0):[];
   if(sub.length&&!(sub.length===1&&sub[0].sec==='General')){
     const rows=sub.map(s=>({...s,acc:s.correct+s.wrong?Math.round(s.correct*100/(s.correct+s.wrong)):0}));
@@ -164,13 +164,13 @@ async function viewMistakes(){
 }
 async function mkFetch(off){
   const r=await rpc('cbt_mistakes',{p_offset:off,p_limit:15,p_kind:MK.kind,p_sec:MK.sec});
-  if(!r.ok){if(!authErr(r))setApp(`<div class="wrap">${tabsHtml('mk')}<div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">Could not open notebook</h3><p class="sm">Please check your connection and try again.</p><button class="btn" onclick="viewMistakes()">Try again</button></div></div>`),setNav('mk');return false}
+  if(!r.ok){if(!authErr(r))setApp(`<div class="wrap">${tabsHtml('mk')}<div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">Could not open notebook</h3><p class="sm">Please check your connection and try again.</p><button class="btn" data-click="viewMistakes()">Try again</button></div></div>`),setNav('mk');return false}
   r.items.forEach(x=>{x._n=++MKN});MK.items=off?MK.items.concat(r.items):r.items;MK.more=r.more;MK.counts=r.counts;return true;
 }
 function mkHead(){
   const c=MK.counts,tot=c.wrong+c.skipped;
-  const kb=(k,t)=>`<button class="${MK.kind===k?'on':''}" onclick="mkKind('${k}')">${t}</button>`;
-  const sb=(k,t)=>`<button class="${MK.sec===k?'on':''}" onclick="mkSec(${esc(JSON.stringify(k))})">${esc(t)}</button>`;
+  const kb=(k,t)=>`<button class="${MK.kind===k?'on':''}" data-click="mkKind('${k}')">${t}</button>`;
+  const sb=(k,t)=>`<button class="${MK.sec===k?'on':''}" data-click="mkSec(${esc(JSON.stringify(k))})">${esc(t)}</button>`;
   return `<div class="card rankc" style="margin-bottom:12px"><div class="rk"><span class="sm">To revise</span><b>${tot}</b><span class="sm">questions</span></div><div class="rkr"><div><b>${c.wrong}</b><span>Wrong</span></div><div><b>${c.skipped}</b><span>Skipped</span></div><div><b>${c.mastered}</b><span>Mastered</span></div></div></div>
   <div class="seg" style="width:100%;display:flex;margin-bottom:10px">${kb('all','All')}${kb('wrong','Wrong')}${kb('skipped','Skipped')}</div>
   ${c.secs.length>1?`<div class="seg" style="margin-bottom:12px">${sb('','All subjects')}${c.secs.map(s=>sb(s.sec,s.sec+' ('+s.n+')')).join('')}</div>`:''}`;
@@ -182,16 +182,16 @@ function mkRender(){
 }
 function mkList(){
   if(!MK.items.length)return `<div class="card empty">${ic('check',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">${MK.counts.wrong+MK.counts.skipped?'Nothing here':'All clear! 🎉'}</h3><p class="sm">${MK.counts.wrong+MK.counts.skipped?'No questions match this filter.':'Questions you get wrong or skip in tests will collect here for revision.'}</p></div>`;
-  return MK.items.map(mkCard).join('')+(MK.more?`<div style="text-align:center;margin-top:8px"><button class="btn ghost" onclick="mkMore()">Load more</button></div>`:'');
+  return MK.items.map(mkCard).join('')+(MK.more?`<div style="text-align:center;margin-top:8px"><button class="btn ghost" data-click="mkMore()">Load more</button></div>`:'');
 }
 function mkCard(it){
   const n=it._n,S=MK.st[n]||{},rev=S.pick!=null||S.show,q=it;
   return `<div class="card rv mkc" id="mk${n}"><div class="row" style="margin-bottom:8px;flex-wrap:wrap"><b>Q${it.qidx+1}</b><span class="chip">${esc(it.title)}</span>${it.kind==='wrong'?`<span class="chip" style="background:var(--badSoft);color:var(--bad)">You chose ${L[it.mine]}</span>`:'<span class="chip">Skipped</span>'}${it.sec&&it.sec!=='General'?`<span class="chip pri">${esc(it.sec)}</span>`:''}<span style="flex:1"></span>${bmBtn(it.test_id,it.qidx)}${rpBtn(it.test_id,it.qidx)}</div>
    <div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
-   ${q.options.map((o,j)=>{if(!o&&!(q.oimg&&q.oimg[j]))return '';const cls=rev?(j===q.answer?'c':(j===S.pick?'w':'')):'';return `<div class="ro pick ${cls}" ${rev?'':`onclick="mkPick(${n},${j})"`}><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}${imgTag(q.oimg&&q.oimg[j],'oi')}</span></div>`}).join('')}
+   ${q.options.map((o,j)=>{if(!o&&!(q.oimg&&q.oimg[j]))return '';const cls=rev?(j===q.answer?'c':(j===S.pick?'w':'')):'';return `<div class="ro pick ${cls}" ${rev?'':`data-click="mkPick(${n},${j})"`}><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}${imgTag(q.oimg&&q.oimg[j],'oi')}</span></div>`}).join('')}
    ${rev?`${S.pick!=null?`<div class="sm" style="margin:4px 0;font-weight:700;color:${S.pick===q.answer?'var(--ok)':'var(--bad)'}">${S.pick===q.answer?'Correct! 🎉':'Not quite — correct answer is '+L[q.answer]}</div>`:''}${q.explanation||q.eimg?`<div class="exp"><b>Explanation:</b> ${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''}
-   <div class="row" style="margin-top:12px"><button class="btn sm" style="flex:1" onclick="mkDone(${n})">${ic('check')} Got it — remove</button><button class="btn ghost sm" style="flex:1" onclick="mkReset(${n})">Practise again</button></div>`
-   :`<div class="row" style="margin-top:10px"><span class="sm mut" style="flex:1">Tap an option to practise</span><button class="btn ghost sm" onclick="mkShow(${n})">Show answer</button></div>`}</div>`;
+   <div class="row" style="margin-top:12px"><button class="btn sm" style="flex:1" data-click="mkDone(${n})">${ic('check')} Got it — remove</button><button class="btn ghost sm" style="flex:1" data-click="mkReset(${n})">Practise again</button></div>`
+   :`<div class="row" style="margin-top:10px"><span class="sm mut" style="flex:1">Tap an option to practise</span><button class="btn ghost sm" data-click="mkShow(${n})">Show answer</button></div>`}</div>`;
 }
 const mkGet=n=>MK.items.find(x=>x._n===n);
 function mkUp(n){const it=mkGet(n),e=document.getElementById('mk'+n);if(it&&e)e.outerHTML=mkCard(it)}
@@ -244,7 +244,7 @@ async function openAnn(){
   const l=await annLoad(true)||[];
   if(l.length)LS.set('cbt_ann_seen',Math.max(...l.map(x=>x.at)));
   bellUpdate();
-  modal(`<div class="row" style="justify-content:space-between"><h2>${ic('bell',20)} Announcements</h2><button class="iconbtn sm" onclick="closeModal()" aria-label="Close">${ic('x',16)}</button></div>
+  modal(`<div class="row" style="justify-content:space-between"><h2>${ic('bell',20)} Announcements</h2><button class="iconbtn sm" data-click="closeModal()" aria-label="Close">${ic('x',16)}</button></div>
    ${l.length?l.map(annCard).join(''):`<div class="empty" style="padding:28px 8px;text-align:center;color:var(--mut)">No announcements yet.</div>`}`);
   l.filter(x=>x.img).forEach(async x=>{
     let im=ANNIMG[x.id];

@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=185;
+const V3VER=186;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -4532,57 +4532,57 @@ const xs=i=>{const has=P.ans[i]!=null,mk=P.mark[i];return mk?(has?'mans':'mark')
 const LBL={nv:'Not visited',na:'Not answered',ans:'Answered',mark:'Marked',mans:'Answered & marked'};
 function xCounts(idx){const c={nv:0,na:0,ans:0,mark:0,mans:0};idx.forEach(i=>c[xs(i)]++);return c}
 function xPal(){const lock=!!T.lock_back,cur=SEC.of(P.cur),idx=SEC.has?T.questions.map((_,i)=>i).filter(i=>SEC.of(i)===cur):T.questions.map((_,i)=>i),c=xCounts(idx);
-  return `${SEC.has?`<p class="x3ps">${esc(SEC.label(cur))}</p>`:''}<div class="x3pal">${idx.map(i=>`<button class="${xs(i)}${i===P.cur?' cur':''}" ${lock?'disabled':''} onclick="go(${i})" aria-label="Question ${i+1}, ${LBL[xs(i)]}">${i+1}</button>`).join('')}</div>
+  return `${SEC.has?`<p class="x3ps">${esc(SEC.label(cur))}</p>`:''}<div class="x3pal">${idx.map(i=>`<button class="${xs(i)}${i===P.cur?' cur':''}" ${lock?'disabled':''} data-click="go(${i})" aria-label="Question ${i+1}, ${LBL[xs(i)]}">${i+1}</button>`).join('')}</div>
   <div class="x3leg">${['ans','na','nv','mark','mans'].map(k=>`<span><i class="${k}">${c[k]}</i>${LBL[k]}</span>`).join('')}</div>`}
 const _draw=draw;
 draw=function(){if(!on()||!T||!P)return _draw.apply(this,arguments);
   document.body.classList.remove('x3ins');xSync();const n=T.questions.length,q=T.questions[P.cur],a=P.ans[P.cur],lock=!!T.lock_back,all=xCounts(T.questions.map((_,i)=>i)),done=all.ans+all.mans;
   P.vis[P.cur]=1;const hi=T.lang==='hi';
-  const opt=(o,i)=>(o||(q.oimg&&q.oimg[i]))?`<button class="x3op ${pracCls(q,a,i)}" ${T.practice&&a!=null?'':`onclick="sel(${i})"`} aria-pressed="${a===i}"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`:'';
+  const opt=(o,i)=>(o||(q.oimg&&q.oimg[i]))?`<button class="x3op ${pracCls(q,a,i)}" ${T.practice&&a!=null?'':`data-click="sel(${i})"`} aria-pressed="${a===i}"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`:'';
   document.getElementById('app').innerHTML=`<div class="x3">
    <header class="x3h cbtbar"><div class="x3t"><b class="tb-title">${esc(T.title)}${hi?' <span class="lgb">हिंदी</span>':''}</b><small>${esc((AUTH&&AUTH.name)||'')}</small></div>
-    <div class="timer x3tm" id="tm">${ic('clock',16)}<span>--:--</span></div><button class="x3sub" onclick="submitAsk()">Submit</button></header>
+    <div class="timer x3tm" id="tm">${ic('clock',16)}<span>--:--</span></div><button class="x3sub" data-click="submitAsk()">Submit</button></header>
    <div class="x3bar" aria-hidden="true"><i style="width:${(done/n*100).toFixed(1)}%"></i></div>
-   ${SEC.has?`<nav class="x3sec">${SEC.names.map(s=>`<button class="${s===SEC.of(P.cur)?'on':''}" ${lock?'disabled':''} onclick="goSec(${esc(JSON.stringify(s))})">${esc(SEC.label(s))}</button>`).join('')}</nav>`:''}
+   ${SEC.has?`<nav class="x3sec">${SEC.names.map(s=>`<button class="${s===SEC.of(P.cur)?'on':''}" ${lock?'disabled':''} data-click="goSec(${esc(JSON.stringify(s))})">${esc(SEC.label(s))}</button>`).join('')}</nav>`:''}
    <div class="x3m"><section class="qcard x3q"${hi?' lang="hi"':''}>
      <div class="x3qm"><span class="x3qn">Question ${P.cur+1}<small> of ${n}</small></span><span class="x3mk"><i class="g">+${T.correct}</i><i class="b">−${T.wrong}</i></span>${P.mark[P.cur]?'<span class="x3chip">Marked</span>':''}<span style="flex:1"></span>${bmBtn(P.tid,P.cur)}${rpBtn(P.tid,P.cur)}</div>
      <div class="x3qt">${esc(q.q)}</div>${imgTag(q.img)}
      <div class="x3os">${q.options.map(opt).join('')}</div>${pracFb(q,a)}
-     ${a!=null&&!T.practice?'<button class="x3clr" onclick="clr()">Clear response</button>':''}</section>
-    <aside class="x3side"><div class="x3who"><span>${esc(((AUTH&&AUTH.name)||'?').trim()[0].toUpperCase())}</span><div><b>${esc((AUTH&&AUTH.name)||'')}</b><small>Candidate</small></div></div>${xPal()}<button class="x3sub blk" onclick="submitAsk()">Submit test</button></aside></div>
-   <footer class="x3f">${lock?'':`<button class="x3nav" ${P.cur===0?'disabled':''} onclick="go(${P.cur-1})" aria-label="Previous question">${ic('back',20)}</button>`}
-    <button class="x3pb" onclick="pal(true)" aria-label="Question palette">${ic('grid',18)}<span>${done}/${n}</span></button>
-    <button class="x3mn" onclick="markNext()">${ic('flag',16)}<span>Mark &amp; Next</span></button>
-    <button class="x3sn" onclick="saveNext()"><span>${P.cur===n-1?'Save':'Save &amp; Next'}</span>${ic('right',18)}</button></footer>
-   <div class="sheet x3sh ${typeof palOpen!=='undefined'&&palOpen?'open':''}" onclick="if(event.target===this)pal(false)"><div class="in"><div class="grab"></div><div class="x3shh"><b>Question palette</b><button onclick="pal(false)" aria-label="Close">${ic('x',18)}</button></div>${xPal()}<button class="x3sub blk" onclick="submitAsk()">Submit test</button></div></div></div>`;
+     ${a!=null&&!T.practice?'<button class="x3clr" data-click="clr()">Clear response</button>':''}</section>
+    <aside class="x3side"><div class="x3who"><span>${esc(((AUTH&&AUTH.name)||'?').trim()[0].toUpperCase())}</span><div><b>${esc((AUTH&&AUTH.name)||'')}</b><small>Candidate</small></div></div>${xPal()}<button class="x3sub blk" data-click="submitAsk()">Submit test</button></aside></div>
+   <footer class="x3f">${lock?'':`<button class="x3nav" ${P.cur===0?'disabled':''} data-click="go(${P.cur-1})" aria-label="Previous question">${ic('back',20)}</button>`}
+    <button class="x3pb" data-click="pal(true)" aria-label="Question palette">${ic('grid',18)}<span>${done}/${n}</span></button>
+    <button class="x3mn" data-click="markNext()">${ic('flag',16)}<span>Mark &amp; Next</span></button>
+    <button class="x3sn" data-click="saveNext()"><span>${P.cur===n-1?'Save':'Save &amp; Next'}</span>${ic('right',18)}</button></footer>
+   <div class="sheet x3sh ${typeof palOpen!=='undefined'&&palOpen?'open':''}" data-click="self;pal(false)"><div class="in"><div class="grab"></div><div class="x3shh"><b>Question palette</b><button data-click="pal(false)" aria-label="Close">${ic('x',18)}</button></div>${xPal()}<button class="x3sub blk" data-click="submitAsk()">Submit test</button></div></div></div>`;
   tick()};
 /* the instructions page and the exam pop-ups take the new look too (CSS below); keep the colours in step */
 if(typeof instr==='function'){const _in=instr;instr=function(){const r=_in.apply(this,arguments);if(on()){xSync();document.body.classList.add('x3ins');
-    const b=document.querySelector('#app .ins .im-top > button.btn.ghost,#app .ins > button.btn.ghost');if(b&&window.v3BackNew){b.removeAttribute('onclick');b.addEventListener('click',e=>{e.preventDefault();window.v3BackNew()})}}return r}}
+    const b=document.querySelector('#app .ins .im-top > button.btn.ghost,#app .ins > button.btn.ghost');if(b&&window.v3BackNew){b.removeAttribute('data-click');b.addEventListener('click',e=>{e.preventDefault();window.v3BackNew()})}}return r}}
 addEventListener('hashchange',()=>{if(!document.querySelector('#app .ins'))document.body.classList.remove('x3ins')});
 /* a test you made with the test generator: the same classic engine (cbt_gen_start / save / submit), drawn like the exam above */
 if(typeof gDraw==='function'&&typeof gSt==='function'){const _gd=gDraw;
   const gPal3=()=>{const c={nv:0,na:0,ans:0,mark:0,mans:0};GT.q.forEach((_,i)=>c[gSt(i)]++);
-    return `<div class="x3pal">${GT.q.map((_,i)=>`<button class="${gSt(i)}${i===GP.cur?' cur':''}" onclick="gGo(${i})" aria-label="Question ${i+1}, ${LBL[gSt(i)]}">${i+1}</button>`).join('')}</div>
+    return `<div class="x3pal">${GT.q.map((_,i)=>`<button class="${gSt(i)}${i===GP.cur?' cur':''}" data-click="gGo(${i})" aria-label="Question ${i+1}, ${LBL[gSt(i)]}">${i+1}</button>`).join('')}</div>
     <div class="x3leg">${['ans','na','nv','mark','mans'].map(k=>`<span><i class="${k}">${c[k]}</i>${LBL[k]}</span>`).join('')}</div>`};
   gDraw=function(){if(!on()||!GT)return _gd.apply(this,arguments);
     document.body.classList.remove('x3ins');xSync();const n=GT.q.length,q=GT.q[GP.cur],a=GP.ans[q.id],L=['A','B','C','D'];GP.vis[q.id]=1;
     const done=GT.q.filter(x=>GP.ans[x.id]!=null).length;
     document.getElementById('app').innerHTML=`<div class="x3">
      <header class="x3h cbtbar"><div class="x3t"><b class="tb-title">${esc(GT.title)}</b><small>${esc(qbSub(q.s))}${q.c?' · '+esc(qbChap(q.s,q.c)):''}</small></div>
-      <div class="timer x3tm" id="tm">${ic('clock',16)}<span>--:--</span></div><button class="x3sub" onclick="gAsk()">Submit</button></header>
+      <div class="timer x3tm" id="tm">${ic('clock',16)}<span>--:--</span></div><button class="x3sub" data-click="gAsk()">Submit</button></header>
      <div class="x3bar" aria-hidden="true"><i style="width:${(done/n*100).toFixed(1)}%"></i></div>
      <div class="x3m"><section class="qcard x3q">
        <div class="x3qm"><span class="x3qn">Question ${GP.cur+1}<small> of ${n}</small></span><span class="x3mk"><i class="g">+${GT.plus}</i>${GT.minus?`<i class="b">−${GT.minus}</i>`:''}</span>${GP.mark[q.id]?'<span class="x3chip">Marked</span>':''}<span style="flex:1"></span><span class="x3chip">${esc(qbLbl(QB_LV,q.l))}</span></div>
        <div class="x3qt">${esc(q.q)}</div>${imgTag(q.img)}
-       <div class="x3os">${(q.options||[]).map((o,i)=>`<button class="x3op${a===i?' sel':''}" onclick="gSel(${i})" aria-pressed="${a===i}"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`).join('')}</div>
-       ${a!=null?'<button class="x3clr" onclick="gClr()">Clear response</button>':''}</section>
-      <aside class="x3side"><div class="x3who"><span>${esc(((AUTH&&AUTH.name)||'?').trim()[0].toUpperCase())}</span><div><b>${esc((AUTH&&AUTH.name)||'')}</b><small>Candidate</small></div></div>${gPal3()}<button class="x3sub blk" onclick="gAsk()">Submit test</button></aside></div>
-     <footer class="x3f"><button class="x3nav" ${GP.cur===0?'disabled':''} onclick="gGo(${GP.cur-1})" aria-label="Previous question">${ic('back',20)}</button>
-      <button class="x3pb" onclick="gPalT(true)" aria-label="Question palette">${ic('grid',18)}<span>${done}/${n}</span></button>
-      <button class="x3mn" onclick="gMarkNext()">${ic('flag',16)}<span>Mark &amp; Next</span></button>
-      <button class="x3sn" onclick="gSaveNext()"><span>${GP.cur===n-1?'Save':'Save &amp; Next'}</span>${ic('right',18)}</button></footer>
-     <div class="sheet x3sh ${typeof palOpen!=='undefined'&&palOpen?'open':''}" onclick="if(event.target===this)gPalT(false)"><div class="in"><div class="grab"></div><div class="x3shh"><b>Question palette</b><button onclick="gPalT(false)" aria-label="Close">${ic('x',18)}</button></div>${gPal3()}<button class="x3sub blk" onclick="gAsk()">Submit test</button></div></div></div>`;
+       <div class="x3os">${(q.options||[]).map((o,i)=>`<button class="x3op${a===i?' sel':''}" data-click="gSel(${i})" aria-pressed="${a===i}"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`).join('')}</div>
+       ${a!=null?'<button class="x3clr" data-click="gClr()">Clear response</button>':''}</section>
+      <aside class="x3side"><div class="x3who"><span>${esc(((AUTH&&AUTH.name)||'?').trim()[0].toUpperCase())}</span><div><b>${esc((AUTH&&AUTH.name)||'')}</b><small>Candidate</small></div></div>${gPal3()}<button class="x3sub blk" data-click="gAsk()">Submit test</button></aside></div>
+     <footer class="x3f"><button class="x3nav" ${GP.cur===0?'disabled':''} data-click="gGo(${GP.cur-1})" aria-label="Previous question">${ic('back',20)}</button>
+      <button class="x3pb" data-click="gPalT(true)" aria-label="Question palette">${ic('grid',18)}<span>${done}/${n}</span></button>
+      <button class="x3mn" data-click="gMarkNext()">${ic('flag',16)}<span>Mark &amp; Next</span></button>
+      <button class="x3sn" data-click="gSaveNext()"><span>${GP.cur===n-1?'Save':'Save &amp; Next'}</span>${ic('right',18)}</button></footer>
+     <div class="sheet x3sh ${typeof palOpen!=='undefined'&&palOpen?'open':''}" data-click="self;gPalT(false)"><div class="in"><div class="grab"></div><div class="x3shh"><b>Question palette</b><button data-click="gPalT(false)" aria-label="Close">${ic('x',18)}</button></div>${gPal3()}<button class="x3sub blk" data-click="gAsk()">Submit test</button></div></div></div>`;
     gTick(true)}}
 const css=document.createElement('style');css.id='x3css';css.textContent=`
 body.v3on.intest{background:var(--x-bg)!important;font-family:Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}

@@ -28,8 +28,8 @@ function promoSlide(x,i){
 }
 function promoHtml(){
   const L=promoSlides();
-  return `<div class="promo" id="promo"><div class="pmtrack" id="pmt" onscroll="promoScroll()" ontouchstart="PRHOLD=1" ontouchend="PRHOLD=0;promoAuto()" onmouseenter="PRHOLD=1" onmouseleave="PRHOLD=0">${L.map(promoSlide).join('')}</div>
-   ${L.length>1?`<div class="pmdots">${L.map((_,i)=>`<button class="${i===PRI%L.length?'on':''}" aria-label="Slide ${i+1}" onclick="promoGo(${i})"></button>`).join('')}</div>`:''}</div>`;
+  return `<div class="promo" id="promo"><div class="pmtrack" id="pmt" data-scroll="promoScroll()" data-touchstart="promoHold(1)" data-touchend="promoHold(0);promoAuto()" data-mouseenter="promoHold(1)" data-mouseleave="promoHold(0)">${L.map(promoSlide).join('')}</div>
+   ${L.length>1?`<div class="pmdots">${L.map((_,i)=>`<button class="${i===PRI%L.length?'on':''}" aria-label="Slide ${i+1}" data-click="promoGo(${i})"></button>`).join('')}</div>`:''}</div>`;
 }
 function promoGo(i){const t=$('#pmt');if(!t)return;const n=t.children.length;PRI=(i+n)%n;t.scrollTo({left:PRI*t.clientWidth,behavior:'smooth'});promoDots();promoAuto()}
 function promoDots(){document.querySelectorAll('.pmdots button').forEach((b,j)=>b.classList.toggle('on',j===PRI))}
@@ -61,7 +61,7 @@ function areaChart(vals,avg){
 }
 function dashPerf(R){
   const P=pstats(R);
-  if(!R.length)return `<div class="h2s">${ic('chart2',20)} Your dashboard</div><div class="card empty dempty">${ic('target',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">Take your first test</h3><p class="sm">Your scores, accuracy, progress and rank will appear here.</p><button class="btn" onclick="location.hash='#/series'">Browse test series</button></div>`;
+  if(!R.length)return `<div class="h2s">${ic('chart2',20)} Your dashboard</div><div class="card empty dempty">${ic('target',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">Take your first test</h3><p class="sm">Your scores, accuracy, progress and rank will appear here.</p><button class="btn" data-click="nav('#/series')">Browse test series</button></div>`;
   const S=R.slice(0,10).reverse().map(x=>pct(x.score,x.max)),last=S[S.length-1],prev=S.length>1?S[S.length-2]:null,first=pct(R[R.length-1].score,R[R.length-1].max);
   const d=prev==null?null:last-prev,since=R.length>1?pct(R[0].score,R[0].max)-first:null;
   const mx=Math.max(1,...P.week.map(w=>w.n)),hrs=Math.round(P.secs/360)/10;
@@ -83,7 +83,7 @@ function dashTracker(){
   const T=trkLoad(),w=T.weeks[T.cur],s=trkStats(w);
   const subs=w.subjects.map(x=>{const t=x.tasks.length,d=x.tasks.filter(k=>k.done).length;return{...x,t,d,p:t?Math.round(d*100/t):0}}).filter(x=>x.t).sort((a,b)=>b.t-a.t).slice(0,4);
   return `<div class="h2s">${ic('pulse',20)} Study tracker <span class="n">${esc(w.label)}</span></div>
-  <div class="card dtrk" onclick="location.hash='#/t'">
+  <div class="card dtrk" data-click="nav('#/t')">
    ${s.total?`<div class="dtrkh"><div class="nbring">${ring(s.pct,74,8,s.pct>=75?'var(--ok)':'var(--pri)')}<span><b style="font-size:17px;color:var(--tx)">${s.pct}%</b></span></div>
     <div class="grow"><b>${s.done} of ${s.total} tasks done</b><div class="sm mut">${s.total-s.done?`${s.total-s.done} task${s.total-s.done>1?'s':''} left this week`:'Week complete! 🏆'}</div></div>${ic('right',18)}</div>
     <div class="dtrks">${subs.map(x=>`<div><div class="row sm" style="justify-content:space-between;margin-bottom:5px"><span>${esc(x.emoji+' '+x.name)}</span><span class="mut">${x.d}/${x.t}</span></div><div class="bar"><i style="width:${x.p}%;background:${x.color}"></i></div></div>`).join('')}</div>`
@@ -120,7 +120,7 @@ IC.chart2='<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>';
   const R=CAT.results||[];
   let o=`<div class="wrap home2">`;
   const pn=getPend();
-  if(pn.length)o+=`<div class="card pendc"><span class="mki">${ic('wifi',22)}</span><div class="grow"><b>${pn.length} test waiting to submit</b><div class="sm mut">Your answers are safe on this phone. They will be sent when internet is back.</div></div><button class="btn sm" onclick="retryPend()">Submit now</button></div>`;
+  if(pn.length)o+=`<div class="card pendc"><span class="mki">${ic('wifi',22)}</span><div class="grow"><b>${pn.length} test waiting to submit</b><div class="sm mut">Your answers are safe on this phone. They will be sent when internet is back.</div></div><button class="btn sm" data-click="retryPend()">Submit now</button></div>`;
   o+=promoHtml()+cdCard()+liveHtml();
   const prog=CAT.tests.filter(t=>t.in_progress&&!t.locked);
   if(prog.length)o+=`<div class="h2s">${ic('play',20)} Continue your test</div>${prog.map(testRow).join('')}`;
@@ -146,7 +146,7 @@ function shareSeries(id){
 {const _vs=viewSeries;viewSeries=function(id){
   const r=_vs(id);
     const cv=document.querySelector('.shx .shc');
-  if(cv&&!cv.querySelector('.shbtn'))cv.insertAdjacentHTML('beforeend',`<button class="shbtn" aria-label="Share" title="Share" onclick="event.stopPropagation();shareSeries('${id}')">${ic('share',18)}</button>`);
+  if(cv&&!cv.querySelector('.shbtn'))cv.insertAdjacentHTML('beforeend',`<button class="shbtn" aria-label="Share" title="Share" data-click="stop;shareSeries('${id}')">${ic('share',18)}</button>`);
   return r;
 }}
 const DEEP=/^#\/(s|f|series|t|m|b|r|n)(\/|$)/;
@@ -193,13 +193,15 @@ function liveHtml(){
   const m=liveSeen(),end=Math.min(...L.map(t=>liveEndT(t,m)))-srvNow();
   if(end>0&&end<864e5)liveIv=setTimeout(()=>{if(document.querySelector('.home2'))viewHome('dash')},end+1000);
   return L.map(t=>{const s=CAT.series.find(x=>x.id===t.series_id)||{},till=new Date(liveEndT(t,m)),today=till.toDateString()===new Date(srvNow()).toDateString(),pd=pendOf(t.id);
-    return `<div class="card livec" onclick="${t.attempts&&!t.in_progress?"location.hash='#/r'":`openTest('${t.id}')`}"><div class="livet"><span class="liveb"><i></i>LIVE</span><span class="sm mut">${t.opens_at?'Started '+new Date(t.opens_at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Available now'} · Live till ${t.closes_at?(today?esc(till.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true})):esc(fmtWhen(t.closes_at))):'9 PM'+(today?'':' tomorrow')}</span></div>
+    return `<div class="card livec" data-click="${t.attempts&&!t.in_progress?`nav('#/r')`:`openTest('${t.id}')`}"><div class="livet"><span class="liveb"><i></i>LIVE</span><span class="sm mut">${t.opens_at?'Started '+new Date(t.opens_at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Available now'} · Live till ${t.closes_at?(today?esc(till.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true})):esc(fmtWhen(t.closes_at))):'9 PM'+(today?'':' tomorrow')}</span></div>
      <b class="livett">${esc(t.title)}</b><div class="sm mut">${esc(s.title||'')}${s.title?' · ':''}${t.questions} questions · ${t.duration} min</div>
-     ${t.in_progress?`<button class="btn block" style="margin-top:12px" onclick="event.stopPropagation();openTest('${t.id}')">${ic('play',16)} Resume test</button>`
-      :t.attempts?`<div class="row" style="margin-top:12px;gap:8px"><span class="chip ok" style="align-self:center">✓ Attempted</span><button class="btn soft grow" onclick="event.stopPropagation();location.hash='#/r'">View result</button></div>${pd?`<div class="sm mut" style="margin-top:8px">${ic('clock',13)} Result &amp; answer key after <b>${esc(fmtWhen(pd.result_at))}</b></div>`:''}`
-      :`<button class="btn block" style="margin-top:12px" onclick="event.stopPropagation();openTest('${t.id}')">${ic('play',16)} Attempt now</button>`}</div>`}).join('');
+     ${t.in_progress?`<button class="btn block" style="margin-top:12px" data-click="stop;openTest('${t.id}')">${ic('play',16)} Resume test</button>`
+      :t.attempts?`<div class="row" style="margin-top:12px;gap:8px"><span class="chip ok" style="align-self:center">✓ Attempted</span><button class="btn soft grow" data-click="stop;nav('#/r')">View result</button></div>${pd?`<div class="sm mut" style="margin-top:8px">${ic('clock',13)} Result &amp; answer key after <b>${esc(fmtWhen(pd.result_at))}</b></div>`:''}`
+      :`<button class="btn block" style="margin-top:12px" data-click="stop;openTest('${t.id}')">${ic('play',16)} Attempt now</button>`}</div>`}).join('');
 }
 
 /* notifications page: full screen, no bottom bar */
 {const _vn=viewNotices;viewNotices=async function(){const r=await _vn.apply(this,arguments);if(location.hash==='#/n')document.body.classList.remove('hasnav');return r}}
 ;(window.__p=window.__p||{})['app8']=1;
+/* buttons (acts.js) */
+ACT({promoHold(v){PRHOLD=v}});

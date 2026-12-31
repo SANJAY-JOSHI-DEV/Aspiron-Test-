@@ -15,7 +15,7 @@ for page in ['cp-dt764twzf54s5m.html', 'store.html', 'index.html']:
             old = git('rev-parse', '--verify', '-q', c + ':' + k[0]).strip()
             if old and old != now[k]:
                 print('USED BEFORE: %s?v=%s had other content in %s: give it a new number' % (*k, c)); bad += 1; cur.discard(k)
-# index.html: every inline <script> must have its hash in script-src-elem (audit 2026-12-30), or the browser does not run it
+# index.html: every inline <script> must have its hash in script-src (audit 2026-12-30), or the browser does not run it
 page = open('index.html', encoding='utf-8').read()
 have = set(re.findall(r"'sha256-([^']+)'", page))
 want = {base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() for x in re.findall(r'<script(?![^>]*\bsrc=)(?![^>]*ld\+json)[^>]*>(.*?)</script>', page, re.S)}

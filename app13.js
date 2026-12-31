@@ -29,9 +29,9 @@ function devSheet(r){
    <h2>${login?`Already signed in on ${L.length} phone${L.length==1?'':'s'}`:'Your devices'}</h2>
    <p class="mut sm" style="margin:4px 0 14px">${login?`Your code works on ${r.max||2} phones. To sign in here, sign out one of these phones.`:`Your code works on ${r.max||2} phones. Signing out a phone frees its place.`}</p>
    ${L.map(d=>`<div class="devrow ${d.this?'this':''}"><span class="devic">${ic('devices',20)}</span><div class="grow"><b>${esc(d.label)}</b><div class="sm mut">${d.this?'This phone':devAgo(d.last)}</div></div>
-     ${d.this?'<span class="chip ok">This phone</span>':`<button class="btn ${login?'':'ghost'} sm" ${left?'':'disabled'} onclick="devAsk('${esc(d.key)}','${esc(d.label).replace(/'/g,'&#39;')}')">${login?'Sign out & use here':'Sign out'}</button>`}</div>`).join('')||'<p class="sm mut">No phones signed in.</p>'}
+     ${d.this?'<span class="chip ok">This phone</span>':`<button class="btn ${login?'':'ghost'} sm" ${left?'':'disabled'} data-click="devAsk('${esc(d.key)}','${esc(d.label).replace(/'/g,'&#39;')}')">${login?'Sign out & use here':'Sign out'}</button>`}</div>`).join('')||'<p class="sm mut">No phones signed in.</p>'}
    <p class="sm ${left?'mut':''}" style="margin-top:12px;${left?'':'color:var(--bad)'}">${left?`You can change phones ${left} more time${left==1?'':'s'} today.`:'You have changed phones 2 times today. Try again tomorrow, or ask us for help.'}</p>
-   ${left?'':'<button class="btn soft block" style="margin-top:8px" onclick="closeModal();supportSheet()">Ask for help</button>'}</div>`,'dev');
+   ${left?'':'<button class="btn soft block" style="margin-top:8px" data-click="closeModal();supportSheet()">Ask for help</button>'}</div>`,'dev');
 }
 function devAsk(key,label){
   const login=DEVC&&DEVC.login;
@@ -56,7 +56,7 @@ async function devSwap(key){
 function myDevices(){if(!AUTH)return;closeModal();devPick(AUTH.mobile,AUTH.code,false)}
 {const _os=openSettings;openSettings=function(){_os.apply(this,arguments);
   const b=document.querySelector('#layer .strow:nth-of-type(3)')||document.querySelector('#layer .strow');
-  if(b&&!document.getElementById('devrowbtn'))b.insertAdjacentHTML('afterend',`<button class="strow" id="devrowbtn" onclick="myDevices()"><span class="stic">${ic('devices',20)}</span><span class="grow"><b>My devices</b><small>Phones signed in with your code</small></span>${ic('right',16)}</button>`);
+  if(b&&!document.getElementById('devrowbtn'))b.insertAdjacentHTML('afterend',`<button class="strow" id="devrowbtn" data-click="myDevices()"><span class="stic">${ic('devices',20)}</span><span class="grow"><b>My devices</b><small>Phones signed in with your code</small></span>${ic('right',16)}</button>`);
 }}
 /* tell the server this phone's name, after sign-in and once a day */
 async function devPing(){

@@ -158,7 +158,7 @@ async function qbHome(){
   const M=await qbMeta();
   if(location.hash!=='#/qb')return;
   if(!M)return;
-  if(!M.ok){if(qbMissing(M))return qbSoon('Question bank');return setApp(`<div class="wrap"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load</h3><p class="sm">${esc(qbErr(M))}</p><button class="btn" onclick="route()">Try again</button></div></div>`)}
+  if(!M.ok){if(qbMissing(M))return qbSoon('Question bank');return setApp(`<div class="wrap"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load</h3><p class="sm">${esc(qbErr(M))}</p><button class="btn" data-click="route()">Try again</button></div></div>`)}
   QB.f=QB.f||Object.assign(qbEmptyF(),LS.get('cbt_qb_f',{}));
   ['s','c','t','l','y','o'].forEach(k=>{if(!Array.isArray(QB.f[k]))QB.f[k]=[]});if(QB.f.ex!=='NEET'&&QB.f.ex!=='JEE')QB.f.ex='';
   const total=M.rows.reduce((a,r)=>a+r.n,0);
@@ -173,8 +173,8 @@ async function qbHome(){
    <div class="qbsubs" id="qbSubs"></div>
    <div class="h2s">Choose what to practise</div>
    <div class="card"><div id="qbF"></div>
-    <div class="qbgo"><div class="grow"><b id="qbN">0</b> <span class="sm mut">questions match</span></div><button class="btn ghost sm" onclick="qbReset()">Clear</button><button class="btn" id="qbStart" onclick="qbStart()">${ic('play',16)} Start practice</button></div></div>
-   <div class="card qbgenad" onclick="location.hash='#/gen'" role="button"><span class="qbi sm">${ic('wand',20)}</span><div class="grow"><b>Make your own test</b><div class="sm mut">Choose chapters, number of questions, level and time — and schedule it.</div></div>${ic('right',18)}</div>
+    <div class="qbgo"><div class="grow"><b id="qbN">0</b> <span class="sm mut">questions match</span></div><button class="btn ghost sm" data-click="qbReset()">Clear</button><button class="btn" id="qbStart" data-click="qbStart()">${ic('play',16)} Start practice</button></div></div>
+   <div class="card qbgenad" data-click="nav('#/gen')" role="button"><span class="qbi sm">${ic('wand',20)}</span><div class="grow"><b>Make your own test</b><div class="sm mut">Choose chapters, number of questions, level and time — and schedule it.</div></div>${ic('right',18)}</div>
   </div>`);
   QB.mineS=mineS;
   document.getElementById('qbSubs').onclick=e=>{const b=e.target.closest('.qbsub');if(!b)return;QB.f.s=[b.dataset.s];QB.f.c=[];QB.f.t=[];QBDD='c';qbFilterMount('qbF',QB.f,qbUpd);qbUpd();document.getElementById('qbF').scrollIntoView({behavior:'smooth',block:'start'})};
@@ -218,7 +218,7 @@ async function qbPractice(){
   if(R.i>=R.q.length){setApp(`<div class="wrap qb"><div class="card"><div class="sk" style="height:220px"></div></div></div>`);await qbFetch()}
   if(location.hash!=='#/qb/go'||QB.run!==R)return;
   if(R.i>=R.q.length){
-    if(R.err)return setApp(`<div class="wrap qb"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load questions</h3><p class="sm">${esc(qbErr(R.err))}</p><button class="btn" onclick="route()">Try again</button> <button class="btn ghost" onclick="qbStop()">Finish</button></div></div>`);
+    if(R.err)return setApp(`<div class="wrap qb"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load questions</h3><p class="sm">${esc(qbErr(R.err))}</p><button class="btn" data-click="route()">Try again</button> <button class="btn ghost" data-click="qbStop()">Finish</button></div></div>`);
     return qbSummary(true);
   }
   qbDraw();
@@ -228,16 +228,16 @@ function qbDraw(){
   const R=QB.run,q=R.q[R.i],a=R.ans[q.id],res=R.res[q.id],L=['A','B','C','D'];
   const tags=[qbSub(q.s),q.c?qbChap(q.s,q.c):'',qbLbl(QB_LV,q.l),qbLbl(QB_TY,q.y),qbLbl(QB_SR,q.o)].filter(Boolean);
   setApp(`<div class="wrap qb qbrun">
-   <div class="qbtop"><button class="btn ghost sm" onclick="qbStop()">${ic('x',16)} End</button><div class="grow sm mut" style="text-align:center">Question <b style="color:var(--tx)">${R.i+1}</b> · ${R.ok}/${R.n} right</div><span class="chip pri">${R.n?Math.round(R.ok/R.n*100):0}%</span></div>
+   <div class="qbtop"><button class="btn ghost sm" data-click="qbStop()">${ic('x',16)} End</button><div class="grow sm mut" style="text-align:center">Question <b style="color:var(--tx)">${R.i+1}</b> · ${R.ok}/${R.n} right</div><span class="chip pri">${R.n?Math.round(R.ok/R.n*100):0}%</span></div>
    <div class="card qcard">
     <div class="qbtags">${tags.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>
     <div class="qtext">${esc(q.q)}</div>${imgTag(q.img)}
     ${(q.options||[]).map((o,i)=>{const cls=res?(i===res.answer?'ok':(i===a?'bad':'')):(a===i?'sel':'');
-      return `<button class="opt ${cls}" onclick="qbPick(${i})"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`}).join('')}
+      return `<button class="opt ${cls}" data-click="qbPick(${i})"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`}).join('')}
     ${res?`<div class="qbfb ${res.right?'ok':'bad'}">${ic(res.right?'check':'x',18)} <b>${res.right?'Correct!':'Not right'}</b>${res.right?'':` — the answer is <b>${L[res.answer]}</b>`}</div>${res.explanation?`<div class="exp"><b>Explanation:</b> ${esc(res.explanation)}</div>`:''}`
       :a!=null?`<div class="sm mut" style="margin-top:10px">Checking…</div>`:`<div class="sm mut" style="margin-top:10px">Pick an option to see the answer.</div>`}
    </div>
-   <div class="qbnav"><button class="btn ghost" ${R.i?'':'disabled'} onclick="qbGo(-1)">${ic('left',16)} Back</button><span class="grow"></span>${res?'':`<button class="btn ghost" onclick="qbGo(1)">Skip</button>`}<button class="btn" ${res?'':'disabled'} onclick="qbGo(1)">Next ${ic('right',16)}</button></div>
+   <div class="qbnav"><button class="btn ghost" ${R.i?'':'disabled'} data-click="qbGo(-1)">${ic('left',16)} Back</button><span class="grow"></span>${res?'':`<button class="btn ghost" data-click="qbGo(1)">Skip</button>`}<button class="btn" ${res?'':'disabled'} data-click="qbGo(1)">Next ${ic('right',16)}</button></div>
   </div>`);
 }
 async function qbPick(i){
@@ -260,7 +260,7 @@ function qbSummary(out){
   setApp(`<div class="wrap qb">
    <div class="card empty"><span class="qbi" style="margin:0 auto">${ic('trophy',26)}</span><h3 style="margin:12px 0 4px">${out?'You have practised every question of your choice!':'Practice finished'}</h3>
     <p class="sm mut">${R.n} answered · ${R.ok} right · ${R.n-R.ok} wrong${R.n?` · ${Math.round(R.ok/R.n*100)}% accuracy`:''}</p>
-    <div class="row" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap">${out?'':`<button class="btn" onclick="qbCont()">Continue practising</button>`}<button class="btn ghost" onclick="QB.run=null;location.hash='#/qb'">Choose again</button></div></div>
+    <div class="row" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap">${out?'':`<button class="btn" data-click="qbCont()">Continue practising</button>`}<button class="btn ghost" data-click="qbLeave()">Choose again</button></div></div>
    ${wrong.length?`<div class="h2s">Revise these (${wrong.length})</div>${wrong.map(q=>{const r=R.res[q.id],L=['A','B','C','D'];return `<div class="card"><div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
      ${(q.options||[]).map((o,j)=>`<div class="ro ${j===r.answer?'c':j===R.ans[q.id]?'w':''}"><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}</span></div>`).join('')}${r.explanation?`<div class="exp"><b>Explanation:</b> ${esc(r.explanation)}</div>`:''}</div>`}).join('')}`:''}
   </div>`);
@@ -304,10 +304,10 @@ function genCard(t){
   if(st==='done'){const pc=t.max?Math.max(0,Math.round(t.score/t.max*100)):0;
     return `<div class="card gn">${head}<div class="gnsc"><b>${+t.score}</b><span>/ ${t.max}</span></div></div>
      <div class="gnf"><span class="chip ok">${t.correct} right</span><span class="chip warn">${t.wrong} wrong</span><span class="chip">${t.skipped} skipped</span><span class="sm mut">${qbWhen(t.done)}</span><span class="grow"></span>
-     <button class="btn ghost sm" onclick="genRetake('${id}')">${ic('reset',15)} Retake</button><button class="btn sm" onclick="location.hash='#/gen/r/${id}'">Result ${ic('right',15)}</button></div><div class="qbbar"><i style="width:${pc}%"></i></div></div>`}
-  if(st==='run')return `<div class="card gn live">${head}<span class="chip warn">In progress</span></div><div class="gnf"><span class="sm mut">Ends ${qbWhen(t.ends)}</span><span class="grow"></span><button class="btn sm" onclick="genStart('${id}')">${ic('play',15)} Resume</button></div></div>`;
-  if(st==='live')return `<div class="card gn live">${head}<span class="chip ok gnlive">● Live</span></div><div class="gnf"><span class="sm mut">Opened ${qbWhen(t.at)}</span><span class="grow"></span><button class="iconbtn" aria-label="Delete" onclick="genDel('${id}')">${ic('trash',17)}</button><button class="btn sm" onclick="genStart('${id}')">${ic('play',15)} Start test</button></div></div>`;
-  return `<div class="card gn">${head}<span class="chip pri">Scheduled</span></div><div class="gnf"><span class="sm">${ic('calendar',14)} <b>${qbWhen(t.at)}</b></span><span class="sm mut gncd" data-at="${+t.at}">in ${qbLeft(t.at-qbNow())}</span><span class="grow"></span><button class="iconbtn" aria-label="Delete" onclick="genDel('${id}')">${ic('trash',17)}</button><button class="btn ghost sm" onclick="genMove('${id}')">${ic('clock',15)} Change time</button></div></div>`;
+     <button class="btn ghost sm" data-click="genRetake('${id}')">${ic('reset',15)} Retake</button><button class="btn sm" data-click="nav('#/gen/r/${id}')">Result ${ic('right',15)}</button></div><div class="qbbar"><i style="width:${pc}%"></i></div></div>`}
+  if(st==='run')return `<div class="card gn live">${head}<span class="chip warn">In progress</span></div><div class="gnf"><span class="sm mut">Ends ${qbWhen(t.ends)}</span><span class="grow"></span><button class="btn sm" data-click="genStart('${id}')">${ic('play',15)} Resume</button></div></div>`;
+  if(st==='live')return `<div class="card gn live">${head}<span class="chip ok gnlive">● Live</span></div><div class="gnf"><span class="sm mut">Opened ${qbWhen(t.at)}</span><span class="grow"></span><button class="iconbtn" aria-label="Delete" data-click="genDel('${id}')">${ic('trash',17)}</button><button class="btn sm" data-click="genStart('${id}')">${ic('play',15)} Start test</button></div></div>`;
+  return `<div class="card gn">${head}<span class="chip pri">Scheduled</span></div><div class="gnf"><span class="sm">${ic('calendar',14)} <b>${qbWhen(t.at)}</b></span><span class="sm mut gncd" data-at="${+t.at}">in ${qbLeft(t.at-qbNow())}</span><span class="grow"></span><button class="iconbtn" aria-label="Delete" data-click="genDel('${id}')">${ic('trash',17)}</button><button class="btn ghost sm" data-click="genMove('${id}')">${ic('clock',15)} Change time</button></div></div>`;
 }
 let GENT=null;
 async function genHome(){
@@ -315,7 +315,7 @@ async function genHome(){
   const r=await genList(true);
   if(location.hash!=='#/gen')return;
   if(!r)return;
-  if(!r.ok){if(qbMissing(r))return qbSoon('Test generator');return setApp(`<div class="wrap"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load</h3><p class="sm">${esc(qbErr(r))}</p><button class="btn" onclick="route()">Try again</button></div></div>`)}
+  if(!r.ok){if(qbMissing(r))return qbSoon('Test generator');return setApp(`<div class="wrap"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load</h3><p class="sm">${esc(qbErr(r))}</p><button class="btn" data-click="route()">Try again</button></div></div>`)}
   const L=QB.list,g={run:[],live:[],soon:[],done:[]};L.forEach(t=>g[genState(t)].push(t));
   g.soon.sort((a,b)=>a.at-b.at);
   const sec=(t,a)=>a.length?`<div class="h2s">${t} <span class="n">${a.length}</span></div>${a.map(genCard).join('')}`:'';
@@ -323,11 +323,11 @@ async function genHome(){
   setApp(`<div class="wrap qb">
    <div class="crumb"><a href="#/">${ic('left',16)} Home</a></div>
    <div class="card qbhero"><span class="qbi">${ic('wand',24)}</span><div class="grow"><h2>Test generator</h2><p class="sm mut">Make your own test: choose subjects, chapters, topics, level, question type and source, the number of questions and the time — start now or schedule it for any day.</p></div></div>
-   <button class="btn block gnnew" onclick="location.hash='#/gen/new'">${ic('wand',18)} Create a new test</button>
+   <button class="btn block gnnew" data-click="nav('#/gen/new')">${ic('wand',18)} Create a new test</button>
    ${done.length?`<div class="stats qbst"><div class="stat"><b>${done.length}</b><span>Tests taken</span></div><div class="stat"><b>${avg}%</b><span>Average score</span></div><div class="stat"><b>${g.soon.length}</b><span>Scheduled</span></div></div>`:''}
    ${sec('In progress',g.run)}${sec('Live now',g.live)}${sec('Scheduled',g.soon)}${sec('Completed',done)}
    ${L.length?'':`<div class="card empty">${ic('calendar',28)}<h3 style="margin:10px 0 4px">No tests yet</h3><p class="sm mut">Create your first test. It goes live at the time you choose, and you get a full result with solutions.</p></div>`}
-   <div class="card qbgenad" onclick="location.hash='#/qb'" role="button"><span class="qbi sm">${ic('bank',20)}</span><div class="grow"><b>Question bank</b><div class="sm mut">Unlimited practice with answers and explanations.</div></div>${ic('right',18)}</div>
+   <div class="card qbgenad" data-click="nav('#/qb')" role="button"><span class="qbi sm">${ic('bank',20)}</span><div class="grow"><b>Question bank</b><div class="sm mut">Unlimited practice with answers and explanations.</div></div>${ic('right',18)}</div>
   </div>`);
   clearInterval(GENT);
   GENT=setInterval(()=>{
@@ -344,7 +344,7 @@ async function genNew(){
   const M=await qbMeta();
   if(location.hash!=='#/gen/new')return;
   if(!M)return;
-  if(!M.ok){if(qbMissing(M))return qbSoon('Test generator');return setApp(`<div class="wrap"><div class="card empty"><p class="sm">${esc(qbErr(M))}</p><button class="btn" onclick="route()">Try again</button></div></div>`)}
+  if(!M.ok){if(qbMissing(M))return qbSoon('Test generator');return setApp(`<div class="wrap"><div class="card empty"><p class="sm">${esc(qbErr(M))}</p><button class="btn" data-click="route()">Try again</button></div></div>`)}
   const def=new Date(Date.now()+36e5);def.setMinutes(0,0,0);
   QB.form=QB.form||{title:'',f:qbEmptyF(),n:30,dur:45,durAuto:true,mark:'4',order:'mix',when:'now',day:new Date(new Date(def).setHours(0,0,0,0)).getTime(),hm:def.getHours()*60};
   const F=QB.form,days=genDays();
@@ -374,7 +374,7 @@ async function genNew(){
      <div class="grow"><div class="qbl">Time</div><select id="gnTime">${times.map(([v,l])=>`<option value="${v}" ${v===F.hm?'selected':''}>${l}</option>`).join('')}</select></div></div>
      <p class="sm mut" style="margin:8px 0 0">The test goes live at this time. Open the app then and press <b>Start test</b>; your timer starts when you start.</p></div>
    </div>
-   <button class="btn block gnnew" id="gnGo" onclick="genCreate()">${ic('wand',18)} Create test</button>
+   <button class="btn block gnnew" id="gnGo" data-click="genCreate()">${ic('wand',18)} Create test</button>
   </div>`);
   const upd=()=>{
     const av=qbCount(QB.meta.rows,qbEff(F.f));const e=document.getElementById('gnAv');if(e)e.textContent=av.toLocaleString('en-IN');
@@ -425,7 +425,7 @@ async function genRetake(id){
 }
 async function genDel(id){
   if(!qbUid(id))return;
-  modal(`<h2>Delete this test?</h2><p class="mut" style="margin:6px 0 0">It will be removed from your list.</p><div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Keep</button><button class="btn danger" style="flex:1" id="gnDelY">Delete</button></div>`);
+  modal(`<h2>Delete this test?</h2><p class="mut" style="margin:6px 0 0">It will be removed from your list.</p><div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" data-click="closeModal()">Keep</button><button class="btn danger" style="flex:1" id="gnDelY">Delete</button></div>`);
   document.getElementById('gnDelY').onclick=async()=>{
     closeModal();const r=await rpc('cbt_gen_edit',{p_id:id,p_action:'delete',p_at:null});
     if(authErr(r))return;if(!r||!r.ok)return toast(qbErr(r));
@@ -440,7 +440,7 @@ function genMove(id){
   modal(`<h2>Change the time</h2><p class="mut sm" style="margin:6px 0 12px">${esc(t.title)}</p>
    <div class="gnrow"><div class="grow"><div class="qbl">Day</div><select id="mvDay">${genDays().map(([v,l])=>`<option value="${v}" ${v===day?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
    <div class="grow"><div class="qbl">Time</div><select id="mvTime">${times.map(([v,l])=>`<option value="${v}" ${v===hm?'selected':''}>${l}</option>`).join('')}</select></div></div>
-   <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancel</button><button class="btn" style="flex:1" id="mvY">Save</button></div>`);
+   <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" data-click="closeModal()">Cancel</button><button class="btn" style="flex:1" id="mvY">Save</button></div>`);
   document.getElementById('mvY').onclick=async()=>{
     const at=+document.getElementById('mvDay').value+(+document.getElementById('mvTime').value)*60000;
     if(at<Date.now()-60000)return toast('Choose a time in the future');
@@ -478,22 +478,22 @@ async function genStart(id){
 function gSt(i){const q=GT.q[i],a=GP.ans[q.id]!=null,m=!!GP.mark[q.id];return a&&m?'mans':m?'mark':a?'ans':GP.vis[q.id]?'na':'nv'}
 function gPal(){
   const c={nv:0,na:0,ans:0,mark:0,mans:0};GT.q.forEach((_,i)=>c[gSt(i)]++);
-  return `<div class="pal">${GT.q.map((_,i)=>`<button class="${gSt(i)} ${i===GP.cur?'cur':''}" onclick="gGo(${i})">${i+1}</button>`).join('')}</div>
+  return `<div class="pal">${GT.q.map((_,i)=>`<button class="${gSt(i)} ${i===GP.cur?'cur':''}" data-click="gGo(${i})">${i+1}</button>`).join('')}</div>
   <div class="leg2"><span><i class="lg ans">${c.ans}</i>Answered</span><span><i class="lg na">${c.na}</i>Not answered</span><span><i class="lg nv">${c.nv}</i>Not visited</span><span><i class="lg mark">${c.mark}</i>Marked</span><span style="grid-column:1/3"><i class="lg mans">${c.mans}</i>Answered &amp; marked (will be evaluated)</span></div>`;
 }
 function gDraw(){
   if(!GT)return;
   const n=GT.q.length,q=GT.q[GP.cur],a=GP.ans[q.id],L=['A','B','C','D'];GP.vis[q.id]=1;
   $('#app').innerHTML=`<div class="cbtbar"><div class="tb-l"><div class="tb-title">${esc(GT.title)}</div><div class="sm mut cand">${esc(qbSub(q.s))}${q.c?' · '+esc(qbChap(q.s,q.c)):''}</div></div>
-   <div class="timer" id="tm">${ic('clock')}<span>--:--</span></div><button class="btn danger sm" onclick="gAsk()">Submit</button></div>
+   <div class="timer" id="tm">${ic('clock')}<span>--:--</span></div><button class="btn danger sm" data-click="gAsk()">Submit</button></div>
    <div class="tlayout"><section class="card qcard"><div class="qmeta"><b>Question ${GP.cur+1} <span class="mut" style="font-weight:500">of ${n}</span></b><span class="chip ok">+${GT.plus}</span>${GT.minus?`<span class="chip warn">−${GT.minus}</span>`:''}${GP.mark[q.id]?'<span class="chip pri">Marked</span>':''}<span style="flex:1"></span><span class="chip">${esc(qbLbl(QB_LV,q.l))}</span></div>
    <div class="qtext">${esc(q.q)}</div>${imgTag(q.img)}
-   ${(q.options||[]).map((o,i)=>`<button class="opt ${a===i?'sel':''}" onclick="gSel(${i})"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`).join('')}</section>
-   <aside class="side card">${gPal()}<button class="btn danger block" style="margin-top:14px" onclick="gAsk()">Submit test</button></aside></div>
-   <div class="bbar"><div class="r"><button class="btn warn sm" onclick="gMarkNext()">${ic('flag')} Mark &amp; Next</button><button class="btn ghost sm" onclick="gClr()">Clear</button><button class="btn sm" onclick="gSaveNext()">Save &amp; Next ${ic('right')}</button></div>
-   <div class="r nav"><button class="btn ghost sm" ${GP.cur===0?'disabled':''} onclick="gGo(${GP.cur-1})">${ic('left')} Back</button><button class="btn soft sm only-m" onclick="gPalT(true)">${ic('grid')} Palette</button><button class="btn ghost sm" ${GP.cur===n-1?'disabled':''} onclick="gGo(${GP.cur+1})">Next ${ic('right')}</button></div></div>
-   <div class="sheet ${palOpen?'open':''}" onclick="if(event.target===this)gPalT(false)"><div class="in"><div class="grab"></div><b>Question palette</b><div style="margin-top:12px">${gPal()}</div>
-   <button class="btn danger block" style="margin-top:14px" onclick="gAsk()">Submit test</button></div></div>`;
+   ${(q.options||[]).map((o,i)=>`<button class="opt ${a===i?'sel':''}" data-click="gSel(${i})"><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`).join('')}</section>
+   <aside class="side card">${gPal()}<button class="btn danger block" style="margin-top:14px" data-click="gAsk()">Submit test</button></aside></div>
+   <div class="bbar"><div class="r"><button class="btn warn sm" data-click="gMarkNext()">${ic('flag')} Mark &amp; Next</button><button class="btn ghost sm" data-click="gClr()">Clear</button><button class="btn sm" data-click="gSaveNext()">Save &amp; Next ${ic('right')}</button></div>
+   <div class="r nav"><button class="btn ghost sm" ${GP.cur===0?'disabled':''} data-click="gGo(${GP.cur-1})">${ic('left')} Back</button><button class="btn soft sm only-m" data-click="gPalT(true)">${ic('grid')} Palette</button><button class="btn ghost sm" ${GP.cur===n-1?'disabled':''} data-click="gGo(${GP.cur+1})">Next ${ic('right')}</button></div></div>
+   <div class="sheet ${palOpen?'open':''}" data-click="self;gPalT(false)"><div class="in"><div class="grab"></div><b>Question palette</b><div style="margin-top:12px">${gPal()}</div>
+   <button class="btn danger block" style="margin-top:14px" data-click="gAsk()">Submit test</button></div></div>`;
   gTick(true);
 }
 function gKeep(){if(GT&&GP){GP.dirty=true;LS.set(gKey(GT.id),{ans:GP.ans,mark:GP.mark,vis:GP.vis})}}
@@ -517,7 +517,7 @@ function gAsk(){
   const n=GT.q.length,a=GT.q.filter(q=>GP.ans[q.id]!=null).length,m=GT.q.filter(q=>GP.mark[q.id]).length;
   modal(`<h2>Submit test?</h2><p class="mut" style="margin:6px 0 0">You won't be able to change your answers after this.</p>
    <div class="mgrid"><div><b style="color:var(--ok)">${a}</b><span class="sm mut">Answered</span></div><div><b style="color:var(--bad)">${n-a}</b><span class="sm mut">Unanswered</span></div><div><b style="color:var(--pri)">${m}</b><span class="sm mut">Marked</span></div></div>
-   <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Keep going</button><button class="btn danger" style="flex:1" onclick="closeModal();gFinish()">Submit</button></div>`);
+   <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" data-click="closeModal()">Keep going</button><button class="btn danger" style="flex:1" data-click="closeModal();gFinish()">Submit</button></div>`);
 }
 async function gFinish(){
   if(!GT)return;
@@ -530,7 +530,7 @@ async function gFinish(){
     if(r&&r.ok){LS.del(gKey(t.id));break}
     if(n>=4){   // keep the answers on the phone; the server marks the saved ones when the time is over
       INTEST=false;GT=null;GP=null;document.body.classList.remove('intest');
-      setApp(`<div class="wrap"><div class="card empty">${ic('wifi',32)}<h3 style="margin:10px 0 4px">Could not submit</h3><p class="sm">${esc(qbErr(r))} Your answers are saved on this phone.</p><button class="btn" onclick="genStart('${esc(t.id)}')">Try again</button></div></div>`);return;
+      setApp(`<div class="wrap"><div class="card empty">${ic('wifi',32)}<h3 style="margin:10px 0 4px">Could not submit</h3><p class="sm">${esc(qbErr(r))} Your answers are saved on this phone.</p><button class="btn" data-click="genStart('${esc(t.id)}')">Try again</button></div></div>`);return;
     }
     await new Promise(k=>setTimeout(k,2000*(n+1)*(0.6+Math.random()*0.8)));
   }
@@ -566,9 +566,9 @@ function genResDraw(){
    <div class="stats qbst"><div class="stat"><b style="color:var(--ok)">${t.correct}</b><span>Correct</span></div><div class="stat"><b style="color:var(--bad)">${t.wrong}</b><span>Wrong</span></div><div class="stat"><b>${t.skipped}</b><span>Skipped</span></div><div class="stat"><b>${acc}%</b><span>Accuracy</span></div><div class="stat"><b>${Math.floor(used/60)}m ${used%60}s</b><span>Time used</span></div></div>
    <div class="h2s">Subject-wise</div><div class="card scroll"><table class="tbl sm"><tr><th>Subject</th><th>Qs</th><th>Right</th><th>Wrong</th><th>Left</th><th>Score</th></tr>${subs.map(row).join('')}</table></div>
    ${chs.length>1?`<div class="h2s">Chapter-wise <span class="mut sm">(weakest first)</span></div><div class="card scroll"><table class="tbl sm"><tr><th>Chapter</th><th>Qs</th><th>Right</th><th>Wrong</th><th>Left</th><th>Score</th></tr>${chs.map(row).join('')}</table></div>`:''}
-   <div class="row" style="gap:8px;margin:14px 0;flex-wrap:wrap"><button class="btn" onclick="genRetake('${esc(t.id)}')">${ic('reset',16)} Retake this test</button><button class="btn ghost" onclick="location.hash='#/gen/new'">${ic('wand',16)} New test</button></div>
+   <div class="row" style="gap:8px;margin:14px 0;flex-wrap:wrap"><button class="btn" data-click="genRetake('${esc(t.id)}')">${ic('reset',16)} Retake this test</button><button class="btn ghost" data-click="nav('#/gen/new')">${ic('wand',16)} New test</button></div>
    <div class="h2s">Solutions</div>
-   <div class="seg gnrf">${[['all','All',Q.length],['w','Wrong',t.wrong],['s','Skipped',t.skipped],['c','Correct',t.correct]].map(([k,l,n])=>`<button class="${fl===k?'on':''}" onclick="QB.rf='${k}';genResDraw()">${l} ${n}</button>`).join('')}</div>
+   <div class="seg gnrf">${[['all','All',Q.length],['w','Wrong',t.wrong],['s','Skipped',t.skipped],['c','Correct',t.correct]].map(([k,l,n])=>`<button class="${fl===k?'on':''}" data-click="genResTab('${k}')">${l} ${n}</button>`).join('')}</div>
    ${show.length?show.map(([q,i])=>{const st=q.my==null?'skip':q.my===q.a?'ok':'bad';
      return `<div class="card gnsol"><div class="qbtags"><b class="chip ${st==='ok'?'ok':st==='bad'?'warn':''}">Q${i+1} · ${st==='ok'?'Correct':st==='bad'?'Wrong':'Skipped'}</b><span class="chip">${esc(qbSub(q.s))}</span>${q.c?`<span class="chip">${esc(qbChap(q.s,q.c))}</span>`:''}<span class="chip">${esc(qbLbl(QB_LV,q.l))}</span></div>
       <div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
@@ -590,16 +590,16 @@ async function genHomeCard(){
   }
   const w2=document.querySelector('#app>.wrap');if(!w2||w2.querySelector('.qbhome'))return;
   const tgt=w2.querySelector('.card');if(!tgt)return;
-  const liveH=live?`<div class="card qbhome qblive" role="button" onclick="${live.at<=qbNow()?`genStart('${esc(live.id)}')`:`location.hash='#/gen'`}"><span class="qbi sm">${ic(live.at<=qbNow()?'play':'calendar',20)}</span><div class="grow"><b>${live.at<=qbNow()?(live.started?'Your test is in progress':'Your test is live now'):'Your test today'}</b><div class="sm mut">${esc(live.title)} · ${live.at<=qbNow()?'tap to '+(live.started?'resume':'start'):qbWhen(live.at)}</div></div>${ic('right',18)}</div>`:'';
-  tgt.insertAdjacentHTML('afterend',`${liveH}<div class="qbhome qbtiles"><button class="card" onclick="location.hash='#/gen'"><span class="qbi sm">${ic('wand',20)}</span><b>Test generator</b><span class="sm mut">Make &amp; schedule your own test</span></button><button class="card" onclick="location.hash='#/qb'"><span class="qbi sm">${ic('bank',20)}</span><b>Question bank</b><span class="sm mut">Unlimited practice</span></button></div>`);
+  const liveH=live?`<div class="card qbhome qblive" role="button" data-click="${live.at<=qbNow()?`genStart('${esc(live.id)}')`:`nav('#/gen')`}"><span class="qbi sm">${ic(live.at<=qbNow()?'play':'calendar',20)}</span><div class="grow"><b>${live.at<=qbNow()?(live.started?'Your test is in progress':'Your test is live now'):'Your test today'}</b><div class="sm mut">${esc(live.title)} · ${live.at<=qbNow()?'tap to '+(live.started?'resume':'start'):qbWhen(live.at)}</div></div>${ic('right',18)}</div>`:'';
+  tgt.insertAdjacentHTML('afterend',`${liveH}<div class="qbhome qbtiles"><button class="card" data-click="nav('#/gen')"><span class="qbi sm">${ic('wand',20)}</span><b>Test generator</b><span class="sm mut">Make &amp; schedule your own test</span></button><button class="card" data-click="nav('#/qb')"><span class="qbi sm">${ic('bank',20)}</span><b>Question bank</b><span class="sm mut">Unlimited practice</span></button></div>`);
 }
 {const _om=openMenu;openMenu=function(){_om.apply(this,arguments);
   const b=document.getElementById('dripyq')||[...document.querySelectorAll('#layer .dri')].find(x=>/Test History/.test(x.textContent));
-  if(b&&!document.getElementById('drigen'))b.insertAdjacentHTML('afterend',`<button class="dri" id="drigen" onclick="closeModal();location.hash='#/gen'">${ic('wand',22)}<span>Test Generator</span><em class="drnew">NEW</em></button><button class="dri" id="driqb" onclick="closeModal();location.hash='#/qb'">${ic('bank',22)}<span>Question Bank</span><em class="drnew">NEW</em></button>`)}}
+  if(b&&!document.getElementById('drigen'))b.insertAdjacentHTML('afterend',`<button class="dri" id="drigen" data-click="closeModal();nav('#/gen')">${ic('wand',22)}<span>Test Generator</span><em class="drnew">NEW</em></button><button class="dri" id="driqb" data-click="closeModal();nav('#/qb')">${ic('bank',22)}<span>Question Bank</span><em class="drnew">NEW</em></button>`)}}
 if(typeof viewLibrary==='function'){const _vl=viewLibrary;viewLibrary=function(){
   _vl.apply(this,arguments);
   const g=document.querySelector('#app .lib .lgs .lgp');
-  if(g&&typeof lrow==='function')g.insertAdjacentHTML('afterbegin',lrow("location.hash='#/qb'",'bank','Question bank','Unlimited practice')+lrow("location.hash='#/gen'",'wand','Test generator','Make and schedule your own test'));
+  if(g&&typeof lrow==='function')g.insertAdjacentHTML('afterbegin',lrow("nav('#/qb')",'bank','Question bank','Unlimited practice')+lrow("nav('#/gen')",'wand','Test generator','Make and schedule your own test'));
 }}
 {
   const _r0=route0;
@@ -704,3 +704,5 @@ if(typeof viewLibrary==='function'){const _vl=viewLibrary;viewLibrary=function()
 `;document.head.appendChild(st)}
 
 ;(window.__p=window.__p||{})['app25']=1;
+/* buttons (acts.js) */
+ACT({qbLeave(){QB.run=null;location.hash='#/qb'},genResTab(k){QB.rf=k;genResDraw()}});

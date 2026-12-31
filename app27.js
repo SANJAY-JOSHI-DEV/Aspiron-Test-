@@ -11,7 +11,7 @@ if(webTab())document.documentElement.classList.add('web');
 IC.receipt='<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>';
 IC.doc='<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>';
 
-// [icon, label, target, new?]: target '#/..' or 'page.html' = a link; {f:'code()'} = runs that code
+// [icon, label, target, new?]: target '#/..' or 'page.html' = a link; {f:'name()'} = a button step (acts.js)
 function webGroups(){
   const g=[
     ['Study',[['home','Home','#/'],['file','Test Series','#/series'],['book','Library','#/lib'],['pyq','PYQ Analysis','#/pyq',1],['bank','Question Bank','#/qb',1],['wand','Test Generator','#/gen',1]]],
@@ -38,10 +38,10 @@ function webItems(cls,close){
     const inner=`${ic(i,sz)}<span>${esc(t)}</span>${nw?'<em class="drnew">NEW</em>':''}`;
     if(typeof to==='string'){
       const on=to===cur;
-      return `<a class="${cls}${on?' on':''}" href="${to}"${on?' aria-current="page"':''}${close?' onclick="closeModal()"':''}>${inner}</a>`;
+      return `<a class="${cls}${on?' on':''}" href="${to}"${on?' aria-current="page"':''}${close?' data-click="closeModal()"':''}>${inner}</a>`;
     }
-    return `<button class="${cls}" onclick="${close?'closeModal();':''}${to.f}">${inner}</button>`;
-  }).join('')).join('')+webSoc()+`<div class="sbd"></div><button class="${cls} out" onclick="${close?'closeModal();':''}signOut()">${ic('logout',sz)}<span>Logout</span></button>`;
+    return `<button class="${cls}" data-click="${close?'closeModal();':''}${to.f}">${inner}</button>`;
+  }).join('')).join('')+webSoc()+`<div class="sbd"></div><button class="${cls} out" data-click="${close?'closeModal();':''}signOut()">${ic('logout',sz)}<span>Logout</span></button>`;
 }
 /* "Follow us" icons (Admin → Social media; config.js): in the phone menu, the side menu and the footer. Nothing when none is on. */
 function webSoc(foot){
@@ -66,7 +66,7 @@ function webSide(){
   const nm=(typeof pfName==='function'&&pfName())||AUTH.name||'',o=typeof pfGet==='function'?pfGet():{};
   const sub=[o.exam,o.cls].filter(Boolean).join(' · ')||'View profile';
   s.innerHTML=`<a class="wsb" href="#/" aria-label="Aspiron Education home"><img src="icon-192.png" alt="" width="34" height="34"><span><b>Aspiron</b><i>Education</i></span></a>
-   <button class="wsme" onclick="openProfile()"><span class="wsav">${pfInner(nm)}</span><span class="grow"><b>${esc(nm||'My profile')}</b><i>${esc(sub)}</i></span>${ic('right',16)}</button>
+   <button class="wsme" data-click="openProfile()"><span class="wsav">${pfInner(nm)}</span><span class="grow"><b>${esc(nm||'My profile')}</b><i>${esc(sub)}</i></span>${ic('right',16)}</button>
    <nav class="wsl">${webItems('wsi',false)}</nav>`;
 }
 /* footer with the policy links: website only (big screen, or the sign-in page) */
