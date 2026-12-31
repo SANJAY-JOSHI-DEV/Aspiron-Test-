@@ -185,4 +185,4 @@ html[data-theme="dark"] .au3-steps li>i{background:var(--grad);color:#ffffff}
 a.au3-btn{color:var(--onInk)}
 .au3 .au3-legal{margin:14px auto 0}
 
-.au3-ok{display:flex;gap:10px;align-items:flex-start;margin:4px 2px 12px;font-size:13px;line-height:1.5;cursor:pointer}.au3-ok input{width:20px;height:20px;flex:none;margin:1px 0 0}.au3-ok a{text-decoration:underline}
+.au3-ok{display:flex;gap:10px;align-items:flex-start;margin:4px 2px 12px;font-size:13px;line-height:1.5;cursor:pointer}.au3-ok input{width:20px;height:20px;flex:none;margin:1px 0 0}.au3-ok a{text-decoration:underline}.au3-ok em{display:block;color:var(--mut);font-style:normal;font-size:12px;margin-top:2px}

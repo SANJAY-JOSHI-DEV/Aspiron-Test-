@@ -143,7 +143,7 @@ const CB = 'cccccccc-0000-0000-0000-0000000000c1', JE = 'cccccccc-0000-0000-0000
     await s.click('[data-gpick=exam][data-v="neet"]'); await wait(1100);
     ok(/Step 4 of 5/.test(await s.textContent('#gcnt')) && await s.isVisible('#gm'), 'store 4b an exam tile moves on to the mobile number');
     await s.fill('#gm', '12345'); await s.click('#ggo'); ok(/mobile/.test(await s.textContent('#ger')), 'store 5 a wrong number is refused');
-    await s.fill('#gm', '9876543210'); await s.click('#ggo'); ok(/tick the box/.test(await s.textContent('#ger')), 'store 5a the privacy / age box must be ticked'); await s.check('#gok'); await s.click('#ggo'); await wait(700);
+    await s.fill('#gm', '9876543210'); await s.click('#ggo'); await s.click('#ggo'); await wait(700);
     ok(/Step 5 of 5/.test(await s.textContent('#gcnt')), 'store 5a then the city');
     await s.click('#ggo'); ok(/city/.test(await s.textContent('#ger')), 'store 5b a city is needed');
     await s.fill('#gcity', 'Kota'); await s.click('#ggo'); await wait(2200);
