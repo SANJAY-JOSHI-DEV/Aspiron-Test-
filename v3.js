@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=184;
+const V3VER=185;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -275,13 +275,19 @@ function fontPreviews(){if(document.getElementById('v3fn-pv'))return;const l=doc
 function thExtras(t,tk){const k=ART[t.art]&&t.art!=='none'?t.art:'';
   if(k){host.style.setProperty('--art',artUrl(k,tk,t.blur));host.dataset.art=k}else{host.style.removeProperty('--art');delete host.dataset.art}
   const f=FONTS[t.font]?t.font:'geist';fontLoad(f);host.style.setProperty('--f',fontStack(f))}
+/* the Results page (dark top, v185) in the theme's colours: --rh1/--rh2 = the hero colours, darkened if a hero colour of your
+   own is too light for white text; --rhg = the light accent, lifted until it is clear on them (Ivory & Navy: gold) */
+function rhTheme(t,mode,pal,tk){const own=t.hue||(t.cus&&t.cus[mode]&&t.cus[mode].acc),S=host.style;let a=solid(tk.h1)||'#24304f',b=solid(tk.h2)||'#111827',g=!own&&mode==='light'&&pal==='F'?'#e9cb86':solid(tk.a1)||'#e6cf9a',i=0;
+  while(ccr(a,'#ffffff')<8&&i++<14){a=cmix(a,'#000000',.14);b=cmix(b,'#000000',.14)}i=0;while(ccr(g,a)<5&&i++<14)g=cmix(g,'#ffffff',.16);
+  S.setProperty('--rh1',a);S.setProperty('--rh2',b);S.setProperty('--rhg',g);S.setProperty('--rhgOn',conOn(g));
+  if(!own&&pal==='B'&&mode!=='black')host.dataset.mono='1';else delete host.dataset.mono}
 function applyTheme(t,quick){if(!host)return;const mode=resolveMode(t.mode),pal=THEMES[mode].pals[t.pal[mode]]?t.pal[mode]:'A',tk=tkOf(t);
-  for(const k in TK)host.style.setProperty(TK[k],tk[k]);thExtras(t,tk);
+  for(const k in TK)host.style.setProperty(TK[k],tk[k]);thExtras(t,tk);rhTheme(t,mode,pal,tk);
   CHL[mode==='light'?'light':'dark'].forEach((c,i)=>host.style.setProperty('--c'+(i+1),c));
   host.dataset.mode=mode;host.dataset.pal=pal;document.body.style.setProperty('--v3bg',tk.bg);
   /* the few classic pieces still in use (exam engine, its pop-ups) take the same colours: no old blue anywhere */
   if(quick){clearTimeout(docT);docT=setTimeout(()=>applyDoc(t),900)}else applyDoc(t)
-  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',tk.bg)}
+  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',scr&&scr.classList.contains('rhx')?host.style.getPropertyValue('--rh1'):tk.bg)}
   try{if(window.__lab3d&&window.__lab3d.theme&&document.getElementById('aspiron-3d-lab'))window.__lab3d.theme(l3Theme())}catch(e){}}
 /* the engine's own pages (exam, its pop-ups) read these on <html>; changing them restyles the whole document */
 let docT=0;
@@ -328,7 +334,7 @@ try{if(window.visualViewport){const vv=visualViewport;let kbUp=false,last=-1;
 /* ---------- full-screen pages; the phone's back button closes them ---------- */
 let STK=[],scr,undT=0;
 const top=()=>STK[STK.length-1],scrOpen=()=>STK.length>0;
-function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.toggle('spc',v.key==='sp');scr.classList.toggle('pfx',v.key==='res');scr.classList.toggle('luv',v.key==='lvl'||v.key==='lvmap'||v.key==='prof');scr.classList.remove('pfxt','pfxf');$$('#scr .pfo-fx').forEach(e=>e.remove());PFX.m=null;if(v.key!=='sp')spFxOff();scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
+function drawScr(dir){const v=top();if(!v)return;scr.classList.toggle('bleed',!!v.bleed);scr.classList.toggle('spc',v.key==='sp');scr.classList.toggle('pfx',v.key==='res');rhBar(v.key==='rhub'||v.key==='hists');scr.classList.toggle('luv',v.key==='lvl'||v.key==='lvmap'||v.key==='prof');scr.classList.remove('pfxt','pfxf');$$('#scr .pfo-fx').forEach(e=>e.remove());PFX.m=null;if(v.key!=='sp')spFxOff();scr.classList.remove('solid','pfmini');$('#scrT').textContent=v.t;$('#scrS').textContent=v.s||'';$('#scrR').innerHTML=v.right?v.right():'';
   $('#scrB').innerHTML=`<div class="scr-in${dir?' '+dir:''}">${v.html()}</div>`;v.after&&v.after();entr($('#scrB'))}
 /* Entrance: a tap (open a page, change a tab or a group) arms it; the first drawn content (no skeleton) within 2 s plays it
    once: cards rise one after another (the first 8 on screen), a series tab slides in from its side. Data that arrives
@@ -1915,8 +1921,6 @@ function histGroups(){const M=new Map();
     g.best=Math.max(...g.att.map(rawPct));g.last=g.att[g.att.length-1];g.first=g.att[0]});
   return G.sort((a,b)=>(b.last.at||0)-(a.last.at||0))}
 const attLbl=(g,i)=>i===0?(g.t&&g.t.practice?'Practice':g.first.late?'Late attempt (no rank)':liveTill(g.t)!=null&&g.first.at<=liveTill(g.t)?'Live attempt · counts for rank':'First attempt · counts for rank'):'Re-attempt '+i;
-function spark(att){const n=att.length,P=att.map(rawPct),mx=Math.max(20,...P),W=64,H=26,bw=Math.min(9,(W-(n-1)*3)/n),x0=(W-(n*bw+(n-1)*3))/2;
-  return `<svg class="hs3-sp" viewBox="0 0 ${W} ${H}" aria-hidden="true">${P.map((p,i)=>{const h=Math.max(2,Math.abs(p)/mx*(H-2));return `<rect x="${(x0+i*(bw+3)).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${i===0?'a':'b'}"/>`}).join('')}</svg>`}
 /* v88: the bell on a result that is still held back: "Result is out" notification (supabase_v79_result_alerts.sql + send-push v3).
    RA3.ok stays false (no bell) until the server has the functions. */
 const RA3={ok:false,ids:new Set(),loading:false,loaded:false,busy:false};
@@ -1934,7 +1938,7 @@ function waitCard(p){const t=tOf(p.test_id),s=t&&sOf(t.series_id),ra=p.result_at
   return `<article class="card hs3-w"><div class="hs3-wt"><span class="hs3-wp">${ic('clock',14)}WAITING FOR RESULT</span>${ra?raBell(p.test_id):''}</div>
    <b class="hs3-wn">${esc3(p.title||titleOf(p))}</b><small>${s?esc3(s.title)+' · ':''}Submitted ${dayWord(p.at)}, ${fT(p.at)}</small>
    ${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div><p class="hint" style="margin:0">Result, rank and answer key at <b>${dayWord(ra)}, ${fT(ra)}</b>. You can re-attempt after that.</p>`:''}</article>`}
-function histTick(){const n=nowMs();let due=false;root.querySelectorAll('[data-cdw]').forEach(e=>{const ms=+e.dataset.cdw-n;if(ms<=0)due=true;e.textContent=cdTxt(ms)});
+function histTick(){const n=nowMs();let due=false;root.querySelectorAll('[data-cdw]').forEach(e=>{const ms=+e.dataset.cdw-n;if(ms<=0)due=true;e.textContent=cdTxt(ms)});root.querySelectorAll('[data-cda]').forEach(e=>{const [a,b]=e.dataset.cda.split(',').map(Number);e.setAttribute('stroke-dasharray',rhPct(a,b)+' 200')});
   if(due){clearInterval(histT);histT=0;try{loadCat(true).then(()=>{if(top()&&(top().key==='hist'||top().key==='hist3'||top().key==='rhub'))redraw()})}catch(e){}}}
 function histAfter(){try{carSync()}catch(e){}clearInterval(histT);histT=0;if(root.querySelector('[data-cdw]'))histT=setInterval(histTick,1000)}
 const histLeave=()=>{clearInterval(histT);histT=0};
@@ -1946,17 +1950,18 @@ function histView(){return {t:'Test history',s:`${histGroups().length} tests`,ke
    ${histSeries(G).map(x=>`<button class="card hs3-g hs3-s" data-a="histSer" data-id="${esc3(x.id)}"><span class="ti g">${ic('layers',20)}</span><div class="hs3-gb"><b>${esc3(x.title)}</b><small>Last attempt ${dS(x.last)}</small>
      <div class="hs3-gs"><span class="hs3-c">${x.G.length} test${x.G.length===1?'':'s'}</span><span>${x.att} attempt${x.att===1?'':'s'}</span><span>Avg best <b>${x.avg}%</b></span></div></div>${ic('right',16)}</button>`).join('')}</section>`:''}`}}}
 /* v155: the history is grouped by test series: tap a series to see its tests in the order they are in the series */
-const gCard=g=>`<button class="card hs3-g" data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"><div class="hs3-gb"><b>${esc3(g.title)}</b><small>${g.s?esc3(g.s.title)+' · ':''}${dS(g.last.at)}</small>
-  <div class="hs3-gs"><span class="hs3-c">${g.att.length} attempt${g.att.length===1?'':'s'}</span><span>Best <b>${Math.max(0,g.best)}%</b></span><span>Latest <b>${Math.max(0,rawPct(g.last))}%</b></span></div></div>${spark(g.att)}${ic('right',16)}</button>`;
 function histSeries(G){const M=new Map();G.forEach(g=>{const id=(g.t&&g.t.series_id)||'__none';if(!M.has(id))M.set(id,{id,title:id==='__none'?'Other tests':((sOf(id)||{}).title||'Test series'),G:[],att:0,last:0});
   const x=M.get(id);x.G.push(g);x.att+=g.att.length;x.last=Math.max(x.last,g.last.at||0)});
   return [...M.values()].map(x=>Object.assign(x,{avg:Math.round(x.G.reduce((a,g)=>a+Math.max(0,g.best),0)/x.G.length)})).sort((a,b)=>b.last-a.last)}
 function histSerView(id){const sid=id==='__none'?null:id,title=sid?((sOf(sid)||{}).title||'Test series'):'Other tests';
-  return {t:title,get s(){const n=histGroups().filter(g=>((g.t&&g.t.series_id)||'__none')===id).length;return `${n} test${n===1?'':'s'} attempted`},key:'hists',
+  return {t:title,get s(){const n=histGroups().filter(g=>((g.t&&g.t.series_id)||'__none')===id).length;return `${n} test${n===1?'':'s'} attempted`},key:'hists',leave:()=>rhBar(false),after:rhArcEnd,
    html:()=>{const order=sid?testsOf(sid).map(t=>t.id):[],G=histGroups().filter(g=>((g.t&&g.t.series_id)||'__none')===id)
       .sort((a,b)=>{const ia=order.indexOf(a.id),ib=order.indexOf(b.id);return (ia<0?9999:ia)-(ib<0?9999:ib)||(a.first.at||0)-(b.first.at||0)});
-     return G.length?`<div class="list">${G.map(gCard).join('')}</div>`:`<div class="card empty"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Attempted tests of this series show here.</p></div>`}}}
-A.histSer=el=>push(histSerView(el.dataset.id));
+     if(!G.length)return `<section class="rh-hero">${rhNone('hist','No tests yet','Attempted tests of this series show here.')}</section><section class="rh-sheet">${rhGo1}</section>`;
+     const avg=Math.round(G.reduce((a,g)=>a+Math.max(0,g.best),0)/G.length),att=G.reduce((a,g)=>a+g.att.length,0);
+     return `<section class="rh-hero">${rhArc(avg,`<b>${avg}%</b>`,'Average best score')}<p class="rh-duo"><span><b>${G.length}</b> test${G.length===1?'':'s'}</span><span><b>${att}</b> attempt${att===1?'':'s'}</span></p></section>
+      <section class="rh-sheet ${rhSub(title)}"><h3>Tests in this series</h3>${G.map(rhTest).join('')}</section>`}}}
+A.histSer=el=>{RH.an=1;push(histSerView(el.dataset.id))};
 /* one test: chart of its attempts, the attempts, the leaderboard */
 function histChart(g){const att=g.att.slice(-10),off=g.att.length-att.length,P=att.map(rawPct),n=att.length,W=340,H=176,L=34,R=8,T=18,B=30,pw=W-L-R,ph=H-T-B;
   const mxp=Math.max(...P),hi=[20,40,60,80,100].find(v=>v>=mxp*1.08)||100,lo=Math.min(0,Math.floor(Math.min(...P)/20)*20);
@@ -3477,38 +3482,69 @@ V3H.push([/^#\/r$/,()=>openRanks()]);
 V3H.push([/^#\/h$/,()=>A.hist()]);   // the "Result is out" notification opens Test history
 
 /* ================= RESULTS (Home tile): one page, segments side by side =================
-   Waiting · History · Leaderboard · Analysis · Mistakes. The chips on top and a left-right swipe move between them (no
-   long page); each segment is a short preview with a button to its full page. Same data as Test history and Ranks. */
-const RH={i:0};
-const RH_SEG=[['wait','Waiting','clock'],['hist','History','hist'],['lb','Leaderboard','podium'],['ana','Analysis','chart'],['mk','Mistakes','mistake']];
+   Waiting · History · Leaderboard · Analysis · Mistakes. The tabs on top and a left-right swipe move between them (no
+   long page); each segment is a short preview with a button to its full page. Same data as Test history and Ranks.
+   v185: every segment is one design, not small boxes: a dark top in the theme's hero colours (gauge, podium or graph)
+   and one sheet below with plain rows. Subjects have a quiet colour of their own (rhSub, from the series name).
+   The page of one series (histSerView) is made of the same parts. */
+const RH={i:0,an:0};
+const RH_SEG=[['wait','Waiting'],['hist','History'],['lb','Leaderboard'],['ana','Analysis'],['mk','Mistakes']];
+const rhPct=(a,b)=>b>a?Math.max(0,Math.min(100,(nowMs()-a)/(b-a)*100)).toFixed(1):0;
+const rhKey=t=>{t=String(t||'').toLowerCase();const k=[['chem',/chem/],['phy',/phys/],['bio',/bio|botan|zoolog/],['math',/math/]].filter(x=>x[1].test(t));return k.length===1?k[0][0]:''};   // two subjects in the name = a mixed series
+const rhSub=t=>'sj-'+(rhKey(t)||'all');
+/* the navy (hero colour) bar: header of the page and the phone's status bar */
+function rhBar(on){const was=scr.classList.contains('rhx');scr.classList.toggle('rhx',on);if(on||was)try{setMeta(getComputedStyle($('#app3')).getPropertyValue(on?'--rh1':'--bg').trim())}catch(e){}}
+/* the gauge sweeps once, when the page is opened; later redraws keep it still */
+const rhArcEnd=()=>{if(RH.an)setTimeout(()=>{RH.an=0},1000)};
+function rhArc(p,mid,cap,cd){p=Math.max(0,Math.min(100,p||0));const d='M16 144A134 134 0 0 1 284 144';
+  return `<div class="rh-arc"><svg viewBox="0 0 300 160" aria-hidden="true"><path class="t" d="${d}"/>${p>0||cd?`<path class="v${RH.an&&!RM?' an':''}" d="${d}" pathLength="100" stroke-dasharray="${p} 200"${cd?` data-cda="${cd}"`:''}/>`:''}</svg><div>${mid}${cap?`<p>${cap}</p>`:''}</div></div>`}
+const rhNone=(i,t,p)=>`${rhArc(0,`<i class="rh-ic">${ic(i,40)}</i><strong>${t}</strong>`,'')}<p class="rh-hint">${p}</p>`;
+const rhRing=(title,p)=>{const k=rhKey(title);return `<span class="rh-ring ${rhSub(title)}"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="t" cx="28" cy="28" r="25.5"/>${p>0?`<circle class="v" cx="28" cy="28" r="25.5" pathLength="100" stroke-dasharray="${Math.min(100,p)} 200" transform="rotate(-90 28 28)"/>`:''}</svg>${ic(k?QD_IC[k]:'layers',22)}</span>`};
+const rhRow=(act,ring,b,small,em,side)=>`<${act?'button':'div'} class="rh-row"${act?' '+act:''}>${ring}<span class="rh-nm"><b>${b}</b><small>${small}</small></span><span class="rh-pc"><b>${em}</b><small>${side}</small></span></${act?'button':'div'}>`;
+const rhMore=(act,i,t)=>`<button class="rh-more" ${act}>${ic(i,18)}<span>${t}</span>${ic('right',16)}</button>`;
+const rhGo1=`<button class="btn blk" data-a="tab" data-tab="test">${ic('tests',16)}Go to your tests</button>`;
+const rhDay=d=>fD(d,{day:'numeric',month:'short'});
+const rhOpen=g=>`data-a="histOpen" data-id="${esc3(g.id||'')}" data-k="${esc3(g.id||('t:'+g.title))}"`;
+/* one test of a series: its best score on a bar, best and latest, and how far it moved since the first attempt */
+function rhTest(g){const n=g.att.length,best=Math.max(0,g.best),last=Math.max(0,rawPct(g.last)),up=n>1?Math.round((rawPct(g.last)-rawPct(g.first))*10)/10:0;
+  return `<button class="rh-test" ${rhOpen(g)}><span class="a"><b>${esc3(g.title)}</b><em>${best}%</em></span><small>${dS(g.last.at)}, ${n} attempt${n===1?'':'s'}</small><span class="rh-bar"><i style="width:${Math.min(100,best)}%"></i></span>
+   <span class="c">${n>1?`<span>Latest <b>${last}%</b></span>${up?`<span class="${up>0?'up':'dn'}">${up>0?'+':''}${up}% since 1st</span>`:''}`:'<span>Best score so far</span>'}<u>See result${ic('right',14)}</u></span></button>`}
 function rhWait(){const W=C().pending||[];raLoad();
-  if(!W.length)return `<div class="rh-e"><span class="ti">${ic('clock',22)}</span><b>No result is waiting</b><p>When a live test holds its result back, it shows here with a countdown.</p></div>`;
-  return `<div class="rh-l rh-tl">${W.slice(0,3).map(p=>{const ra=p.result_at||0,t=tOf(p.test_id),se=t&&sOf(t.series_id);return `<div class="rh-w"><div class="rh-wt"><span class="hs3-wp">${ic('clock',13)}WAITING</span>${ra?raBell(p.test_id):''}</div>
-    <b class="rh-wn">${esc3(p.title||titleOf(p))}</b><small>${se?esc3(se.title)+' · ':''}Submitted ${dayWord(p.at)}, ${fT(p.at)}</small>${ra?`<div class="hs3-cd"><span>Result in</span><b data-cdw="${ra}">${cdTxt(ra-nowMs())}</b></div><small>Result, rank and answer key at <b>${dayWord(ra)}, ${fT(ra)}</b></small>`:''}</div>`}).join('')}</div>
-   ${W.length>3?`<button class="btn ghost blk" data-a="hist">See all ${W.length} waiting</button>`:''}`}
+  if(!W.length){const G=histGroups().slice(0,3);
+    return `<section class="rh-hero">${rhNone('check','No result is waiting','When a live test holds its result back, its countdown runs here.')}</section>
+     <section class="rh-sheet">${G.length?`<h3>Your latest results</h3>${G.map(g=>{const p=Math.max(0,rawPct(g.last)),s=(g.s&&g.s.title)||'';return rhRow(rhOpen(g),rhRing(s||g.title,p),esc3(g.title),esc3(s||'Test'),p+'%',rhDay(g.last.at))}).join('')}${rhMore('data-a="hist"','hist','Full test history')}`:rhGo1}</section>`}
+  const L=W.slice().sort((a,b)=>(a.result_at||9e15)-(b.result_at||9e15)),f=L[0],ra=f.result_at||0;   // the next result to come out is in the gauge
+  return `<section class="rh-hero">${ra?rhArc(+rhPct(f.at,ra),`<small>Result in</small><b class="cd" data-cdw="${ra}">${cdTxt(ra-nowMs())}</b>`,`${dayWord(ra)}, ${fT(ra)}`,`${+f.at||0},${ra}`):rhArc(0,`<i class="rh-ic">${ic('clock',40)}</i><strong>Result is on its way</strong>`,'')}<p class="rh-hint"><b>${esc3(f.title||titleOf(f))}</b></p></section>
+   <section class="rh-sheet"><h3>Waiting for result</h3>${L.slice(0,4).map(p=>{const r=p.result_at||0,t=tOf(p.test_id),se=t&&sOf(t.series_id),s=(se&&se.title)||'';
+     return `<div class="rh-w">${rhRing(s||p.title,0)}<div><b>${esc3(p.title||titleOf(p))}</b>${s?`<small>${esc3(s)}</small>`:''}<small>Submitted ${dayWord(p.at)}, ${fT(p.at)}</small>${r?`<small>Result, rank and answer key: <b>${dayWord(r)}, ${fT(r)}</b></small>${raBell(p.test_id)}`:''}</div></div>`}).join('')}
+   ${rhMore('data-a="hist"','hist',W.length>4?`See all ${W.length} waiting`:'Full test history')}</section>`}
 function rhHist(){const G=histGroups();
-  if(!G.length)return `<div class="rh-e"><span class="ti">${ic('hist',22)}</span><b>No tests yet</b><p>Your results appear here once you attempt a test.</p></div>`;
+  if(!G.length)return `<section class="rh-hero">${rhNone('hist','No tests yet','Your results appear here once you attempt a test.')}</section><section class="rh-sheet">${rhGo1}</section>`;
   const S=histSeries(G),att=allRes().length,avg=Math.round(G.reduce((a,g)=>a+Math.max(0,g.best),0)/G.length);
-  return `<div class="rh-st"><div><b>${N(G.length)}</b><small>Tests</small></div><div><b>${N(att)}</b><small>Attempts</small></div><div><b>${avg}%</b><small>Avg best</small></div></div>
-   <div class="rh-sh">Your test series</div>
-   <div class="rh-l rh-tl">${S.slice(0,4).map(x=>`<button class="rh-r rh-sr" data-a="histSer" data-id="${esc3(x.id)}"><span class="ti g">${ic('layers',18)}</span><span><b>${esc3(x.title)}</b><small>${x.G.length} test${x.G.length===1?'':'s'} · ${x.att} attempt${x.att===1?'':'s'} · ${dS(x.last)}</small></span><em>${x.avg}%</em>${ic('right',16)}</button>`).join('')}</div>
-   <button class="btn ghost blk" data-a="hist">${ic('hist',16)}Full test history${S.length>4?` (${S.length} series)`:''}</button>`}
+  return `<section class="rh-hero">${rhArc(avg,`<b>${avg}%</b>`,'Average best score')}<p class="rh-duo"><span><b>${fmtN(G.length)}</b> test${G.length===1?'':'s'}</span><span><b>${fmtN(att)}</b> attempt${att===1?'':'s'}</span></p></section>
+   <section class="rh-sheet"><h3>Your test series</h3>${S.slice(0,5).map(x=>rhRow(`data-a="histSer" data-id="${esc3(x.id)}"`,rhRing(x.title,x.avg),esc3(x.title),`${x.G.length} test${x.G.length===1?'':'s'}, ${x.att} attempt${x.att===1?'':'s'}`,x.avg+'%',rhDay(x.last))).join('')}
+   ${rhMore('data-a="hist"','hist','Full test history'+(S.length>5?` (${S.length} series)`:''))}</section>`}
 function rhLb(){const b=RK3.ov;
-  if(!b)return '<div class="card sk" style="height:200px"></div>';
-  const btn=`<button class="btn blk" data-a="f" data-k="league">${ic('crown',16)}My weekly league</button><button class="btn ghost blk" data-a="ranks">${ic('medal',16)}Ranks for every test</button>`;
-  if(!b.ok||!b.top||!b.top.length)return `<div class="rh-e"><span class="ti">${ic('podium',22)}</span><b>No ranks yet</b><p>Take a test to get your overall rank.</p></div>${btn}`;
-  const tot=b.total||1;
-  return `<div class="rh-big"><div><small>OVERALL RANK</small><b>${b.my_rank?'#'+b.my_rank:'–'}<em> of ${fmtN(tot)}</em></b></div>${b.my_pct!=null?`<span><b>${b.my_pct}%</b><small>Your average</small></span>`:''}</div>
-   <div class="rh-sh">Top of the board</div><div class="rh-l rh-tl">${b.top.slice(0,3).map((x,i)=>{const r=x.rank||i+1;return `<div class="rh-r rh-p r${Math.min(r,4)}${x.me||r===b.my_rank?' me':''}"><span class="rkn">${r}</span><span><b>${esc3(x.name||x.student||'Student')}${x.me||r===b.my_rank?' (you)':''}</b></span><em>${esc3(rkVal(x))}</em></div>`}).join('')}
-   ${b.my_rank&&b.my_rank>3?`<div class="rh-r rh-p me r4"><span class="rkn">${b.my_rank}</span><span><b>You</b><small>${fmtN(b.total||0)} students in all</small></span><em>${b.my_pct!=null?b.my_pct+'%':''}</em></div>`:''}</div>${btn}`}
+  if(!b)return '<section class="rh-hero"><div class="rh-load"></div></section><section class="rh-sheet"><div class="card sk" style="height:180px"></div></section>';
+  const btn=`<button class="btn blk" data-a="f" data-k="league">${ic('crown',16)}My weekly league</button>${rhMore('data-a="ranks"','medal','Ranks for every test')}`;
+  if(!b.ok||!b.top||!b.top.length)return `<section class="rh-hero">${rhNone('podium','No ranks yet','Take a test to get your overall rank.')}</section><section class="rh-sheet">${btn}</section>`;
+  const me=(x,r)=>x.me||r===b.my_rank,tot=b.total||1;
+  return `<section class="rh-hero"><div class="rh-pod">${[b.top[1],b.top[0],b.top[2]].map((x,i)=>{const r=x?x.rank||[2,1,3][i]:0;return x?`<div class="p${[2,1,3][i]}"><span class="pa">${i===1?ic('crown',20):''}${esc3((rkFirst(x)[0]||'?').toUpperCase())}</span><b>${me(x,r)?'You':esc3(rkFirst(x))}</b><small>${esc3(rkVal(x))}</small><i>${r}</i></div>`:'<div></div>'}).join('')}</div></section>
+   <section class="rh-sheet">${b.my_rank?`<div class="rh-me"><em>${fmtN(b.my_rank)}</em><span><b>You</b><small>${tot>1?(b.my_rank<tot?`Ahead of ${Math.round((tot-b.my_rank)*100/(tot-1))}% of ${fmtN(tot)} students`:`Out of ${fmtN(tot)} students`):'The only student ranked so far'}</small></span><strong>${b.my_pct!=null?b.my_pct+'%':''}</strong></div>`:'<h3>Overall ranks</h3>'}
+   ${b.top.slice(3,6).map((x,i)=>{const r=x.rank||i+4;return me(x,r)?'':`<div class="rh-lr"><em>${r}</em><b>${esc3(x.name||x.student||'Student')}</b><span>${esc3(rkVal(x))}</span></div>`}).join('')}${btn}</section>`}
+/* the last 8 scores as one gold line */
+function rhLine(P){const n=P.length,mx=Math.max(20,...P)*1.05,X=i=>n===1?180:24+i*312/(n-1),Y=p=>150-p/mx*116,pt=P.map((p,i)=>`${X(i).toFixed(1)} ${Y(p).toFixed(1)}`);
+  return `<svg class="rh-line" viewBox="0 0 360 176" role="img" aria-label="Your last ${n} scores: ${P.map(p=>p+'%').join(', ')}"><path class="b" d="M24 150H336"/>${n>1?`<path class="f" d="M${X(0)} 150L${pt.join('L')}L${X(n-1)} 150Z"/><path class="l" d="M${pt.join('L')}"/>`:''}<circle cx="${X(n-1)}" cy="${Y(P[n-1])}" r="5.5"/>${P.map((p,i)=>{const lo=(i===0||P[i-1]>p)&&(i===n-1||P[i+1]>p)&&n>1;return `<text x="${X(i).toFixed(1)}" y="${(Y(p)+(lo?20:-12)).toFixed(1)}"${i===n-1?' class="on"':''}>${Math.round(p)}</text>`}).join('')}</svg>`}
 function rhAna(){const R=allRes();
-  if(!R.length)return `<div class="rh-e"><span class="ti">${ic('chart',22)}</span><b>Nothing to analyse yet</b><p>Attempt a test to see your scores and trend.</p></div>`;
-  const P=R.map(rawPct),avg=Math.round(P.reduce((a,b)=>a+b,0)/P.length*10)/10,L=P.slice(-8),mx=Math.max(20,...L.map(Math.abs));
-  return `<div class="rh-st"><div><b>${N(R.length)}</b><small>Attempts</small></div><div><b>${N(Math.max(0,avg),Number.isInteger(avg)?0:1)}%</b><small>Average</small></div><div><b>${N(Math.max(0,Math.max(...P)),Number.isInteger(Math.max(...P))?0:1)}%</b><small>Best</small></div></div>
-   <div class="rh-ch" aria-label="Your last ${L.length} scores">${L.map((p,i)=>`<span style="--h:${Math.max(4,Math.abs(p)/mx*100).toFixed(0)}%"${i===L.length-1?' class="on"':''}><i>${Math.max(0,Math.round(p))}</i></span>`).join('')}</div>
-   <button class="btn ghost blk" data-a="tab" data-tab="stats">${ic('chart',16)}Open Analytics</button>`}
-function rhMk(){return `<div class="rh-e"><span class="ti">${ic('mistake',22)}</span><b>Mistake notebook</b><p>Every wrong and skipped question from your tests, to revise before the exam.</p></div>
-   <button class="btn ghost blk" data-a="rhMk">${ic('mistake',16)}Open Mistake notebook</button>`}
+  if(!R.length)return `<section class="rh-hero">${rhNone('chart','Nothing to analyse yet','Attempt a test to see your scores and trend.')}</section><section class="rh-sheet">${rhGo1}</section>`;
+  const P=R.map(rawPct),avg=Math.max(0,Math.round(P.reduce((a,b)=>a+b,0)/P.length*10)/10),best=Math.max(0,...P),L=P.slice(-8).map(p=>Math.max(0,p)),S=histSeries(histGroups()).sort((a,b)=>b.avg-a.avg);
+  return `<section class="rh-hero"><div class="rh-top"><b>${avg}%</b><p><strong>Average score</strong><span>Best ${best}%, ${fmtN(R.length)} attempt${R.length===1?'':'s'}</span></p></div>${rhLine(L)}<p class="rh-hint">${L.length>1?`Your last ${L.length} scores in %, newest on the right`:'Your first score. The graph grows with every attempt.'}</p></section>
+   <section class="rh-sheet"><h3>Average best by series</h3>${S.slice(0,5).map(x=>`<div class="rh-sb ${rhSub(x.title)}"><b>${esc3(x.title)}</b><em>${x.avg}%</em><span class="rh-bar"><i style="width:${Math.min(100,x.avg)}%"></i></span></div>`).join('')}
+   ${rhMore('data-a="tab" data-tab="stats"','chart','Open Analytics')}</section>`}
+function rhMk(){const S=histSeries(histGroups()).map(x=>({t:x.title,n:x.G.reduce((a,g)=>a+(+g.last.wrong||0),0)})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n),n=S.reduce((a,x)=>a+x.n,0),btn='<button class="btn blk" data-a="rhMk">'+ic('mistake',16)+'Open Mistake notebook</button>';
+  if(!n)return `<section class="rh-hero">${rhNone('mistake','Mistake notebook','Every wrong and skipped question from your tests, to revise before the exam.')}</section><section class="rh-sheet">${btn}</section>`;
+  return `<section class="rh-hero"><div class="rh-top"><b>${fmtN(n)}</b><p><strong>Wrong answer${n===1?'':'s'}</strong><span>In the latest attempt of each test</span></p></div><p class="rh-hint l">Revise them before the exam: every wrong and skipped question is in your notebook.</p></section>
+   <section class="rh-sheet"><h3>Where they come from</h3>${S.slice(0,5).map(x=>`<div class="rh-sb ${rhSub(x.t)}"><b>${esc3(x.t)}</b><em>${fmtN(x.n)}</em><span class="rh-bar"><i style="width:${(x.n/S[0].n*100).toFixed(0)}%"></i></span></div>`).join('')}${btn}</section>`}
 function rhSet(k){k=Math.max(0,Math.min(RH_SEG.length-1,k));if(k===RH.i)return;RH.i=k;
   $('#scrB').querySelectorAll('.rh-tabs button').forEach((b,j)=>{b.classList.toggle('on',j===RH.i);b.setAttribute('aria-selected',String(j===RH.i))});
   const a=$('#scrB .rh-tabs .on');if(a)try{a.parentNode.scrollTo({left:a.offsetLeft-a.parentNode.clientWidth/2+a.clientWidth/2,behavior:RM?'auto':'smooth'})}catch(e){}}
@@ -3517,13 +3553,14 @@ let rhGo=-1,rhGoT=0;
 function rhSync(){const p=$('#scrB .rh-pg');if(!p)return;const w=Math.max(1,p.clientWidth),x=p.scrollLeft/w;
   if(rhGo>=0){if(Math.abs(x-rhGo)<.02){rhGo=-1;clearTimeout(rhGoT)}return}
   rhSet(Math.round(x))}
-function resHubView(){return {t:'Results',s:'Waiting, history, ranks and more',key:'rhub',leave:histLeave,html:()=>{const W=(C().pending||[]).length,F={wait:rhWait,hist:rhHist,lb:rhLb,ana:rhAna,mk:rhMk};
-  return `<div class="chips rh-tabs" role="tablist">${RH_SEG.map((x,i)=>`<button role="tab" aria-selected="${i===RH.i}" class="${i===RH.i?'on':''}" data-a="rhTab" data-i="${i}">${ic(x[2],14)} ${x[1]}${x[0]==='wait'&&W?`<small>${W}</small>`:''}</button>`).join('')}</div>
-   <div class="rh-pg">${RH_SEG.map((x,i)=>`<div class="rh-pn" role="tabpanel" aria-label="${x[1]}"><section class="card rh-c">${F[x[0]]()}</section></div>`).join('')}</div>`},
-  after:()=>{histAfter();const p=$('#scrB .rh-pg');if(!p)return;p.scrollLeft=RH.i*p.clientWidth;rhGo=-1;let raf=0;p.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;rhSync()})},{passive:true});
-    const a=$('#scrB .rh-tabs .on');if(a)try{a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.clientWidth/2+a.clientWidth/2}catch(e){}}}}
-async function openResHub(){closeLayer();RH.i=(C().pending||[]).length?0:1;push(resHubView());
-  let r=null;try{r=await rpc('cbt_overall',{})}catch(e){}RK3.ov=r||{ok:false};if(top()&&top().key==='rhub')redraw()}
+function resHubView(){return {t:'Results',s:'',key:'rhub',leave:()=>{histLeave();rhBar(false)},html:()=>{const W=(C().pending||[]).length,F={wait:rhWait,hist:rhHist,lb:rhLb,ana:rhAna,mk:rhMk};
+  return `<div class="rh-tabs" role="tablist"><div>${RH_SEG.map((x,i)=>`<button role="tab" aria-selected="${i===RH.i}" class="${i===RH.i?'on':''}" data-a="rhTab" data-i="${i}">${x[1]}${x[0]==='wait'&&W?`<small>${W}</small>`:''}</button>`).join('')}</div></div>
+   <div class="rh-pg">${RH_SEG.map((x,i)=>`<div class="rh-pn" role="tabpanel" aria-label="${x[1]}">${F[x[0]]()}</div>`).join('')}</div>`},
+  after:()=>{histAfter();rhArcEnd();const p=$('#scrB .rh-pg');if(!p)return;p.scrollLeft=RH.i*p.clientWidth;rhGo=-1;let raf=0;p.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;rhSync()})},{passive:true});
+    const a=$('#scrB .rh-tabs .on'),b=$('#scrB .rh-tabs>div');if(a&&b)try{b.scrollLeft=a.offsetLeft-b.clientWidth/2+a.clientWidth/2}catch(e){}}}}
+async function openResHub(){closeLayer();RH.i=(C().pending||[]).length?0:1;RH.an=1;push(resHubView());
+  let r=null;try{r=await rpc('cbt_overall',{})}catch(e){}RK3.ov=r||{ok:false};
+  if(top()&&top().key==='rhub'){const e=$$('#scrB .rh-pn')[2];if(e)e.innerHTML=rhLb()}}   // only the Leaderboard part: the rest does not move
 A.rhTab=el=>{const i=+el.dataset.i,p=$('#scrB .rh-pg');if(!p)return;rhGo=i;clearTimeout(rhGoT);rhGoT=setTimeout(()=>{rhGo=-1},900);rhSet(i);p.scrollTo({left:i*p.clientWidth,behavior:RM?'auto':'smooth'})};
 A.rhMk=()=>openMistakes();
 

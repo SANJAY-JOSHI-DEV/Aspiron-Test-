@@ -20,6 +20,7 @@ createdb e2e && PGDATABASE=e2e bash tests/db/build.sh
 (cd tests/e2e && npm ci && npx playwright install chromium) && PGDATABASE=e2e node tests/e2e/student.js && PGDATABASE=e2e node tests/e2e/admin.js
 ```
 CI: `.github/workflows/tests.yml` on every push and pull request.
+- `e2e/results.js`: v185, the Results page and the page of one series: every segment empty and with data, the countdown and bell, back, long names, phone widths and themes. `PART=main` / `PART=themes` runs one half. Run by hand (not in CI).
 - `e2e/features.js`: one feature, one way to open (v3.js `FEAT`): Results from the Home quick button, the Home tile and the menu is the same page; the 3D Lab opens the same from the Library, Tools and a series page's Ultra Learning card. Run by hand (not in CI).
 - `e2e/levelup.js`: v183, Level Up and My profile (four tabs for a new student, one in the middle and a Dr.; profile set-up, own photo, share card, daily box; the chosen avatar on the account, the photo never sent to others). `PART=setup,box` runs only those parts, `SHOTS=<folder>` keeps pictures. Run by hand (not in CI).
 - `e2e/one_open.js`: v110, one open test per account. An attempt whose time ran out with nothing saved does not stop the next test,
