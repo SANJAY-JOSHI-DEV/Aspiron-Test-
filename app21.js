@@ -26,7 +26,7 @@ function openPdf(id){   // v88: View, or Download straight from Google Drive (no
   const L=[{url:p.url,label:p.label||''}].concat(p.extra||[]),many=L.length>1;
   modal(`<div class="logo" style="background:var(--ok)">${ic('check',24)}</div><h2>${many?L.length+' PDFs':esc(p.label||'PDF')}</h2><div style="height:14px"></div>
    ${L.map((x,k)=>`${many?`<div style="font-weight:700;margin:12px 0 6px">${esc(x.label||'PDF '+(k+1))}</div>`:''}<div class="row"><a class="btn soft" style="flex:1;text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${ic('eye')} View</a><a class="btn" style="flex:1;text-decoration:none" href="${esc(pdfDlUrl(x.url))}" target="_blank" rel="noopener noreferrer">${ic('download')} Download</a></div>`).join('')}
-   <button class="btn ghost block" style="margin-top:10px" onclick="closeModal()">Close</button>`);
+   <button class="btn ghost block" style="margin-top:10px" data-click="closeModal()">Close</button>`);
 }
 /* v68: a direct download link for a Google Drive / Docs file (falls back to the normal link) */
 function pdfDlUrl(u){
@@ -42,7 +42,7 @@ if(typeof testRow==='function'){
   testRow=function(t){
     const h=_tr(t),p=PDFS&&PDFS[t.id];
     if(!p)return h;
-    return h.replace('<div class="acts">',`<div class="acts"><button class="btn soft sm pdfb" onclick="openPdf('${esc(String(t.id))}')">${ic('pdf')} Answer key PDF</button>`);
+    return h.replace('<div class="acts">',`<div class="acts"><button class="btn soft sm pdfb" data-click="openPdf('${esc(String(t.id))}')">${ic('pdf')} Answer key PDF</button>`);
   };
 }
 /* fetch links in the background; re-draw a test list once they arrive */
@@ -53,7 +53,7 @@ function pdfWarm(){
 
 /* ---------- Library & Me: grouped lists ---------- */
 function lrow(go,icon,t,s,n){
-  return `<button class="lgr" onclick="${go}"><span class="lgi">${ic(icon,20)}</span><span class="grow"><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${n!==''&&n!=null?`<span class="lgn">${n}</span>`:''}<span class="lgc">${ic('right',16)}</span></button>`;
+  return `<button class="lgr" data-click="${go}"><span class="lgi">${ic(icon,20)}</span><span class="grow"><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${n!==''&&n!=null?`<span class="lgn">${n}</span>`:''}<span class="lgc">${ic('right',16)}</span></button>`;
 }
 const lgroup=(title,rows)=>`<section class="lgs"><div class="lgh">${title}</div><div class="card lgp">${rows.join('')}</div></section>`;
 function pageHead(kicker,title,sub){return `<header class="pgh"><div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p class="mut">${sub}</p>`:''}</header>`}
@@ -62,11 +62,11 @@ function viewLibrary(){
   setApp(`<div class="wrap lib">
    ${pageHead('Study','Library','Everything you revise from, in one place.')}
    ${lgroup('Revise',[
-     lrow("location.hash='#/m'",'notebook','Mistakes','Questions you got wrong'),
-     lrow("location.hash='#/b'",'star','Saved questions','Your bookmarks',BM&&BM.size?BM.size:''),
-     hasPyq?lrow("location.hash='#/pyq'",'pyq','Previous year papers','Chapter-wise PYQ'):''])}
+     lrow("nav('#/m')",'notebook','Mistakes','Questions you got wrong'),
+     lrow("nav('#/b')",'star','Saved questions','Your bookmarks',BM&&BM.size?BM.size:''),
+     hasPyq?lrow("nav('#/pyq')",'pyq','Previous year papers','Chapter-wise PYQ'):''])}
    ${lgroup('Material',[
-     lrow("location.hash='#/notes'",'pdf','Notes & PDFs','Notes added to your tests',nNotes)])}
+     lrow("nav('#/notes')",'pdf','Notes & PDFs','Notes added to your tests',nNotes)])}
    ${lgroup('Tools',[
      lrow('toolMarks()','calc','Marks calculator','Score from right and wrong answers'),
      lrow('toolTimer()','timer','Focus timer','Timed study sessions')])}
@@ -77,20 +77,20 @@ function viewMe(){
   const nm=(AUTH&&AUTH.name)||'Student',P=typeof pstats==='function'?pstats(CAT?CAT.results||[]:[]):{n:0,avg:0,streak:0,lvl:''};
   setApp(`<div class="wrap me">
    <header class="meh">
-    <button class="meav" onclick="openProfile()" aria-label="Edit profile">${typeof pfInner==='function'?pfInner(nm):esc(nm[0]||'S')}</button>
+    <button class="meav" data-click="openProfile()" aria-label="Edit profile">${typeof pfInner==='function'?pfInner(nm):esc(nm[0]||'S')}</button>
     <div class="grow"><div class="eyebrow">Account</div><h1>${esc(nm)}</h1><p class="mut">+91 ${esc(maskMob(AUTH&&AUTH.mobile))}${P.lvl?` · ${esc(P.lvl)}`:''}</p></div>
    </header>
    <div class="mest card"><div><b>${P.n}</b><span>Tests taken</span></div><div><b>${P.avg}%</b><span>Average</span></div><div><b>${P.streak}</b><span>Day streak</span></div></div>
    ${lgroup('Performance',[
-     lrow("location.hash='#/r'",'trophy','Results & ranks','Scores, leaderboards, every attempt'),
-     lrow("location.hash='#/t'",'pulse','Study tracker','Your weekly plan and progress')])}
+     lrow("nav('#/r')",'trophy','Results & ranks','Scores, leaderboards, every attempt'),
+     lrow("nav('#/t')",'pulse','Study tracker','Your weekly plan and progress')])}
    ${lgroup('Updates',[
-     lrow("location.hash='#/n'",'bell','Notices','Messages from your teachers')])}
+     lrow("nav('#/n')",'bell','Notices','Messages from your teachers')])}
    ${lgroup('Account',[
      lrow('openProfile()','user','Profile','Name, class, target exam, photo'),
      lrow('openLook()','palette','Appearance','Design, light or dark, colour'),
      typeof supportSheet==='function'?lrow('supportSheet()','msg','Help & support','Chat with our team'):'',
-     `<button class="lgr lgout" onclick="signOut()"><span class="lgi">${ic('logout',20)}</span><span class="grow"><b>Sign out</b></span></button>`])}
+     `<button class="lgr lgout" data-click="signOut()"><span class="lgi">${ic('logout',20)}</span><span class="grow"><b>Sign out</b></span></button>`])}
   </div>`);
 }
 async function viewNotes(){
@@ -100,7 +100,7 @@ async function viewNotes(){
   const by=new Map();for(const t of T){const k=t.series_id;if(!by.has(k))by.set(k,[]);by.get(k).push(t)}
   const sname=id=>{const s=(CAT.series||[]).find(x=>x.id===id);return s?s.title:'Tests'};
   setApp(`<div class="wrap lib"><div class="crumb"><a href="#/lib">${ic('left',16)} Library</a></div>${pageHead('Material','Notes & PDFs','Result & answer key PDFs. Open or download them here.')}
-   ${T.length?[...by].map(([sid,ts])=>lgroup(esc(sname(sid)),ts.map(t=>{const i=esc(String(t.id));return `<div class="lgr"><span class="lgi">${ic('pdf',20)}</span><span class="grow"><b>${esc(o[t.id].label||t.title)}</b><small>${esc(t.title)}</small></span><button class="btn sm" onclick="openPdf('${i}')">${ic('download')} Open</button></div>`}))).join('')
+   ${T.length?[...by].map(([sid,ts])=>lgroup(esc(sname(sid)),ts.map(t=>{const i=esc(String(t.id));return `<div class="lgr"><span class="lgi">${ic('pdf',20)}</span><span class="grow"><b>${esc(o[t.id].label||t.title)}</b><small>${esc(t.title)}</small></span><button class="btn sm" data-click="openPdf('${i}')">${ic('download')} Open</button></div>`}))).join('')
    :`<div class="card empty">${ic('pdf',30)}<h3 style="margin:10px 0 4px">No notes yet</h3><p class="sm mut">When your teacher adds a PDF to a test, it shows here and next to the test.</p></div>`}
   </div>`);
 }

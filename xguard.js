@@ -88,7 +88,7 @@ async function xgShow(){
   modal(`<div class="xgp"><div class="logo" style="background:var(--warn,#e8750a)">${ic('info',24)}</div>
     <h2>${hi?'टेस्ट submit हो गया':'Test submitted'}</h2>
     <p class="mut">${hi?'आप टेस्ट स्क्रीन से बाहर गए, इसलिए आपका टेस्ट अपने आप submit हो गया।':'You left the test screen, so your test was submitted automatically.'}</p>
-    <button class="btn block" onclick="closeModal()">OK</button></div>`);
+    <button class="btn block" data-click="closeModal()">OK</button></div>`);
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(XG.on)xgLeave('hidden')}
@@ -115,7 +115,7 @@ addEventListener('popstate',()=>{
   if(XG.popup)return;XG.popup=true;
   const hi=XG.hi;
   modal(`<div class="xgp"><h2>${hi?'टेस्ट छोड़ें?':'Leave test?'}</h2><p class="mut">${hi?'छोड़ने पर टेस्ट submit हो जाएगा।':'Leaving submits your test.'}</p>
-    <div class="row"><button class="btn" style="flex:1" onclick="xgStay()">${hi?'रुकें':'Stay'}</button><button class="btn danger" style="flex:1" onclick="xgSubmitNow()">${hi?'Submit करें':'Submit'}</button></div></div>`);
+    <div class="row"><button class="btn" style="flex:1" data-click="xgStay()">${hi?'रुकें':'Stay'}</button><button class="btn danger" style="flex:1" data-click="xgSubmitNow()">${hi?'Submit करें':'Submit'}</button></div></div>`);
 });
 window.xgStay=()=>{XG.popup=false;closeModal()};
 window.xgSubmitNow=()=>{XG.popup=false;closeModal();xgStop();finish(false)};

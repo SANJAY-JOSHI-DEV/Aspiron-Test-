@@ -14,7 +14,7 @@ function upLeft(ms){
 function upHtml(){
   return upTests().map(t=>{const s=CAT.series.find(x=>x.id===t.series_id)||{},td=upToday(t),when=new Date(t.opens_at);
     const at=td?'Today, '+when.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):when.toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
-    return `<div class="card upc ${td?'today':''}" onclick="openTest('${t.id}')"><div class="livet">${td?'<span class="liveb lvtd"><i></i>LIVE TODAY</span>':`<span class="upb">${ic('calendar',12)} SCHEDULED</span>`}<span class="sm mut grow">${at}</span>${alBtn(t.id,0)}</div>
+    return `<div class="card upc ${td?'today':''}" data-click="openTest('${t.id}')"><div class="livet">${td?'<span class="liveb lvtd"><i></i>LIVE TODAY</span>':`<span class="upb">${ic('calendar',12)} SCHEDULED</span>`}<span class="sm mut grow">${at}</span>${alBtn(t.id,0)}</div>
      <b class="livett">${esc(t.title)}</b><div class="sm mut">${esc(s.title||'')}${s.title?' · ':''}${t.questions} questions · ${t.duration} min</div>
      <div class="upt"><span>Starts in</span><b data-up="${t.opens_at}">${upLeft(t.opens_at-srvNow())}</b></div></div>`}).join('');
 }
@@ -40,7 +40,7 @@ const alGet=()=>LS.get(alKey(),{})||{};
 const alOn=id=>!!alGet()[id];
 function alBtn(id,big){
   const on=alOn(id);
-  return `<button class="btn ${on?'':'soft'} sm albtn ${on?'on':''}" data-al="${id}" onclick="event.stopPropagation();alertToggle('${id}')" title="${on?'Alert is on':'Notify me when it goes live'}">${ic(on?'bellon':'bell',15)}${big===0?'':`<span>${on?'Alert on':'Notify me'}</span>`}</button>`;
+  return `<button class="btn ${on?'':'soft'} sm albtn ${on?'on':''}" data-al="${id}" data-click="stop;alertToggle('${id}')" title="${on?'Alert is on':'Notify me when it goes live'}">${ic(on?'bellon':'bell',15)}${big===0?'':`<span>${on?'Alert on':'Notify me'}</span>`}</button>`;
 }
 function alPaint(){document.querySelectorAll('[data-al]').forEach(b=>{const t=document.createElement('div');t.innerHTML=alBtn(b.dataset.al,b.querySelector('span')?1:0);b.replaceWith(t.firstElementChild)})}
 let alBusy=0;

@@ -31,8 +31,8 @@ function suspShow(s){
    <div class="spt">${until?`Suspended until <b>${esc(until)}</b>`:'Suspended until the admin removes it'}</div>
    <div class="supgrid sp2">${(SUPMSG=wa,supBtns())}</div>
    <p class="sm mut" style="margin:6px 0 0">${wa?(s=>s[0].toUpperCase()+s.slice(1))(supNote(wa))+'. ':''}Chat only, no calls.</p>
-   <button class="btn ghost block" style="margin-top:10px" onclick="suspCheck(this)">↻ Check again</button>
-   <button class="spout" onclick="suspOut()">Sign out</button></div>`;
+   <button class="btn ghost block" style="margin-top:10px" data-click="suspCheck(this)">↻ Check again</button>
+   <button class="spout" data-click="suspOut()">Sign out</button></div>`;
 }
 async function suspCheck(b){
   if(!AUTH)return;b.disabled=true;b.textContent='Checking…';

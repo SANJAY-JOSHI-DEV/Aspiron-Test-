@@ -9,9 +9,9 @@ function rvCard(sid){
   if(r===undefined)return `<div class="card rvc"><div class="sk" style="width:55%"></div></div>`;
   if(r===false)return '';
   if(!r)return `<div class="card rvc"><div class="rvh"><div><b>Rate this series</b><div class="sm mut">Help other students decide — your review shows on the store.</div></div></div>
-    <div class="rvpick">${[1,2,3,4,5].map(i=>`<button aria-label="${i} star${i>1?'s':''}" onclick="rvOpen('${sid}',${i})">★</button>`).join('')}</div></div>`;
+    <div class="rvpick">${[1,2,3,4,5].map(i=>`<button aria-label="${i} star${i>1?'s':''}" data-click="rvOpen('${sid}',${i})">★</button>`).join('')}</div></div>`;
   const st=RVSTAT[r.status]||RVSTAT.shown;
-  return `<div class="card rvc"><div class="rvh"><div><b>Your review</b> <span class="chip ${st[0]}">${st[1]}</span></div><button class="btn ghost sm" onclick="rvOpen('${sid}')">${ic('edit')} Edit</button></div>
+  return `<div class="card rvc"><div class="rvh"><div><b>Your review</b> <span class="chip ${st[0]}">${st[1]}</span></div><button class="btn ghost sm" data-click="rvOpen('${sid}')">${ic('edit')} Edit</button></div>
     ${rvStars(r.rating,18)}${r.body?`<p class="rvb">${esc(r.body)}</p>`:''}${r.reply?`<div class="rvrep"><b>Reply from the team</b><p>${esc(r.reply)}</p></div>`:''}</div>`;
 }
 function rvSlot(sid){const e=document.getElementById('rvslot');if(e&&e.dataset.sid===sid)e.innerHTML=rvCard(sid)}
@@ -36,15 +36,15 @@ function rvOpen(sid,stars){
   RVF={sid,rating:stars||(r&&r.rating)||0,photo:r?!!r.photo:!!ph};
   sheet(`<h2 class="sht">${r?'Edit your review':'Rate this series'}</h2><div class="shl"></div>
    <div class="sm mut" style="margin-bottom:10px">${esc(s.title)}</div>
-   <div class="rvpick big" id="rvpk">${[1,2,3,4,5].map(i=>`<button aria-label="${i} star${i>1?'s':''}" onclick="rvSet(${i})">★</button>`).join('')}</div>
+   <div class="rvpick big" id="rvpk">${[1,2,3,4,5].map(i=>`<button aria-label="${i} star${i>1?'s':''}" data-click="rvSet(${i})">★</button>`).join('')}</div>
    <div class="sm mut" id="rvlbl" style="text-align:center;min-height:20px"></div>
    <label class="pfl">Your review <span class="mut">(optional)</span></label>
    <textarea class="pfi" id="rvtx" rows="4" maxlength="600" placeholder="What did you like? How did the tests help you?">${esc(r?r.body:'')}</textarea>
    ${ph?`<label class="rvph"><input type="checkbox" id="rvpc" ${RVF.photo?'checked':''}> <span class="bigav" style="width:34px;height:34px">${pfInner('')}</span> Show my profile photo</label>`:''}
    <div class="rvpriv">${ic('lock',14)}<span>Shown on the store as <b>${esc(rvName())}</b>${ph?' with your photo if you tick the box':''}. Your mobile number and other details are never shown.</span></div>
    <div class="err" id="rver" style="color:var(--bad);font-size:13px;min-height:18px"></div>
-   <button class="btn block" id="rvgo" onclick="rvSave()">${ic('check')} ${r?'Save changes':'Post review'}</button>
-   ${r?`<button class="btn ghost block" style="margin-top:10px;color:var(--bad)" onclick="rvDel('${sid}')">Delete my review</button>`:''}`,'review');
+   <button class="btn block" id="rvgo" data-click="rvSave()">${ic('check')} ${r?'Save changes':'Post review'}</button>
+   ${r?`<button class="btn ghost block" style="margin-top:10px;color:var(--bad)" data-click="rvDel('${sid}')">Delete my review</button>`:''}`,'review');
   rvSet(RVF.rating);
 }
 // same rule as the server: first name + initial of the last name

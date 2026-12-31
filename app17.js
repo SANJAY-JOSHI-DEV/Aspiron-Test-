@@ -21,7 +21,7 @@ function tlFilt(ts){
   if(ts.length<4)return '';
   const L=liveIds(),c={all:ts.length,new:0,done:0,wait:0};
   ts.forEach(t=>{const s=tStat2(t,L);if(['new','live','prog'].includes(s))c.new++;else if(s==='done'||s==='held')c.done++;else if(s==='wait')c.wait++});
-  const b=(k,x)=>c[k]||k==='all'?`<button class="chip ${TLF===k?'pri':''}" data-f="${k}" onclick="TLF='${k}';tlDraw()">${x} <small>${c[k]}</small></button>`:'';
+  const b=(k,x)=>c[k]||k==='all'?`<button class="chip ${TLF===k?'pri':''}" data-f="${k}" data-click="tlTab('${k}')">${x} <small>${c[k]}</small></button>`:'';
   return `<div class="chiprow">${b('all','All')}${b('new','To attempt')}${b('done','Attempted')}${b('wait','Upcoming')}</div>`;
 }
 function tlList(ts){
@@ -40,9 +40,9 @@ function seriesList(){
   const S=CAT.series,tot=CAT.tests.length;
   if(!S.length)return `<div class="card empty">No test series have been added yet.</div>`;
   const cnt={all:S.length,free:S.filter(s=>s.is_free).length,prem:S.filter(s=>!s.is_free).length,mine:S.filter(s=>serInfo(s).done>0).length};
-  const fb=(k,t)=>cnt[k]||k==='all'?`<button class="chip ${SLF===k?'pri':''}" onclick="SLF='${k}';slDraw()">${t} <small>${cnt[k]}</small></button>`:'';
+  const fb=(k,t)=>cnt[k]||k==='all'?`<button class="chip ${SLF===k?'pri':''}" data-click="slTab('${k}')">${t} <small>${cnt[k]}</small></button>`:'';
   return `<div class="slhead"><div><h1 class="slt">Test series</h1><div class="sm mut">${S.length} series · ${nTests(tot)}</div></div></div>
-   <div class="qsearch">${ic('search',17)}<input type="search" placeholder="Search test series…" oninput="filterSeries(this.value)"></div>
+   <div class="qsearch">${ic('search',17)}<input type="search" placeholder="Search test series…" data-input="filterSeries(this.value)"></div>
    <div class="chiprow">${fb('all','All')}${fb('mine','My series')}${fb('free','Free')}${fb('prem','Premium')}</div>
    <div id="sllist">${slList()}</div>`;
 }
@@ -51,7 +51,7 @@ function seriesCard(s){
   const sub=I.live.length?`<div class="sc3n live"><span class="liveb"><i></i>LIVE</span><span class="grow">${esc(I.live[0].title)}</span></div>`
     :I.prog?`<div class="sc3n prog">${ic('play',14)}<span class="grow">Test in progress — resume</span></div>`
     :I.nxt?`<div class="sc3n">${ic('calendar',14)}<span class="grow">Next: <b>${esc(I.nxt.title)}</b> · ${esc(fmtWhen(I.nxt.opens_at))}</span></div>`:'';
-  return `<div class="card scard2 sc3" onclick="location.hash='#/s/${s.id}'">
+  return `<div class="card scard2 sc3" data-click="nav('#/s/${s.id}')">
    <div class="cover sc2c" style="background:${grad(s.id)}" data-cov="${s.id}" data-v="${s.cover_v||0}"><div class="ico">${ic(s.is_free?'book':'crown')}</div></div>
    <div class="sc2b"><div class="sc2tt"><h3>${esc(s.title)}</h3>${tag(s)}</div>${s.description?`<div class="mut sm clamp2">${esc(s.description)}</div>`:''}
     <div class="sc3m">${I.n?nTests(I.n):'Tests coming soon'}${I.folders?` · ${I.folders} folder${I.folders===1?'':'s'}`:''}${I.done?` · ${I.done} attempted`:''}</div>
@@ -67,19 +67,19 @@ function viewSeries(id){
   const hl=I.live[0]||CAT.tests.find(t=>t.series_id===id&&t.in_progress)||I.nxt;
   let o=`<div class="wrap"><div class="crumb"><a href="#/series">${ic('back',14)} Test series</a></div>
   <div class="card shx sv3"><div class="shc cover" style="background:${grad(s.id)}" data-cov="${s.id}" data-v="${s.cover_v||0}"><div class="ico">${ic(s.is_free?'book':'crown')}</div>
-    <button class="shbtn" aria-label="Share" title="Share" onclick="event.stopPropagation();shareSeries('${id}')">${ic('share',18)}</button></div>
+    <button class="shbtn" aria-label="Share" title="Share" data-click="stop;shareSeries('${id}')">${ic('share',18)}</button></div>
    <div class="shb"><div class="ttl"><h1>${esc(s.title)}</h1>${tag(s)}</div>${s.description?`<p class="mut">${esc(s.description)}</p>`:''}
     <div class="sv3m"><span>${ic('file',14)} ${nTests(I.n)}</span>${folders.length?`<span>${ic('folder',14)} ${folders.length} folder${folders.length===1?'':'s'}</span>`:''}${I.done?`<span>${ic('check',14)} ${I.done} attempted</span>`:''}</div></div></div>
   ${lockBanner(s)}`;
   if(hl){const st=tStat2(hl,liveIds());
     o+=`<div class="card svhl ${st}"><div class="grow"><div class="svhlk">${st==='live'?'<span class="liveb"><i></i>LIVE NOW</span>':st==='prog'?'<span class="chip warn">In progress</span>':`<span class="chip pri">${ic('calendar',12)} Next test</span>`}</div>
      <b>${esc(hl.title)}</b><div class="sm mut">${hl.questions} questions · ${hl.duration} min${st==='wait'?' · '+esc(fmtWhen(hl.opens_at)):''}</div></div>
-     ${st==='wait'?(typeof alBtn==='function'?alBtn(hl.id):''):`<button class="btn sm" onclick="openTest('${hl.id}')">${st==='prog'?'Resume':'Start'} ${ic('right',14)}</button>`}</div>`;}
+     ${st==='wait'?(typeof alBtn==='function'?alBtn(hl.id):''):`<button class="btn sm" data-click="openTest('${hl.id}')">${st==='prog'?'Resume':'Start'} ${ic('right',14)}</button>`}</div>`;}
   o+=filesBlock(s);
   if(folders.length){
     o+=`<div class="h2s">${ic('folder',20)} Folders <span class="n">${folders.length}</span></div><div class="fl3">${folders.map(f=>{
       const ts=CAT.tests.filter(t=>t.folder_id===f.id),L=liveIds(),lv=ts.some(t=>tStat2(t,L)==='live'),d=ts.filter(t=>t.attempts>0).length;
-      return `<div class="card fr3" onclick="location.hash='#/f/${f.id}'"><div class="fico">${ic('folder',20)}</div>
+      return `<div class="card fr3" data-click="nav('#/f/${f.id}')"><div class="fico">${ic('folder',20)}</div>
        <div class="grow"><b>${esc(f.title)}</b><span class="sm mut">${ts.length?nTests(ts.length)+(d?` · ${d} attempted`:''):'No tests yet'}</span></div>
        ${lv?'<span class="liveb"><i></i>LIVE</span>':''}<span class="fr3c">${ic('right',18)}</span></div>`}).join('')}</div>`;
   }
@@ -116,15 +116,17 @@ function testRow(t){
   const note=st==='held'?`Result &amp; re-attempt after ${esc(fmtWhen(liveTill(t)))}`
     :pd?`Result after ${esc(fmtWhen(pd.result_at))}`
     :t.best!=null&&t.best_max&&st==='done'?`Best score ${t.best}/${t.best_max}`:'';
-  const cta=st==='lock'?`<button class="btn ghost sm" onclick="openTest('${t.id}')">${ic('lock')} Unlock</button>`
+  const cta=st==='lock'?`<button class="btn ghost sm" data-click="openTest('${t.id}')">${ic('lock')} Unlock</button>`
     :st==='wait'?`<button class="btn ghost sm" disabled>${ic('clock')} <span data-op="${t.opens_at}">--:--</span></button>${typeof alBtn==='function'?alBtn(t.id):''}`
     :st==='closed'?`<button class="btn ghost sm" disabled>${ic('lock')} Closed</button>`
     :st==='held'?`<button class="btn ghost sm" disabled>${ic('lock')} Attempted</button>`
-    :`<button class="btn sm" onclick="openTest('${t.id}')">${st==='prog'?'Resume':st==='done'?'Re-attempt':'Start'} ${ic('right')}</button>`;
+    :`<button class="btn sm" data-click="openTest('${t.id}')">${st==='prog'?'Resume':st==='done'?'Re-attempt':'Start'} ${ic('right')}</button>`;
   return `<div class="card trow tr3 st-${st}"><div class="tico">${ic(st==='lock'?'lock':st==='wait'?'calendar':st==='done'||st==='held'?'check':'file')}</div>
    <div class="info"><h3>${esc(t.title)}</h3><div class="tr3m">${t.questions} questions · ${t.duration} min${t.practice?' · Practice':''}${t.free_preview&&t.locked===false?' · Free preview':''}</div>
     <div class="chips">${chip}</div>${note?`<div class="tr3n">${note}</div>`:''}</div>
-   <div class="acts">${last&&!pd?`<button class="btn soft sm" onclick="openReview('${last.id}')">${ic('eye')} Review</button>`:''}${cta}</div></div>`;
+   <div class="acts">${last&&!pd?`<button class="btn soft sm" data-click="openReview('${last.id}')">${ic('eye')} Review</button>`:''}${cta}</div></div>`;
 }
 
 ;(window.__p=window.__p||{})['app17']=1;
+/* buttons (acts.js) */
+ACT({tlTab(k){TLF=k;tlDraw()}});

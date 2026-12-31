@@ -1,6 +1,6 @@
 function instr(t,s){
   const wait=isWait(t),closed=isClosed(t);
-  setApp(`<div class="wrap"><div class="ins card"><button class="btn ghost sm" onclick="route()">${ic('back')} Back</button>
+  setApp(`<div class="wrap"><div class="ins card"><button class="btn ghost sm" data-click="route()">${ic('back')} Back</button>
   <h1 style="font-size:24px;margin-top:16px">${esc(t.title)}</h1><p class="mut" style="margin:4px 0 0">${esc(s.title||'')}</p>
   <div class="g3"><div><b>${t.questions}</b><span>Questions</span></div><div><b>${t.duration}</b><span>Minutes</span></div><div><b>+${t.correct} / −${t.wrong}</b><span>Marking</span></div></div>
   <div class="stayw">${ic('info',18)}<span><b>Stay on this screen.</b> Once the test starts, do not switch apps, open another tab or lock your phone. ${t.practice?'You will get a warning each time you leave':'You get 3 warnings; if you leave again, your test is submitted'}, and the timer keeps running.</span></div>
@@ -16,8 +16,8 @@ function instr(t,s){
    ${t.practice?`<li>${ic('check')}<span><b>Practice mode:</b> after you pick an option, the correct answer and explanation show immediately. You cannot change an answer after it is checked.</span></li>`:''}
    <li>${ic(t.lock_back?'lock':'info')}<span>${t.lock_back?'<b>You cannot go back</b> to previous questions once you move ahead.':'You can move freely between questions and change answers at any time.'}</span></li>
   </ul>
-  <label class="chk decl"><input type="checkbox" id="dc" onchange="$('#sb').disabled=!this.checked||${wait||closed?'true':'false'}"><span class="sm">I have read and understood all the instructions. I will stay on this screen and I am ready to begin the test.</span></label>
-  <button class="btn block" id="sb" disabled onclick="startTest('${t.id}')">${wait?`${ic('clock')} Opens in <span data-op="${t.opens_at}">--:--</span>`:closed?`${ic('lock')} Closed${t.result_at?' · result '+esc(fmtWhen(t.result_at)):''}`:`${ic('play')} ${t.practice?'Start practice':'Start test now'}`}</button></div></div>`);
+  <label class="chk decl"><input type="checkbox" id="dc" data-change="agreeTick(${wait||closed?'true':'false'})"><span class="sm">I have read and understood all the instructions. I will stay on this screen and I am ready to begin the test.</span></label>
+  <button class="btn block" id="sb" disabled data-click="startTest('${t.id}')">${wait?`${ic('clock')} Opens in <span data-op="${t.opens_at}">--:--</span>`:closed?`${ic('lock')} Closed${t.result_at?' · result '+esc(fmtWhen(t.result_at)):''}`:`${ic('play')} ${t.practice?'Start practice':'Start test now'}`}</button></div></div>`);
 }
 
 async function startTest(id){
@@ -26,7 +26,7 @@ async function startTest(id){
   if(!r.ok&&(r.error==='network'||r.error==='server')){
     const c=LS.get(tdKey(id),null),p0=getProg(id);
     if(c&&p0&&c.sid===p0.sid&&p0.ends&&p0.ends>Date.now()+(p0.off||0)){T=c.test;P=p0;P.times=P.times||{};INTEST=true;warned=false;run();toast('Offline: test resumed from your phone');return}
-    setApp(`<div class="wrap"><div class="card empty">${ic('wifi',32)}<h3 style="margin:10px 0 4px;color:var(--tx)">No connection</h3><p class="sm">Internet is needed to start a test. Please check your connection.</p><button class="btn" onclick="startTest('${id}')">Try again</button> <button class="btn ghost" onclick="location.hash='#/';route()">Back</button></div></div>`);return;
+    setApp(`<div class="wrap"><div class="card empty">${ic('wifi',32)}<h3 style="margin:10px 0 4px;color:var(--tx)">No connection</h3><p class="sm">Internet is needed to start a test. Please check your connection.</p><button class="btn" data-click="startTest('${id}')">Try again</button> <button class="btn ghost" data-click="nav('#/');route()">Back</button></div></div>`);return;
   }
   if(!r.ok){
     if(authErr(r))return;
@@ -41,7 +41,7 @@ async function startTest(id){
     if(r.error==='other_open'&&/^[0-9a-f-]{36}$/i.test(r.test_id||'')){
       setApp(`<div class="wrap"><div class="card empty">${ic('clock',32)}<h3 style="margin:10px 0 4px;color:var(--tx)">Another test is open</h3>
         <p class="sm">${r.title?`<b>${esc(r.title)}</b> is`:'Another test is'} still running on this phone${r.ends_at?` (until ${esc(fmtWhen(r.ends_at))})`:''}. Submit it first, then start this one.</p>
-        <button class="btn" onclick="startTest('${r.test_id}')">Open the running test</button> <button class="btn ghost" onclick="CAT=null;if(window.v3BackNew)v3BackNew();else{location.hash='#/';route()}">Back</button></div></div>`);return}
+        <button class="btn" data-click="startTest('${r.test_id}')">Open the running test</button> <button class="btn ghost" data-click="backHome()">Back</button></div></div>`);return}
     if(r.error==='running_elsewhere'){CAT=null;await route();toast('A test is open on your other phone. Finish it there'+(r.ends_at?', or wait until '+fmtWhen(r.ends_at):'')+'.');return}
     toast(r.error==='not_found'?'This test is no longer available.':errText(r));CAT=null;route();return;
   }
@@ -83,7 +83,7 @@ function leaveOut(n){
     if(X)setTimeout(()=>{X.noRev=false},4000);
     modal(`<div class="lvw"${hi?' lang="hi"':''}><div class="lvwi">${ic('info',24)}</div><h2>${hi?'टेस्ट submit हो गया':'Test submitted'}</h2>
       <p>${hi?`${LEAVE_MAX} चेतावनी के बाद भी आप टेस्ट स्क्रीन से बाहर गए, इसलिए आपका टेस्ट अपने आप submit हो गया।`:`You left the test screen again after ${LEAVE_MAX} warnings, so your test was submitted automatically.`}</p>
-      <button class="btn block" onclick="closeModal()">OK</button></div>`);
+      <button class="btn block" data-click="closeModal()">OK</button></div>`);
   })();
   return true;
 }
@@ -94,7 +94,7 @@ function leaveWarn(){
   const pr=T&&T.practice,no=pr?`This is warning ${n}.`:n>=LEAVE_MAX?'This is your last warning.':`This is warning ${n} of ${LEAVE_MAX}.`;
   modal(`<div class="lvw"><div class="lvwi">${ic('info',24)}</div><h2>Please stay on this screen</h2>
     <p>${n?`${no} You left the test screen while the test was running. ${pr?'':n>=LEAVE_MAX?'<b>If you leave once more, your test will be submitted.</b> ':`After ${LEAVE_MAX} warnings your test is submitted by itself. `}Do not switch apps, open other tabs or lock your phone; the timer keeps running.`:'Once you start the test, please stay on this screen. Do not switch apps, open other tabs or lock your phone during the test.'}</p>
-    <button class="btn block" onclick="closeModal()">I understand, continue</button></div>`);
+    <button class="btn block" data-click="closeModal()">I understand, continue</button></div>`);
 }
 function run(){
   document.body.classList.add('intest');palOpen=false;secSetup();tmark=Date.now();netPill();
@@ -132,7 +132,7 @@ function pracFb(q,a){
   if(!T.practice||a==null)return T.practice?`<div class="sm mut" style="margin-top:10px">Choose an option to see the answer.</div>`:'';
   if(!pracKnown(q)){
     if(!q._nk&&!q._err)setTimeout(()=>pracCheck(P.cur),0);
-    return `<div class="sm mut" style="margin-top:10px">${q._nk?'Your answer is saved. The correct answer and solution will show in your result.':q._err?`Could not check your answer (no connection). Your answer is saved. <button class="btn ghost sm" onclick="pracCheck(P.cur)">Try again</button>`:'Checking your answer…'}</div>`;
+    return `<div class="sm mut" style="margin-top:10px">${q._nk?'Your answer is saved. The correct answer and solution will show in your result.':q._err?`Could not check your answer (no connection). Your answer is saved. <button class="btn ghost sm" data-click="pracNow()">Try again</button>`:'Checking your answer…'}</div>`;
   }
   const good=a===q.answer;
   return `<div class="pfb ${good?'g':'b'}"><b>${q.answer==null?'No answer key set for this question':good?'Correct! 🎉':'Not quite — correct answer is '+L[q.answer]}</b>${q.explanation||q.eimg?`<div style="margin-top:6px;white-space:pre-wrap">${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''}</div>`;
@@ -147,24 +147,24 @@ function counts(){const c=countsOf(allIdx());return{a:c.ans+c.mans,u:T.questions
 function palHtml(){
   const lock=!!T.lock_back,cur=SEC.of(P.cur),idx=SEC.has?secIdx(cur):allIdx(),c=countsOf(idx);
   return `${SEC.has?`<div class="sm mut" style="margin-bottom:8px"><b style="color:var(--tx)">${esc(SEC.label(cur))}</b></div>`:''}
-  <div class="pal">${idx.map(i=>`<button class="${stOf(i)} ${i===P.cur?'cur':''}" ${lock?'disabled':''} onclick="go(${i})">${i+1}</button>`).join('')}</div>
+  <div class="pal">${idx.map(i=>`<button class="${stOf(i)} ${i===P.cur?'cur':''}" ${lock?'disabled':''} data-click="go(${i})">${i+1}</button>`).join('')}</div>
   <div class="leg2"><span><i class="lg ans">${c.ans}</i>Answered</span><span><i class="lg na">${c.na}</i>Not answered</span><span><i class="lg nv">${c.nv}</i>Not visited</span><span><i class="lg mark">${c.mark}</i>Marked</span><span style="grid-column:1/3"><i class="lg mans">${c.mans}</i>Answered &amp; marked (will be evaluated)</span></div>`;
 }
 function draw(){
   const n=T.questions.length,q=T.questions[P.cur],a=P.ans[P.cur],lock=!!T.lock_back;
   P.vis[P.cur]=1;
-  const secTabs=SEC.has?`<div class="stabs">${SEC.names.map(s=>`<button class="${s===SEC.of(P.cur)?'on':''}" ${lock?'disabled':''} onclick="goSec(${esc(JSON.stringify(s))})">${esc(SEC.label(s))}</button>`).join('')}</div>`:'';
+  const secTabs=SEC.has?`<div class="stabs">${SEC.names.map(s=>`<button class="${s===SEC.of(P.cur)?'on':''}" ${lock?'disabled':''} data-click="goSec(${esc(JSON.stringify(s))})">${esc(SEC.label(s))}</button>`).join('')}</div>`:'';
   $('#app').innerHTML=(`<div class="cbtbar"><div class="tb-l"><div class="tb-title">${esc(T.title)}</div><div class="sm mut cand">${ic('user',13)} ${esc(AUTH.name||'')}</div></div>
-   <div class="timer" id="tm">${ic('clock')}<span>--:--</span></div><button class="btn danger sm" onclick="submitAsk()">Submit</button></div>${secTabs}
+   <div class="timer" id="tm">${ic('clock')}<span>--:--</span></div><button class="btn danger sm" data-click="submitAsk()">Submit</button></div>${secTabs}
    <div class="tlayout"><section class="card qcard"><div class="qmeta"><b>Question ${P.cur+1} <span class="mut" style="font-weight:500">of ${n}</span></b><span class="chip ok">+${T.correct}</span><span class="chip warn">−${T.wrong}</span>${P.mark[P.cur]?'<span class="chip pri">Marked</span>':''}<span style="flex:1"></span>${bmBtn(P.tid,P.cur)}${rpBtn(P.tid,P.cur)}</div>
    <div class="qtext">${esc(q.q)}</div>${imgTag(q.img)}
-   ${q.options.map((o,i)=>(o||(q.oimg&&q.oimg[i]))?`<button class="opt ${pracCls(q,a,i)}" ${T.practice&&a!=null?'':`onclick="sel(${i})"`}><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`:'').join('')}${pracFb(q,a)}</section>
+   ${q.options.map((o,i)=>(o||(q.oimg&&q.oimg[i]))?`<button class="opt ${pracCls(q,a,i)}" ${T.practice&&a!=null?'':`data-click="sel(${i})"`}><span class="k">${L[i]}</span><span class="t">${esc(o)}${imgTag(q.oimg&&q.oimg[i],'oi')}</span></button>`:'').join('')}${pracFb(q,a)}</section>
    <aside class="side card"><div class="candbox"><div class="avatar" style="width:40px;height:40px;font-size:16px">${esc((AUTH.name||'?').trim()[0].toUpperCase())}</div><div><b>${esc(AUTH.name||'')}</b><div class="sm mut">Candidate</div></div></div>${palHtml()}
-   <button class="btn danger block" style="margin-top:14px" onclick="submitAsk()">Submit test</button></aside></div>
-   <div class="bbar"><div class="r"><button class="btn warn sm" onclick="markNext()">${ic('flag')} Mark &amp; Next</button><button class="btn ghost sm" onclick="clr()">Clear</button><button class="btn sm" onclick="saveNext()">Save &amp; Next ${ic('right')}</button></div>
-   <div class="r nav">${lock?'':`<button class="btn ghost sm" ${P.cur===0?'disabled':''} onclick="go(${P.cur-1})">${ic('left')} Back</button>`}<button class="btn soft sm only-m" onclick="pal(true)">${ic('grid')} Palette</button>${lock?'':`<button class="btn ghost sm" ${P.cur===n-1?'disabled':''} onclick="go(${P.cur+1})">Next ${ic('right')}</button>`}</div></div>
-   <div class="sheet ${palOpen?'open':''}" onclick="if(event.target===this)pal(false)"><div class="in"><div class="grab"></div><b>Question palette</b><div style="margin-top:12px">${palHtml()}</div>
-   <button class="btn danger block" style="margin-top:14px" onclick="submitAsk()">Submit test</button></div></div>`);
+   <button class="btn danger block" style="margin-top:14px" data-click="submitAsk()">Submit test</button></aside></div>
+   <div class="bbar"><div class="r"><button class="btn warn sm" data-click="markNext()">${ic('flag')} Mark &amp; Next</button><button class="btn ghost sm" data-click="clr()">Clear</button><button class="btn sm" data-click="saveNext()">Save &amp; Next ${ic('right')}</button></div>
+   <div class="r nav">${lock?'':`<button class="btn ghost sm" ${P.cur===0?'disabled':''} data-click="go(${P.cur-1})">${ic('left')} Back</button>`}<button class="btn soft sm only-m" data-click="pal(true)">${ic('grid')} Palette</button>${lock?'':`<button class="btn ghost sm" ${P.cur===n-1?'disabled':''} data-click="go(${P.cur+1})">Next ${ic('right')}</button>`}</div></div>
+   <div class="sheet ${palOpen?'open':''}" data-click="self;pal(false)"><div class="in"><div class="grab"></div><b>Question palette</b><div style="margin-top:12px">${palHtml()}</div>
+   <button class="btn danger block" style="margin-top:14px" data-click="submitAsk()">Submit test</button></div></div>`);
   tick();
 }
 function pal(v){palOpen=v;const s=document.querySelector('.sheet');if(s)s.classList.toggle('open',v)}
@@ -188,7 +188,7 @@ function submitAsk(){
   modal(`<h2>Submit test?</h2><p class="mut" style="margin:6px 0 0">You won't be able to change your answers after this.</p>
   ${SEC.has?`<div class="scroll" style="margin-top:12px"><table class="tbl sm"><tr><th>Section</th><th>Total</th><th>Done</th><th>Left</th><th>Marked</th></tr>${rows}</table></div>`
   :`<div class="mgrid"><div><b style="color:var(--ok)">${c.a}</b><span class="sm mut">Answered</span></div><div><b style="color:var(--bad)">${c.u}</b><span class="sm mut">Unanswered</span></div><div><b style="color:var(--pri)">${c.m}</b><span class="sm mut">Marked</span></div></div>`}
-  <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Keep going</button><button class="btn danger" style="flex:1" onclick="closeModal();finish(false)">Submit</button></div>`);
+  <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" data-click="closeModal()">Keep going</button><button class="btn danger" style="flex:1" data-click="closeModal();finish(false)">Submit</button></div>`);
 }
 async function finish(auto){
   clearInterval(timer);window.onbeforeunload=null;flushT();
@@ -216,13 +216,13 @@ async function sendPending(it){
   if(r.error==='network'||r.error==='server'){
     setApp(`<div class="wrap"><div class="card empty">${ic('wifi',32)}<h3 style="margin:10px 0 4px">No connection</h3>
       <p class="sm">Your answers are saved on this phone. We will keep trying to submit them. Please stay on this page.</p>
-      <button class="btn" onclick="sendPending(CURPEND)">Try again now</button></div></div>`);
+      <button class="btn" data-click="sendCur()">Try again now</button></div></div>`);
     retryT=setTimeout(()=>sendPending(it),retryIn(it));return;
   }
   if(r.error==='locked'){   // account locked for a while: never drop the answers, try again in a minute
     setApp(`<div class="wrap"><div class="card empty">${ic('lock',32)}<h3 style="margin:10px 0 4px">Please wait a few minutes</h3>
       <p class="sm">Your answers are saved on this phone. Too many wrong access codes were typed for your number, so it is locked for ${r.wait||15} minutes. Your test will be submitted by itself after that.</p>
-      <button class="btn" onclick="sendPending(CURPEND)">Try again now</button></div></div>`);
+      <button class="btn" data-click="sendCur()">Try again now</button></div></div>`);
     retryT=setTimeout(()=>sendPending(it),60000);return;
   }
   if(authErr(r))return;
@@ -252,7 +252,7 @@ async function flushPending(){
 function showHeld(title,at){
   setApp(`<div class="wrap"><div class="card empty">${ic('check',32)}<h3 style="margin:10px 0 4px;color:var(--tx)">Test submitted ✓</h3>
     ${title?`<p style="margin:0 0 6px"><b>${esc(title)}</b></p>`:''}<p class="sm">Your answers are saved. Your <b>result, rank and answer key</b> will be shown after <b>${esc(fmtWhen(at))}</b>.</p>
-    <button class="btn" onclick="doneResult()">Done</button></div></div>`);
+    <button class="btn" data-click="doneResult()">Done</button></div></div>`);
 }
 
 /* ---------- auto-save: while a test runs its answers are also saved online, so the server can submit them when time ends ---------- */
@@ -343,3 +343,6 @@ function rvSub(A){
    <div class="sm mut"><span style="color:var(--ok)">✓ ${r.c}</span> · <span style="color:var(--bad)">✗ ${r.w}</span> · Skipped ${r.k} · Marks <b style="color:var(--tx)">${r.marks}/${r.max}</b>${hasT&&r.t?` · ${fs(r.t)}/question`:''}</div></div>`).join('');
 }
 ;(window.__p=window.__p||{})['app3']=1;
+/* buttons (acts.js) */
+ACT({agreeTick(off){$('#sb').disabled=!this.checked||off},backHome(){CAT=null;if(window.v3BackNew)v3BackNew();else{location.hash='#/';route()}},
+  pracNow(){pracCheck(P.cur)},sendCur(){sendPending(CURPEND)}});

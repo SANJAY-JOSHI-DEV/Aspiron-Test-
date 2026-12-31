@@ -29,7 +29,7 @@ function pqHome(){
   setApp(`<div class="wrap pq">${pqHead('#/','PYQ Analysis','Previous year questions — chapter wise, topic wise and year wise')}
    <div class="pqhero card"><b>Study what is actually asked 🎯</b><p class="sm">See which chapters and topics come most often, how many questions came every year, and which questions keep repeating.</p></div>
    <div class="h2s">Choose your exam</div>
-   <div class="pqex">${Object.keys(E).map(k=>`<button class="card pqe ${E[k].soon?'soon':''}" ${E[k].soon?'':`onclick="location.hash='#/pyq/${k}'"`}><b>${esc(E[k].name)}</b><span>${E[k].soon?'Coming soon':'Physics · Chemistry · Biology'}</span>${E[k].soon?'':ic('right',18)}</button>`).join('')}</div></div>`);
+   <div class="pqex">${Object.keys(E).map(k=>`<button class="card pqe ${E[k].soon?'soon':''}" ${E[k].soon?'':`data-click="nav('#/pyq/${k}')"`}><b>${esc(E[k].name)}</b><span>${E[k].soon?'Coming soon':'Physics · Chemistry · Biology'}</span>${E[k].soon?'':ic('right',18)}</button>`).join('')}</div></div>`);
   setNav('');
 }
 
@@ -40,15 +40,15 @@ async function pqExam(){
     const chs=S.chapters.map(c=>({c,o:A.ch[c.id]}));
     const tots=chs.map(x=>x.o?x.o.n:0).filter(Boolean).sort((a,b)=>b-a),hi=tots[Math.floor(tots.length*.25)]||1,lo=tots[Math.floor(tots.length*.7)]||0;
     const w=n=>!n?'':n>=hi?'<span class="pqw h">High</span>':n>lo?'<span class="pqw m">Medium</span>':'<span class="pqw l">Low</span>';
-    const row=({c,o})=>`<button class="pqrow" onclick="location.hash='#/pyq/${PQ.exam}/${c.id}'"><div class="grow"><b>${esc(c.name)}</b><div class="sm mut">${o?`${o.n} Qs · ${Object.keys(o.y).length} yr${Object.keys(o.y).length>1?'s':''} · ${o.p.size} paper${o.p.size>1?'s':''}`:'No questions added yet'}${c.old?' · <span class="pqold">not in current syllabus</span>':''}</div></div>${w(o&&o.n)}${pqMini(o,Y.slice(-10))}${ic('right',16)}</button>`;
+    const row=({c,o})=>`<button class="pqrow" data-click="nav('#/pyq/${PQ.exam}/${c.id}')"><div class="grow"><b>${esc(c.name)}</b><div class="sm mut">${o?`${o.n} Qs · ${Object.keys(o.y).length} yr${Object.keys(o.y).length>1?'s':''} · ${o.p.size} paper${o.p.size>1?'s':''}`:'No questions added yet'}${c.old?' · <span class="pqold">not in current syllabus</span>':''}</div></div>${w(o&&o.n)}${pqMini(o,Y.slice(-10))}${ic('right',16)}</button>`;
     const grp=cls=>{let l=chs.filter(x=>x.c.cls===cls);if(PQ.sort==='most')l=[...l].sort((a,b)=>(b.o?b.o.n:0)-(a.o?a.o.n:0));return `<div class="h2s">Class ${cls} <span class="n">${l.length} chapters</span></div><div class="card pqlist">${l.map(row).join('')}</div>`};
     const top=chs.filter(x=>x.o).sort((a,b)=>b.o.n-a.o.n).slice(0,6),tmx=Math.max(1,...top.map(x=>x.o.n));
     setApp(`<div class="wrap pq">${pqHead('#/pyq',esc(E.name)+' PYQ',`${A.papers.size} paper${A.papers.size==1?'':'s'} analysed · ${(PQ.sum||[]).reduce((a,r)=>a+r[5],0)} questions`)}
-     <div class="pqsub">${E.subjects.map(s=>`<button class="${s.id===PQ.sub?'on':''}" onclick="PQ.sub='${s.id}';LS.set('cbt_pq_sub','${s.id}');pqExam()">${s.id==='phy'?'⚡':s.id==='chem'?'🧪':'🧬'} ${s.name}<small>${A.sub[s.id]||0} Qs</small></button>`).join('')}</div>
+     <div class="pqsub">${E.subjects.map(s=>`<button class="${s.id===PQ.sub?'on':''}" data-click="pqSub('${s.id}')">${s.id==='phy'?'⚡':s.id==='chem'?'🧪':'🧬'} ${s.name}<small>${A.sub[s.id]||0} Qs</small></button>`).join('')}</div>
      ${PQ.err?`<div class="card empty sm">PYQ data is being set up. Please check back soon.</div>`:''}
-     ${top.length?`<div class="h2s">🔥 Most asked chapters</div><div class="card pqtop">${top.map(x=>`<div class="pqbar" onclick="location.hash='#/pyq/${PQ.exam}/${x.c.id}'"><span>${esc(x.c.name)}</span><div><i style="width:${x.o.n/tmx*100}%"></i></div><b>${x.o.n}</b></div>`).join('')}</div>`
+     ${top.length?`<div class="h2s">🔥 Most asked chapters</div><div class="card pqtop">${top.map(x=>`<div class="pqbar" data-click="nav('#/pyq/${PQ.exam}/${x.c.id}')"><span>${esc(x.c.name)}</span><div><i style="width:${x.o.n/tmx*100}%"></i></div><b>${x.o.n}</b></div>`).join('')}</div>`
        :`<div class="card pqnote">📚 Question data for ${esc(S.name)} is being added paper by paper. The chapter list below is ready — numbers will appear as papers are added.</div>`}
-     <div class="row" style="justify-content:space-between;margin-top:6px"><span class="sm mut">Tap a chapter for full analysis</span><div class="seg pqsort"><button class="${PQ.sort==='ncert'?'on':''}" onclick="PQ.sort='ncert';pqExam()">NCERT order</button><button class="${PQ.sort==='most'?'on':''}" onclick="PQ.sort='most';pqExam()">Most asked</button></div></div>
+     <div class="row" style="justify-content:space-between;margin-top:6px"><span class="sm mut">Tap a chapter for full analysis</span><div class="seg pqsort"><button class="${PQ.sort==='ncert'?'on':''}" data-click="pqSort('ncert')">NCERT order</button><button class="${PQ.sort==='most'?'on':''}" data-click="pqSort('most')">Most asked</button></div></div>
      ${grp(11)}${grp(12)}</div>`);
     setNav('');
   };
@@ -78,14 +78,14 @@ function pqDrawCh(X){
   setApp(`<div class="wrap pq">${pqHead('#/pyq/'+PQ.exam,esc(c.name),`Class ${c.cls} · ${esc(X.s.name)}${c.old?' · not in current NEET syllabus':''}`)}
    ${L.length?`<div class="pqk"><div><b>${L.length}</b><span>Questions</span></div><div><b>${papers?(L.length/papers).toFixed(1):0}</b><span>Avg / paper</span></div><div><b>${yrs.length}</b><span>Years asked</span></div><div><b>${repKeys.size}</b><span>Repeated</span></div></div>
    <div class="h2s">📅 Year-wise questions ${last?`<span class="n">last asked ${last}</span>`:''}</div>
-   <div class="card"><div class="pqyr">${Y.map(y=>`<div class="${f.y==y?'on':''}" onclick="PQ.lim=20;PQ.f.y=PQ.f.y==${y}?'':${y};pqDrawCh(pqChap('${c.id}'))" title="${y}: ${by[y]||0} Qs"><b>${by[y]||''}</b><i class="${by[y]?'':'z'}" style="height:${by[y]?Math.max(8,by[y]/ymx*100):3}%"></i><span>'${String(y).slice(2)}</span></div>`).join('')}</div><div class="sm mut" style="text-align:center;margin-top:6px">Tap a year to see only its questions</div></div>
+   <div class="card"><div class="pqyr">${Y.map(y=>`<div class="${f.y==y?'on':''}" data-click="pqYr('${c.id}',${y})" title="${y}: ${by[y]||0} Qs"><b>${by[y]||''}</b><i class="${by[y]?'':'z'}" style="height:${by[y]?Math.max(8,by[y]/ymx*100):3}%"></i><span>'${String(y).slice(2)}</span></div>`).join('')}</div><div class="sm mut" style="text-align:center;margin-top:6px">Tap a year to see only its questions</div></div>
    <div class="h2s">🧩 Topic-wise weightage</div>
-   <div class="card pqtp">${tl.map(([n,v],i)=>`<div class="pqtr ${f.t===n?'on':''}" onclick="PQ.f.t=PQ.f.t===${esc(JSON.stringify(n))}?'':${esc(JSON.stringify(n))};pqDrawCh(pqChap('${c.id}'))"><div class="row" style="justify-content:space-between"><span>${esc(n)}</span><b>${v} <small>${L.length?Math.round(v*100/L.length):0}%</small></b></div><div class="pqtb"><i style="width:${v/tmx*100}%;background:${col[i%col.length]}"></i></div></div>`).join('')}</div>
+   <div class="card pqtp">${tl.map(([n,v],i)=>`<div class="pqtr ${f.t===n?'on':''}" data-click="pqTopic('${c.id}',${esc(JSON.stringify(n))},1)"><div class="row" style="justify-content:space-between"><span>${esc(n)}</span><b>${v} <small>${L.length?Math.round(v*100/L.length):0}%</small></b></div><div class="pqtb"><i style="width:${v/tmx*100}%;background:${col[i%col.length]}"></i></div></div>`).join('')}</div>
    <div class="h2s">📝 Questions <span class="n">${shown.length}</span></div>
-   <div class="chiprow">${[['','All topics'],...tl.filter(x=>x[1]).map(x=>[x[0],x[0]])].map(([k,t])=>`<button class="chip ${f.t===k?'pri':''}" onclick="PQ.f.t=${esc(JSON.stringify(k))};pqDrawCh(pqChap('${c.id}'))">${esc(t)}</button>`).join('')}</div>
-   <div class="row pqfl"><select onchange="PQ.f.y=this.value;pqDrawCh(pqChap('${c.id}'))"><option value="">All years</option>${[...yrs].sort((a,b)=>b-a).map(y=>`<option ${f.y==y?'selected':''}>${y}</option>`).join('')}</select>
-    <button class="chip ${f.rep?'pri':''}" onclick="PQ.f.rep=PQ.f.rep?0:1;pqDrawCh(pqChap('${c.id}'))">🔁 Repeated only (${rep.length})</button></div>
-   ${shown.length?shown.slice(0,PQ.lim||20).map(pqCard).join('')+(shown.length>(PQ.lim||20)?`<div style="text-align:center"><button class="btn ghost" onclick="PQ.lim=(PQ.lim||20)+20;pqDrawCh(pqChap(PQ.cid))">Load more (${shown.length-(PQ.lim||20)} left)</button></div>`:''):`<div class="card empty sm">No questions for this filter.</div>`}`
+   <div class="chiprow">${[['','All topics'],...tl.filter(x=>x[1]).map(x=>[x[0],x[0]])].map(([k,t])=>`<button class="chip ${f.t===k?'pri':''}" data-click="pqTopic('${c.id}',${esc(JSON.stringify(k))})">${esc(t)}</button>`).join('')}</div>
+   <div class="row pqfl"><select data-change="pqYrSet('${c.id}',this.value)"><option value="">All years</option>${[...yrs].sort((a,b)=>b-a).map(y=>`<option ${f.y==y?'selected':''}>${y}</option>`).join('')}</select>
+    <button class="chip ${f.rep?'pri':''}" data-click="pqRep('${c.id}')">🔁 Repeated only (${rep.length})</button></div>
+   ${shown.length?shown.slice(0,PQ.lim||20).map(pqCard).join('')+(shown.length>(PQ.lim||20)?`<div style="text-align:center"><button class="btn ghost" data-click="pqMore()">Load more (${shown.length-(PQ.lim||20)} left)</button></div>`:''):`<div class="card empty sm">No questions for this filter.</div>`}`
    :`<div class="card pqnote">📚 Questions for this chapter have not been added yet. Topics of this chapter:</div><div class="card pqtp">${c.topics.map(t=>`<div class="pqtr"><span>${esc(t.name)}</span></div>`).join('')}</div>`}
   </div>`);
   setNav('');
@@ -96,7 +96,7 @@ function pqCard(q){
    ${r?`<div class="sm pqrp">Also asked in: ${reps.filter(p=>p!==q.p).map(p=>`<b>${esc(p)}</b>`).join(', ')}</div>`:''}
    <div class="qt">${esc(q.q)}</div>${q.img?'<div class="sm mut">📷 This question has a diagram — see the original paper.</div>':''}
    ${(q.o||[]).map((o,j)=>o?`<div class="ro ${op&&j===q.a?'c':''}"><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}</span>${op&&j===q.a?'<span class="tag g">Correct</span>':''}</div>`:'').join('')}
-   ${op?(q.e?`<div class="exp"><b>Explanation:</b> ${esc(q.e)}</div>`:''):`<button class="btn ghost sm" onclick="PQ.open['${q.id}']=1;pqDrawCh(pqChap(PQ.cid))">${ic('eye',15)} Show answer</button>`}</div>`;
+   ${op?(q.e?`<div class="exp"><b>Explanation:</b> ${esc(q.e)}</div>`:''):`<button class="btn ghost sm" data-click="pqOpen('${q.id}')">${ic('eye',15)} Show answer</button>`}</div>`;
 }
 
 /* ---------- routing + menu ---------- */
@@ -110,5 +110,16 @@ function pqCard(q){
   return _r0.apply(this,arguments);
 }}
 {const _om=openMenu;openMenu=function(){_om();const b=[...document.querySelectorAll('#layer .dri')].find(x=>/Test History/.test(x.textContent));
-  if(b&&!document.getElementById('dripyq'))b.insertAdjacentHTML('afterend',`<button class="dri" id="dripyq" onclick="closeModal();location.hash='#/pyq'">${ic('pyq',22)}<span>PYQ Analysis</span><em class="drnew">NEW</em></button>`)}}
+  if(b&&!document.getElementById('dripyq'))b.insertAdjacentHTML('afterend',`<button class="dri" id="dripyq" data-click="closeModal();nav('#/pyq')">${ic('pyq',22)}<span>PYQ Analysis</span><em class="drnew">NEW</em></button>`)}}
 ;(window.__p=window.__p||{})['app11']=1;
+/* buttons (acts.js) */
+ACT({
+  pqSub(id){PQ.sub=id;LS.set('cbt_pq_sub',id);pqExam()},
+  pqSort(k){PQ.sort=k;pqExam()},
+  pqYr(c,y){PQ.lim=20;PQ.f.y=PQ.f.y==y?'':y;pqDrawCh(pqChap(c))},
+  pqYrSet(c,y){PQ.f.y=y;pqDrawCh(pqChap(c))},
+  pqTopic(c,t,tog){PQ.f.t=tog&&PQ.f.t===t?'':t;pqDrawCh(pqChap(c))},
+  pqRep(c){PQ.f.rep=PQ.f.rep?0:1;pqDrawCh(pqChap(c))},
+  pqMore(){PQ.lim=(PQ.lim||20)+20;pqDrawCh(pqChap(PQ.cid))},
+  pqOpen(q){PQ.open[q]=1;pqDrawCh(pqChap(PQ.cid))}
+});

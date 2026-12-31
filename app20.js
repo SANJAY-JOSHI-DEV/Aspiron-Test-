@@ -90,9 +90,9 @@ function meFields(){if(ME){for(let i=PF_F.length-1;i>=0;i--)if(PF_F[i][0]==='nam
     <label class="pfl">Full name</label><input class="pfi" id="me_name" type="text" maxlength="60" autocomplete="name" value="${esc(ME.name||AUTH.name||'')}">
     <label class="pfl">Email</label><input class="pfi" id="me_email" type="email" maxlength="120" autocomplete="email" placeholder="name@example.com" value="${esc(ME.email||'')}">
     <label class="pfl">Mobile number</label>
-    <div class="row" style="gap:8px;align-items:center"><input class="pfi" type="text" value="+91 ${esc(ME.mobile||AUTH.mobile)}" disabled style="flex:1;margin:0"><button class="btn ghost sm" onclick="meMobileSheet()">${ic('edit',14)} Change</button></div>
+    <div class="row" style="gap:8px;align-items:center"><input class="pfi" type="text" value="+91 ${esc(ME.mobile||AUTH.mobile)}" disabled style="flex:1;margin:0"><button class="btn ghost sm" data-click="meMobileSheet()">${ic('edit',14)} Change</button></div>
     <div id="me_er" class="sm err" style="min-height:18px;margin-top:6px"></div>
-    <button class="btn block" id="me_btn" onclick="meSave()">${ic('check')} Save account details</button>
+    <button class="btn block" id="me_btn" data-click="meSave()">${ic('check')} Save account details</button>
     <div class="sm mut" style="margin:8px 0 0">The admin sees these details too.</div>`;
   if(at)at.parentNode.insertBefore(d,at);else box.appendChild(d);
 }}
@@ -119,8 +119,8 @@ function meMobileSheet(){
    <label class="pfl">Your access code</label><input class="pfi" id="me_mc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="The code you sign in with">
    <div id="me_mer" class="sm err" style="min-height:20px;margin-top:6px"></div>
    ${left<2?`<div class="sm mut" style="margin-bottom:8px">${left?'You can change it 1 more time this month.':'You cannot change it again this month. Please contact the admin.'}</div>`:''}
-   <button class="btn block" id="me_mbtn" onclick="meMobileSave()" ${left?'':'disabled'}>${ic('check')} Change number</button>
-   <button class="btn ghost block" style="margin-top:8px" onclick="openProfile()">Back</button>`,'mob');
+   <button class="btn block" id="me_mbtn" data-click="meMobileSave()" ${left?'':'disabled'}>${ic('check')} Change number</button>
+   <button class="btn ghost block" style="margin-top:8px" data-click="openProfile()">Back</button>`,'mob');
 }
 async function meMobileSave(){
   const a=($('#me_m1').value||'').replace(/\D/g,'').slice(-10),b=($('#me_m2').value||'').replace(/\D/g,'').slice(-10),er=$('#me_mer'),bt=$('#me_mbtn');

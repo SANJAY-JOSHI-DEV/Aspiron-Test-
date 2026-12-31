@@ -10,12 +10,12 @@ const ntTime=ms=>new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short
 function ntRead(x){
   if(!('read' in x))return '';
   return x.read?`<div class="nread done">${ic('check',15)} Padh liya${x.read_at?' · '+esc(ntTime(x.read_at)):''}</div>`
-    :`<button class="btn sm nread" data-id="${esc(String(x.id))}" onclick="annMarkRead(this.dataset.id,this)">${ic('check',15)} Haan, padh liya</button>`;
+    :`<button class="btn sm nread" data-id="${esc(String(x.id))}" data-click="annRead()">${ic('check',15)} Haan, padh liya</button>`;
 }
 function ntCard(x){
   const u=safeUrl(x.link),isNew=x.at>NTSEEN,long=(x.text||'').length>320,un=('read' in x)&&!x.read;
   return `<article class="card ncard${isNew?' isnew':''}${un?' unread':''}" data-nid="${esc(String(x.id))}"><div class="nctop"><span class="nico">${ic('bell',18)}</span><div class="grow"><h3>${esc(x.title||'Announcement')}</h3><div class="nmeta">${fullDate(x.at)}${relT(x.at)?' · '+relT(x.at):''}</div></div>${isNew?'<span class="newb">NEW</span>':''}</div>
-   ${x.text?`<div class="nbody${long?' clamp':''}">${linkify(x.text)}</div>${long?`<button class="nmore" onclick="this.previousElementSibling.classList.remove('clamp');this.remove()">Read more</button>`:''}`:''}
+   ${x.text?`<div class="nbody${long?' clamp':''}">${linkify(x.text)}</div>${long?`<button class="nmore" data-click="unclamp()">Read more</button>`:''}`:''}
    ${x.img?`<div class="annimg" data-ai="${x.id}"><div class="sk" style="height:160px;border-radius:14px;margin-top:12px"></div></div>`:''}
    ${u?`<a class="btn soft sm nlink" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.label||'Open link')} ↗</a>`:''}
    <div class="nrow">${ntRead(x)}</div></article>`;
@@ -23,12 +23,12 @@ function ntCard(x){
 function ntHead(){
   const l=ANN||[],nNew=l.filter(x=>x.at>NTSEEN).length,nUn=annHasRead()?l.filter(x=>!x.read).length:0;
   return `<div><h1 class="ntitle">Notifications</h1><div class="sm mut">${l.length?`${l.length} notice${l.length==1?'':'s'}${nNew?` · <b style="color:var(--pri)">${nNew} new</b>`:''}${nUn?` · ${nUn} not read yet`:''}`:'Nothing yet'}</div></div>
-   <div class="row" style="gap:8px">${nUn>1?`<button class="btn soft sm" onclick="annMarkRead('all',this)">${ic('check',15)} Sab padh liya</button>`:''}<button class="iconbtn" aria-label="Refresh" onclick="ANNT=0;viewNotices()">${ic('reset',18)}</button></div>`;
+   <div class="row" style="gap:8px">${nUn>1?`<button class="btn soft sm" data-click="annMarkRead('all',this)">${ic('check',15)} Sab padh liya</button>`:''}<button class="iconbtn" aria-label="Refresh" data-click="annReload()">${ic('reset',18)}</button></div>`;
 }
 // phone notifications are off on this phone: one tap to turn them on (they are how test alerts reach a closed app)
 function ntPushStrip(){
   if(typeof npOn!=='function'||npOn())return '';
-  return `<div class="card npstrip"><span class="nico">${ic('bell',18)}</span><div class="grow"><b>Phone notifications are off</b><div class="sm mut">Turn them on to get test alerts and notices even when the app is closed.</div></div><button class="btn sm" onclick="npToggle().then(()=>{const s=document.querySelector('.npstrip');if(s&&npOn())s.remove()})">Turn on</button></div>`;
+  return `<div class="card npstrip"><span class="nico">${ic('bell',18)}</span><div class="grow"><b>Phone notifications are off</b><div class="sm mut">Turn them on to get test alerts and notices even when the app is closed.</div></div><button class="btn sm" data-click="npStripOn()">Turn on</button></div>`;
 }
 viewNotices=async function(){
   if(!ANN)setApp(`<div class="wrap"><div class="crumb"><a href="#/">${ic('back',16)} Home</a></div><h1 class="ntitle">Notifications</h1>${[1,2].map(()=>`<div class="card"><div class="sk" style="width:55%"></div><div class="sk" style="width:90%;margin-top:12px"></div><div class="sk" style="width:70%;margin-top:10px"></div></div>`).join('')}</div>`);
@@ -122,9 +122,9 @@ async function setupNeed(){
   return need;
 }
 function setupRow(k){
-  if(k==='install')return `<div class="setrow"><span class="setico">${ic('install',20)}</span><div class="grow"><b>Install the app</b><div class="sm mut">Open it from your home screen, like an app.</div></div><button class="btn sm" onclick="setupDo('install')">Install</button></div>`;
+  if(k==='install')return `<div class="setrow"><span class="setico">${ic('install',20)}</span><div class="grow"><b>Install the app</b><div class="sm mut">Open it from your home screen, like an app.</div></div><button class="btn sm" data-click="setupDo('install')">Install</button></div>`;
   const blocked=Notification.permission==='denied';
-  return `<div class="setrow"><span class="setico">${ic('bell',20)}</span><div class="grow"><b>Turn on notifications</b><div class="sm mut">Get test alerts and notices even when the app is closed.</div></div><button class="btn sm" onclick="setupDo('notify')">${blocked?'How?':'Turn on'}</button></div>`;
+  return `<div class="setrow"><span class="setico">${ic('bell',20)}</span><div class="grow"><b>Turn on notifications</b><div class="sm mut">Get test alerts and notices even when the app is closed.</div></div><button class="btn sm" data-click="setupDo('notify')">${blocked?'How?':'Turn on'}</button></div>`;
 }
 async function setupPop(){
   if(SETUPSHOWN||INTEST||!AUTH||npInApp()||$('#layer').innerHTML||location.hash.replace('#','').replace('/','')!=='')return;
@@ -133,7 +133,7 @@ async function setupPop(){
   if(!need.length){SETUPSHOWN=false;return}
   sheet(`<h2 class="sht">Two quick things</h2><p class="sm mut" style="margin:0 0 12px">So you never miss a test or a result. Each takes one tap.</p>
     ${need.map(setupRow).join('')}
-    <div class="row" style="margin-top:14px"><button class="btn ghost block" onclick="closeModal()">Skip</button></div>`,'setup');
+    <div class="row" style="margin-top:14px"><button class="btn ghost block" data-click="closeModal()">Skip</button></div>`,'setup');
 }
 function setupDo(k){
   if(k==='install'){closeModal();installApp();return}
@@ -147,3 +147,6 @@ window.addEventListener('appinstalled',()=>LS.set('cbt_installed',1));
 // so the set-up pop-up and the Install button work again after an uninstall
 window.addEventListener('beforeinstallprompt',()=>LS.del('cbt_installed'));
 ;(window.__p=window.__p||{})['app18']=2;
+/* buttons (acts.js) */
+ACT({annRead(){annMarkRead(this.dataset.id,this)},annReload(){ANNT=0;viewNotices()},
+  npStripOn(){npToggle().then(()=>{const s=document.querySelector('.npstrip');if(s&&npOn())s.remove()})}});

@@ -103,9 +103,9 @@ function seriesList(){
   setTimeout(tsAfter,0);
   return `<div class="tsp${my?' my':''}">
    <div class="tsh"><div class="grow"><span class="tsey">${my?'Your library':'Aspiron store'}</span><h1>${my?'My tests':'Test series'}</h1></div>
-    <button class="tsmy${my?' on':''}" onclick="location.hash='${my?'#/series':'#/my'}'">${my?`${ic('back',16)}<span>All series</span>`:`${ic('bmark',16)}<span>My tests</span><b>${nMine}</b>`}</button></div>
-   <label class="tss">${ic('search',18)}<input id="tsq" type="search" autocomplete="off" placeholder="${my?'Search my test series':'Search test series, subjects, exams'}" value="${esc(TSF.q)}" oninput="TSF.q=this.value;tsDraw()"><button class="tsqx" aria-label="Clear search" onclick="event.preventDefault();TSF.q='';const q=document.getElementById('tsq');q.value='';q.focus();tsDraw()">${ic('x',16)}</button></label>
-   ${my?'':`<div class="tsfr"><button class="tsx" onclick="tsPick()">${ic('cap',17)}<span id="tsxl">${tsSelTxt()}</span>${ic('chevd',16)}</button><div class="tsc" id="tsc"></div></div>`}
+    <button class="tsmy${my?' on':''}" data-click="nav('${my?'#/series':'#/my'}')">${my?`${ic('back',16)}<span>All series</span>`:`${ic('bmark',16)}<span>My tests</span><b>${nMine}</b>`}</button></div>
+   <label class="tss">${ic('search',18)}<input id="tsq" type="search" autocomplete="off" placeholder="${my?'Search my test series':'Search test series, subjects, exams'}" value="${esc(TSF.q)}" data-input="tsFind(this.value)"><button class="tsqx" aria-label="Clear search" data-click="prevent;tsFindClear()">${ic('x',16)}</button></label>
+   ${my?'':`<div class="tsfr"><button class="tsx" data-click="tsPick()">${ic('cap',17)}<span id="tsxl">${tsSelTxt()}</span>${ic('chevd',16)}</button><div class="tsc" id="tsc"></div></div>`}
    <div id="tslist"></div></div>`;
 }
 function tsSelTxt(){return [TSF.ex?EXN[TSF.ex]:'All exams',TSF.cl?CLN[TSF.cl]:'All classes'].join(' · ')}
@@ -125,7 +125,7 @@ function tsChips(base){
   if(TSF.sec&&TSF.sec!=='free'&&!used.some(([k])=>k===TSF.sec))TSF.sec='';
   if(TSF.sec==='free'&&!hasFree)TSF.sec='';
   const L=[['','All'],...used,...(hasFree?[['free','Free']]:[])];
-  c.innerHTML=L.length>2?L.map(([k,n])=>`<button class="chip${TSF.sec===k?' on':''}" onclick="TSF.sec=${esc(JSON.stringify(k))};tsDraw()">${esc(n)}</button>`).join(''):'';
+  c.innerHTML=L.length>2?L.map(([k,n])=>`<button class="chip${TSF.sec===k?' on':''}" data-click="tsSec(${esc(JSON.stringify(k))})">${esc(n)}</button>`).join(''):'';
 }
 function tsDraw(){
   const l=document.getElementById('tslist');if(!l)return;
@@ -134,7 +134,7 @@ function tsDraw(){
   if(my){
     const L=S.filter(tsMine).filter(s=>tsPass(s,false));
     const all=S.filter(tsMine).length;
-    l.innerHTML=!all?`<div class="tsempty">${ic('bmark',30)}<h3>No test series yet</h3><p>Series you buy show here, with your progress and the next test.</p><button class="btn" onclick="location.hash='#/series'">${ic('cart',16)} Explore test series</button></div>`
+    l.innerHTML=!all?`<div class="tsempty">${ic('bmark',30)}<h3>No test series yet</h3><p>Series you buy show here, with your progress and the next test.</p><button class="btn" data-click="nav('#/series')">${ic('cart',16)} Explore test series</button></div>`
       :!L.length?`<div class="tsempty sm">${ic('search',26)}<h3>Nothing matches “${esc(TSF.q)}”</h3></div>`
       :`<div class="tscount">${L.length} series</div><div class="tsg mine">${L.map(tsMineCard).join('')}</div>`;
     loadCovers();return;
@@ -144,10 +144,10 @@ function tsDraw(){
   const L=base.filter(s=>tsPass(s,true));
   const nOwn=S.filter(tsOwn).length;
   l.innerHTML=(!S.length?`<div class="tsempty">${ic('book',30)}<h3>Test series are coming soon</h3><p>Please check back in a little while.</p></div>`
-    :!base.length?`<div class="tsempty">${ic('check',30)}<h3>You have every test series</h3><p>Find them all in My tests.</p><button class="btn" onclick="location.hash='#/my'">${ic('bmark',16)} Open My tests</button></div>`
-    :!L.length?`<div class="tsempty sm">${ic('search',26)}<h3>No test series here</h3><p>Try another exam, class or word.</p><button class="btn ghost" onclick="TSF.q='';TSF.sec='';TSF.ex='';TSF.cl='';tsfSave();route()">Show all</button></div>`
+    :!base.length?`<div class="tsempty">${ic('check',30)}<h3>You have every test series</h3><p>Find them all in My tests.</p><button class="btn" data-click="nav('#/my')">${ic('bmark',16)} Open My tests</button></div>`
+    :!L.length?`<div class="tsempty sm">${ic('search',26)}<h3>No test series here</h3><p>Try another exam, class or word.</p><button class="btn ghost" data-click="tsAll()">Show all</button></div>`
     :`<div class="tscount">${L.length} series${TSF.ex||TSF.cl?' for '+esc(tsSelTxt()):''}</div><div class="tsg">${L.map(tsCard).join('')}</div>`)
-   +(nOwn&&L.length?`<button class="tsown" onclick="location.hash='#/my'">${ic('check',16)}<span>You own ${nOwn} series. They are in <b>My tests</b>.</span>${ic('right',16)}</button>`:'');
+   +(nOwn&&L.length?`<button class="tsown" data-click="nav('#/my')">${ic('check',16)}<span>You own ${nOwn} series. They are in <b>My tests</b>.</span>${ic('right',16)}</button>`:'');
   loadCovers();
 }
 
@@ -164,11 +164,11 @@ function tsPrice(s,it){
 }
 function tsCta(s,it,big){
   const c=big?'btn':'btn sm';
-  if(tsOwn(s))return `<button class="${c}" onclick="event.stopPropagation();closeModal();location.hash='#/s/${s.id}'">${ic('play',15)} Open series</button>`;
-  if(s.is_free)return `<button class="${c}" onclick="event.stopPropagation();closeModal();location.hash='#/s/${s.id}'">${ic('play',15)} Start free</button>`;
-  if(it&&it.buy_on===false)return `<button class="${c} ghost" onclick="event.stopPropagation();tsSoon('${s.id}')">${ic('bell',15)} Notify me</button>`;
-  if(tsId(it))return `<button class="${c} tsbuy" onclick="event.stopPropagation();tsBuy('${s.id}')">${ic('cart',15)} Buy now</button>`;
-  return `<button class="${c}" onclick="event.stopPropagation();tsAsk('${s.id}')">${ic('msg',15)} Get access</button>`;
+  if(tsOwn(s))return `<button class="${c}" data-click="stop;closeModal();nav('#/s/${s.id}')">${ic('play',15)} Open series</button>`;
+  if(s.is_free)return `<button class="${c}" data-click="stop;closeModal();nav('#/s/${s.id}')">${ic('play',15)} Start free</button>`;
+  if(it&&it.buy_on===false)return `<button class="${c} ghost" data-click="stop;tsSoon('${s.id}')">${ic('bell',15)} Notify me</button>`;
+  if(tsId(it))return `<button class="${c} tsbuy" data-click="stop;tsBuy('${s.id}')">${ic('cart',15)} Buy now</button>`;
+  return `<button class="${c}" data-click="stop;tsAsk('${s.id}')">${ic('msg',15)} Get access</button>`;
 }
 function tsCard(s,i){
   const it=itemOf(s),g=tsTags(s,it),I=serInfo(s),rv=it&&SHOP&&SHOP.rv[it.id],prev=I.ts.filter(t=>t.free_preview).length;
@@ -177,13 +177,13 @@ function tsCard(s,i){
   const sub=(it&&it.subtitle)||s.description||'';
   const facts=[`${ic('file',14)}${nTests(I.n)}`,I.folders?`${ic('folder',14)}${I.folders} folder${I.folders===1?'':'s'}`:'',prev&&!s.is_free?`${ic('eye',14)}${prev} free preview${prev===1?'':'s'}`:'',
     I.live.length?'<span class="liveb"><i></i>LIVE</span>':I.nxt?`${ic('calendar',14)}Next ${esc(new Date(I.nxt.opens_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}`:''].filter(Boolean);
-  return `<article class="card tscard" style="--d:${Math.min(i||0,8)*45}ms" onclick="location.hash='#/s/${s.id}'">
+  return `<article class="card tscard" style="--d:${Math.min(i||0,8)*45}ms" data-click="nav('#/s/${s.id}')">
    ${tsCover(s,it,'tscv')}${badge}${rv&&rv.count?tsStars(rv.avg):''}
     ${tags.length?`<div class="tstags">${tags.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
     ${s.is_free?'':`<span class="tslock">${ic('lock',14)}</span>`}</div>
    <div class="tsbd"><h3>${esc(s.title)}</h3>${sub?`<p class="clamp2">${esc(sub)}</p>`:''}
     <div class="tsfa">${facts.map(f=>`<span>${f}</span>`).join('')}</div>
-    <div class="tsft">${tsPrice(s,it)}<div class="tsbt"><button class="btn ghost sm" onclick="event.stopPropagation();tsExplore('${s.id}')">Explore</button>${tsCta(s,it)}</div></div></div></article>`;
+    <div class="tsft">${tsPrice(s,it)}<div class="tsbt"><button class="btn ghost sm" data-click="stop;tsExplore('${s.id}')">Explore</button>${tsCta(s,it)}</div></div></div></article>`;
 }
 function tsMineCard(s,i){
   const it=itemOf(s),I=serInfo(s),p=I.n?Math.round(I.done*100/I.n):0;
@@ -191,7 +191,7 @@ function tsMineCard(s,i){
     :I.prog?`${ic('play',14)}<span class="grow">A test is in progress — resume</span>`
     :I.nxt?`${ic('calendar',14)}<span class="grow">Next: <b>${esc(I.nxt.title)}</b> · ${esc(fmtWhen(I.nxt.opens_at))}</span>`
     :`${ic('check',14)}<span class="grow">${I.n?(I.done===I.n?'Every test attempted':`${I.n-I.done} test${I.n-I.done===1?'':'s'} to attempt`):'Tests coming soon'}</span>`;
-  return `<article class="card tsmc" style="--d:${Math.min(i||0,8)*45}ms" onclick="location.hash='#/s/${s.id}'">
+  return `<article class="card tsmc" style="--d:${Math.min(i||0,8)*45}ms" data-click="nav('#/s/${s.id}')">
    ${tsCover(s,it,'tsmcv')}</div>
    <div class="grow tsmb"><span class="tsb ${s.is_free?'free':'own'}">${s.is_free?'Free':`${ic('check',11)} Purchased`}</span><h3>${esc(s.title)}</h3>
     <div class="tsmp"><div class="bar"><i style="width:${p}%"></i></div><span><b>${I.done}</b>/${I.n} done</span></div>
@@ -200,13 +200,13 @@ function tsMineCard(s,i){
 
 /* ---------- exam + class picker ---------- */
 function tsPick(){
-  const b=(k,v,t)=>`<button class="tspk${TSF[k]===v?' on':''}" onclick="TSF.${k}=${esc(JSON.stringify(v))};tsfSave();tsPick();tsRe()">${t}</button>`;
+  const b=(k,v,t)=>`<button class="tspk${TSF[k]===v?' on':''}" data-click="tsSet('${k}',${esc(JSON.stringify(v))})">${t}</button>`;
   const n=CAT.series.filter(s=>!tsOwn(s)&&tsPass(s,true)).length;
   sheet(`<h2 class="sht">Exam and class</h2><div class="shl"></div>
    <div class="eyebrow" style="margin:0 0 10px">Exam</div><div class="tspks">${b('ex','','All exams')}${b('ex','neet','NEET')}${b('ex','jee','JEE')}</div>
    <div class="eyebrow" style="margin:18px 0 10px">Class</div><div class="tspks">${b('cl','','All classes')}${b('cl','11','Class 11')}${b('cl','12','Class 12')}${b('cl','d','Dropper')}</div>
    <p class="sm mut" style="margin:14px 0 0">Series made for every class always show. Saved on this phone.</p>
-   <button class="btn block" style="margin-top:16px" onclick="closeModal()">Show ${n} series</button>`,'tspick');
+   <button class="btn block" style="margin-top:16px" data-click="closeModal()">Show ${n} series</button>`,'tspick');
 }
 function tsRe(){const l=document.getElementById('tsxl');if(l)l.textContent=tsSelTxt();tsDraw()}
 
@@ -224,7 +224,7 @@ function tsXDraw(keep){
   const own=tsOwn(s)||s.is_free;
   const body=`<div class="tsxh">${tsCover(s,it,'tsxcv')}<div class="tsxht">${tags.length?`<span>${esc(tags.join(' · '))}</span>`:''}<h2>${esc(s.title)}</h2></div></div></div>
    <div class="tsxm">${rv&&rv.count?`${tsStars(rv.avg)}<span>${rv.count} review${rv.count===1?'':'s'}</span>`:''}<span>${nTests(I.n)}</span>${bi?'<span>English + हिंदी</span>':''}${own?`<span class="ok">${ic('check',13)} ${s.is_free?'Free':'Purchased'}</span>`:`<span>${ic('lock',13)} Locked</span>`}</div>
-   <div class="seg tsxtab">${[['ov','Overview'],['rs','Resources'],['rv',`Reviews${rv&&rv.count?' · '+rv.count:''}`]].map(([k,t])=>`<button class="${XS.tab===k?'on':''}" onclick="XS.tab='${k}';tsXTab()">${t}</button>`).join('')}</div>
+   <div class="seg tsxtab">${[['ov','Overview'],['rs','Resources'],['rv',`Reviews${rv&&rv.count?' · '+rv.count:''}`]].map(([k,t])=>`<button class="${XS.tab===k?'on':''}" data-click="tsTab('${k}')">${t}</button>`).join('')}</div>
    <div id="tsxb">${tsXBody(s,it,rv,I)}</div>
    <div class="tsxf">${own?'<div class="grow"></div>':tsPrice(s,it)}${tsCta(s,it,1)}</div>`;
   if(keep){const b=document.querySelector('#layer .bsheet[data-id="tsx"] .box');if(b){const y=b.scrollTop;sheet(body,'tsx');const n=document.querySelector('#layer .bsheet .box');if(n)n.scrollTop=y;loadCovers();return}}
@@ -241,9 +241,9 @@ function tsXBody(s,it,rv,I){
     const F=CAT.folders.filter(f=>f.series_id===s.id),T=I.ts,files=s.files||[],demos=(tsId(it)&&SHOP&&SHOP.ex[it.id]&&SHOP.ex[it.id].demos||[]).filter(d=>d&&d.size&&Number.isInteger(+d.slot));
     const trow=t=>{const op=!t.locked;return `<li><span class="tsxi${op?' op':''}">${ic(op?'file':'lock',15)}</span><div class="grow"><b>${esc(t.title)}</b><span>${t.questions} questions · ${t.duration} min${t.opens_at&&isWait(t)?' · '+esc(fmtWhen(t.opens_at)):''}${t.free_preview&&!own?' · Free preview':''}</span></div></li>`};
     return `${F.length?`<h4 class="tsxs">${ic('folder',16)} Folders <span>${F.length}</span></h4><ul class="tsxl">${F.map(f=>{const n=T.filter(t=>t.folder_id===f.id).length;return `<li><span class="tsxi">${ic('folder',15)}</span><div class="grow"><b>${esc(f.title)}</b><span>${nTests(n)}</span></div></li>`}).join('')}</ul>`:''}
-     <h4 class="tsxs">${ic('file',16)} Tests <span>${T.length}</span></h4>${T.length?`<ul class="tsxl">${T.slice(0,10).map(trow).join('')}</ul>${T.length>10?`<button class="tsxmore" onclick="closeModal();location.hash='#/s/${s.id}'">See all ${T.length} tests ${ic('right',14)}</button>`:''}`:'<p class="sm mut">Tests are coming soon.</p>'}
-     ${files.length?`<h4 class="tsxs">${ic('layers2',16)} Study material <span>${files.length}</span></h4><ul class="tsxl">${files.map(f=>{const op=own||!f.locked;return `<li class="${op?'tap':''}" ${op?`onclick="openFile('${esc(f.id)}','${esc(f.kind||'')}',${f.link?1:0})"`:''}><span class="tsxi${op?' op':''}">${ic(op?'download':'lock',15)}</span><div class="grow"><b>${esc(f.title)}</b><span>${esc(KIND[f.kind]||'File')}${f.size?' · '+fsize(f.size):''}${op?'':' · opens after you buy'}</span></div></li>`}).join('')}</ul>`:''}
-     ${demos.length?`<h4 class="tsxs">${ic('eye',16)} Demo tests <span>free</span></h4><ul class="tsxl">${demos.map(d=>`<li class="tap" onclick="tsDemo('${it.id}',${+d.slot})"><span class="tsxi op">${ic('eye',15)}</span><div class="grow"><b>${esc(d.title||'Demo test '+d.slot)}</b><span>PDF · ${fsize(d.size)} · open for everyone</span></div></li>`).join('')}</ul>`:''}`;
+     <h4 class="tsxs">${ic('file',16)} Tests <span>${T.length}</span></h4>${T.length?`<ul class="tsxl">${T.slice(0,10).map(trow).join('')}</ul>${T.length>10?`<button class="tsxmore" data-click="closeModal();nav('#/s/${s.id}')">See all ${T.length} tests ${ic('right',14)}</button>`:''}`:'<p class="sm mut">Tests are coming soon.</p>'}
+     ${files.length?`<h4 class="tsxs">${ic('layers2',16)} Study material <span>${files.length}</span></h4><ul class="tsxl">${files.map(f=>{const op=own||!f.locked;return `<li class="${op?'tap':''}" ${op?`data-click="openFile('${esc(f.id)}','${esc(f.kind||'')}',${f.link?1:0})"`:''}><span class="tsxi${op?' op':''}">${ic(op?'download':'lock',15)}</span><div class="grow"><b>${esc(f.title)}</b><span>${esc(KIND[f.kind]||'File')}${f.size?' · '+fsize(f.size):''}${op?'':' · opens after you buy'}</span></div></li>`}).join('')}</ul>`:''}
+     ${demos.length?`<h4 class="tsxs">${ic('eye',16)} Demo tests <span>free</span></h4><ul class="tsxl">${demos.map(d=>`<li class="tap" data-click="tsDemo('${it.id}',${+d.slot})"><span class="tsxi op">${ic('eye',15)}</span><div class="grow"><b>${esc(d.title||'Demo test '+d.slot)}</b><span>PDF · ${fsize(d.size)} · open for everyone</span></div></li>`).join('')}</ul>`:''}`;
   }
   if(XS.tab==='rv'){
     if(!rv||!rv.count)return `<div class="tsempty sm">${ic('star',26)}<h3>No reviews yet</h3><p>Students who buy this series can rate it from the series page.</p></div>`;
@@ -255,7 +255,7 @@ function tsXBody(s,it,rv,I){
   }
   const ex=it&&SHOP&&SHOP.ex[it.id],desc=String((ex&&ex.description)||s.description||'').trim(),F=(it&&it.features)||[];
   const prev=I.ts.filter(t=>t.free_preview).length;
-  return `${desc?`<div class="tsxd${desc.length>420?' clamp':''}">${esc(desc)}</div>${desc.length>420?`<button class="tsxmore" onclick="this.previousElementSibling.classList.remove('clamp');this.remove()">Read more</button>`:''}`:''}
+  return `${desc?`<div class="tsxd${desc.length>420?' clamp':''}">${esc(desc)}</div>${desc.length>420?`<button class="tsxmore" data-click="unclamp()">Read more</button>`:''}`:''}
    ${F.length?`<h4 class="tsxs">${ic('shieldok',16)} What you get</h4><ul class="tsxg">${F.slice(0,10).map(f=>`<li>${ic('check',15)}<span>${esc(f)}</span></li>`).join('')}</ul>`:''}
    <div class="tsxk"><div><b>${I.n}</b><span>Tests</span></div><div><b>${I.folders||'–'}</b><span>Folders</span></div><div><b>${s.is_free?'All':prev||'–'}</b><span>Free to try</span></div><div><b>${I.nxt?esc(new Date(I.nxt.opens_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})):I.live.length?'Live':'–'}</b><span>Next test</span></div></div>
    ${!tsOwn(s)&&!s.is_free?`<p class="tsxnote">${ic('lock',14)} You can see every test, date and file here. They open after you buy${prev?` — ${prev} free preview test${prev===1?' is':'s are'} open now`:''}.</p>`:''}`;
@@ -291,7 +291,7 @@ function tsAsk(sid){
   const wa=waLink(`Hi, I am ${AUTH.name} (${AUTH.mobile}). I want to buy "${s.title}".`);
   modal(`<div class="logo" style="background:var(--goldg)">${ic('crown',24)}</div><h2>${esc(s.title||'Premium series')}</h2>
    <p class="mut" style="margin:6px 0 14px">${s.price_label?esc(s.price_label)+' · ':''}This series is not in the online store yet. Message us and we will unlock it for your account.</p>
-   <div class="row">${wa?`<a class="btn" style="flex:1;text-decoration:none" href="${wa}" target="_blank" rel="noopener">${ic('msg')} Message us</a>`:`<button class="btn" style="flex:1" onclick="closeModal();supportSheet()">${ic('msg')} Contact us</button>`}<button class="btn ghost" style="flex:1" onclick="closeModal()">Close</button></div>`);
+   <div class="row">${wa?`<a class="btn" style="flex:1;text-decoration:none" href="${wa}" target="_blank" rel="noopener">${ic('msg')} Message us</a>`:`<button class="btn" style="flex:1" data-click="closeModal();supportSheet()">${ic('msg')} Contact us</button>`}<button class="btn ghost" style="flex:1" data-click="closeModal()">Close</button></div>`);
 }
 
 /* ---------- series page + locked tests: buy instead of "ask the admin" ---------- */
@@ -301,7 +301,7 @@ lockBanner=function(s){
   if(!SHOP||SHOP.old)shopLoad().then(()=>{const e=document.getElementById('tslk');if(e&&itemOf(s))e.outerHTML=lockBanner(s)});
   return `<div class="card tslk" id="tslk"><div class="tslkh"><span class="tslki">${ic('lock',20)}</span><div class="grow"><b>Unlock all ${nTests(I.n)}</b>
     <span>${prev?`${prev} free preview test${prev===1?' is':'s are'} open now. `:''}Every test, result and rank opens right after the payment is approved.</span></div></div>
-   <div class="tslkf">${tsPrice(s,it)}<div class="tsbt"><button class="btn ghost sm" onclick="tsExplore('${s.id}')">Explore</button>${tsCta(s,it)}</div></div></div>`;
+   <div class="tslkf">${tsPrice(s,it)}<div class="tsbt"><button class="btn ghost sm" data-click="tsExplore('${s.id}')">Explore</button>${tsCta(s,it)}</div></div></div>`;
 };
 {const _o=openTest;openTest=function(id){
   const t=CAT&&CAT.tests.find(x=>x.id===id);
@@ -310,19 +310,19 @@ lockBanner=function(s){
   modal(`<div class="logo" style="background:var(--goldg);color:#4a3003">${ic('lock',24)}</div><h2>This test is locked</h2>
    <p class="mut" style="margin:6px 0 4px">“${esc(t.title)}” is part of <b>${esc(s.title||'a premium series')}</b> — ${nTests(I.n)} with All-India rank.</p>
    <div class="tsmd">${tsPrice(s,it)}</div>
-   <div class="row" style="margin-top:6px"><button class="btn ghost" style="flex:1" onclick="closeModal();tsExplore('${s.id}')">Explore</button><span style="flex:1;display:flex">${tsCta(s,it,1).replace('class="btn ','class="btn block ')}</span></div>`);
+   <div class="row" style="margin-top:6px"><button class="btn ghost" style="flex:1" data-click="closeModal();tsExplore('${s.id}')">Explore</button><span style="flex:1;display:flex">${tsCta(s,it,1).replace('class="btn ','class="btn block ')}</span></div>`);
 }}
 {const _fb=filesBlock;filesBlock=function(s){
   if(s.is_free||s.unlocked)return _fb(s);
   const fl=s.files||[];if(!fl.length)return '';
   return `<div class="h2s">${ic('file',20)} Syllabus &amp; schedule</div><div class="card">${fl.map(f=>`<div class="rrow"><div class="tico">${ic('lock')}</div>
     <div class="grow"><b>${esc(f.title)}</b><span class="sm mut">${esc(KIND[f.kind]||'File')} · opens after you buy</span></div>
-    <button class="btn ghost sm" onclick="tsExplore('${s.id}','rs')">${ic('lock')} Locked</button></div>`).join('')}</div>`;
+    <button class="btn ghost sm" data-click="tsExplore('${s.id}','rs')">${ic('lock')} Locked</button></div>`).join('')}</div>`;
 }}
 {const _vs=viewSeries;viewSeries=function(id){
   const r=_vs.apply(this,arguments),s=CAT&&CAT.series.find(x=>x.id===id);
   if(s&&tsMine(s)){const a=document.querySelector('#app .crumb a[href="#/series"]');if(a){a.setAttribute('href','#/my');a.lastChild.nodeValue=' My tests'}}
-  if(s&&!s.is_free&&!s.unlocked){const b=document.querySelector('#app .svhl button.btn'),m=b&&(b.getAttribute('onclick')||'').match(/openTest\('([^']+)'\)/),t=m&&CAT.tests.find(x=>x.id===m[1]);if(t&&t.locked)b.innerHTML=ic('lock')+' Unlock'}
+  if(s&&!s.is_free&&!s.unlocked){const b=document.querySelector('#app .svhl button.btn'),m=b&&(b.getAttribute('data-click')||'').match(/openTest\('([^']+)'\)/),t=m&&CAT.tests.find(x=>x.id===m[1]);if(t&&t.locked)b.innerHTML=ic('lock')+' Unlock'}
   return r;
 }}
 
@@ -338,3 +338,12 @@ lockBanner=function(s){
 }}
 
 ;(window.__p=window.__p||{})['app23']=1;
+/* buttons (acts.js) */
+ACT({
+  tsFind(v){TSF.q=v;tsDraw()},
+  tsFindClear(){TSF.q='';const q=document.getElementById('tsq');q.value='';q.focus();tsDraw()},
+  tsAll(){TSF.q='';TSF.sec='';TSF.ex='';TSF.cl='';tsfSave();route()},
+  tsSec(k,top){TSF.sec=k;tsDraw();if(top)document.getElementById('tsq').scrollIntoView({behavior:'smooth',block:'start'})},
+  tsSet(k,v){if(k!=='ex'&&k!=='cl')return;TSF[k]=v;tsfSave();tsPick();tsRe()},
+  tsTab(k){XS.tab=k;tsXTab()}
+});

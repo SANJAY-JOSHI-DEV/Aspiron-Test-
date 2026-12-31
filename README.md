@@ -929,6 +929,10 @@ Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on 
 - Security headers are in `_headers`, written by the build (`SECURITY_MAP.md` §11).
 - If Supabase does not answer, the build stops and the old site stays; `ALLOW_NO_MEDIA=1` publishes without pictures.
 - GitHub Pages still works as before (there `STATIC` is empty; pictures come from the picture Worker below).
+- **Buttons (`acts.js`):** the student app has no code inside its HTML. A button is `data-click="openTest('ID')"`: a name from the
+  list in `acts.js` (or one added with `ACT({…})` in the file that needs it) with plain values. An `onclick="…"` in the HTML does not
+  run any more (the page's CSP blocks it); `el.onclick = …` in a script file still works. After adding a button run
+  `node tests/e2e/acts.js` (no database needed).
 - **Picture Worker** (`cloudflare/`, `MEDIA_URL` in `config.js`): a second Worker, `aspiron-media`, keeps the store, banner, poster and
   shown review pictures in Workers KV. `media.js` asks: phone → website file (`STATIC`) → this Worker → Supabase. It also covers pictures
   changed after the last build. If it is off or over its free daily limit, Supabase is asked as before.

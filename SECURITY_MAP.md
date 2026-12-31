@@ -84,7 +84,7 @@ None. The code never uses Supabase Storage **[C]** (no `storage/v1` call). PDFs,
 | Admin PDF import (pdf.js 3.11.174) | Crafted PDFs (CVE-2024-4367) | `isEvalSupported: false` |
 | OCR (Tesseract from jsDelivr) | Third-party code at run time | Pinned version; runs in a worker |
 | Admin CSP allows WebAssembly (`wasm-unsafe-eval`) and three pinned jsDelivr paths, for OCR | Third-party code for OCR | No inline script, no `eval`; only the exact Tesseract 5.1.1 paths |
-| Student app CSP allows `unsafe-inline` | Same | `esc()` everywhere; token (not code) on phone |
+| Student app: text from the database on screen | Any HTML injection could run script | `esc()` everywhere; no inline code allowed since 2026-12-31 (`acts.js`: buttons carry only a step name); token (not code) on phone |
 | File/image uploads (series files, covers, review photos) | Large / malicious content | Admin-only, except review photo (data:image only, ≤30 KB) |
 | Store + manual UPI | Fake payment claims | Price from server; admin checks UTR in the bank before approving |
 | Promotion links / commission | Fraud | Order code + mobile; 1 click per connection per hour |
