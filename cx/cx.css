@@ -805,12 +805,6 @@ a.ov-c:hover{border-color:var(--line-2)}
 @media (max-width:560px){
   .ts-fh .btn .lbx{display:none}.ts-fh .btn:has(.lbx),.ts-fh .btn.icon{width:32px;padding:0;justify-content:center}
   .ts-res{flex-wrap:wrap;padding-left:12px}.ts-res .grow{flex:1 1 60%}.ts-acc{order:3;flex-basis:100%;padding-left:48px}
-  .ts-k.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .ts-k .kpi{padding:10px;min-height:0}
-  .ts-k .kpi .k-l{font-size:11.5px;gap:5px;line-height:1.25}
-  .ts-k .kpi .k-l .ax-ic{display:none}
-  .ts-k .kpi .k-v{font-size:20px;margin:4px 0 0}
-  .ts-k .kpi .k-f{display:none}
   .ax-page .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px}
   .ax-page .chips::-webkit-scrollbar{display:none}
   .ax-page .chips .chip{flex:none}

@@ -290,7 +290,7 @@ function items(el) {
       <div class="row wrap gap6">${courseChips()}${m && d.items.some(x => x.series_id) ? h`<button class="btn sm" data-act="resync" data-busy="Updating…">${icon('refresh', 14)} Update all from series</button>` : ''}</div></div>
     ${!v32() ? h`<div class="callout warn sm" style="margin-bottom:14px">${icon('db', 16)}<div><b>One-time setup for NEET / JEE and sections.</b> Open Supabase → SQL Editor, paste <span class="mono">supabase_v32_store_layout.sql</span> and press Run. Then refresh.</div></div>` : ''}
     ${d.items.length && !('image' in d.items[0]) ? h`<div class="callout warn sm" style="margin-bottom:14px">${icon('image', 16)}<div><b>Photos are switched off in the database.</b> Run <span class="mono">supabase_v17_store_fix.sql</span> once in Supabase → SQL Editor, then save the photo again.</div></div>` : ''}
-    ${L.length ? h`<div class="st-grid">${join(L, itemCard)}</div>` : h`<div class="card">${UI.empty({ icon: 'store', title: d.items.length ? 'No series for this course' : 'No test series on the store yet', text: 'Add your series with one tap: name, description, tests and cover photo are taken from Test studio.', action: m ? h`<div class="row wrap" style="justify-content:center"><button class="btn pri" data-act="pick">${icon('zap', 16)} Add from your series</button><button class="btn" data-act="add">${icon('plus', 16)} Add manually</button></div>` : '' })}</div>`}`);
+    ${L.length ? h`<div class="st-grid">${join(L, itemCard)}</div>` : h`<div class="card">${UI.empty({ icon: 'store', title: d.items.length ? 'No series for this course' : 'No test series on the store yet', text: 'Add your series with one tap: name, description, tests and cover photo are taken from Test series.', action: m ? h`<div class="row wrap" style="justify-content:center"><button class="btn pri" data-act="pick">${icon('zap', 16)} Add from your series</button><button class="btn" data-act="add">${icon('plus', 16)} Add manually</button></div>` : '' })}</div>`}`);
 }
 function itemMenu(btn, x) {
   const m = can();
@@ -395,7 +395,7 @@ function editItem(x0, kind0) {
           ${AX.f.textarea({ name: 'features', label: 'Points on the card and the Explore page — one per line', value: (x.features || []).join('\n'), rows: 5, placeholder: '20 full-length tests\nAll-India rank after every test' })}</section>
         <section class="col gap16" data-only="series"><div class="st-sh">${icon('calendar', 16)} Schedule for students</div>
           <div class="well sm row" id="st-sch">${sch()}</div>
-          <div class="row wrap gap6"><button type="button" class="btn sm" data-act="sch">${icon('upload', 14)} Upload PDF or photo</button>${!isNew && T.sched && T.sched[x.id] ? h`<button type="button" class="btn sm ghost" data-act="schrm">${icon('trash', 14)} Remove</button>` : ''}<span class="xs mut">Up to 5 MB.${isNew ? '' : ' Uploads right away.'}</span></div></section>
+          <div class="row wrap gap6"><button type="button" class="btn sm" data-act="sch">${icon('upload', 14)} Upload PDF or photo</button>${!isNew && T.sched && T.sched[x.id] && T.sched[x.id].src !== 'series' ? h`<button type="button" class="btn sm ghost" data-act="schrm">${icon('trash', 14)} Remove</button>` : ''}<span class="xs mut">Up to 5 MB.${isNew ? '' : ' Uploads right away.'}</span></div></section>
         <section class="col gap16"><div class="st-sh">${icon('eye', 16)} Visibility</div>
           ${AX.f.switch({ name: 'active', value: x.active !== false, label: 'Show on the store page' })}
           ${AX.f.switch({ name: 'buy_on', value: x.buy_on !== false, label: 'Buy now is on', hint: 'Turn off for a series that is not launched yet: students see “Coming soon · Notify me”.' })}
@@ -429,7 +429,7 @@ function editItem(x0, kind0) {
         async sch(b) {
           const fl = await AX.u.pickFile('application/pdf,image/*'); const d = await readDoc(fl, 'Schedule'); if (!d) return;
           if (isNew) { pendSched = d; AX.set(el.querySelector('#st-sch'), sch()); return; }
-          await UI.busy(b, async () => { const r = await AX.api.rpc('cbt_admin_store_schedule', { p_item: x.id, p_data: d.data, p_name: d.name }); if (!r.ok) return UI.toast(r.error === 'size' ? 'File is too big (max 5 MB)' : r.error === 'type' ? 'Use a PDF or a photo' : AX.errText(r, 'supabase_v18_store_schedule.sql'), { tone: 'bad' }); if (T.sched) T.sched[x.id] = { id: x.id, name: d.name, size: d.size }; AX.cache.drop('store:sched'); AX.set(el.querySelector('#st-sch'), sch()); UI.toast('Schedule uploaded'); });
+          await UI.busy(b, async () => { const r = await AX.api.rpc('cbt_admin_store_schedule', { p_item: x.id, p_data: d.data, p_name: d.name }); if (!r.ok) return UI.toast(r.error === 'size' ? 'File is too big (max 5 MB)' : r.error === 'type' ? 'Use a PDF or a photo' : AX.errText(r, 'supabase_v18_store_schedule.sql'), { tone: 'bad' }); if (T.sched) T.sched[x.id] = { id: x.id, name: d.name, size: d.size, src: x.series_id ? 'series' : '' }; AX.cache.drop('store:sched'); AX.set(el.querySelector('#st-sch'), sch()); UI.toast('Schedule uploaded'); });
         },
         async schrm() { if (!(await UI.confirm({ title: 'Remove the schedule?', text: 'Students will no longer see the schedule of this series.', yes: 'Remove', tone: 'danger' }))) return; const r = await AX.api.rpc('cbt_admin_store_schedule', { p_item: x.id, p_data: '', p_name: '' }); if (!r.ok) return UI.err(r); if (T.sched) delete T.sched[x.id]; AX.cache.drop('store:sched'); AX.set(el.querySelector('#st-sch'), sch()); UI.toast('Schedule removed'); },
         del() { delItem(x, close); },
@@ -472,7 +472,7 @@ async function resync(btn) {
   const L = D().items.filter(x => x.series_id && series(x.series_id));
   if (!L.length) return UI.toast('No store item is linked to a series', { tone: 'warn' });
   if (!(await UI.confirm({ title: 'Update ' + fmt.plural(L.length, 'item') + ' from their series?', yes: 'Update all',
-    text: 'Name, short description, features, photo and Explore description are copied again from Test studio. Price, MRP, badge, colour, visibility and order stay as they are. Changes you typed by hand in those fields are replaced.' }))) return;
+    text: 'Name, short description, features, photo and Explore description are copied again from Test series. Price, MRP, badge, colour, visibility and order stay as they are. Changes you typed by hand in those fields are replaced.' }))) return;
   await UI.busy(btn, async () => {
     let n = 0, im = 0;
     for (const x of L) {

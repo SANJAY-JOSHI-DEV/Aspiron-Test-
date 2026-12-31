@@ -9,7 +9,7 @@ const can = () => AX.can('content', 'manage');
 const KIND = { wrong_answer: 'Answer looks wrong', wrong_question: 'Question wrong / unclear', missing_option: 'Option missing / incorrect', bad_image: 'Image problem', other: 'Other' };
 const KEY = n => n == null || n === '' || n < 0 ? 'not set' : 'ABCD'[n] || String(n);
 const load = force => AX.cache.get('reports', () => AX.api.admin('reports'), 30000, force);
-const openQ = (tid, qi) => { if (AX.openTest && can()) AX.openTest(tid, { question: qi }); else UI.toast('Open the test in Test studio to edit this question', { tone: 'warn' }); };
+const openQ = (tid, qi) => { if (AX.openTest && can()) AX.openTest(tid, { question: qi }); else UI.toast('Open the test in All tests to edit this question', { tone: 'warn' }); };
 
 AX.css('m-reports', `
 .rp-list{display:flex;flex-direction:column;gap:14px}

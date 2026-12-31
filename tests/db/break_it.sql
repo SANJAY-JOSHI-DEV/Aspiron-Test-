@@ -4150,6 +4150,40 @@ rollback;
 select pg_temp.chk('155l My mistakes: only questions of the test are marked (5,006 tries)', :md155 = 1, :'md155');
 select pg_temp.chk('155m notifications: 60 made-up phones leave the newest 20; another student''s phone stays', :pn155 = 20 and :'plast'::boolean and :poth = 1, :'pn155');
 
+-- ===== v156: one schedule for a series, wherever it is uploaded =====
+begin;
+insert into cbt_private.series (id, title, is_free, active) select ('15615615-0000-0000-0000-00000000000' || g)::uuid, 'S156-' || g, false, true from generate_series(1, 4) g;
+insert into public.cbt_store_items (id, title, price, active, series_id) select ('15615615-0000-0000-0000-0000000000a' || g)::uuid, 'S156-' || g, 1, true, case when g = 4 then '' else '15615615-0000-0000-0000-00000000000' || g end from generate_series(1, 4) g;
+create temp table big156 on commit drop as select string_agg(md5(g::text), '') as d from generate_series(1, 21875) g;   -- 700,000 characters: three parts
+insert into public.cbt_store_files (item_id, name, mime, size, data) select '15615615-0000-0000-0000-0000000000a1', 'Rank plan', 'application/pdf', 525000, 'data:application/pdf;base64,' || d from big156;
+select (select count(*) from public.cbt_store_files where item_id = '15615615-0000-0000-0000-0000000000a1') = 0
+   and (select count(*) = 1 and bool_and(f.ready and f.parts = 3 and f.title = 'Rank plan' and not cbt_private.file_locked(f.kind, f.free, false, false)) from cbt_private.series_files f where f.series_id = '15615615-0000-0000-0000-000000000001')
+   and public.cbt_store_schedule('15615615-0000-0000-0000-0000000000a1')->>'data' = 'data:application/pdf;base64,' || (select d from big156) as a156 \gset
+-- a newer upload takes the place of the old one, which is put aside; the same file again changes nothing
+insert into public.cbt_store_files (item_id, name, mime, size, data, updated_at) values ('15615615-0000-0000-0000-0000000000a1', 'Rank plan 2', 'application/pdf', 3, 'data:application/pdf;base64,QUFB', now() + interval '1 minute');
+insert into public.cbt_store_files (item_id, name, mime, size, data, updated_at) values ('15615615-0000-0000-0000-0000000000a1', 'Same file', 'application/pdf', 3, 'data:application/pdf;base64,QUFB', now() + interval '2 minutes');
+select (select string_agg(title, ',') from cbt_private.series_files where series_id = '15615615-0000-0000-0000-000000000001') = 'Rank plan 2'
+   and (select count(*) = 1 and bool_and(o.title = 'Rank plan' and o.data = b.d) from cbt_private.old_schedules o, big156 b where o.series_id = '15615615-0000-0000-0000-000000000001') as b156 \gset
+-- the series has a newer Drive link: it stays, the card's PDF is put aside
+insert into cbt_private.series_files (series_id, title, kind, file_name, mime, size, parts, ready, url, created_at) values ('15615615-0000-0000-0000-000000000002', 'Drive', 'schedule', '', 'link', 0, 0, true, 'https://drive.google.com/file/d/D156/view', now() + interval '1 hour');
+insert into public.cbt_store_files (item_id, name, mime, size, data) values ('15615615-0000-0000-0000-0000000000a2', 'Old PDF', 'application/pdf', 3, 'data:application/pdf;base64,QUFB');
+select (select string_agg(title, ',') from cbt_private.series_files where series_id = '15615615-0000-0000-0000-000000000002') = 'Drive' and public.cbt_store_schedules()::text like '%D156%'
+   and exists (select 1 from cbt_private.old_schedules where series_id = '15615615-0000-0000-0000-000000000002' and title = 'Old PDF') as c156 \gset
+-- a card without a series keeps its own; linked later, it moves; notes of a series are never touched
+insert into cbt_private.series_files (series_id, title, kind, ready) values ('15615615-0000-0000-0000-000000000004', 'Notes', 'notes', true);
+insert into public.cbt_store_files (item_id, name, mime, size, data) values ('15615615-0000-0000-0000-0000000000a4', 'Card plan', 'application/pdf', 3, 'data:application/pdf;base64,QUFB');
+select count(*) as d156 from public.cbt_store_files where item_id = '15615615-0000-0000-0000-0000000000a4' \gset
+update public.cbt_store_items set series_id = '15615615-0000-0000-0000-000000000004' where id = '15615615-0000-0000-0000-0000000000a4';
+select (select string_agg(title, ',' order by title) from cbt_private.series_files where series_id = '15615615-0000-0000-0000-000000000004') = 'Card plan,Notes'
+   and not exists (select 1 from public.cbt_store_files where item_id = '15615615-0000-0000-0000-0000000000a4') as e156 \gset
+rollback;
+select pg_temp.chk('156a a schedule uploaded on the store card is in the series, whole, open in the app, and the store sends it', :'a156'::boolean);
+select pg_temp.chk('156b a newer one replaces it and the old one is kept aside; the same file twice stays one', :'b156'::boolean);
+select pg_temp.chk('156c a newer Drive link in the series stays', :'c156'::boolean);
+select pg_temp.chk('156d a card without a series keeps its own schedule until it is linked; notes are not touched', :d156 = 1 and :'e156'::boolean);
+select pg_temp.chk('156e students and strangers cannot reach the moved files or the function', not has_table_privilege('anon', 'cbt_private.old_schedules', 'select')
+  and not has_function_privilege('anon', 'cbt_private.sched_to_series(uuid)', 'execute') and not has_function_privilege('authenticated', 'cbt_private.sched_moves()', 'execute'));
+
 -- ===== report =====
 \t off
 \a

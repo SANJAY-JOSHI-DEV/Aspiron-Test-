@@ -1,11 +1,11 @@
 /* =====================================================================
-   Test series: ONE place for everything about a test series (28 Dec).
+   Test studio (menu) → Test series: ONE place for everything about a test series (28 Dec; 31 Dec: the only list of series).
    #/make (the middle button on phones): the ways to make a test, as a full page.
    Routes: #/series (all of them) · #/series/new · #/series/<id> (Details: live switches, name, photo, price, store card, dates,
-   points, schedule) · /files (syllabus, schedule, notes) · /page (design of the series page, upgrade plans) · #/series/banner
-   The strip AX.seriesTabs(id) also shows Tests, Students and Messages of the same series (drawn by cx/m-tests.js).
+   points, schedule) · /tests · /files (syllabus, notes) · /page (design of the series page, upgrade plans) · /students · /messages
+   · #/series/banner. Tests, Students and Messages are drawn by cx/m-tests.js. The schedule has one place: Details.
    One Save writes the app (cbt_admin series_save + cbt_admin_series_meta) and the store card (cbt_admin_store save_item +
-   cbt_admin_store_layout + cbt_admin_store_launch + cbt_admin_store_explore). Schedule: supabase_v150_series_schedule.sql.
+   cbt_admin_store_layout + cbt_admin_store_launch + cbt_admin_store_explore). Schedule: supabase_v150_series_schedule.sql, supabase_v156_one_schedule.sql.
    Uses AX.ts (m-tests.js), AX.sto (m-orders.js, m-store.js), AX.seriesPage (m-seriespage.js).
    ===================================================================== */
 (function () {
@@ -18,21 +18,22 @@ const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Mat
 const T = () => AX.ts, S = AX.sto;
 
 // the same strip on every page of a series
-AX.seriesTabs = id => { const a = '#/series/' + id, b = '#/tests/s/' + id;
+AX.seriesTabs = id => { const a = '#/series/' + id;
   return [{ id: 'details', title: 'Details', icon: 'edit', href: a },
-    canM() && { id: 'files', title: 'Schedule & files', icon: 'folder', href: a + '/files' },
-    { id: 'tests', title: 'Tests', icon: 'fileText', href: b },
+    { id: 'tests', title: 'Tests', icon: 'fileText', href: a + '/tests' },
+    canM() && { id: 'files', title: 'Syllabus & notes', icon: 'folder', href: a + '/files' },
     AX.can('store') && { id: 'page', title: 'Page design', icon: 'image', href: a + '/page' },
-    AX.can('students') && { id: 'students', title: 'Students', icon: 'users', href: b + '/students' },
-    { id: 'messages', title: 'Messages', icon: 'msg', href: b + '/messages' }].filter(Boolean); };
+    AX.can('students') && { id: 'students', title: 'Students', icon: 'users', href: a + '/students' },
+    { id: 'messages', title: 'Messages', icon: 'msg', href: a + '/messages' }].filter(Boolean); };
 
 AX.creates.push({ label: 'New series', icon: 'layers', perm: ['content', 'manage'], run() { AX.go('series/new'); } });
 AX.mod({
-  id: 'series', title: 'Test series', short: 'Series', icon: 'layers', group: 'Content', order: 9, perm: 'content',
+  id: 'series', title: 'Test studio', short: 'Tests', icon: 'layers', group: 'Content', order: 9, perm: 'content',
   sub: 'Make a test series and change everything about it here: app and store together.',
   async render(ctx) {
     const [p, tab] = ctx.parts;
     if (p === 'banner') return banner(ctx);
+    if (['tests', 'students', 'messages'].includes(tab)) return AX.mods.tests.render(Object.assign({}, ctx, { parts: ['s', p, tab], hub: true }));
     AX.lang.load(); if (!['files', 'page'].includes(tab)) store(false).catch(() => {});   // all asked for at once; the parts below read these same answers
     const c = await T().load(); if (!ctx.alive()) return;
     if (!c || !c.ok) { AX.set(ctx.el, UI.errorBox(c || {})); return AX.act(ctx.el, { retry: () => ctx.reload() }); }
@@ -43,7 +44,7 @@ AX.mod({
     if (!s) return details(ctx, c, null);
     const cur = ['files', 'page'].includes(tab) ? tab : 'details';
     ctx.head({ title: s.title, crumb: s.title, tabs: AX.seriesTabs(s.id), tab: cur, crumbTab: false,
-      actions: h`<button class="btn" data-act="share">${icon('link', 16)} Share</button><a class="btn" href="#/tests/s/${s.id}">${icon('fileText', 16)} Tests</a>` });
+      actions: h`<button class="btn" data-act="share">${icon('link', 16)} Share</button><a class="btn" href="#/series/${s.id}/tests">${icon('fileText', 16)} Tests</a>` });
     AX.act(document.getElementById('ax-ph'), { share: () => AX.shareSeries(s.id) });
     if (cur === 'files') return files(ctx, s);
     if (cur === 'page') { AX.set(ctx.el, h`<div id="sr-page"></div>`); const el = ctx.el.querySelector('#sr-page'); return AX.seriesPage({ el, alive: ctx.alive, reload: ctx.reload, head() {} }, { sid: s.id }); }
@@ -79,9 +80,10 @@ AX.mod({
 });
 
 /* ---------- all series ---------- */
-const TOP = () => [{ id: 'all', title: 'All test series', icon: 'layers', href: '#/series' }, AX.can('store') && { id: 'banner', title: 'Tests tab banner', icon: 'image', href: '#/series/banner' }].filter(Boolean);
+// the same strip on All tests and Calendar (cx/m-tests.js)
+const TOP = AX.studioTabs = () => [{ id: 'series', title: 'Test series', icon: 'layers', href: '#/series' }, { id: 'all', title: 'All tests', icon: 'list', href: '#/tests' }, { id: 'calendar', title: 'Calendar', icon: 'calendar', href: '#/tests/calendar' }, AX.can('store') && { id: 'banner', title: 'Tests tab banner', icon: 'image', href: '#/series/banner' }].filter(Boolean);
 async function banner(ctx) {
-  ctx.head({ title: 'Test series', tabs: TOP(), tab: 'banner' });
+  ctx.head({ title: 'Test studio', tabs: TOP(), tab: 'banner' });
   if (!AX.can('store')) return AX.set(ctx.el, UI.noAccess('Banner'));
   AX.set(ctx.el, h`<div id="sr-page"></div>`);
   return AX.seriesPage({ el: ctx.el.querySelector('#sr-page'), alive: ctx.alive, reload: ctx.reload, head() {} }, { banner: true });
@@ -106,24 +108,26 @@ async function covers(ctx, L) {
 }
 async function list(ctx, c) {
   const m = canM();
-  ctx.head({ title: 'Test series', sub: 'Make a test series and change everything about it here: app and store together.', tabs: TOP(), tab: 'all',
+  ctx.head({ title: 'Test studio', sub: 'Make a test series and change everything about it here: app and store together.', tabs: TOP(), tab: 'series',
     actions: m ? h`<a class="btn pri" href="#/series/new">${icon('plus', 16)} New test series</a>` : '' });
   const st = await store(false); if (!ctx.alive()) return;
-  const L = c.series.slice().sort(T().bySort), n = id => c.tests.filter(t => t.series_id === id).length;
-  AX.set(ctx.el, L.length ? h`<div class="row wrap between mb12"><b>${fmt.plural(L.length, 'test series', 'test series')}</b>${m && L.length > 1 ? h`<button class="btn sm ghost" data-act="ord">${icon('sort', 15)} Change the order</button>` : ''}</div>
+  const L = c.series.slice().sort(T().bySort), n = id => c.tests.filter(t => t.series_id === id).length, site = location.origin + location.pathname.replace(/[^/]*$/, '');
+  AX.set(ctx.el, L.length ? h`<div class="row wrap between mb12"><b>${fmt.plural(L.length, 'test series', 'test series')}</b><span class="row wrap gap6"><button class="btn sm ghost" data-act="amsgAll">${icon('msg', 15)} Approval messages</button>${m && L.length > 1 ? h`<button class="btn sm ghost" data-act="ord">${icon('sort', 15)} Change the order</button>` : ''}</span></div>
     <div class="card pad0 list">${join(L, s => { const it = itemOf(st, s.id), sch = schedOf(s).length || (it && st.sch[it.id]);
-      return h`<a class="li click sr-row" href="#/series/${s.id}"><span class="sr-th" data-cv="${s.id}">${AX.u.initials(s.title)}</span>
+      return h`<div class="li sr-li"><a class="sr-row" href="#/series/${s.id}"><span class="sr-th" data-cv="${s.id}">${AX.u.initials(s.title)}</span>
         <span class="grow"><b class="t">${s.title}</b><span class="row wrap gap6 mt4">${appPill(s)}${storePill(s, it, st)}</span>
-        <span class="xs mut" style="display:block;margin-top:5px">${fmt.plural(n(s.id), 'test')} · ${sch ? 'schedule added' : 'no schedule'} · ${s.has_cover ? 'photo added' : 'no photo'}</span></span>${icon('chevR', 16)}</a>`; })}</div>`
+        <span class="xs mut" style="display:block;margin-top:5px">${fmt.plural(n(s.id), 'test')} · ${sch ? 'schedule added' : 'no schedule'} · ${s.has_cover ? 'photo added' : 'no photo'}</span></span></a><button type="button" class="ibtn sm" data-act="sMenu" data-id="${s.id}" aria-label="More for ${s.title}">${icon('moreV', 16)}</button></div>`; })}</div>
+    <div class="card row wrap mt16"><span class="grow"><b>Student website</b><span class="xs mut mono ell" style="display:block">${site}</span></span>${UI.copyBtn(site, 'Copy')}</div>`
     : h`<div class="card">${UI.empty({ icon: 'layers', title: 'No test series yet', text: 'Make the first one: name, price, photo and schedule on one page.', action: m ? h`<a class="btn pri" href="#/series/new">${icon('plus', 16)} New test series</a>` : '' })}</div>`);
-  AX.act(ctx.el, { ord: () => T().act('reorderS') });
+  AX.act(ctx.el, { ord: () => T().act('reorderS'), amsgAll: () => T().act('amsgAll'), sMenu: b => T().menu(b, b.dataset.id) });
   const off = AX.on('tests:changed', () => { off(); if (ctx.alive()) ctx.reload(); });
   covers(ctx, L);
 }
 
-/* ---------- Schedule & files ---------- */
+/* ---------- Syllabus & notes ---------- */
 function files(ctx, s) {
-  AX.set(ctx.el, h`<div class="card"><div id="sr-files"></div></div>
+  AX.set(ctx.el, h`<a class="card row sr-sl" href="#/series/${s.id}">${icon('calendar', 18)}<span class="grow"><b>Schedule</b><span class="xs mut" style="display:block">${schedOf(s).length ? 'Added' : 'Not added yet'} · change it in Details</span></span>${icon('chevR', 16)}</a>
+    <div class="card"><div id="sr-files"></div></div>
     <div class="card pad0 ts-sec mt16"><div class="list">${join(T().sActs(s).filter(x => x.act === 'arrangeRes'), x => T().actRow(x, s.id))}
       ${canSt() ? h`<button type="button" class="li click ts-act" data-act="demo"><span class="ts-ai">${icon('fileText', 18)}</span><span class="grow"><b>Demo tests on the store</b><span class="ts-av">Two sample papers anyone can open before buying</span></span>${icon('chevR', 16)}</button>` : ''}</div></div>`);
   T().filesIn(ctx.el.querySelector('#sr-files'), s.id);
@@ -152,6 +156,7 @@ async function details(ctx, c, s) {
         ${AX.f.input({ name: 'title', label: 'Series name', value: s.title, max: 80, placeholder: 'NEET Test Series 2027' })}
         ${AX.f.textarea({ name: 'description', label: 'Description', value: s.description, rows: 3, max: 600, placeholder: 'What is inside, who it is for' })}</div>`)}
       ${sec('image', 'Photo', '16 : 9, for example 1280 × 720 px. Used in the app and on the store card', h`<div id="sr-ph"></div>`)}
+      ${m ? sec('calendar', 'Schedule', 'One schedule: students see it in the app and on the store', h`<div id="sr-sch"></div>`) : ''}
       ${sec('tag', 'Price and who gets it', '', h`<div class="col gap16">
         <div class="fld"><label>Type</label>${AX.f.seg({ name: 'is_free', value: s.is_free ? '1' : '0', options: [{ value: '0', label: 'Students need access' }, { value: '1', label: 'Free for every student' }] })}
           <div class="hint">“Students need access”: they buy it, or enrol free when the price is 0. “Free for every student”: open for ALL students of every exam and class, without enrolling.</div></div>
@@ -171,7 +176,6 @@ async function details(ctx, c, s) {
       <div class="sr-bar"><span class="grow sm" id="sr-d"></span><button type="button" class="btn pri lg" data-act="save" ${m ? '' : raw('disabled')}>${icon('check', 16)} ${isNew ? 'Create series' : 'Save'}</button></div>
     </form>
     <aside class="col gap16 sr-side">
-      ${m ? h`<section class="card sr-sec"><div class="sr-h">${icon('calendar', 18)}<div class="grow"><h3>Schedule</h3><div class="xs mut">Students see it in the app and on the store</div></div></div><div id="sr-sch"></div></section>` : ''}
       ${sells ? h`<section class="card sr-sec" id="sr-pvc"><div class="sr-h">${icon('eye', 18)}<h3>On the store</h3></div><div id="sr-pv"></div></section>` : ''}
       ${isNew ? '' : h`<section class="card pad0 ts-sec"><div class="list">${join(T().sActs(s).filter(y => ['sMedium', 'delS'].includes(y.act)), y => T().actRow(y, s.id))}</div></section>`}</aside></div>`);
 
@@ -182,7 +186,8 @@ async function details(ctx, c, s) {
   const mark = on => { dirty = on; const e = $('#sr-d'); if (e) e.textContent = on ? 'Not saved yet' : ''; };
   const ph = () => { AX.set($('#sr-ph'), h`<div class="row wrap gap12">${cover ? h`<img class="sr-cv" src="${cover}" alt="">` : h`<span class="sr-cv ph">${icon('image', 24)}</span>`}
       ${m ? h`<div class="row wrap gap6"><button type="button" class="btn sm" data-act="phUp">${icon('upload', 14)} ${cover ? 'Change photo' : 'Upload photo'}</button>${cover ? h`<button type="button" class="btn sm ghost" data-act="phRm">${icon('trash', 14)} Remove</button>` : ''}</div>` : ''}</div>`); pv(); };
-  f.addEventListener('input', () => { mark(true); pv(); }); f.addEventListener('change', () => { mark(true); pv(); });
+  const typed = e => { if (e.target.id === 'sr-u') return; mark(true); pv(); };   // the schedule link has its own button
+  f.addEventListener('input', typed); f.addEventListener('change', typed);
   f.addEventListener('submit', e => e.preventDefault());
   AX.f.wireSeg(f, (n, val) => { mark(true); if (n === 'is_free') { $('#sf-pw').classList.toggle('hide', val === '1'); if ($('#sf-st')) $('#sf-st').classList.toggle('hide', val === '1'); } pv(); });
   // leaving with changes that are not saved: ask first
@@ -201,7 +206,7 @@ async function details(ctx, c, s) {
     AX.set(box, h`<section class="card sr-live"><div class="sr-lvs">
         ${row('goApp', inApp, 'users', 'Live in the app', inApp ? 'Students see it in the app' : 'Hidden: nobody sees it in the app', !m)}
         ${sells ? row('goSt', inSt, 'store', 'Live on the store', inSt ? (it.buy_on === false ? (it.prebook ? 'Shown, students can pre-book' : 'Shown as “Coming soon”') : it.price === 0 ? 'Shown, students enrol free' : 'On sale for ' + fmt.inr(it.price)) : s.is_free && !it ? 'Not needed: it is free for every student' : it ? 'Hidden on the store' : 'Save a price first', !m || (!it && s.is_free)) : ''}</div>
-      <div class="row wrap gap6">${ck(!!s.has_cover, 'Photo')}${s.is_free ? '' : ck(!!it, 'Price')}${ck(!!hasS, 'Schedule')}${ck(nTests > 0, nTests ? fmt.plural(nTests, 'test') : 'No tests yet', '#/tests/s/' + s.id)}</div>
+      <div class="row wrap gap6">${ck(!!s.has_cover, 'Photo')}${s.is_free ? '' : ck(!!it, 'Price')}${ck(!!hasS, 'Schedule')}${ck(nTests > 0, nTests ? fmt.plural(nTests, 'test') : 'No tests yet', '#/series/' + s.id + '/tests')}</div>
       ${inSt && !inApp ? h`<div class="callout warn sm">${icon('alert', 16)}<div>It is on the store but hidden in the app: a student who buys it cannot open it.</div></div>` : ''}</section>`);
   }
   AX.act(el, {
@@ -222,7 +227,7 @@ async function details(ctx, c, s) {
     const row = (t, sub, act, id) => h`<div class="well sm row">${icon('fileText', 16)}<div class="grow"><b class="ell" style="display:block">${t}</b><div class="xs mut">${sub}</div></div><button type="button" class="ibtn sm" data-act="${act}" data-id="${id || ''}" aria-label="Remove ${t}">${icon('trash', 15)}</button></div>`;
     AX.set(box, h`<div class="col gap8">${pend ? row(pend.file ? pend.file.name : 'Google Drive link', 'Saved when you create the series', 'scX') : ''}
         ${join(L, z => row(z.title, (z.size > 0 ? 'PDF / photo · ' + kb(z.size) : 'Google Drive link') + (it && (st.v150 && !old) ? ' · app and store' : ' · app'), 'scRm', z.id))}
-        ${old ? row(old.name || 'Schedule', kb(old.size) + ' · store only', 'scOld') : ''}
+        ${old ? h`${row(old.name || 'Schedule', kb(old.size) + ' · store only', 'scOld')}<div class="callout warn sm">${icon('alert', 16)}<div>${L.length ? 'The store shows this one and the app the other one.' : 'Students do not see this one in the app.'} Run supabase_v156_one_schedule.sql once, or upload the PDF here again.</div></div>` : ''}
         ${!pend && !L.length && !old ? h`<div class="sm mut">No schedule yet.</div>` : ''}</div>
       ${link ? h`<div class="fld mt12"><label for="sr-u">Google Drive link</label><input class="inp" id="sr-u" inputmode="url" maxlength="500" placeholder="https://drive.google.com/file/d/…/view"><div class="xs mut mt4">In Drive: Share → “Anyone with the link”.</div><div class="err sm" id="sr-e"></div></div>
           <div class="row gap6 mt8"><button type="button" class="btn sm pri" data-act="scAdd">${icon('check', 14)} Add link</button><button type="button" class="btn sm ghost" data-act="scNo">Cancel</button></div>`
@@ -325,7 +330,7 @@ html[data-theme="dark"] .mk-t .p{--c:#B4A0FF}html[data-theme="dark"] .mk-t .b{--
 .mk-c b{margin:9px 4px 0;font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mk-n{display:flex;align-items:center;justify-content:space-between;margin:auto 2px 0 4px;padding-top:6px;color:var(--mut);font-size:12.5px}.mk-n i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--on-ink)}
 @media (prefers-reduced-motion:reduce){.mk-b,.mk-t,.mk-c{transition:none}}
-.sr-row{align-items:center;text-decoration:none!important;color:var(--tx)}
+.sr-li{align-items:center}.sr-row{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-decoration:none!important;color:var(--tx)}.sr-sl{margin-bottom:16px;text-decoration:none!important;color:var(--tx)}
 .sr-th{width:88px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--solid-3);color:var(--tx-2);font-weight:650}
 .sr-th img{width:100%;height:100%;object-fit:cover}
 .sr-g{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}

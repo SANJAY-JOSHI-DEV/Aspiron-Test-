@@ -449,7 +449,7 @@ async function closeWs() {
   if (!B) { unmount(); return true; }
   if (B.dirty && !B.ro) {
     const ok = await UI.confirm({ title: 'Close the test builder?', tone: B.draftFail ? 'danger' : '',
-      text: B.draftFail ? 'Your changes are not published, and this device could not keep a draft (the images are too big). If you close now they are lost.' : 'Your changes are not published yet. They stay saved as a draft on this device — open Test studio to continue later.',
+      text: B.draftFail ? 'Your changes are not published, and this device could not keep a draft (the images are too big). If you close now they are lost.' : 'Your changes are not published yet. They stay saved as a draft on this device — open All tests to continue later.',
       yes: B.draftFail ? 'Close and lose changes' : 'Close', no: 'Keep editing' });
     if (!ok) return false;
   }
@@ -571,7 +571,7 @@ function vDetails() {
   <div class="card"><div class="form-grid">
     <div class="fld full"><label for="bd-title">Test name</label><input class="inp" id="bd-title" data-m="title" value="${m.title}" placeholder="e.g. NEET Mock Test 1" maxlength="120" autocomplete="off"><div class="err" id="bd-terr"></div></div>
     <div class="fld"><label for="bd-ser">Series</label><select class="inp" id="bd-ser" data-m="series_id">${ser.length ? '' : h`<option value="">No series yet</option>`}${join(ser, s => h`<option value="${s.id}" ${s.id === m.series_id ? raw('selected') : ''}>${s.title}${s.is_free ? ' · Free' : s.price_label ? ' · ' + s.price_label : ' · Paid'}</option>`)}</select>
-      ${ser.length ? '' : h`<div class="hint">Create a series in Test studio first.</div>`}</div>
+      ${ser.length ? '' : h`<div class="hint">Create a series in Test series first.</div>`}</div>
     <div class="fld"><label for="bd-fol">Folder</label><select class="inp" id="bd-fol" data-m="folder_id"><option value="">No folder (directly in the series)</option>${join(fl, f => h`<option value="${f.id}" ${f.id === m.folder_id ? raw('selected') : ''}>${f.title}${f.active === false ? ' (hidden)' : ''}</option>`)}<option value="__new" ${m.folder_id === '__new' ? raw('selected') : ''}>+ New folder…</option></select></div>
     ${m.folder_id === '__new' ? h`<div class="fld full"><label for="bd-fnew">New folder name</label><input class="inp" id="bd-fnew" data-m="folderNew" value="${m.folderNew}" placeholder="e.g. Day 1" maxlength="80"><div class="hint">It is created when you publish. If a folder with this name already exists, the test goes into it.</div></div>` : ''}
   </div></div>
@@ -1331,7 +1331,7 @@ function vPublish() {
   return h`<div class="grid g2" style="align-items:start">
     <div class="card"><div class="card-h">${icon('shieldCheck')}<h3>Checklist</h3></div>
       ${m.title.trim() ? ck('ok', 'Test name', m.title) : ck('bad', 'Add a test name', 'Students see this name', 1)}
-      ${m.series_id ? ck('ok', 'Series', (s ? s.title : '') + (f ? ' · ' + f.title : m.folder_id === '__new' ? ' · new folder “' + (m.folderNew || '') + '”' : '')) : ck('bad', 'Choose a series', 'Create one in Test studio first', 1)}
+      ${m.series_id ? ck('ok', 'Series', (s ? s.title : '') + (f ? ' · ' + f.title : m.folder_id === '__new' ? ' · new folder “' + (m.folderNew || '') + '”' : '')) : ck('bad', 'Choose a series', 'Create one in Test series first', 1)}
       ${m.folder_id === '__new' && !m.folderNew.trim() ? ck('bad', 'Name the new folder', '', 1) : ''}
       ${st.n ? ck('ok', fmt.plural(st.n, 'question'), secs.some(x => x.name) ? secs.map(x => (x.name || 'No section') + ' ' + x.n).join(' · ') : 'No sections') : ck('bad', 'Add at least one question', '', S_Q)}
       ${st.n ? (missing ? ck('warn', missing + ' without a correct answer', 'They are counted as wrong for nobody — fix them before students attempt.', S_KEY) : ck('ok', 'Every question has an answer')) : ''}
