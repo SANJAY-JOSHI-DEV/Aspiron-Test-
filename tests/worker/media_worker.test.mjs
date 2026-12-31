@@ -33,4 +33,12 @@ assert.equal(await (await get('/p/' + H)).text(), 'data:application/pdf;base64,A
 assert.equal((await get('/p/' + H)).status, 200); assert.equal(asked, 1, 'kept after the first time');
 assert.equal((await get('/p/' + 'b'.repeat(32))).status, 404);
 for (const bad of ['/p/', '/p/abc', '/p/' + H + 'a', '/p']) assert.equal((await get(bad)).status, 404, bad);
+// v155: the version goes to the database; before v155 is installed (404) the old call is used
+const calls = []; let has = true;
+globalThis.fetch = async (u, o) => { const fn = String(u).split('/').pop(); calls.push([fn, JSON.parse(o.body)]);
+  return fn === 'cbt_media_v' && !has ? new Response('{}', { status: 404 }) : new Response(JSON.stringify({ ok: true, v: V, data: PIC })); };
+kv.clear(); assert.equal((await get(`/m/store/${ID}/${V}`)).status, 200);
+assert.deepEqual(calls, [['cbt_media_v', { p_kind: 'store', p_id: ID, p_v: V }]]);
+has = false; calls.length = 0; kv.clear(); assert.equal((await get(`/m/store/${ID}/${V}`)).status, 200);
+assert.deepEqual(calls.map(c => c[0]), ['cbt_media_v', 'cbt_media']);
 console.log('ALL PASSED');

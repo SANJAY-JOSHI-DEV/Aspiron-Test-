@@ -55,7 +55,8 @@ async function handle(req: Request): Promise<Response> {
   try { b = await req.json(); } catch { return json({ ok: false, error: "body" }, 400); }
 
   const pub = Deno.env.get("VAPID_PUBLIC") || "", priv = Deno.env.get("VAPID_PRIVATE") || "";
-  if (b.mode === "info") return json({ ok: true, v: 2, result_alerts: true, vapid: !!(pub && priv),   // v stays 2: the admin panel refuses any other value key_ok: typeof b.vapid === "string" ? b.vapid === pub : null,
+  // v stays 2: the admin panel refuses any other value
+  if (b.mode === "info") return json({ ok: true, v: 2, result_alerts: true, vapid: !!(pub && priv), key_ok: typeof b.vapid === "string" ? b.vapid === pub : null,
     secrets: { VAPID_PUBLIC: !!pub, VAPID_PRIVATE: !!priv, VAPID_SUBJECT: !!Deno.env.get("VAPID_SUBJECT"), CRON_KEY: !!Deno.env.get("CRON_KEY") },
     secret_key: (Deno.env.get("SB_SECRET_KEY") || "").startsWith("sb_secret_") });
 

@@ -245,7 +245,8 @@ select 59, 'supabase_v132_free_enrol.sql', case when to_regprocedure('public.cbt
 union all
 -- v133: 'ok' when the light review list exists and cbt_media can give one review photo (needs v116)
 select 60, 'supabase_v133_review_photos.sql', case when to_regprocedure('public.cbt_store_reviews_lite()') is not null
-  and pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%review%' then 'ok'
+  and (pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%review%'
+       or coalesce(pg_get_functiondef(to_regproc('cbt_private.media_raw')), '') like '%review%') then 'ok'   -- v155 moved the pictures to media_raw
   else 'MISSING — run this file (after v116; run it again if you ever re-run v116)' end
 union all
 -- v137: 'ok' when the store can tell a student whether their order is approved (waiting / approved card, Bought)
@@ -338,5 +339,20 @@ union all
 select 77, 'supabase_v154_profile_details.sql', case when
     pg_get_functiondef('public.cbt_keep(text,text,text,text,jsonb)'::regprocedure) like '%more2%'
   then 'ok' else 'MISSING — run this file (after v153 avatars; again after re-running it or v66)' end
+union all
+-- v155: 'ok' when the launch hardening is in place (also catches a later re-run of an old file that undid it)
+select 78, 'supabase_v155_launch_hardening.sql', case when to_regprocedure('public.cbt_media_v(text,text,text)') is not null
+    and to_regprocedure('cbt_private.ip_net(text)') is not null
+    and pg_get_functiondef('cbt_private.adm_raw_ip()'::regprocedure) like '%ip_net%' and pg_get_functiondef('public.cbt_store_ip()'::regprocedure) like '%ip_net%'
+    and pg_get_functiondef('cbt_private.book_ip()'::regprocedure) like '%ip_net%' and pg_get_functiondef('public.cbt_request_access(text,text)'::regprocedure) like '%ip_net%'
+    and pg_get_functiondef('cbt_private.auth(text,text,text)'::regprocedure) like '%A26-04%'
+    and pg_get_functiondef('public.cbt_submit(text,text,text,uuid,jsonb,text)'::regprocedure) like '%running_elsewhere%'
+    and pg_get_functiondef('public.cbt_media(text,text)'::regprocedure) like '%media_raw%' and pg_get_functiondef('public.cbt_pic(text)'::regprocedure) like '%pic_ok%'
+    and pg_get_functiondef('public.cbt_leaderboard(text,text,text,uuid)'::regprocedure) like '%kept_ranks%' and pg_get_functiondef('public.cbt_lite(text,jsonb)'::regprocedure) like '%p_have%'
+    and (select count(*) from pg_trigger where tgname in ('mistake_done_guard', 'push_subs_cap')) = 2
+    and pg_get_functiondef('public.cbt_store_order(uuid,text,text)'::regprocedure) like '%gen_random_uuid%'
+    and not has_function_privilege('anon', 'public.cbt_store()', 'execute') and not has_function_privilege('anon', 'public.cbt_banners()', 'execute')
+    and not has_function_privilege('anon', 'public.cbt_store_look()', 'execute') and not has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute')
+  then 'ok' else 'MISSING — run this file (last of all; again after re-running an older file)' end
 ) x
 order by n;

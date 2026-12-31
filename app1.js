@@ -82,7 +82,10 @@ const RPC_RETRY=new Set(['cbt_catalog','cbt_start','cbt_save','cbt_leaderboard',
 // answers with pictures (a test, a review, a cover ...): the pictures come from Cloudflare, see heavy() in media.js
 async function rpc(fn,args,noAuth){
   const a=noAuth?args:Object.assign({p_mobile:AUTH.mobile,p_code:AUTH.code,p_device:DEV},args||{});
-  return window.cbtLite&&cbtLite.heavyOn(fn)?cbtLite.heavy(rpcRaw,fn,a):rpcRaw(fn,a);
+  const r=await(window.cbtLite&&cbtLite.heavyOn(fn)?cbtLite.heavy(rpcRaw,fn,a):rpcRaw(fn,a));
+  // the number changed while this call was on its way (cbt_moved): a late "invalid" for the old number must not sign the phone out
+  if(!noAuth&&r&&r.ok===false&&r.error==='invalid'&&AUTH&&AUTH.mobile!==a.p_mobile&&(!args||!args.p_mobile))return rpc(fn,args);
+  return r;
 }
 async function rpcRaw(fn,args){
   const body=JSON.stringify(args);
@@ -147,7 +150,7 @@ function updateHeader(){
   pfHdr();
 }
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)}
-function modal(h){$('#layer').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="box">${h}</div></div>`}
+function modal(h){$('#layer').innerHTML=`<div class="modal" data-click="self;closeModal()"><div class="box">${h}</div></div>`}
 function closeModal(){$('#layer').innerHTML=''}
 const NAVIT=[['dash','#/','Home','grid'],['series','#/series','Tests','file'],['mk','#/m','Mistakes','notebook'],['bm','#/b','Saved','bmark'],['results','#/r','Results','trophy'],['tr','#/t','Tracker','pulse']];
 /* new design: 5 tabs. Library = Mistakes, Saved, PYQ, notes, tools. Me = results, tracker, notices, profile, theme (app21.js). Classic keeps NAVIT. */
@@ -157,7 +160,7 @@ function setNav(tab){
   const bn=$('#bnav');
   const N=navI(),ds=isV2()?'v2':'classic';
   if(ds==='v2'){tab={results:'me',tr:'me',mk:'lib',bm:'lib'}[tab]||tab;const hh=location.hash||'';if(/^#\/(n|t|r|me)$/.test(hh)||/^#\/h\//.test(hh))tab='me';else if(/^#\/(lib|notes|m|b)$/.test(hh)||/^#\/pyq/.test(hh))tab='lib'}
-  if(!bn.children.length||bn.dataset.ds!==ds){bn.dataset.ds=ds;bn.style.setProperty('--n',N.length);bn.innerHTML=N.map(x=>`<button data-k="${x[0]}" aria-label="${x[2]}" onclick="${x[1][0]==='#'?`location.hash='${x[1]}'`:`location.href='${x[1]}'`}">${ic(x[3],22)}${ds==='v2'?`<span>${x[2]}</span>`:x[2]}</button>`).join('')}
+  if(!bn.children.length||bn.dataset.ds!==ds){bn.dataset.ds=ds;bn.style.setProperty('--n',N.length);bn.innerHTML=N.map(x=>`<button data-k="${x[0]}" aria-label="${x[2]}" data-click="${x[1][0]==='#'?`nav('${x[1]}')`:`openPage('${x[1]}')`}">${ic(x[3],22)}${ds==='v2'?`<span>${x[2]}</span>`:x[2]}</button>`).join('')}
   bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===tab));
   bn.style.setProperty('--i',Math.max(0,N.findIndex(x=>x[0]===tab)));
   document.body.classList.add('hasnav');
@@ -192,9 +195,9 @@ function login(mode){
    <label class="l">Mobile number</label><input type="tel" id="ph" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="10-digit mobile number">
    <label class="l">Access code</label><input type="text" id="cd" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" placeholder="e.g. A1B2-C3D4">
    <div id="er" class="sm err" style="min-height:22px;margin-top:8px">${esc(LOGINERR)}</div>
-   <button class="btn block" id="lbtn" onclick="doLogin()">Sign in ${ic('right')}</button>
+   <button class="btn block" id="lbtn" data-click="doLogin()">Sign in ${ic('right')}</button>
    <div class="divider">New student?</div>
-   <button class="btn ghost block" onclick="login('request')">Request access</button>
+   <button class="btn ghost block" data-click="login('request')">Request access</button>
    ${wa?`<a class="btn soft block" style="margin-top:10px;text-decoration:none" href="${wa}" target="_blank" rel="noopener">${ic('msg')} Contact on WhatsApp</a>`:''}
   </div></div>`);
   LOGINERR='';
@@ -208,7 +211,7 @@ async function doLogin(){
   const r=await rpc('cbt_login',{p_mobile:m,p_code:c,p_device:DEV},true);
   if(!r.ok){$('#er').textContent=errText(r);b.disabled=false;b.innerHTML='Sign in '+ic('right');
     if(r.error==='device_limit'&&typeof devPick==='function'&&await devPick(m,c,true))return;
-    if(r.error==='device_limit'&&!$('#devhelp'))$('#er').insertAdjacentHTML('afterend',`<button id="devhelp" class="btn soft block" style="margin-bottom:10px" onclick="supportSheet('Hi, please reset the devices on my account. Mobile: ${m}')">📱 Ask for device reset</button>`);
+    if(r.error==='device_limit'&&!$('#devhelp'))$('#er').insertAdjacentHTML('afterend',`<button id="devhelp" class="btn soft block" style="margin-bottom:10px" data-click="supportSheet('Hi, please reset the devices on my account. Mobile: ${m}')">📱 Ask for device reset</button>`);
     return}
   AUTH={mobile:m,code:isTok(r.token)?r.token:c,name:r.name};LS.set('cbt_auth',AUTH);LS.del('cbt_dping');updateHeader();CAT=null;
   await flushPending();
@@ -216,13 +219,13 @@ async function doLogin(){
 }
 function requestView(){
   setApp(`<div class="wrap"><div class="card login" id="rq">
-   <button class="btn ghost sm" onclick="login()">${ic('back')} Back</button>
+   <button class="btn ghost sm" data-click="login()">${ic('back')} Back</button>
    <h1 style="font-size:24px;margin-top:16px">Request access</h1>
    <p class="mut" style="margin:6px 0 0">Send your details. Once the admin approves you, you will get a personal access code.</p>
    <label class="l">Full name</label><input type="text" id="rn" autocomplete="name" placeholder="e.g. Rahul Sharma">
    <label class="l">Mobile number</label><input type="tel" id="rp" inputmode="numeric" maxlength="14" autocomplete="tel" placeholder="10-digit mobile number">
    <div id="er" class="sm err" style="min-height:22px;margin-top:8px"></div>
-   <button class="btn block" id="rbtn" onclick="doRequest()">Send request</button>
+   <button class="btn block" id="rbtn" data-click="doRequest()">Send request</button>
   </div></div>`);
 }
 async function doRequest(){
@@ -237,11 +240,11 @@ async function doRequest(){
   const msg=`<h2>Request received ✓</h2><p class="mut">If this number is new, the admin will review your request and send you an access code. If you already have an account, go back and sign in with your code; lost it? Message the admin for a new one.</p>`;
   $('#rq').innerHTML=`<div class="logo" style="background:var(--ok)">${ic('check',26)}</div>${msg}
     ${wa?`<a class="btn soft block" style="margin:8px 0;text-decoration:none" href="${wa}" target="_blank" rel="noopener">${ic('msg')} Message the admin</a>`:''}
-    <button class="btn block" onclick="login()">Back to sign in</button>`;
+    <button class="btn block" data-click="login()">Back to sign in</button>`;
 }
 function signOut(){
   modal(`<h2>Sign out?</h2><p class="mut">You can sign in again with your email, Google or access code. Tests in progress stay saved on this device.</p>
-  <div class="row"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancel</button><button class="btn danger" style="flex:1" onclick="doSignOut()">Sign out</button></div>`);
+  <div class="row"><button class="btn ghost" style="flex:1" data-click="closeModal()">Cancel</button><button class="btn danger" style="flex:1" data-click="doSignOut()">Sign out</button></div>`);
 }
 function doSignOut(){
   // the token stops working on the server a few seconds later (the phone first turns its notifications off with it)
@@ -251,6 +254,7 @@ function doSignOut(){
     const out=()=>{try{fetch(API+'/rest/v1/rpc/cbt_logout',{method:'POST',keepalive:true,headers:{apikey:CFG.SUPABASE_KEY,Authorization:'Bearer '+CFG.SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(a)}).catch(()=>{})}catch(e){}};
     Promise.race([Promise.resolve(window.__pushOff),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(out)}
   try{if(typeof sbOut==='function')sbOut()}catch(e){}   // an email / Google session is ended too
+  try{window.cbtLite&&cbtLite.forget&&cbtLite.forget()}catch(e){}
   closeModal();MKC=null;BMC=null;PREF=0;AUTH=null;ANN=null;LS.del('cbt_auth');CAT=null;login()}
 
 /* ---------- catalog / routing ---------- */
@@ -259,7 +263,7 @@ async function loadCat(silent){
   const r=await rpc('cbt_catalog',{});
   if(!r.ok){
     if(authErr(r))return false;
-    if(!silent)setApp(`<div class="wrap"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load</h3><p class="sm">${esc(errText(r))}</p><button class="btn" onclick="route()">Try again</button></div></div>`);
+    if(!silent)setApp(`<div class="wrap"><div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px">Could not load</h3><p class="sm">${esc(errText(r))}</p><button class="btn" data-click="route()">Try again</button></div></div>`);
     return false;
   }
   CAT=r;CATAT=Date.now();SOFF=r.now-Date.now();BM=new Set((r.bookmarks||[]).map(b=>b.t+':'+b.i));if(r.name&&AUTH&&AUTH.name!==r.name){AUTH.name=r.name;LS.set('cbt_auth',AUTH);updateHeader()}

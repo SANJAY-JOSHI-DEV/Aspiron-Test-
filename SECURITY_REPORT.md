@@ -64,7 +64,7 @@ R1–R13 done or ready. Left with you: R7 (switch keys), R11 (backup login), R12
 - No direct production access: production functions and foreign keys were checked only through the 20 Oct export, your
   screenshots (Security Advisor 0 errors, SSL on, no buckets/views) and repository code.
 - The live website could not be fetched from this environment; the live checks run in GitHub Actions instead.
-- Open: R7 and R11 until switched, R9 `unsafe-eval` (OCR), R12 (domain). Accepted: function names public, account sharing by copying a phone's browser data, HTTP 200 "busy".
+- Open: R7 and R11 until switched, R12 (domain). Accepted: function names public, account sharing by copying a phone's browser data, HTTP 200 "busy".
 - Third parties not audited: Supabase, GitHub, Google Fonts, jsDelivr/Tesseract data, push services.
 
 ## Manual checklist (only you can do these)
@@ -90,6 +90,6 @@ R1–R13 done or ready. Left with you: R7 (switch keys), R11 (backup login), R12
 - **Added:** `/.well-known/security.txt`.
 - **Known limits (not fixable in code here):** security headers and DDoS/WAF need Cloudflare in front of the domain;
   the student app's CSP still allows inline script (the classic screens use inline handlers); email/Google login is
-  locked and has one note in `PENDING.md` 4.3 before it is turned on; the admin page keeps `unsafe-eval` for OCR.
+  locked and has one note in `PENDING.md` 4.3 before it is turned on; the admin page no longer needs `unsafe-eval` (OCR runs with `wasm-unsafe-eval`, 2026-12-31).
 - **Owner's steps:** 2-step sign-in on every account, GitHub push protection, read-only backup login (R11), Cloudflare,
   a yearly outside penetration test.

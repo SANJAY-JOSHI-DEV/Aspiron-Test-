@@ -381,6 +381,7 @@ The font is in `lib/kalam/`. After changing `teach.js`, raise `teach.js?v=` in `
 - `supabase_v153_avatars.sql` (once, after v99; v35 not needed; check row 76) keeps the avatar, background, frame, boxes, shown medals,
   target and dream college on the account and shows the avatar in the league and the ranks. Before it is run they stay on that phone.
 - `supabase_v154_profile_details.sql` (once, after it; check row 77) also keeps gender, date of birth and state on the account. Only the student gets them back.
+- `supabase_v155_launch_hardening.sql` (once, last of all; check row 78): limits count a whole IPv6 network as one address, the full picture lists are closed (the app uses the light ones), pictures that come from Supabase have a limit (60 MB an hour for one address, 150 MB a day for everyone; Cloudflare still comes first), caps for everyone together on orders, leads, refer codes and alerts, 8-character order codes. `cbt_lite` also leaves out what the phone already has: the phone keeps the lists of `cbt_catalog`, the questions of a test and the solutions of a result with a fingerprint (`p_have`, cache `cbt-media-ans-v1`, removed at sign-out) and only changed parts are sent. The ranks of a test are kept (`rank_kept`) and worked out again only when a result, a cheating mark or the test changed. A student's "I know this now" marks are taken only for real questions, and the newest 20 notification phones of a student are kept. Run it again after re-running an older file that row 78 reports.
 - **Explained in stories (v111):** full-screen pages with bars on top, Next / Back and a tap on either side; colours and art
   animate on every page. *Level Up story* (7 pages: XP, tests, practice, weekly league, 10 levels, the two keys) plays once on
   the first open (`cbt_v3_lvintro`) and from the quick buttons on Level Up and the ⓘ on the league. *Streak story* (4 pages: the
@@ -928,6 +929,10 @@ Cloudflare Workers "static assets" (Free plan, plain files, no Worker code): on 
 - Security headers are in `_headers`, written by the build (`SECURITY_MAP.md` §11).
 - If Supabase does not answer, the build stops and the old site stays; `ALLOW_NO_MEDIA=1` publishes without pictures.
 - GitHub Pages still works as before (there `STATIC` is empty; pictures come from the picture Worker below).
+- **Buttons (`acts.js`):** the student app has no code inside its HTML. A button is `data-click="openTest('ID')"`: a name from the
+  list in `acts.js` (or one added with `ACT({…})` in the file that needs it) with plain values. An `onclick="…"` in the HTML does not
+  run any more (the page's CSP blocks it); `el.onclick = …` in a script file still works. After adding a button run
+  `node tests/e2e/acts.js` (no database needed).
 - **Picture Worker** (`cloudflare/`, `MEDIA_URL` in `config.js`): a second Worker, `aspiron-media`, keeps the store, banner, poster and
   shown review pictures in Workers KV. `media.js` asks: phone → website file (`STATIC`) → this Worker → Supabase. It also covers pictures
   changed after the last build. If it is off or over its free daily limit, Supabase is asked as before.

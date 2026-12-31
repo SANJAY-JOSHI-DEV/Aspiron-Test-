@@ -34,13 +34,13 @@ async function viewRefer(){
   if(!RF)setApp(`<div class="wrap rf">${back}<h1 class="ntitle">Refer &amp; earn</h1><div class="card"><div class="sk" style="height:90px"></div></div><div class="card" style="margin-top:14px"><div class="sk" style="height:60px"></div></div></div>`);
   const r=await rfLoad(true);if(location.hash!=='#/refer')return;
   if(!r)return;
-  if(!r.ok){setApp(`<div class="wrap rf">${back}<h1 class="ntitle">Refer &amp; earn</h1><div class="card empty">${ic('gift',30)}<h3 style="margin:10px 0 4px">${r.error==='missing'?'Coming soon':'Could not load'}</h3><p class="sm mut">${r.error==='missing'?'Refer &amp; earn will open here soon.':esc(errText(r))}</p>${r.error==='missing'?'':`<button class="btn" onclick="viewRefer()">Try again</button>`}</div></div>`);return}
+  if(!r.ok){setApp(`<div class="wrap rf">${back}<h1 class="ntitle">Refer &amp; earn</h1><div class="card empty">${ic('gift',30)}<h3 style="margin:10px 0 4px">${r.error==='missing'?'Coming soon':'Could not load'}</h3><p class="sm mut">${r.error==='missing'?'Refer &amp; earn will open here soon.':esc(errText(r))}</p>${r.error==='missing'?'':`<button class="btn" data-click="viewRefer()">Try again</button>`}</div></div>`);return}
   const rw='₹'+Number(r.reward||25).toLocaleString('en-IN'),inr=n=>'₹'+Number(n||0).toLocaleString('en-IN'),L=r.list||[];
   setApp(`<div class="wrap rf">${back}
    <div class="card rfh"><span class="rfi">${ic('gift',26)}</span><div style="flex:1;min-width:0"><div class="eyebrow">${r.active===false?'Paused for now':'Refer &amp; earn'}</div><h1>Get ${rw} for every friend who buys</h1><p class="sm mut">Share your link. When a new student opens it and buys any test series on our store, ${rw} comes to your wallet.</p></div></div>
    <div class="card"><div class="eyebrow" style="margin-bottom:8px">Your link · code <b style="text-transform:none;letter-spacing:0">${esc(r.code)}</b></div>
-    <div class="rfu"><span>${esc(rfLink(r.code))}</span><button class="btn soft sm" onclick="rfCopy(rfLink(RF.code),'Link copied')">${ic('copy',15)} Copy</button></div>
-    <div class="rfb"><button class="btn" onclick="rfShare()">${ic('share',17)} Share link</button><button class="btn ghost" onclick="rfWa()">${ic('wa',17)} WhatsApp</button><button class="btn ghost" onclick="rfCopy(rfText(RF.code),'Message copied')">${ic('copy',17)} Copy message</button></div>
+    <div class="rfu"><span>${esc(rfLink(r.code))}</span><button class="btn soft sm" data-click="rfCopyLink()">${ic('copy',15)} Copy</button></div>
+    <div class="rfb"><button class="btn" data-click="rfShare()">${ic('share',17)} Share link</button><button class="btn ghost" data-click="rfWa()">${ic('wa',17)} WhatsApp</button><button class="btn ghost" data-click="rfCopyText()">${ic('copy',17)} Copy message</button></div>
     <p class="sm mut" style="margin:10px 0 0">The link opens our store (not this app), so your friend can see the test series and buy.</p></div>
    <div class="rfk"><div class="card"><span>Friends joined</span><b>${r.joined||0}</b></div><div class="card"><span>Friends bought</span><b style="color:var(--ok)">${r.bought||0}</b></div><div class="card"><span>Total earned</span><b>${inr(r.earned)}</b></div><div class="card"><span>Wallet balance</span><b style="color:var(--pri)">${inr(r.balance)}</b></div></div>
    <div class="card rfw"><span class="rfi sm">${ic('wallet',20)}</span><div style="flex:1;min-width:0"><b>Use your wallet in the store</b><div class="sm mut">At checkout turn on “Use wallet balance”. Wallet money cannot be withdrawn to a bank or UPI.</div></div><a class="btn soft sm" href="store">${ic('bag',15)} Store</a></div>
@@ -58,7 +58,7 @@ async function viewRefer(){
 /* entry points: the profile sheet, Me (new look) and a small card on Home */
 {const _op=openProfile;const add=()=>{
   const box=document.querySelector('#layer .bsheet[data-id="prof"] .box')||document.querySelector('#layer .box');
-  if(box&&!box.querySelector('.rfbtn')){const b=box.querySelector('.badges')||box.querySelector('.btn.danger');if(b)b.insertAdjacentHTML('beforebegin',`<button class="btn soft block rfbtn" style="margin:0 0 12px" onclick="closeModal();location.hash='#/refer'">${ic('gift',17)} Refer &amp; earn ₹25</button>`)}
+  if(box&&!box.querySelector('.rfbtn')){const b=box.querySelector('.badges')||box.querySelector('.btn.danger');if(b)b.insertAdjacentHTML('beforebegin',`<button class="btn soft block rfbtn" style="margin:0 0 12px" data-click="closeModal();nav('#/refer')">${ic('gift',17)} Refer &amp; earn ₹25</button>`)}
 };openProfile=function(){
   const r=_op.apply(this,arguments);   // app20 makes it async: add the button once it is drawn
   if(r&&typeof r.then==='function')return r.then(v=>{add();return v});
@@ -67,14 +67,14 @@ async function viewRefer(){
 if(typeof viewMe==='function'){const _vm=viewMe;viewMe=function(){
   _vm.apply(this,arguments);
   const g=document.querySelector('#app .me .lgs .lgp');
-  if(g&&typeof lrow==='function')g.insertAdjacentHTML('beforeend',lrow("location.hash='#/refer'",'gift','Refer & earn','Wallet money for every friend who buys'));
+  if(g&&typeof lrow==='function')g.insertAdjacentHTML('beforeend',lrow("nav('#/refer')",'gift','Refer & earn','Wallet money for every friend who buys'));
 }}
 function rfHomeCard(){
   if(INTEST||(location.hash&&location.hash!=='#/'&&location.hash!=='#'))return;
   if(LS.get('cbt_rf_hide',0)>Date.now())return;
   const w=document.querySelector('#app>.wrap');if(!w||w.querySelector('.rfhome'))return;
   const tgt=w.querySelector('.card');if(!tgt)return;
-  tgt.insertAdjacentHTML('afterend',`<div class="card rfhome" onclick="location.hash='#/refer'" role="button" tabindex="0"><span class="rfi sm">${ic('gift',20)}</span><div style="flex:1;min-width:0"><b>Refer &amp; earn</b><div class="sm mut">Share your link — wallet money for every friend who buys.</div></div><button class="iconbtn" aria-label="Hide" onclick="event.stopPropagation();LS.set('cbt_rf_hide',Date.now()+7*864e5);this.closest('.rfhome').remove()">${ic('x',16)}</button></div>`);
+  tgt.insertAdjacentHTML('afterend',`<div class="card rfhome" data-click="nav('#/refer')" role="button" tabindex="0"><span class="rfi sm">${ic('gift',20)}</span><div style="flex:1;min-width:0"><b>Refer &amp; earn</b><div class="sm mut">Share your link — wallet money for every friend who buys.</div></div><button class="iconbtn" aria-label="Hide" data-click="stop;rfHide()">${ic('x',16)}</button></div>`);
 }
 {
   const _r0=route0;
@@ -111,3 +111,6 @@ function rfHomeCard(){
 `;document.head.appendChild(st)}
 
 ;(window.__p=window.__p||{})['app22']=1;
+/* buttons (acts.js) */
+ACT({rfCopyLink(){rfCopy(rfLink(RF.code),'Link copied')},rfCopyText(){rfCopy(rfText(RF.code),'Message copied')},
+  rfHide(){LS.set('cbt_rf_hide',Date.now()+7*864e5);this.closest('.rfhome').remove()}});

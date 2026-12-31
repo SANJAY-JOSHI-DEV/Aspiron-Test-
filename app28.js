@@ -68,7 +68,7 @@ function sbErr(r){
 }
 const gIcon='<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 // the sign-in design (login.css): a student pass that fills in as you type + a sheet with the form
-const fld=(id,type,lab,icon,ac,extra)=>`<div class="au3-f${type==='password'?' pw':''}">${ic(icon)}<input type="${type}" id="${id}" placeholder=" " autocomplete="${ac||'off'}" ${extra||''}><label for="${id}">${lab}</label>${type==='password'?`<button type="button" class="au3-eye" onclick="const i=$('#${id}');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">Show</button>`:''}</div>`;
+const fld=(id,type,lab,icon,ac,extra)=>`<div class="au3-f${type==='password'?' pw':''}">${ic(icon)}<input type="${type}" id="${id}" placeholder=" " autocomplete="${ac||'off'}" ${extra||''}><label for="${id}">${lab}</label>${type==='password'?`<button type="button" class="au3-eye" data-click="pwShow('${id}')">Show</button>`:''}</div>`;
 const F={
   em:(ac)=>fld('em','email','Email address','mail',ac||'email','inputmode="email" maxlength="254" autocapitalize="off" spellcheck="false"'),
   pw:(lab,ac)=>fld('pw','password',lab,'lock',ac,'maxlength="72"'),
@@ -144,37 +144,37 @@ function authScreen(card,mode,err){
     else if(sb.at&&sb.type==='recovery')mode='newpw';
     else if(sb.at)mode='go';
   }
-  const top=(t,sub,back)=>`${back?`<button class="au3-back" onclick="${back}">${ic('left')} Back</button>`:''}<h1 class="au3-h">${t}</h1><p class="au3-s">${sub}</p>`;
+  const top=(t,sub,back)=>`${back?`<button class="au3-back" data-click="${back}">${ic('left')} Back</button>`:''}<h1 class="au3-h">${t}</h1><p class="au3-s">${sub}</p>`;
   const erBox=`<div id="er" class="au3-er" role="alert">${esc(err||'')}</div>`;
   const okIc=i=>`<div class="au3-ok">${ic(i)}</div>`;
   let h='';
   if(mode==='go')h=`<div class="au3-wait"><div class="au3-ring"></div>Signing you in…</div>`;
   else if(mode==='signup')h=`${top('Create your account','Use your own email. We will send you a link to confirm it.',"login()")}
      ${F.em()}${F.pw('Password (8+ characters)','new-password')}
-     ${erBox}<button class="au3-btn pri" id="abtn" onclick="authSignup()">Create account ${ic('right')}</button>
-     <div class="au3-row c">Already have an account?<button class="au3-link" onclick="login()">Sign in</button></div>`;
+     ${erBox}<button class="au3-btn pri" id="abtn" data-click="authSignup()">Create account ${ic('right')}</button>
+     <div class="au3-row c">Already have an account?<button class="au3-link" data-click="login()">Sign in</button></div>`;
   else if(mode==='forgot')h=`${top('Reset password','Enter your email. We will send you a link to set a new password.',"login()")}
-     ${F.em()}${erBox}<button class="au3-btn pri" id="abtn" onclick="authForgot()">Send reset link ${ic('right')}</button>`;
+     ${F.em()}${erBox}<button class="au3-btn pri" id="abtn" data-click="authForgot()">Send reset link ${ic('right')}</button>`;
   else if(mode==='newpw')h=`${top('Set a new password','Choose a strong password you have not used before.')}
-     ${F.pw('New password (8+ characters)','new-password')}${erBox}<button class="au3-btn pri" id="abtn" onclick="authNewPw()">Save and continue ${ic('right')}</button>`;
+     ${F.pw('New password (8+ characters)','new-password')}${erBox}<button class="au3-btn pri" id="abtn" data-click="authNewPw()">Save and continue ${ic('right')}</button>`;
   else if(mode==='link')h=`${top('One last step','Join this login to your student account.')}<div class="au3-mail">${ic('user')}<span>${esc(sbEmail()||'Signed in')}</span></div>
      ${erBox}<div class="au3-sec" style="margin-top:6px;border:0;padding-top:0"><h3>Already a student?</h3><p>Enter your mobile number and access code once. After this, the login is enough.</p>
-     ${F.ph()}${F.cd()}<button class="au3-btn pri" id="abtn" onclick="authLink()">Join my account ${ic('right')}</button></div>
+     ${F.ph()}${F.cd()}<button class="au3-btn pri" id="abtn" data-click="authLink()">Join my account ${ic('right')}</button></div>
      <div class="au3-sec lsec"><h3>New student?</h3><p>Send a request. Once the admin approves it, sign in with this same login.</p>
-     ${F.nm()}${F.ph('rp')}<button class="au3-btn soft" id="rbtn" onclick="authRequest()">Send request</button></div>
-     <button class="au3-btn sec" style="margin-top:20px" onclick="authSwitch()">Use a different account</button>`;
+     ${F.nm()}${F.ph('rp')}<button class="au3-btn soft" id="rbtn" data-click="authRequest()">Send request</button></div>
+     <button class="au3-btn sec" style="margin-top:20px" data-click="authSwitch()">Use a different account</button>`;
   else if(mode==='wait')h=`${okIc('check')}<h1 class="au3-h">Request received</h1><div class="au3-mail">${ic('user')}<span>${esc(sbEmail()||'')}</span></div>
      <p class="au3-s" style="margin-top:12px">If this mobile number is new, the admin will review your request. After approval, sign in with this same login. If the number already has an account, join it with your access code.</p>
-     <button class="au3-btn pri" onclick="login('go')">I am approved: sign in ${ic('right')}</button>
-     <button class="au3-btn soft" onclick="supportSheet('Hi, I have requested access with my email login.')">${ic('msg')} Message support</button>
-     <button class="au3-btn sec" onclick="authSwitch()">Use a different account</button>`;
+     <button class="au3-btn pri" data-click="login('go')">I am approved: sign in ${ic('right')}</button>
+     <button class="au3-btn soft" data-click="supportSheet('Hi, I have requested access with my email login.')">${ic('msg')} Message support</button>
+     <button class="au3-btn sec" data-click="authSwitch()">Use a different account</button>`;
   else if(mode==='mail')h=`${okIc('mail')}<h1 class="au3-h">Check your email</h1><p class="au3-s">${esc(AUTHMSG)}</p>
      <p class="au3-s" style="font-size:13px">No email? Look in Spam / Promotions, or wait a minute and send it again.</p>
-     ${erBox}${AUTHMAIL?`<button class="au3-btn soft" id="abtn" onclick="authResend()">Send the email again</button>`:''}
-     <button class="au3-btn pri" onclick="login()">Back to sign in ${ic('right')}</button>`;
+     ${erBox}${AUTHMAIL?`<button class="au3-btn soft" id="abtn" data-click="authResend()">Send the email again</button>`:''}
+     <button class="au3-btn pri" data-click="login()">Back to sign in ${ic('right')}</button>`;
   else if(mode==='code')h=`${top('Sign in with access code','Enter your mobile number and the access code given to you.',"login()")}
-     ${F.ph()}${F.cd()}${erBox}<button class="au3-btn pri" id="lbtn" onclick="doLogin()">Sign in ${ic('right')}</button>
-     <div class="au3-row c">New student?<button class="au3-link" onclick="login('buy')">Buy a test series first</button></div>`;
+     ${F.ph()}${F.cd()}${erBox}<button class="au3-btn pri" id="lbtn" data-click="doLogin()">Sign in ${ic('right')}</button>
+     <div class="au3-row c">New student?<button class="au3-link" data-click="login('buy')">Buy a test series first</button></div>`;
   else if(mode==='buy')h=`${top('New here? Get your access code','You sign in with a personal access code. You get it after you buy a test series.',"login()")}
      ${AU3BUY?`<div class="au3-note">${esc(AU3BUY)}</div>`:''}
      <ol class="au3-steps">
@@ -184,20 +184,20 @@ function authScreen(card,mode,err){
       <li><i>4</i><div><b>Sign in</b><span>Enter your mobile number and the access code here.</span></div></li>
      </ol>
      <a class="au3-btn pri" href="store">${ic('bag')} Go to Test Store ${ic('right')}</a>
-     <button class="au3-btn sec" onclick="login('code')">${ic('key')} I have my access code</button>
-     ${typeof supportSheet==='function'?`<button class="au3-btn soft" onclick="supportSheet('Hi, I want to buy a test series.')">${ic('msg')} Ask our team</button>`:''}`;
+     <button class="au3-btn sec" data-click="login('code')">${ic('key')} I have my access code</button>
+     ${typeof supportSheet==='function'?`<button class="au3-btn soft" data-click="supportSheet('Hi, I want to buy a test series.')">${ic('msg')} Ask our team</button>`:''}`;
   else h=`${top('Welcome back','Sign in and pick up where you left off.')}
-     <div class="au3-tabs" role="tablist"><button role="tab" data-t="code" id="au3t1" aria-controls="au3p1" onclick="au3Tab('code',1)">Access code</button><button role="tab" data-t="email" id="au3t2" aria-controls="au3lock" onclick="au3Tab('email',1)">Email</button><i></i></div>
+     <div class="au3-tabs" role="tablist"><button role="tab" data-t="code" id="au3t1" aria-controls="au3p1" data-click="au3Tab('code',1)">Access code</button><button role="tab" data-t="email" id="au3t2" aria-controls="au3lock" data-click="au3Tab('email',1)">Email</button><i></i></div>
      <div class="au3-p" id="au3p1" data-p="code" role="tabpanel" aria-labelledby="au3t1">
-      ${F.ph()}${F.cd()}${erBox}<button class="au3-btn pri" id="lbtn" onclick="doLogin()">Sign in ${ic('right')}</button></div>
+      ${F.ph()}${F.cd()}${erBox}<button class="au3-btn pri" id="lbtn" data-click="doLogin()">Sign in ${ic('right')}</button></div>
      <div class="au3-p au3-lock" id="au3lock" data-p="email" role="tabpanel" aria-labelledby="au3t2" hidden>
       <div class="au3-lockbadge">${ic('lock')}<span>Coming soon</span></div>
       ${F.em('username')}${F.pw('Password','current-password')}
-      <button class="au3-btn pri" id="abtn" onclick="authPass()">Sign in ${ic('right')}</button>
-      <div class="au3-row"><button class="au3-link" onclick="login('signup')">Create account</button><button class="au3-link" onclick="login('forgot')">Forgot password?</button></div></div>
+      <button class="au3-btn pri" id="abtn" data-click="authPass()">Sign in ${ic('right')}</button>
+      <div class="au3-row"><button class="au3-link" data-click="login('signup')">Create account</button><button class="au3-link" data-click="login('forgot')">Forgot password?</button></div></div>
      <div class="au3-or">or</div>
-     <button class="au3-btn g lgo" onclick="authGoogleTap()">${gIcon} Continue with Google</button>
-     <div class="au3-row c">New student?<button class="au3-link" onclick="login('buy')">Get your access code</button></div>`;
+     <button class="au3-btn g lgo" data-click="authGoogleTap()">${gIcon} Continue with Google</button>
+     <div class="au3-row c">New student?<button class="au3-link" data-click="login('buy')">Get your access code</button></div>`;
   AU3BUY='';
   card.innerHTML=`<div class="au3-pane">${AU3NOTE&&!mode?`<div class="au3-note" id="afterNote">${esc(AU3NOTE)}</div>`:''}${h}</div>`;
   if(!emailOn()){
@@ -226,7 +226,7 @@ async function authPass(){
   const b=$('#abtn');authBusy(b,'Checking…');authEr('');
   const r=await sbApi('token?grant_type=password',{email:e,password:p});
   if(!r.ok||!r.d.access_token){authBusy(b);authEr(sbErr(r));
-    if(r.code==='email_not_confirmed'&&!$('#rsnd')){AUTHMAIL=e;$('#er').insertAdjacentHTML('afterend',`<button id="rsnd" class="au3-btn soft" onclick="authResend(this)">Send the confirm email again</button>`)}
+    if(r.code==='email_not_confirmed'&&!$('#rsnd')){AUTHMAIL=e;$('#er').insertAdjacentHTML('afterend',`<button id="rsnd" class="au3-btn soft" data-click="authResend(this)">Send the confirm email again</button>`)}
     return}
   sbSet(sbKeep(r.d));authGo();
 }
@@ -279,7 +279,7 @@ function authFail(r){
   const e=r.error==='taken'?'This student account is already joined to another login. Sign in with that login, or ask support to change it.':errText(r);
   if(!$('#er')||$('.au3-wait')){LOGINERR=e;return login(sbHas()&&r.error!=='blocked'?'link':'')}
   authEr(e);
-  if(r.error==='device_limit'&&!$('#devhelp'))$('#er').insertAdjacentHTML('afterend',`<button id="devhelp" class="au3-btn soft" onclick="supportSheet('Hi, please reset the devices on my account (email login).')">📱 Ask for device reset</button>`);
+  if(r.error==='device_limit'&&!$('#devhelp'))$('#er').insertAdjacentHTML('afterend',`<button id="devhelp" class="au3-btn soft" data-click="supportSheet('Hi, please reset the devices on my account (email login).')">📱 Ask for device reset</button>`);
 }
 async function authLink(){
   const m=$('#ph').value.replace(/\D/g,'').slice(-10),c=$('#cd').value.replace(/[^0-9a-zA-Z]/g,'').toUpperCase();
@@ -312,3 +312,5 @@ async function authDone(r){
 if(!IC.mail)IC.mail='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>';
 ;(window.__p=window.__p||{})['app28']=1;
 if(!IC.phone)IC.phone='<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/>';
+/* buttons (acts.js) */
+ACT({pwShow(id){const i=document.getElementById(id);i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'}});

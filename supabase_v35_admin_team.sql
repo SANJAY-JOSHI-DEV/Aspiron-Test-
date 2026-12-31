@@ -73,8 +73,20 @@ create or replace function cbt_private.adm_hd() returns json language sql stable
   select coalesce(nullif(current_setting('request.headers', true), '')::json, '{}'::json)
 $$;
 -- the caller's address (same headers as v34), used for the lock keys and, shortened, for display
+-- v155: an IPv6 address counts as its whole /64 network in every limit (the same function is in supabase_v155)
+create or replace function cbt_private.ip_net(p text) returns text language plpgsql immutable set search_path = pg_temp as $$
+declare a inet; m text[];
+begin
+  if coalesce(p, '') !~ ':' then return coalesce(p, ''); end if;
+  m := regexp_match(p, '^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$', 'i');   -- an IPv4 address written as IPv6
+  if m is not null then return m[1]; end if;
+  a := p::inet;
+  return host(network(set_masklen(a, 64)));
+exception when others then return left(p, 60);
+end $$;
+revoke all on function cbt_private.ip_net(text) from public, anon, authenticated;
 create or replace function cbt_private.adm_raw_ip() returns text language sql stable as $$
-  select btrim(coalesce(h->>'cf-connecting-ip', h->>'x-real-ip', split_part(coalesce(h->>'x-forwarded-for', ''), ',', 1), ''))
+  select cbt_private.ip_net(btrim(coalesce(h->>'cf-connecting-ip', h->>'x-real-ip', split_part(coalesce(h->>'x-forwarded-for', ''), ',', 1), '')))
     from (select cbt_private.adm_hd() h) x
 $$;
 create or replace function cbt_private.adm_ip() returns text language plpgsql stable as $$

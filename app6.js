@@ -20,11 +20,11 @@ function cdInner(c){
   const body=r.diff<=0?`<div class="cdday">🎉 Exam day!</div>`:`<div class="cdu">${r.parts.map(p=>`<div><b>${String(p[0]).padStart(2,'0')}</b><span>${p[1]}</span></div>`).join('<i>:</i>')}</div>`;
   return `<div class="cdtop"><div class="grow"><div class="lbl">EXAM COUNTDOWN</div><h3>${esc(c.name)}</h3></div>
    <div class="cdring"><svg viewBox="0 0 64 64"><defs><linearGradient id="cdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--pri)"/><stop offset="1" style="stop-color:var(--pri2)"/></linearGradient></defs><circle cx="32" cy="32" r="26" fill="none" style="stroke:var(--surface2)" stroke-width="5"/><circle cx="32" cy="32" r="26" fill="none" stroke="url(#cdg)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${R.toFixed(1)}" stroke-dashoffset="${(R*(1-r.pc/100)).toFixed(1)}" transform="rotate(-90 32 32)"/></svg><span>${r.pc}%</span></div>
-   <button class="btn ghost sm" onclick="cdEdit()">Edit</button></div>${body}`;
+   <button class="btn ghost sm" data-click="cdEdit()">Edit</button></div>${body}`;
 }
 function cdCard(){
   const c=cdGet();
-  if(!c)return `<div class="card mkcard cdc cdempty" onclick="cdEdit()"><span class="mki">${ic('calendar',22)}</span><div class="grow"><b>Exam countdown</b><div class="sm mut">Set your exam date and see how many days are left.</div></div><button class="btn soft sm">Set date</button></div>`;
+  if(!c)return `<div class="card mkcard cdc cdempty" data-click="cdEdit()"><span class="mki">${ic('calendar',22)}</span><div class="grow"><b>Exam countdown</b><div class="sm mut">Set your exam date and see how many days are left.</div></div><button class="btn soft sm">Set date</button></div>`;
   return `<div class="card cdc" id="cdbox">${cdInner(c)}</div>`;
 }
 function cdTick(){
@@ -33,7 +33,7 @@ function cdTick(){
   const run=()=>{const b=document.getElementById('cdbox'),k=cdGet();if(!b||!k){clearInterval(cdIv);cdIv=null;return}b.innerHTML=cdInner(k)};
   cdIv=setInterval(run,c.units.includes('seconds')?1000:15000);
 }
-function cdChips(){return CDU.map(u=>{const on=CDE.units.includes(u[0]);return `<button class="look cdchip ${on?'on':''}" onclick="cdU('${u[0]}')">${u[1]}</button>`}).join('')}
+function cdChips(){return CDU.map(u=>{const on=CDE.units.includes(u[0]);return `<button class="look cdchip ${on?'on':''}" data-click="cdU('${u[0]}')">${u[1]}</button>`}).join('')}
 function cdU(k){
   const i=CDE.units.indexOf(k);if(i>-1)CDE.units.splice(i,1);else CDE.units.push(k);
   const el=document.getElementById('cdch');if(el)el.innerHTML=cdChips();
@@ -49,7 +49,7 @@ function cdEdit(){
    <input type="datetime-local" id="cdd" value="${v}" style="margin-bottom:12px">
    <div class="sm mut" style="font-weight:600;margin-bottom:6px">Show these (pick any)</div>
    <div class="cdchips" id="cdch">${cdChips()}</div>
-   <div class="row" style="margin-top:14px">${c?`<button class="btn danger" onclick="cdDel()">Remove</button>`:''}<button class="btn ghost" style="flex:1" onclick="closeModal()">Cancel</button><button class="btn" style="flex:1" onclick="cdSave()">Save</button></div>`);
+   <div class="row" style="margin-top:14px">${c?`<button class="btn danger" data-click="cdDel()">Remove</button>`:''}<button class="btn ghost" style="flex:1" data-click="closeModal()">Cancel</button><button class="btn" style="flex:1" data-click="cdSave()">Save</button></div>`);
 }
 function cdSave(){
   const n=(document.getElementById('cdn').value||'').trim(),dv=document.getElementById('cdd').value;
@@ -100,35 +100,35 @@ function trkSuggest(w){
   return `<div class="tksug ${cl}"><span>${ic_}</span><div>${m}</div></div>`;
 }
 function trkTaskHtml(si,ti,t){
-  return `<div class="tktask ${t.done?'dn':''}"><button class="tkck" onclick="trkTog(${si},${ti})" aria-label="Done">${t.done?'✓':''}</button><div class="tkt" onclick="trkEditTask(${si},${ti})">${esc(t.text)}</div><button class="tkx" onclick="trkDelTask(${si},${ti})" aria-label="Delete task">✕</button></div>`;
+  return `<div class="tktask ${t.done?'dn':''}"><button class="tkck" data-click="trkTog(${si},${ti})" aria-label="Done">${t.done?'✓':''}</button><div class="tkt" data-click="trkEditTask(${si},${ti})">${esc(t.text)}</div><button class="tkx" data-click="trkDelTask(${si},${ti})" aria-label="Delete task">✕</button></div>`;
 }
 function trkHtml(){
   const T=trkLoad(),w=T.weeks[T.cur],st=trkStats(w),R=2*Math.PI*33;
   let o=`<div class="crumb"><a href="#/">${ic('back',14)} Home</a></div>
-  <div class="row" style="justify-content:space-between;margin-bottom:14px"><h1 class="tkh">Study Tracker</h1><button class="btn ghost sm" onclick="trkMenu()">More</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:14px"><h1 class="tkh">Study Tracker</h1><button class="btn ghost sm" data-click="trkMenu()">More</button></div>
   <div class="card tkhero"><div class="tkr"><div class="tkring"><svg viewBox="0 0 80 80" width="80" height="80" style="transform:rotate(-90deg)"><defs><linearGradient id="tkg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--pri)"/><stop offset="1" style="stop-color:var(--pri2)"/></linearGradient></defs><circle cx="40" cy="40" r="33" fill="none" style="stroke:var(--surface2)" stroke-width="7"/><circle cx="40" cy="40" r="33" fill="none" stroke="url(#tkg)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${R.toFixed(1)}" stroke-dashoffset="${(R*(1-st.pct/100)).toFixed(1)}"/></svg><span>${st.pct}%</span></div>
-   <div class="grow"><div class="tkwn" onclick="trkRename()">${esc(w.label)} ✎</div>
+   <div class="grow"><div class="tkwn" data-click="trkRename()">${esc(w.label)} ✎</div>
    <div class="tkst"><div><b>${st.done}</b><span>done</span></div><div><b>${st.total-st.done}</b><span>left</span></div><div><b>${st.total}</b><span>total</span></div></div></div></div>
    <div class="pbar"><i style="width:${st.pct}%"></i></div>
-   <div class="tkact"><button onclick="trkGrowth()"><b>📊</b>Growth</button><button onclick="trkTargets()"><b>🎯</b>Targets</button><button onclick="trkWeeks()"><b>🗓️</b>Weeks</button><button onclick="trkAddWeek()"><b>＋</b>Week</button></div></div>`;
+   <div class="tkact"><button data-click="trkGrowth()"><b>📊</b>Growth</button><button data-click="trkTargets()"><b>🎯</b>Targets</button><button data-click="trkWeeks()"><b>🗓️</b>Weeks</button><button data-click="trkAddWeek()"><b>＋</b>Week</button></div></div>`;
   o+=trkSuggest(w);
-  o+=`<div class="tkweeks">${T.weeks.map((x,i)=>{const p=trkStats(x).pct;return `<div class="tkwk ${i===T.cur?'on':''}"><button onclick="trkSwitch(${i})">${esc(x.label)} <small>${p}%</small></button>${i>0?`<button class="tkwx" onclick="trkDelWeek(${i})" aria-label="Delete week">✕</button>`:''}</div>`}).join('')}</div>`;
+  o+=`<div class="tkweeks">${T.weeks.map((x,i)=>{const p=trkStats(x).pct;return `<div class="tkwk ${i===T.cur?'on':''}"><button data-click="trkSwitch(${i})">${esc(x.label)} <small>${p}%</small></button>${i>0?`<button class="tkwx" data-click="trkDelWeek(${i})" aria-label="Delete week">✕</button>`:''}</div>`}).join('')}</div>`;
   if(!w.subjects.length){
     o+=`<div class="card empty"><div style="font-size:30px;margin-bottom:6px">📚</div><h3 style="margin:0 0 4px;color:var(--tx)">Add your subjects</h3><p class="sm" style="margin:0 0 12px">Pick one to start, or add your own.</p>
-     <div class="tkquick">${['Physics','Chemistry','Maths','Biology','English','Reasoning'].map(n=>`<button class="chip pri" onclick="trkQuick('${n}')">${n}</button>`).join('')}</div>
-     <button class="btn" style="margin-top:12px" onclick="trkSubjModal()">＋ Add subject</button></div>`;
+     <div class="tkquick">${['Physics','Chemistry','Maths','Biology','English','Reasoning'].map(n=>`<button class="chip pri" data-click="trkQuick('${n}')">${n}</button>`).join('')}</div>
+     <button class="btn" style="margin-top:12px" data-click="trkSubjModal()">＋ Add subject</button></div>`;
     return o;
   }
-  o+=`<div class="tktabs"><button class="${TKS===-1?'on':''}" onclick="trkSel(-1)">All</button><div class="tksc">${w.subjects.map((s,i)=>`<button class="${TKS===i?'on':''}" onclick="trkSel(${i})">${esc(s.emoji)} ${esc(s.name)}</button>`).join('')}</div><button class="tkadd" onclick="trkSubjModal()">＋ Add</button></div>
-   <div class="tkflt">${[['all','All'],['done','✓ Done'],['pending','⏳ Pending']].map(f=>`<button class="${TKF===f[0]?'on':''}" onclick="trkFlt('${f[0]}')">${f[1]}</button>`).join('')}</div>`;
+  o+=`<div class="tktabs"><button class="${TKS===-1?'on':''}" data-click="trkSel(-1)">All</button><div class="tksc">${w.subjects.map((s,i)=>`<button class="${TKS===i?'on':''}" data-click="trkSel(${i})">${esc(s.emoji)} ${esc(s.name)}</button>`).join('')}</div><button class="tkadd" data-click="trkSubjModal()">＋ Add</button></div>
+   <div class="tkflt">${[['all','All'],['done','✓ Done'],['pending','⏳ Pending']].map(f=>`<button class="${TKF===f[0]?'on':''}" data-click="trkFlt('${f[0]}')">${f[1]}</button>`).join('')}</div>`;
   w.subjects.forEach((s,si)=>{
     if(TKS!==-1&&TKS!==si)return;
     const d=s.tasks.filter(x=>x.done).length,t=s.tasks.length,p=t?Math.round(d*100/t):0,goal=T.goals[s.id];
     const rows=s.tasks.map((x,ti)=>({x,ti})).filter(r=>TKF==='all'||(TKF==='done'?r.x.done:!r.x.done));
-    o+=`<div class="card tksub" style="--sc:${s.color}"><div class="tksh"><span class="tkem">${esc(s.emoji)}</span><div class="grow"><b>${esc(s.name)}</b><div class="sm mut">${d}/${t} done${goal?` · goal ${d}/${goal}`:''}</div></div><b class="tkp">${p}%</b><button class="tkx" onclick="trkDelSubj(${si})" aria-label="Remove subject">🗑</button></div>
+    o+=`<div class="card tksub" style="--sc:${s.color}"><div class="tksh"><span class="tkem">${esc(s.emoji)}</span><div class="grow"><b>${esc(s.name)}</b><div class="sm mut">${d}/${t} done${goal?` · goal ${d}/${goal}`:''}</div></div><b class="tkp">${p}%</b><button class="tkx" data-click="trkDelSubj(${si})" aria-label="Remove subject">🗑</button></div>
      <div class="tkbar"><i style="width:${p}%"></i></div>
      ${rows.length?rows.map(r=>trkTaskHtml(si,r.ti,r.x)).join(''):`<div class="sm mut" style="padding:10px 2px">${t?'Nothing here for this filter.':'No tasks yet. Add your first one below.'}</div>`}
-     <div class="tkaddrow"><input type="text" id="tn-${si}" maxlength="120" placeholder="Add a task…" onkeydown="if(event.key==='Enter')trkAddTask(${si})"><button class="btn sm" onclick="trkAddTask(${si})">Add</button></div></div>`;
+     <div class="tkaddrow"><input type="text" id="tn-${si}" maxlength="120" placeholder="Add a task…" data-keydown="enter;trkAddTask(${si})"><button class="btn sm" data-click="trkAddTask(${si})">Add</button></div></div>`;
   });
   return o;
 }
@@ -151,7 +151,7 @@ function trkResetWeek(){if(!confirm('Mark all tasks of this week as pending?'))r
 function trkResetAll(){if(!confirm('Delete ALL weeks, subjects and tasks? This cannot be undone.'))return;LS.del(trkKey());TK=null;trkLoad();TKS=-1;closeModal();trkRender();toast('Tracker reset')}
 function trkAsk(title,val,cb,ph){
   TKCB=cb;
-  modal(`<h2>${esc(title)}</h2><input type="text" id="tka" maxlength="120" value="${esc(val||'')}" placeholder="${esc(ph||'')}" style="margin:10px 0 14px" onkeydown="if(event.key==='Enter')trkAskOk()"><div class="row"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancel</button><button class="btn" style="flex:1" onclick="trkAskOk()">Save</button></div>`);
+  modal(`<h2>${esc(title)}</h2><input type="text" id="tka" maxlength="120" value="${esc(val||'')}" placeholder="${esc(ph||'')}" style="margin:10px 0 14px" data-keydown="enter;trkAskOk()"><div class="row"><button class="btn ghost" style="flex:1" data-click="closeModal()">Cancel</button><button class="btn" style="flex:1" data-click="trkAskOk()">Save</button></div>`);
   setTimeout(()=>{const i=document.getElementById('tka');if(i){i.focus();i.select()}},60);
 }
 function trkAskOk(){const v=((document.getElementById('tka')||{}).value||'').trim();if(!v)return;const cb=TKCB;TKCB=null;closeModal();if(cb)cb(v)}
@@ -184,13 +184,13 @@ function trkSubjDraw(){
   const n=TKN;
   modal(`<h2>Add subject</h2>
    <div class="tkprev" style="--sc:${n.color}"><span class="tkem">${esc(n.emoji)}</span><b>${esc(n.name||'Subject name')}</b></div>
-   <input type="text" id="tsn" maxlength="24" placeholder="e.g. Biology, Physics" value="${esc(n.name)}" oninput="TKN.name=this.value;document.querySelector('.tkprev b').textContent=this.value||'Subject name'" style="margin:10px 0 12px">
+   <input type="text" id="tsn" maxlength="24" placeholder="e.g. Biology, Physics" value="${esc(n.name)}" data-input="tkName(this.value)" style="margin:10px 0 12px">
    <div class="sm mut" style="font-weight:600;margin-bottom:6px">Icon</div>
-   <div class="tkpick">${TK_EM.map(e=>`<button class="${e===n.emoji?'on':''}" onclick="TKN.emoji='${e}';trkSubjDraw()">${e}</button>`).join('')}</div>
+   <div class="tkpick">${TK_EM.map(e=>`<button class="${e===n.emoji?'on':''}" data-click="tkSet('emoji','${e}')">${e}</button>`).join('')}</div>
    <div class="sm mut" style="font-weight:600;margin:12px 0 6px">Colour</div>
-   <div class="tkpick">${TK_CO.map(c=>`<button class="${c===n.color?'on':''}" style="background:${c}" onclick="TKN.color='${c}';trkSubjDraw()"></button>`).join('')}</div>
-   <label class="tkall" onclick="TKN.all=!TKN.all;trkSubjDraw()"><span class="tkoff ${n.all?'on':''}"><i></i></span><div><b>Apply to all weeks</b><div class="sm mut">Add this subject in every week</div></div></label>
-   <div class="row" style="margin-top:14px"><button class="btn ghost" style="flex:1" onclick="TKN=null;closeModal()">Cancel</button><button class="btn" style="flex:1" onclick="trkSubjOk()">Add subject</button></div>`);
+   <div class="tkpick">${TK_CO.map(c=>`<button class="${c===n.color?'on':''}" style="background:${c}" data-click="tkSet('color','${c}')"></button>`).join('')}</div>
+   <label class="tkall" data-click="tkAll()"><span class="tkoff ${n.all?'on':''}"><i></i></span><div><b>Apply to all weeks</b><div class="sm mut">Add this subject in every week</div></div></label>
+   <div class="row" style="margin-top:14px"><button class="btn ghost" style="flex:1" data-click="tkCancel()">Cancel</button><button class="btn" style="flex:1" data-click="trkSubjOk()">Add subject</button></div>`);
 }
 function trkSubjOk(){
   const n=TKN,nm=(n.name||'').trim();if(!nm)return toast('Enter a subject name');
@@ -213,21 +213,21 @@ function trkGrowth(){
    <div style="overflow-x:auto"><svg viewBox="0 0 ${sw} ${bh+22}" style="min-width:${Math.min(sw,320)}px;width:100%;overflow:visible">${bars}</svg></div>
    <div class="sm mut" style="margin:12px 0 2px;font-weight:600">Subjects · ${esc(cw.label)}</div>${rows||'<div class="sm mut">No subjects yet.</div>'}
    <div class="tkgrid"><div><b>${W.length}</b><span>Weeks</span></div><div><b>${avg}%</b><span>Average</span></div><div><b>W${best+1}</b><span>Best week</span></div><div><b>${W.reduce((a,w)=>a+trkStats(w).total,0)}</b><span>Total tasks</span></div></div>
-   <button class="btn block" style="margin-top:14px" onclick="closeModal()">Close</button>`);
+   <button class="btn block" style="margin-top:14px" data-click="closeModal()">Close</button>`);
 }
 function trkTargets(){
   const T=trkLoad(),w=trkW();
-  const rows=w.subjects.map(s=>{const d=s.tasks.filter(x=>x.done).length,g=T.goals[s.id]||10,p=Math.min(100,Math.round(d*100/g));return `<div class="tkgl" style="--sc:${s.color}"><div class="row"><span class="tkem">${esc(s.emoji)}</span><b class="grow">${esc(s.name)}</b><input type="number" min="1" max="999" value="${g}" onchange="trkGoal('${s.id}',this.value)"><span class="sm mut">tasks</span></div><div class="row" style="margin-top:8px;flex-wrap:nowrap"><div class="tkbar grow"><i style="width:${p}%"></i></div><span class="sm" style="color:var(--sc);font-weight:700">${d}/${g}</span></div></div>`}).join('');
-  modal(`<h2>🎯 Weekly targets</h2><p class="sm mut" style="margin:4px 0 12px">How many tasks do you want to finish in each subject? Done so far is counted for ${esc(w.label)}.</p>${rows||'<div class="sm mut">Add a subject first.</div>'}<button class="btn block" style="margin-top:14px" onclick="closeModal()">Done</button>`);
+  const rows=w.subjects.map(s=>{const d=s.tasks.filter(x=>x.done).length,g=T.goals[s.id]||10,p=Math.min(100,Math.round(d*100/g));return `<div class="tkgl" style="--sc:${s.color}"><div class="row"><span class="tkem">${esc(s.emoji)}</span><b class="grow">${esc(s.name)}</b><input type="number" min="1" max="999" value="${g}" data-change="trkGoal('${s.id}',this.value)"><span class="sm mut">tasks</span></div><div class="row" style="margin-top:8px;flex-wrap:nowrap"><div class="tkbar grow"><i style="width:${p}%"></i></div><span class="sm" style="color:var(--sc);font-weight:700">${d}/${g}</span></div></div>`}).join('');
+  modal(`<h2>🎯 Weekly targets</h2><p class="sm mut" style="margin:4px 0 12px">How many tasks do you want to finish in each subject? Done so far is counted for ${esc(w.label)}.</p>${rows||'<div class="sm mut">Add a subject first.</div>'}<button class="btn block" style="margin-top:14px" data-click="closeModal()">Done</button>`);
 }
 function trkGoal(id,v){TK.goals[id]=Math.max(1,Math.min(999,parseInt(v)||1));trkSave();trkRender()}
 function trkWeeks(){
   const T=trkLoad();
-  modal(`<h2>🗓️ All weeks</h2><div style="margin:10px 0">${T.weeks.map((w,i)=>{const s=trkStats(w);return `<div class="tkwr ${i===T.cur?'on':''}"><div class="grow" onclick="closeModal();trkSwitch(${i})"><b>${esc(w.label)}</b><div class="tkbar"><i style="width:${s.pct}%"></i></div></div><span class="sm mut">${s.done}/${s.total}</span>${i>0?`<button class="tkx" onclick="trkDelWeek(${i})">🗑</button>`:''}</div>`}).join('')}</div>
-   <div class="row"><button class="btn ghost" style="flex:1" onclick="closeModal()">Close</button><button class="btn" style="flex:1" onclick="trkAddWeek()">＋ New week</button></div>`);
+  modal(`<h2>🗓️ All weeks</h2><div style="margin:10px 0">${T.weeks.map((w,i)=>{const s=trkStats(w);return `<div class="tkwr ${i===T.cur?'on':''}"><div class="grow" data-click="closeModal();trkSwitch(${i})"><b>${esc(w.label)}</b><div class="tkbar"><i style="width:${s.pct}%"></i></div></div><span class="sm mut">${s.done}/${s.total}</span>${i>0?`<button class="tkx" data-click="trkDelWeek(${i})">🗑</button>`:''}</div>`}).join('')}</div>
+   <div class="row"><button class="btn ghost" style="flex:1" data-click="closeModal()">Close</button><button class="btn" style="flex:1" data-click="trkAddWeek()">＋ New week</button></div>`);
 }
 function trkMenu(){
-  const it=(i,t,s,f,c)=>`<button class="tkmi ${c||''}" onclick="${f}"><span>${i}</span><div><b>${t}</b><div class="sm mut">${s}</div></div></button>`;
+  const it=(i,t,s,f,c)=>`<button class="tkmi ${c||''}" data-click="${f}"><span>${i}</span><div><b>${t}</b><div class="sm mut">${s}</div></div></button>`;
   modal(`<h2>⚙️ Tracker options</h2><div style="margin-top:10px">
    ${it('✏️','Rename this week','Change the week name',"closeModal();trkRename()")}
    ${it('＋','Add new week','Copies your subjects with empty tasks','trkAddWeek()')}
@@ -236,7 +236,7 @@ function trkMenu(){
    ${it('🎯','Set targets','Task goal for each subject',"closeModal();trkTargets()")}
    ${it('📊','Growth chart','Progress across all weeks',"closeModal();trkGrowth()")}
    ${it('🗑️','Reset everything','Delete all weeks, subjects and tasks','trkResetAll()','bad')}
-  </div><button class="btn ghost block" style="margin-top:10px" onclick="closeModal()">Close</button>`);
+  </div><button class="btn ghost block" style="margin-top:10px" data-click="closeModal()">Close</button>`);
 }
 /* ---------- icons for the new nav / menu ---------- */
 IC.tracker='<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.3 1.3L7 5M3.5 12l1.3 1.3L7 11M3.5 18l1.3 1.3L7 17"/>';
@@ -264,13 +264,13 @@ function hSpark(a){
   return `<svg viewBox="0 0 ${w} ${h}" class="hsp"><polyline fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`;
 }
 function histList(R){
-  const seg=`<div class="seg hsseg"><button class="${HV==='test'?'on':''}" onclick="HV='test';route()">By test</button><button class="${HV==='all'?'on':''}" onclick="HV='all';route()">All attempts</button></div>`;
+  const seg=`<div class="seg hsseg"><button class="${HV==='test'?'on':''}" data-click="setHV('test');route()">By test</button><button class="${HV==='all'?'on':''}" data-click="setHV('all');route()">All attempts</button></div>`;
   if(HV==='all')return seg+`<div class="card" style="margin-top:12px">${R.map(resultRow).join('')}</div>`;
   const G=hGroups(R);
   return seg+`<p class="sm mut" style="margin:10px 2px">Tap a test to see every attempt, your progress and a full analysis.</p>`+G.map(g=>{
     const a=g.att,l=a[a.length-1],lp=pct(l.score,l.max),best=Math.max(...a.map(x=>pct(x.score,x.max)));
     const d=a.length>1?lp-pct(a[a.length-2].score,a[a.length-2].max):null;
-    return `<div class="card hscard" onclick="location.hash='#/h/${encodeURIComponent(g.key)}'">
+    return `<div class="card hscard" data-click="nav('#/h/${encodeURIComponent(g.key)}')">
      <div class="hsn"><b>${a.length}</b><span>${a.length>1?'tries':'try'}</span></div>
      <div class="grow"><b>${esc(g.title)}</b><div class="sm mut">Latest ${lp}% · Best ${best}%${!d?'':` · <span style="color:var(${d>0?'--ok':'--bad'});font-weight:700">${d>0?'▲':'▼'} ${Math.abs(d)}%</span>`}</div><div class="sm mut">${fDate(l.at)}${isPrac(l.test_id)?' · Practice':''}</div></div>
      ${hSpark(a)}${ic('right',16)}</div>`;
@@ -298,7 +298,7 @@ function attRow(x,n,best,cur){
   return `<div class="hsrow ${cur?'cur':''}"><div class="hsno">#${n}</div><div class="grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${fN(x.score)}<small>/${fN(x.max)}</small> <span class="mut sm">· ${p}%</span></b>${best?'<span class="chip pri">Best</span>':''}</div>
    <div class="sm mut">${fDate(x.at)} · ${fDur(x.used)}${x.late?' · Late':''}</div>
    <div class="hsch"><span class="g">✓ ${x.correct}</span><span class="r">✗ ${x.wrong}</span><span>⊘ ${x.skipped}</span><span class="a">${hAcc(x)}% acc</span></div></div>
-   ${cur?'<span class="chip">Viewing</span>':`<button class="btn soft sm" onclick="histRev('${x.id}')">Review</button>`}</div>`;
+   ${cur?'<span class="chip">Viewing</span>':`<button class="btn soft sm" data-click="histRev('${x.id}')">Review</button>`}</div>`;
 }
 function viewHistory(key){
   const g=hAttempts(key);
@@ -321,7 +321,7 @@ function viewHistory(key){
    <div class="card hlast" style="margin-top:12px"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Latest attempt (#${n})</b><span class="sm mut">${fDate(l.at)}</span></div>
     <div class="s4 hs4"><div><b style="color:var(--ok)">${l.correct}</b><span>Correct</span></div><div><b style="color:var(--bad)">${l.wrong}</b><span>Wrong</span></div><div><b>${l.skipped}</b><span>Skipped</span></div><div><b>${fN(l.score)}</b><span>Marks / ${fN(l.max)}</span></div></div>
     <div class="row" style="margin-top:12px"><span class="chip">Accuracy ${hAcc(l)}%</span><span class="chip">Time ${fDur(l.used)}</span><span class="chip">Total practice ${fDur(tot)}</span></div>
-    <button class="btn block" style="margin-top:12px" onclick="histRev('${l.id}')">${ic('eye')} Review latest attempt (solutions + analysis)</button></div>
+    <button class="btn block" style="margin-top:12px" data-click="histRev('${l.id}')">${ic('eye')} Review latest attempt (solutions + analysis)</button></div>
    ${cmp}<div class="h2s">${ic('hist',20)} All attempts</div><div class="card hlist">${rows}</div></div>`);
   setNav('results');
 }
@@ -332,7 +332,7 @@ function rvHis(A){
   const rows=[...a].map((x,i)=>({x,i})).reverse().map(o=>attRow(o.x,o.i+1,n>1&&P[o.i]===best&&o.i===P.lastIndexOf(best),o.x.id===rec.id)).join('');
   return `<div class="card"><div class="row" style="justify-content:space-between"><b>${n} attempt${n>1?'s':''} of this test</b><span class="sm mut">Best ${best}%</span></div>${n>1?`<div style="margin-top:12px">${hTrend(a)}</div>`:`<p class="sm mut" style="margin:8px 0 0">This is your first attempt. Attempt it again to see your progress here.</p>`}</div>
    <div class="card hlist" style="margin-top:12px">${rows}</div>
-   <button class="btn soft block" style="margin-top:12px" onclick="RV=null;location.hash='#/h/${encodeURIComponent(g.key)}'">${ic('target')} Open full history dashboard</button>`;
+   <button class="btn soft block" style="margin-top:12px" data-click="rvLeave();nav('#/h/${encodeURIComponent(g.key)}')">${ic('target')} Open full history dashboard</button>`;
 }
 
 /* ---------- 3-line menu (side drawer) ---------- */
@@ -354,8 +354,8 @@ IC.wa='<path d="M3.5 20.5l1.3-4.3A8.4 8.4 0 1 1 8 19.3z"/><path d="M9.2 8.6c.2 2
 let SUPMSG='';
 // two big buttons: WhatsApp and Telegram. SUPMSG (optional) is written in the chat where the link allows it,
 // and always copied too, ready to paste.
-function supBtns(){const w=supWa(SUPMSG),t=supTg(SUPMSG);return `${SUP_WA?`<a class="supb wa" href="${esc(w)}" target="_blank" rel="noopener" onclick="supCopy(${w!==SUP_WA})">${ic('wa',22)}<span><b>WhatsApp</b><small>Chat with support</small></span></a>`:''}
-  <a class="supb tg" href="${esc(t)}" target="_blank" rel="noopener" onclick="supCopy(${t!==HELP_URL})">${ic('tg',22)}<span><b>Telegram</b><small>Chat with support</small></span></a>`}
+function supBtns(){const w=supWa(SUPMSG),t=supTg(SUPMSG);return `${SUP_WA?`<a class="supb wa" href="${esc(w)}" target="_blank" rel="noopener" data-click="supCopy(${w!==SUP_WA})">${ic('wa',22)}<span><b>WhatsApp</b><small>Chat with support</small></span></a>`:''}
+  <a class="supb tg" href="${esc(t)}" target="_blank" rel="noopener" data-click="supCopy(${t!==HELP_URL})">${ic('tg',22)}<span><b>Telegram</b><small>Chat with support</small></span></a>`}
 function supCopy(f){if(SUPMSG){try{navigator.clipboard.writeText(SUPMSG);toast(f?'Your message is written in the chat — just tap Send':'Message copied — paste it in the chat')}catch(e){}}}
 // what happens to the message on both buttons
 const supNote=m=>!m?'':(!SUP_WA||supWa(m)!==SUP_WA)&&supTg(m)!==HELP_URL?'your message is already written in the chat, just tap Send':'your message is copied, just paste it in the chat';
@@ -375,18 +375,18 @@ function openMenu(){
   const R=CAT?CAT.results||[]:[],P=pstats(R),nm=pfName()||AUTH.name||'',o=pfGet();
   const sub=[o.exam,o.cls].filter(Boolean).join(' · ')||('+91 '+maskMob(AUTH.mobile)+' · '+P.lvl);
   const cur=(location.hash||'#/').replace(/^#\/?/,'');
-  const go=h=>`closeModal();location.hash='${h}'`;
-  const it=(i,t,f,on,c)=>`<button class="dri ${on?'on':''} ${c||''}" onclick="${f}">${ic(i,22)}<span>${t}</span></button>`;
-  $('#layer').innerHTML=`<div class="drw" onclick="if(event.target===this)closeModal()"><aside class="drp sb">
-   <div class="sbh"><button class="sbx" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button>
+  const go=h=>`closeModal();nav('${h}')`;
+  const it=(i,t,f,on,c)=>`<button class="dri ${on?'on':''} ${c||''}" data-click="${f}">${ic(i,22)}<span>${t}</span></button>`;
+  $('#layer').innerHTML=`<div class="drw" data-click="self;closeModal()"><aside class="drp sb">
+   <div class="sbh"><button class="sbx" data-click="closeModal()" aria-label="Close">${ic('x',18)}</button>
     <div class="sbav">${pfInner(nm)}</div><b class="sbn">${esc(nm)}</b><div class="sbs">${esc(sub)}</div>
-    <button class="sbvp" onclick="closeModal();openProfile()">View Profile →</button></div>
+    <button class="sbvp" data-click="closeModal();openProfile()">View Profile →</button></div>
    <div class="drl">
    ${it('sun','Theme Settings','openLook()')}<div class="sbd"></div>
    ${it('grid','Home',go('#/'),cur===''||cur==='/')}${it('file','Test Series',go('#/series'),cur==='series')}${it('hist','Test History',go('#/r'),cur==='r'||cur.indexOf('h/')===0)}${it('notebook','Mistake Notebook',go('#/m'),cur==='m')}${it('bmark','Saved Questions',go('#/b'),cur==='b')}${it('pulse','Study Tracker',go('#/t'),cur==='t')}${it('bell','Notifications',go('#/n'),cur==='n')}
 ${it('calendar','Exam Countdown','closeModal();cdEdit()')}
    <div class="sbd"></div>
-   ${it('gear','Settings','openSettings()')}${it('info','About Us','openAbout()')}${it('file','Terms &amp; Conditions','openTerms()')}${it('file','Privacy Policy',"closeModal();window.open('privacy','_blank','noopener')")}${it('file','Refund Policy',"closeModal();window.open('refund','_blank','noopener')")}${it('mail','Contact Us','closeModal();supportSheet()')}
+   ${it('gear','Settings','openSettings()')}${it('info','About Us','openAbout()')}${it('file','Terms &amp; Conditions','openTerms()')}${it('file','Privacy Policy',"closeModal();openDoc('privacy')")}${it('file','Refund Policy',"closeModal();openDoc('refund')")}${it('mail','Contact Us','closeModal();supportSheet()')}
    ${it('logout','Logout','closeModal();signOut()',0,'out')}</div></aside></div>`;
 }
 
@@ -403,7 +403,7 @@ function pfHdr(){
 }
 function sheet(h,id){
   const again=document.getElementById('layer').querySelector('.bsheet[data-id="'+id+'"]');
-  $('#layer').innerHTML=`<div class="modal bsheet${again?' again':''}" data-id="${id||''}" onclick="if(event.target===this)closeModal()"><div class="box"><div class="shnd"></div><button class="shclose" onclick="closeModal()" aria-label="Close">${ic('x',18)}</button>${h}</div></div>`;
+  $('#layer').innerHTML=`<div class="modal bsheet${again?' again':''}" data-id="${id||''}" data-click="self;closeModal()"><div class="box"><div class="shnd"></div><button class="shclose" data-click="closeModal()" aria-label="Close">${ic('x',18)}</button>${h}</div></div>`;
 }
 IC.edit='<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>';
 const ACC={cyber:['Cyber Blue','linear-gradient(135deg,#22d3ee,#6366f1)'],green:['Emerald','linear-gradient(135deg,#059669,#34d399)'],royal:['Royal Purple','linear-gradient(135deg,#7c3aed,#c084fc)'],blue:['Classic Blue','linear-gradient(135deg,#1c5fe0,#3b9bff)'],rose:['Rose','linear-gradient(135deg,#e11d48,#fb7185)'],gray:['Slate','linear-gradient(135deg,#334155,#94a3b8)']};
@@ -417,9 +417,9 @@ function openLook(only){
   const M=[['light','Light','#f4f6fa'],['dark','Dark','#151b24'],['oled','True Black','#000']];
   sheet(`<h2 class="sht">Theme settings</h2><div class="shl"></div>
    <div class="eyebrow" style="margin:0 0 10px">Mode</div>
-   <div class="modegrid">${M.map(m=>`<button class="mode ${md===m[0]?'on':''}" data-m="${m[0]}" onclick="setMode('${m[0]}')"><i style="background:${m[2]}"></i>${m[1]}</button>`).join('')}</div>
+   <div class="modegrid">${M.map(m=>`<button class="mode ${md===m[0]?'on':''}" data-m="${m[0]}" data-click="setMode('${m[0]}')"><i style="background:${m[2]}"></i>${m[1]}</button>`).join('')}</div>
    <div class="eyebrow" style="margin:18px 0 10px">Colour palette</div>
-   <div class="pgrid">${Object.keys(A).map(a=>`<button class="accb ${ac===a?'on':''}" data-a="${a}" onclick="setAccent('${a}')"><i style="background:${A[a][1]}"></i><span>${A[a][0]}</span></button>`).join('')}</div>
+   <div class="pgrid">${Object.keys(A).map(a=>`<button class="accb ${ac===a?'on':''}" data-a="${a}" data-click="setAccent('${a}')"><i style="background:${A[a][1]}"></i><span>${A[a][0]}</span></button>`).join('')}</div>
    <p class="sm mut" style="margin:14px 0 0">Saved on this phone. Your tests, results and profile are not affected by the look.</p>`,'look');
 }
 function pfField(k,l,t,ph,v){return `<label class="pfl">${l}</label><input class="pfi" id="pf_${k}" type="${t}" placeholder="${ph}" value="${esc(v||'')}" autocomplete="off">`}
@@ -428,8 +428,8 @@ function openProfile(){
   const wa=waLink('Hello, I am '+nm+' ('+AUTH.mobile+'). I need help.');
   const sel=(id,l,opts,v)=>`<label class="pfl">${l}</label><select class="pfi" id="${id}"><option value="">Select</option>${opts.map(x=>`<option ${v===x?'selected':''}>${x}</option>`).join('')}</select>`;
   sheet(`<h2 class="sht">My profile</h2><div class="shl"></div>
-   <div class="pfhead"><label class="pfav" for="pf_file"><div class="bigav" id="pfAv">${pfInner(nm)}</div><span class="pfcam">${ic('edit',14)}</span></label><input id="pf_file" type="file" accept="image/*" style="display:none" onchange="pfPhoto(this)">
-    <div class="sm mut">Tap to change photo${o.photo?` · <a href="#" onclick="pfRmPhoto();return false" style="color:var(--bad)">Remove</a>`:''}</div>
+   <div class="pfhead"><label class="pfav" for="pf_file"><div class="bigav" id="pfAv">${pfInner(nm)}</div><span class="pfcam">${ic('edit',14)}</span></label><input id="pf_file" type="file" accept="image/*" style="display:none" data-change="pfPhoto(this)">
+    <div class="sm mut">Tap to change photo${o.photo?` · <a href="#" data-click="pfRmPhoto();prevent" style="color:var(--bad)">Remove</a>`:''}</div>
     <div class="sm mut" style="margin-top:2px">+91 ${esc(maskMob(AUTH.mobile))} · <b style="color:var(--pri)">${P.lvl}</b></div></div>
    <div class="kv"><div><b>${P.n}</b><span>Tests</span></div><div><b>${P.avg}%</b><span>Average</span></div><div><b>${P.streak}🔥</b><span>Streak</span></div></div>
    <div class="eyebrow" style="margin:16px 0 4px">Your details <span style="text-transform:none;letter-spacing:0">(all optional)</span></div>
@@ -438,11 +438,11 @@ function openProfile(){
    ${sel('pf_exam','Target exam',['NEET','JEE','CBSE','CUET'],o.exam)}
    <label class="pfl">About / goal</label><textarea class="pfi" id="pf_about" rows="2" placeholder="e.g. Aim for 650+ in NEET">${esc(o.about||'')}</textarea>
    <div class="sm mut" style="margin:8px 0 12px">Saved on this phone only.</div>
-   <button class="btn block" onclick="pfSaveAll()">${ic('check')} Save profile</button>
-   <div class="row" style="margin-top:10px"><button class="btn ghost" style="flex:1" onclick="closeModal();location.hash='#/b'">${ic('star')} Saved (${BM.size})</button><button class="btn ghost" style="flex:1" onclick="openLook()">${ic('palette')} Theme</button></div>
+   <button class="btn block" data-click="pfSaveAll()">${ic('check')} Save profile</button>
+   <div class="row" style="margin-top:10px"><button class="btn ghost" style="flex:1" data-click="closeModal();nav('#/b')">${ic('star')} Saved (${BM.size})</button><button class="btn ghost" style="flex:1" data-click="openLook()">${ic('palette')} Theme</button></div>
    <div style="height:12px"></div>
    ${wa?`<a class="btn soft block" style="text-decoration:none;margin-bottom:8px" href="${wa}" target="_blank" rel="noopener">${ic('msg')} Contact admin</a>`:''}
-   <button class="btn danger block" onclick="closeModal();signOut()">Sign out</button>`,'prof');
+   <button class="btn danger block" data-click="closeModal();signOut()">Sign out</button>`,'prof');
 }
 function pfSaveAll(){
   const o=pfGet();
@@ -477,12 +477,12 @@ async function viewNotices(){
   bellUpdate();
   const card=x=>{const u=safeUrl(x.link),isNew=x.at>seen,long=(x.text||'').length>320;
     return `<article class="card ncard${isNew?' isnew':''}"><div class="nctop"><span class="nico">${ic('bell',18)}</span><div class="grow"><h3>${esc(x.title||'Announcement')}</h3><div class="nmeta">${fullDate(x.at)}${relT(x.at)?' · '+relT(x.at):''}</div></div>${isNew?'<span class="newb">NEW</span>':''}</div>
-     ${x.text?`<div class="nbody${long?' clamp':''}">${linkify(x.text)}</div>${long?`<button class="nmore" onclick="this.previousElementSibling.classList.remove('clamp');this.remove()">Read more</button>`:''}`:''}
+     ${x.text?`<div class="nbody${long?' clamp':''}">${linkify(x.text)}</div>${long?`<button class="nmore" data-click="unclamp()">Read more</button>`:''}`:''}
      ${x.img?`<div class="annimg" data-ai="${x.id}"><div class="sk" style="height:160px;border-radius:14px;margin-top:12px"></div></div>`:''}
      ${u?`<a class="btn soft sm nlink" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.label||'Open link')} ↗</a>`:''}</article>`};
   setApp(`<div class="wrap ntf"><div class="crumb"><a href="#/">${ic('back',16)} Home</a></div>
    <div class="nhead"><div><h1 class="ntitle">Notifications</h1><div class="sm mut">${l.length?`${l.length} notice${l.length==1?'':'s'}${nNew?` · <b style="color:var(--pri)">${nNew} new</b>`:''}`:'Nothing yet'}</div></div>
-   <button class="iconbtn" aria-label="Refresh" onclick="ANNT=0;viewNotices()">${ic('reset',18)}</button></div>
+   <button class="iconbtn" aria-label="Refresh" data-click="annReload()">${ic('reset',18)}</button></div>
    ${l.length?l.map(card).join(''):`<div class="card empty"><div style="color:var(--pri)">${ic('bell',34)}</div><h3 style="margin:10px 0 4px;color:var(--tx)">No notifications yet</h3><p class="sm">Notices from your teacher will appear here.</p></div>`}</div>`);
   setNav('dash');
   l.filter(x=>x.img).forEach(async x=>{
@@ -504,7 +504,7 @@ function installApp(){
   sheet(`<h2 class="sht">Install the app</h2><div class="shl"></div>
    <div class="instv"><span class="instico">${ic('download',26)}</span><p class="sm mut" style="margin:0">Open the test series like an app — full screen, from your home screen, no app store needed.</p></div>
    <ol class="isteps">${st.map((s,i)=>`<li><b class="n">${i+1}</b><span>${s[0]}</span></li>`).join('')}</ol>
-   <button class="btn block" onclick="closeModal()">Got it</button>`,'inst');
+   <button class="btn block" data-click="closeModal()">Got it</button>`,'inst');
 }
 // start only after every app*.js has run: starting here (mid-page) let a fast network draw the page with
 // the older screens from app1–6 before app7+ replaced them — the "old design on one refresh" bug
@@ -513,7 +513,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 /* ===== v17: Settings / About / Terms sheets, bell-only notices, phone notifications ===== */
 const SN=()=>esc(CFG.SITE_NAME||'Aspiron Education');
-function stRow(i,t,d,f,right){return `<button class="strow" onclick="${f}"><span class="stic">${ic(i,20)}</span><span class="grow"><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${right||ic('right',18)}</button>`}
+function stRow(i,t,d,f,right){return `<button class="strow" data-click="${f}"><span class="stic">${ic(i,20)}</span><span class="grow"><b>${t}</b>${d?`<small>${d}</small>`:''}</span>${right||ic('right',18)}</button>`}
 function openSettings(){
   const np=npOn();
   sheet(`<h2 class="sht">Settings</h2><div class="shl"></div>
@@ -524,7 +524,7 @@ function openSettings(){
    ${stRow('calendar','Exam Countdown','Set your exam date','closeModal();cdEdit()')}
    ${isStandalone()?'':stRow('download','Install App','Add to your home screen','closeModal();installApp()')}
    ${stRow('file','Terms &amp; Conditions','','openTerms()')}
-   <button class="btn danger block" style="margin-top:14px" onclick="closeModal();signOut()">${ic('logout')} Logout</button>`,'set');
+   <button class="btn danger block" style="margin-top:14px" data-click="closeModal();signOut()">${ic('logout')} Logout</button>`,'set');
 }
 /* sound of the start-up animation (index.html): on by default; it plays only where the phone allows (installed app) */
 IC.vol='<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/>';
@@ -589,3 +589,12 @@ async function npCheck(){
 setInterval(()=>{if(AUTH&&!INTEST&&!document.hidden)annLoad(true)},600000);
 // v116: notices on coming back only when the last check is over 2 minutes old (the 10-minute timer above stays)
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AUTH&&Date.now()-ANNT>120000)annLoad(true)});
+/* buttons (acts.js) */
+ACT({
+  tkName(v){TKN.name=v;document.querySelector('.tkprev b').textContent=v||'Subject name'},
+  tkSet(k,v){if(k!=='emoji'&&k!=='color')return;TKN[k]=v;trkSubjDraw()},
+  tkAll(){TKN.all=!TKN.all;trkSubjDraw()},
+  tkCancel(){TKN=null;closeModal()},
+  rvLeave(){RV=null},
+  unclamp(){this.previousElementSibling.classList.remove('clamp');this.remove()}
+});

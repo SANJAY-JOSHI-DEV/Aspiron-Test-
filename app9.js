@@ -16,9 +16,9 @@ function seriesList(){
   const S=CAT.series,tot=CAT.tests.length,done=CAT.tests.filter(t=>t.attempts>0).length;
   if(!S.length)return `<div class="card empty">No test series have been added yet.</div>`;
   const cnt={all:S.length,free:S.filter(s=>s.is_free).length,prem:S.filter(s=>!s.is_free).length,mine:S.filter(s=>serInfo(s).done>0).length};
-  const fb=(k,t)=>cnt[k]||k==='all'?`<button class="chip ${SLF===k?'pri':''}" onclick="SLF='${k}';slDraw()">${t} <small>${cnt[k]}</small></button>`:'';
+  const fb=(k,t)=>cnt[k]||k==='all'?`<button class="chip ${SLF===k?'pri':''}" data-click="slTab('${k}')">${t} <small>${cnt[k]}</small></button>`:'';
   return `<div class="slhead"><div><h1 class="slt">Test series</h1><div class="sm mut">${S.length} series · ${tot} tests · ${done} attempted</div></div><div class="slring">${ring(tot?Math.round(done*100/tot):0,58,6,'var(--pri)')}<span>${tot?Math.round(done*100/tot):0}%</span></div></div>
-   <div class="qsearch">${ic('search',17)}<input type="search" placeholder="Search test series…" oninput="filterSeries(this.value)"></div>
+   <div class="qsearch">${ic('search',17)}<input type="search" placeholder="Search test series…" data-input="filterSeries(this.value)"></div>
    <div class="chiprow">${fb('all','All')}${fb('mine','My series')}${fb('free','Free')}${fb('prem','Premium')}</div>
    <div id="sllist">${slList()}</div>`;
 }
@@ -27,13 +27,13 @@ function slList(){
   return S.length?`<div class="sgrid2">${S.map(seriesCard).join('')}</div>`:`<div class="card empty sm">No series here yet.</div>`;
 }
 function filterSeries(v){v=v.trim().toLowerCase();document.querySelectorAll('.scard2').forEach(c=>{c.style.display=!v||c.textContent.toLowerCase().includes(v)?'':'none'})}
-function slDraw(){const l=$('#sllist');if(l)l.innerHTML=slList();document.querySelectorAll('.chiprow .chip').forEach(b=>b.classList.toggle('pri',b.getAttribute('onclick').includes(`'${SLF}'`)));loadCovers()}
+function slDraw(){const l=$('#sllist');if(l)l.innerHTML=slList();document.querySelectorAll('.chiprow .chip').forEach(b=>b.classList.toggle('pri',(b.getAttribute('data-click')||'').includes(`'${SLF}'`)));loadCovers()}
 function seriesCard(s){
   const I=serInfo(s),open=s.is_free||s.unlocked;
   const sub=I.live.length?`<div class="scnext live"><span class="liveb"><i></i>LIVE</span>${esc(I.live[0].title)} · attempt now</div>`
     :I.prog?`<div class="scnext prog">${ic('play',14)} ${I.prog} test in progress — resume</div>`
     :I.nxt?`<div class="scnext">${ic('calendar',14)} Next: <b>${esc(I.nxt.title)}</b> · ${esc(fmtWhen(I.nxt.opens_at))}</div>`:'';
-  return `<div class="card scard2" onclick="location.hash='#/s/${s.id}'">
+  return `<div class="card scard2" data-click="nav('#/s/${s.id}')">
    <div class="cover sc2c" style="background:${grad(s.id)}" data-cov="${s.id}" data-v="${s.cover_v||0}"><div class="ico">${ic(s.is_free?'book':'crown')}</div>${tag(s)}</div>
    <div class="sc2b"><h3>${esc(s.title)}</h3>${s.description?`<div class="mut sm clamp2">${esc(s.description)}</div>`:''}
     <div class="sc2s"><span>${ic('file',14)} ${I.n} test${I.n===1?'':'s'}</span>${I.folders?`<span>${ic('folder',14)} ${I.folders}</span>`:''}${(s.files||[]).length?`<span>${ic('calendar',14)} Schedule</span>`:''}${I.avg!=null?`<span>${ic('target',14)} Avg ${I.avg}%</span>`:''}</div>
@@ -52,7 +52,7 @@ function viewSeries(id){
   const hl=I.live[0]||CAT.tests.find(t=>t.series_id===id&&t.in_progress)||I.nxt;
   let o=`<div class="wrap"><div class="crumb"><a href="#/series">${ic('back',14)} Test series</a></div>
   <div class="card shx sv2"><div class="shc cover" style="background:${grad(s.id)}" data-cov="${s.id}" data-v="${s.cover_v||0}"><div class="ico">${ic(s.is_free?'book':'crown')}</div>
-    <button class="shbtn" aria-label="Share" title="Share" onclick="event.stopPropagation();shareSeries('${id}')">${ic('share',18)}</button></div>
+    <button class="shbtn" aria-label="Share" title="Share" data-click="stop;shareSeries('${id}')">${ic('share',18)}</button></div>
    <div class="shb"><div class="ttl"><h1>${esc(s.title)}</h1>${tag(s)}</div>${s.description?`<p class="mut">${esc(s.description)}</p>`:''}
     <div class="svk"><div><b>${I.n}</b><span>Tests</span></div><div><b>${I.done}</b><span>Attempted</span></div><div><b>${I.avg!=null?I.avg+'%':'–'}</b><span>Avg score</span></div><div><b>${I.best!=null?I.best+'%':'–'}</b><span>Best</span></div></div>
     ${I.n?`<div class="row sm" style="justify-content:space-between;margin:12px 0 5px"><span class="mut">Series progress</span><b>${I.p}%</b></div><div class="bar"><i style="width:${I.p}%"></i></div>`:''}</div></div>
@@ -60,12 +60,12 @@ function viewSeries(id){
   if(hl){const st=tStat(hl,liveIds());
     o+=`<div class="card svhl ${st}"><div class="grow"><div class="svhlk">${st==='live'?'<span class="liveb"><i></i>LIVE NOW</span>':st==='prog'?'<span class="chip warn">In progress</span>':`<span class="chip pri">${ic('calendar',12)} Next test</span>`}</div>
      <b>${esc(hl.title)}</b><div class="sm mut">${hl.questions} questions · ${hl.duration} min${st==='wait'?' · '+esc(fmtWhen(hl.opens_at)):''}</div></div>
-     ${st==='wait'?(typeof alBtn==='function'?alBtn(hl.id):''):`<button class="btn sm" onclick="openTest('${hl.id}')">${st==='prog'?'Resume':'Start'} ${ic('right',14)}</button>`}</div>`;}
+     ${st==='wait'?(typeof alBtn==='function'?alBtn(hl.id):''):`<button class="btn sm" data-click="openTest('${hl.id}')">${st==='prog'?'Resume':'Start'} ${ic('right',14)}</button>`}</div>`;}
   o+=filesBlock(s);
   if(folders.length){
     o+=`<div class="h2s">${ic('folder',20)} Folders <span class="n">${folders.length}</span></div><div class="fgrid">${folders.map(f=>{
       const ts=CAT.tests.filter(t=>t.folder_id===f.id),d=ts.filter(t=>t.attempts>0).length,p=ts.length?Math.round(d*100/ts.length):0;
-      return `<div class="card fcard fc2" onclick="location.hash='#/f/${f.id}'"><div class="fico">${ic('folder',22)}</div><div style="flex:1;min-width:0"><b>${esc(f.title)}</b><span class="sm mut">${ts.length} test${ts.length===1?'':'s'}${ts.length?` · ${d} done`:''}</span>${ts.length?`<div class="bar" style="margin-top:7px"><i style="width:${p}%"></i></div>`:''}</div>${ic('right')}</div>`}).join('')}</div>`;
+      return `<div class="card fcard fc2" data-click="nav('#/f/${f.id}')"><div class="fico">${ic('folder',22)}</div><div style="flex:1;min-width:0"><b>${esc(f.title)}</b><span class="sm mut">${ts.length} test${ts.length===1?'':'s'}${ts.length?` · ${d} done`:''}</span>${ts.length?`<div class="bar" style="margin-top:7px"><i style="width:${p}%"></i></div>`:''}</div>${ic('right')}</div>`}).join('')}</div>`;
   }
   const root=CAT.tests.filter(t=>t.series_id===id&&!t.folder_id);
   if(root.length)o+=`<div class="h2s">${ic('file',20)} Tests <span class="n">${root.length}</span></div><div id="svf">${svFilt(root)}</div><div id="svl">${svList(root)}</div>`;
@@ -75,7 +75,7 @@ function viewSeries(id){
 function svFilt(root){
   const L=liveIds(),c={all:root.length,new:0,done:0,wait:0};root.forEach(t=>{const s=tStat(t,L);if(s==='new'||s==='live'||s==='prog')c.new++;else if(s==='done')c.done++;else if(s==='wait')c.wait++});
   if(root.length<4)return '';
-  const b=(k,t)=>c[k]||k==='all'?`<button class="chip ${SVF===k?'pri':''}" onclick="SVF='${k}';svDraw()">${t} <small>${c[k]}</small></button>`:'';
+  const b=(k,t)=>c[k]||k==='all'?`<button class="chip ${SVF===k?'pri':''}" data-click="svTab('${k}')">${t} <small>${c[k]}</small></button>`:'';
   return `<div class="chiprow">${b('all','All')}${b('new','To attempt')}${b('done','Attempted')}${b('wait','Upcoming')}</div>`;
 }
 function svList(root){
@@ -114,7 +114,7 @@ function npHelp(kind){
   sheet(`<h2 class="sht">${ic('bell',20)} Turn on notifications</h2><div class="shl"></div>
    <p class="sm mut" style="margin:0 0 12px">${kind==='app'?'You opened the site inside another app (like WhatsApp or Telegram). Notifications only work in your phone’s browser.':kind==='blocked'?'Notifications were blocked for this site earlier. Your phone only lets <b>you</b> unblock them — it takes 10 seconds:':'Tap <b>Allow</b> when your phone asks. If no question appeared, do this once:'}</p>
    <ol class="isteps">${steps.map((x,i)=>`<li><b class="n">${i+1}</b><span>${x[0]}</span></li>`).join('')}</ol>
-   ${kind==='app'?`<a class="btn block" style="text-decoration:none" href="${esc(chrome)}">${ic('right',16)} Open in Chrome</a>`:`<button class="btn block" onclick="npRetry()">${ic('check',16)} I have allowed it — check again</button>`}
+   ${kind==='app'?`<a class="btn block" style="text-decoration:none" href="${esc(chrome)}">${ic('right',16)} Open in Chrome</a>`:`<button class="btn block" data-click="npRetry()">${ic('check',16)} I have allowed it — check again</button>`}
    <p class="sm mut" style="margin:12px 0 0;text-align:center">Notices will always appear on the 🔔 bell inside the app too.</p>`,'nphelp');
 }
 async function npRetry(){
@@ -139,8 +139,8 @@ function npAskMaybe(){
     sheet(`<div class="npask"><div class="npbell">${ic('bell',34)}<i></i></div>
      <h2>Never miss an update</h2><p class="mut">Turn on notifications to know instantly when a new test goes live, results are out or your teacher posts a notice.</p>
      <div class="npli"><span>🔴 New test is live</span><span>📊 Results &amp; ranks</span><span>📢 Important notices</span></div>
-     <button class="btn block" onclick="npAskYes()">${ic('bell',16)} Allow notifications</button>
-     <button class="btn ghost block" style="margin-top:8px" onclick="closeModal()">Not now</button>
+     <button class="btn block" data-click="npAskYes()">${ic('bell',16)} Allow notifications</button>
+     <button class="btn ghost block" style="margin-top:8px" data-click="closeModal()">Not now</button>
      <p class="sm mut" style="margin:10px 0 0">You can change this any time in ☰ Menu → Settings.</p></div>`,'npask');
   },2500);
 }
@@ -178,8 +178,8 @@ let ASKCB=null;
 function askYes(o){
   ASKCB=o.yes;
   sheet(`<div class="askx"><div class="askic ${o.danger?'bad':''}">${o.icon||'⚠️'}</div><h2>${esc(o.title)}</h2>${o.msg?`<p class="mut">${o.msg}</p>`:''}
-   <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" onclick="ASKCB=null;closeModal()">${esc(o.no||'No, keep it')}</button>
-   <button class="btn ${o.danger?'danger':''}" style="flex:1" onclick="const f=ASKCB;ASKCB=null;closeModal();if(f)f()">${esc(o.ok||'Yes, delete')}</button></div></div>`,'ask');
+   <div class="row" style="margin-top:16px"><button class="btn ghost" style="flex:1" data-click="askNo()">${esc(o.no||'No, keep it')}</button>
+   <button class="btn ${o.danger?'danger':''}" style="flex:1" data-click="askYes()">${esc(o.ok||'Yes, delete')}</button></div></div>`,'ask');
 }
 function cdDel(){askYes({icon:'⏳',title:'Remove the countdown?',msg:'You can set a new exam date any time.',ok:'Yes, remove',danger:1,yes:()=>{LS.del(cdKey());cdRefresh();toast('Countdown removed')}})}
 function trkDelWeek(i){
@@ -216,7 +216,7 @@ function trkDelTask(si,ti){
   const s=trkW().subjects[si],t=s.tasks.splice(ti,1)[0];if(!t)return;
   TKUNDO={sid:s.id,ti,t};trkSave();trkRender();
   const old=document.getElementById('tkundo');if(old)old.remove();
-  const d=document.createElement('div');d.id='tkundo';d.className='undo';d.innerHTML=`<span>Task deleted</span><button onclick="trkUndo()">UNDO</button>`;document.body.appendChild(d);
+  const d=document.createElement('div');d.id='tkundo';d.className='undo';d.innerHTML=`<span>Task deleted</span><button data-click="trkUndo()">UNDO</button>`;document.body.appendChild(d);
   setTimeout(()=>{if(d.parentNode)d.remove()},4500);
 }
 function trkUndo(){
@@ -240,5 +240,7 @@ function trkCarry(){
   const i=h.indexOf('<div class="tkweeks">');
   return i>-1?h.slice(0,i)+strip+h.slice(i):h+strip;
 }}
-{const _tm=trkMenu;trkMenu=function(){_tm();const l=document.querySelector('#layer .tkmi');if(l&&TK&&TK.cur>0)l.insertAdjacentHTML('afterend',`<button class="tkmi" onclick="trkCarry()"><span>⇢</span><div><b>Carry over pending tasks</b><div class="sm mut">Copy unfinished tasks from ${esc(TK.weeks[TK.cur-1].label)}</div></div></button>`)}}
+{const _tm=trkMenu;trkMenu=function(){_tm();const l=document.querySelector('#layer .tkmi');if(l&&TK&&TK.cur>0)l.insertAdjacentHTML('afterend',`<button class="tkmi" data-click="trkCarry()"><span>⇢</span><div><b>Carry over pending tasks</b><div class="sm mut">Copy unfinished tasks from ${esc(TK.weeks[TK.cur-1].label)}</div></div></button>`)}}
 ;(window.__p=window.__p||{})['app9']=1;
+/* buttons (acts.js) */
+ACT({slTab(k){SLF=k;slDraw()},svTab(k){SVF=k;svDraw()},askNo(){ASKCB=null;closeModal()},askYes(){const f=ASKCB;ASKCB=null;closeModal();if(f)f()}});

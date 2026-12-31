@@ -54,7 +54,7 @@ function lpWanted(mode){
 // the ✕ on the sign-in screen: back to the landing page
 function lpCloseBtn(){
   const a=$('#app .au3');if(!a||a.querySelector('.au3-x'))return;
-  a.insertAdjacentHTML('afterbegin',`<button class="au3-x" onclick="lpHome()" aria-label="Close and go to the home page">${ic('x',20)}</button>`);
+  a.insertAdjacentHTML('afterbegin',`<button class="au3-x" data-click="lpHome()" aria-label="Close and go to the home page">${ic('x',20)}</button>`);
 }
 function lpHome(){LPGO=false;if(history.state&&history.state.lp==='login'){history.back();return}lpShow()}
 // Login / Register: the sign-in screen (the phone's Back comes back here)
@@ -144,20 +144,20 @@ function lpHtml(){
   const soc=typeof socialLinksHTML==='function'?socialLinksHTML():'';
   return `<div class="lp" id="lp" tabindex="-1">
   <header class="lp-top"><div class="lp-top-in">
-    <button class="lp-ib" onclick="lpMenu(true)" aria-label="Open menu">${ic('menu',20)}</button>
-    <button class="lp-home" onclick="lpTop()" aria-label="Aspiron Education, back to the top">${lpLogo()}</button>
-    <nav class="lp-nav" aria-label="Main"><a href="store">Test Store</a><a href="neet">NEET</a><a href="jee">JEE</a><a href="cbse">CBSE</a><button onclick="lpGo('lp-all')">Features</button><button onclick="lpGo('lp-how')">How it works</button></nav>
-    <button class="lp-ib lp-th" onclick="lpTheme()" aria-label="Switch light or dark">${ic(document.documentElement.dataset.theme==='dark'?'sun':'moon',18)}</button>
-    <button class="lp-login" onclick="lpLogin()">Login<span> / Register</span></button>
+    <button class="lp-ib" data-click="lpMenu(true)" aria-label="Open menu">${ic('menu',20)}</button>
+    <button class="lp-home" data-click="lpTop()" aria-label="Aspiron Education, back to the top">${lpLogo()}</button>
+    <nav class="lp-nav" aria-label="Main"><a href="store">Test Store</a><a href="neet">NEET</a><a href="jee">JEE</a><a href="cbse">CBSE</a><button data-click="lpGo('lp-all')">Features</button><button data-click="lpGo('lp-how')">How it works</button></nav>
+    <button class="lp-ib lp-th" data-click="lpTheme()" aria-label="Switch light or dark">${ic(document.documentElement.dataset.theme==='dark'?'sun':'moon',18)}</button>
+    <button class="lp-login" data-click="lpLogin()">Login<span> / Register</span></button>
   </div><i class="lp-prog" id="lpProg"></i></header>
-  ${sec('lp-hero','',`<h1>The exam, before the exam</h1><p>Real CBT test series for NEET, JEE and CBSE, in English and Hindi, with your All-India rank after every test.</p><div class="lp-cta"><a class="lp-btn pri" href="store">See test series</a><button class="lp-btn sec" onclick="lpGo('lp-in')">Look inside the app</button></div><div class="lp-poster" aria-hidden="true">${lpMark()}</div>`)}
+  ${sec('lp-hero','',`<h1>The exam, before the exam</h1><p>Real CBT test series for NEET, JEE and CBSE, in English and Hindi, with your All-India rank after every test.</p><div class="lp-cta"><a class="lp-btn pri" href="store">See test series</a><button class="lp-btn sec" data-click="lpGo('lp-in')">Look inside the app</button></div><div class="lp-poster" aria-hidden="true">${lpMark()}</div>`)}
   ${sec('lp-in','',`<h2>Your whole preparation, on one screen</h2><p>Your streak, your test series, doubts, results and the days left to your exam. Open the app and you know what to do next.</p>`,'home')}
   ${sec('lp-exam','r',`<h2>Answer one right here</h2><p>This is the app's own test screen. <span class="lp-3d">Tap an option on the phone, or use these buttons.</span></p><div class="lp-pick" id="lpAbcd" role="group" aria-label="Your answer">${['A','B','C','D'].map((x,i)=>`<button data-o="${i}" aria-pressed="false">${x}</button>`).join('')}</div><p class="lp-res" id="lpRes" role="status">A ball is thrown straight up at 20 m/s. How high does it go? Take g as 10 m/s².</p>`,'exam')}
   ${sec('lp-stats','',`<h2>See where your marks go</h2><p>Accuracy, best score and time per question, worked out from your own tests. Every wrong answer waits in your Mistake Notebook until you master it.</p>`,'stats')}
   ${sec('lp-lab','r',`<h2>Chapters that stand up off the page</h2><p>Open the 3D Lab and turn, zoom and explore models from Physics, Chemistry and Biology.</p><div class="lp-pick lp-3d" id="lpMod" role="group" aria-label="Choose a model"><button data-m="0" aria-pressed="true">DNA</button><button data-m="1" aria-pressed="false">Atom</button></div>`,'lab3d')}
   ${sec('lp-rank','',`<h2>Know where you stand</h2><span class="lp-pc" id="lpPc">84%</span><p class="lp-pt" id="lpPt"></p><label for="lpMk">Your marks: <span id="lpMv">460</span> of 720</label><input type="range" id="lpMk" min="60" max="700" step="10" value="460"><small>Example curve, not a real result.</small>`,'ranks')}
   ${sec('lp-all','mid',`<h2>Everything inside</h2><div class="lp-car"><button class="lp-rb" id="lpPv" aria-label="Previous feature">${ic('left',22)}</button><div aria-live="polite"><b id="lpGn"></b><p id="lpGd"></p></div><button class="lp-rb" id="lpNx" aria-label="Next feature">${ic('right',22)}</button></div>`,'all')}
-  ${sec('lp-how','last',`<h2>Start in four steps</h2><ol class="lp-steps">${step('Choose a test series','Pick yours in the Test Store and pay by UPI.')}${step('Verify the payment','Send the screenshot on Telegram or WhatsApp.')}${step('Get your access code','Our team checks the payment and sends it to you.')}${step('Sign in and start','Your mobile number and the code are all you need.')}</ol><div class="lp-cta"><a class="lp-btn pri" href="store">Open Test Store</a><button class="lp-btn sec" onclick="lpLogin('code')">I have my code</button></div>`)}
+  ${sec('lp-how','last',`<h2>Start in four steps</h2><ol class="lp-steps">${step('Choose a test series','Pick yours in the Test Store and pay by UPI.')}${step('Verify the payment','Send the screenshot on Telegram or WhatsApp.')}${step('Get your access code','Our team checks the payment and sends it to you.')}${step('Sign in and start','Your mobile number and the code are all you need.')}</ol><div class="lp-cta"><a class="lp-btn pri" href="store">Open Test Store</a><button class="lp-btn sec" data-click="lpLogin('code')">I have my code</button></div>`)}
   <div class="lp-tail">
     <section class="lp-sec" id="lp-exams"><h2>Choose your exam</h2>
       <div class="lp-exams">
@@ -168,7 +168,7 @@ function lpHtml(){
       <a class="lp-more" href="test-series">View all test series ${ic('right',16)}</a>
     </section>
     <section class="lp-sec lp-app" id="lp-app"><div><h2>Keep it on your home screen</h2><p>Opens in one tap on Android, iPhone and computer. It installs straight from this website, no Play Store needed.</p>
-      <div class="lp-cta">${lpStd()?`<span class="lp-okline">${ic('check',18)} You are using the app</span>`:`<button class="lp-btn pri" onclick="lpInstall(this)">${ic('install',18)} Install App</button>`}<button class="lp-btn sec" onclick="lpLogin()">Continue on Web</button></div>
+      <div class="lp-cta">${lpStd()?`<span class="lp-okline">${ic('check',18)} You are using the app</span>`:`<button class="lp-btn pri" data-click="lpInstall(this)">${ic('install',18)} Install App</button>`}<button class="lp-btn sec" data-click="lpLogin()">Continue on Web</button></div>
       <p class="lp-ih" id="lpIH" hidden></p></div>
     </section>
     <footer class="lp-foot">
@@ -182,7 +182,7 @@ function lpHtml(){
       <div class="lp-copy"><span>© ${year} Aspiron Education. All rights reserved.</span></div>
     </footer>
   </div>
-  <button class="lp-fab" onclick="lpHelp()" aria-label="Chat with support">${ic('headset',24)}</button>
+  <button class="lp-fab" data-click="lpHelp()" aria-label="Chat with support">${ic('headset',24)}</button>
   </div>`;
 }
 // the parts you can touch: a real question, two models, the marks slider, ten features
@@ -224,11 +224,11 @@ function lpMenu(on){
   const old=$('#lpMenu');
   if(!on){if(old){lp3Pause(false);old.classList.add('out');setTimeout(()=>old.remove(),lpRM()?0:220)}return}
   if(old)return;
-  const it=(i,t,a)=>`<${a.href?`a href="${a.href}"`:`button onclick="${a.f}"`} class="lp-mi">${ic(i,18)}<span>${t}</span></${a.href?'a':'button'}>`;
+  const it=(i,t,a)=>`<${a.href?`a href="${a.href}"`:`button data-click="${a.f}"`} class="lp-mi">${ic(i,18)}<span>${t}</span></${a.href?'a':'button'}>`;
   const dark=document.documentElement.dataset.theme==='dark';
   const d=document.createElement('div');d.id='lpMenu';d.className='lp-menu';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Menu');
-  d.innerHTML=`<div class="lp-mbg" onclick="lpMenu(false)"></div><div class="lp-mp">
-    <div class="lp-mh">${lpLogo()}<button class="lp-ib" onclick="lpMenu(false)" aria-label="Close menu">${ic('x',20)}</button></div>
+  d.innerHTML=`<div class="lp-mbg" data-click="lpMenu(false)"></div><div class="lp-mp">
+    <div class="lp-mh">${lpLogo()}<button class="lp-ib" data-click="lpMenu(false)" aria-label="Close menu">${ic('x',20)}</button></div>
     <nav class="lp-ml">
       ${it('bag','Test Store',{href:'store'})}
       ${it('file','All Test Series',{href:'test-series'})}
@@ -244,7 +244,7 @@ function lpMenu(on){
       ${it('info','About Us',{href:'about'})}
       ${it(dark?'sun':'moon',dark?'Light mode':'Dark mode',{f:'lpTheme()'})}
     </nav>
-    <div class="lp-mf"><button class="lp-btn pri" onclick="lpLogin()">Login / Register</button><p><a href="privacy">Privacy</a><a href="terms">Terms</a><a href="refund">Refunds</a></p></div>
+    <div class="lp-mf"><button class="lp-btn pri" data-click="lpLogin()">Login / Register</button><p><a href="privacy">Privacy</a><a href="terms">Terms</a><a href="refund">Refunds</a></p></div>
   </div>`;
   ($('#app .lp')||document.body).appendChild(d);setTimeout(()=>{if($('#lpMenu'))lp3Pause(true)},320);
   const k=e=>{if(e.key==='Escape'){lpMenu(false);removeEventListener('keydown',k)}};addEventListener('keydown',k);
@@ -278,13 +278,13 @@ function lpAppShow(force){
   if(lpStd()||$('#lpApp'))return;
   LPAX=true;clearTimeout(LPAT);
   const d=document.createElement('div');d.id='lpApp';d.className='lp-pop';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Get the Aspiron app');
-  d.innerHTML=`<div class="lp-pbg" onclick="lpAppClose()"></div><div class="lp-ps">
-    <div class="lp-phd"><button class="lp-px" onclick="lpAppClose()" aria-label="Close">${ic('x',20)}</button>
+  d.innerHTML=`<div class="lp-pbg" data-click="lpAppClose()"></div><div class="lp-ps">
+    <div class="lp-phd"><button class="lp-px" data-click="lpAppClose()" aria-label="Close">${ic('x',20)}</button>
       <div class="lp-pm">${lpMark()}</div><h2>Learn better on the <span>Aspiron App</span></h2><p>Faster, full screen, and test alerts on your phone.</p></div>
     ${lpPhones()}
-    <div class="lp-pft"><button class="lp-btn pri" onclick="lpInstall(this)">${ic('install',18)} Install App</button>
+    <div class="lp-pft"><button class="lp-btn pri" data-click="lpInstall(this)">${ic('install',18)} Install App</button>
     <p class="lp-ih" id="lpIH2" hidden></p>
-    <button class="lp-btn txt" onclick="lpAppClose()">Continue on Web</button></div>
+    <button class="lp-btn txt" data-click="lpAppClose()">Continue on Web</button></div>
   </div>`;
   ($('#app .lp')||document.body).appendChild(d);setTimeout(()=>{if($('#lpApp'))lp3Pause(true)},420);
   const k=e=>{if(e.key==='Escape'){lpAppClose();removeEventListener('keydown',k)}};addEventListener('keydown',k);

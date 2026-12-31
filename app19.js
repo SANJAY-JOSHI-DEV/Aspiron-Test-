@@ -34,8 +34,8 @@ function medCard(s){
   if(!serBi(s.id))return '';
   const m=medOf(s.id);
   if(!m)return `<div class="card mdc pick"><div class="mdh">${ic('globe',20)}<div><b>Choose your medium · अपना माध्यम चुनें</b><div class="sm mut">Tests in this series come in English or Hindi. You get every question in the medium you choose.</div></div></div>
-    <div class="mdo"><button class="mdb" onclick="medChoose('${s.id}','en')"><span class="mdl">A</span><b>English</b><small>Questions in English</small></button><button class="mdb" onclick="medChoose('${s.id}','hi')"><span class="mdl">अ</span><b>हिंदी</b><small>प्रश्न हिंदी में</small></button></div></div>`;
-  return `<div class="card mdc"><div class="mdh">${ic('globe',20)}<div class="grow"><span class="sm mut">${m==='hi'?'आपका माध्यम':'Your medium'}</span><b class="mdn">${LNAME[m]}</b></div><button class="btn ghost sm" onclick="medSheet('${s.id}')">${ic('edit',14)} Change</button></div>
+    <div class="mdo"><button class="mdb" data-click="medChoose('${s.id}','en')"><span class="mdl">A</span><b>English</b><small>Questions in English</small></button><button class="mdb" data-click="medChoose('${s.id}','hi')"><span class="mdl">अ</span><b>हिंदी</b><small>प्रश्न हिंदी में</small></button></div></div>`;
+  return `<div class="card mdc"><div class="mdh">${ic('globe',20)}<div class="grow"><span class="sm mut">${m==='hi'?'आपका माध्यम':'Your medium'}</span><b class="mdn">${LNAME[m]}</b></div><button class="btn ghost sm" data-click="medSheet('${s.id}')">${ic('edit',14)} Change</button></div>
     <div class="sm mut" style="margin-top:6px">${m==='hi'?'जिन टेस्ट में हिंदी उपलब्ध है, वे पूरे हिंदी में आएँगे। चल रहा टेस्ट अपनी भाषा नहीं बदलता।':'Every test comes in English. A test that is already running keeps its language.'}</div></div>`;
 }
 {const _vs=viewSeries;viewSeries=function(id){
@@ -48,8 +48,8 @@ function medSheet(sid,then){
   const m=medOf(sid);
   sheet(`<h2 class="sht">Medium · माध्यम</h2><div class="shl"></div>
    <p class="sm mut" style="margin:0 0 12px">The tests you start from now on come in this language. A test you have already started keeps its language until you submit it.</p>
-   <div class="mdo"><button class="mdb ${m==='en'?'on':''}" onclick="medChoose('${sid}','en',${then?`'${then}'`:'null'})"><span class="mdl">A</span><b>English</b><small>Questions in English</small></button>
-   <button class="mdb ${m==='hi'?'on':''}" onclick="medChoose('${sid}','hi',${then?`'${then}'`:'null'})"><span class="mdl">अ</span><b>हिंदी</b><small>प्रश्न हिंदी में</small></button></div>`,'medium');
+   <div class="mdo"><button class="mdb ${m==='en'?'on':''}" data-click="medChoose('${sid}','en',${then?`'${then}'`:'null'})"><span class="mdl">A</span><b>English</b><small>Questions in English</small></button>
+   <button class="mdb ${m==='hi'?'on':''}" data-click="medChoose('${sid}','hi',${then?`'${then}'`:'null'})"><span class="mdl">अ</span><b>हिंदी</b><small>प्रश्न हिंदी में</small></button></div>`,'medium');
 }
 async function medChoose(sid,lang,then){
   document.querySelectorAll('.mdb').forEach(b=>b.disabled=true);
@@ -99,9 +99,9 @@ function instr(t,s){
   let medBox;
   if(!bi)medBox=`<div class="im-med en"><span class="im-mi">A</span><div class="grow"><span class="im-k">${X.med}</span><b>English</b><div class="sm mut">${X.medAll}</div></div></div>`;
   else if(need)medBox=`<div class="im-med pick"><div class="im-k" style="margin-bottom:8px">${ic('globe',15)} Choose your medium · अपना माध्यम चुनें</div>
-    <div class="mdo"><button class="mdb" onclick="medChoose('${t.series_id}','en','${t.id}')"><span class="mdl">A</span><b>English</b><small>All questions in English</small></button><button class="mdb" onclick="medChoose('${t.series_id}','hi','${t.id}')"><span class="mdl">अ</span><b>हिंदी</b><small>सभी प्रश्न हिंदी में</small></button></div></div>`;
-  else if(m==='hi'&&L==='en')medBox=`<div class="im-med warn"><span class="im-mi">A</span><div class="grow"><span class="im-k">${X.med}: हिंदी</span><b>English only · केवल अंग्रेज़ी</b><div class="sm">${TX.hi.onlyEn}</div></div><button class="btn ghost sm" onclick="medSheet('${t.series_id}','${t.id}')">${X.change}</button></div>`;
-  else medBox=`<div class="im-med ${L}"><span class="im-mi">${L==='hi'?'अ':'A'}</span><div class="grow"><span class="im-k">${X.med}</span><b>${LNAME[L]}</b><div class="sm mut">${L==='hi'?X.medHiAll:X.medAll}</div></div><button class="btn ghost sm" onclick="medSheet('${t.series_id}','${t.id}')">${X.change}</button></div>`;
+    <div class="mdo"><button class="mdb" data-click="medChoose('${t.series_id}','en','${t.id}')"><span class="mdl">A</span><b>English</b><small>All questions in English</small></button><button class="mdb" data-click="medChoose('${t.series_id}','hi','${t.id}')"><span class="mdl">अ</span><b>हिंदी</b><small>सभी प्रश्न हिंदी में</small></button></div></div>`;
+  else if(m==='hi'&&L==='en')medBox=`<div class="im-med warn"><span class="im-mi">A</span><div class="grow"><span class="im-k">${X.med}: हिंदी</span><b>English only · केवल अंग्रेज़ी</b><div class="sm">${TX.hi.onlyEn}</div></div><button class="btn ghost sm" data-click="medSheet('${t.series_id}','${t.id}')">${X.change}</button></div>`;
+  else medBox=`<div class="im-med ${L}"><span class="im-mi">${L==='hi'?'अ':'A'}</span><div class="grow"><span class="im-k">${X.med}</span><b>${LNAME[L]}</b><div class="sm mut">${L==='hi'?X.medHiAll:X.medAll}</div></div><button class="btn ghost sm" data-click="medSheet('${t.series_id}','${t.id}')">${X.change}</button></div>`;
   const li=(icn,title,txt)=>`<div class="im-li"><span class="im-ic">${ic(icn,17)}</span><div><b>${title}</b><div class="sm">${txt}</div></div></div>`;
   const live=(t.closes_at||t.result_at)&&!t.practice?li('calendar',X.rules,`${t.closes_at?`${X.live1} <b>${esc(fmtWhen(t.closes_at))}</b> ${X.live2} `:''}${t.result_at||t.closes_at?`${X.res} <b>${esc(fmtWhen(t.result_at||t.closes_at))}</b>. `:''}${X.first}`):'';
   // v85: one page: top bar (Back + Change medium), glass hero (details + marking, once), rules as points, fixed Start bar
@@ -114,21 +114,21 @@ function instr(t,s){
   const palLg=`<div class="lg-row im-lg"><span><i class="lg nv">1</i>${X.nv}</span><span><i class="lg na">2</i>${X.na}</span><span><i class="lg ans">3</i>${X.an}</span><span><i class="lg mark">4</i>${X.mk}</span><span><i class="lg mans">5</i>${X.am}</span></div>`;
   const SN=m==='hi'?['ओवरव्यू','नियम','गाइड']:['Overview','Rules','Guide'],NX=m==='hi'?['आगे','वापस']:['Next','Back'];
   const medPick=need||(m==='hi'&&L==='en')?medBox:'';   // a choice still to make, or "English only"
-  const chg=bi&&!need&&!(m==='hi'&&L==='en')?`<button class="im-chg" onclick="medSheet('${t.series_id}','${t.id}')" aria-label="${X.change}">${ic('globe',15)}<span>${LNAME[L]}</span><em>${X.change}</em></button>`:'';
+  const chg=bi&&!need&&!(m==='hi'&&L==='en')?`<button class="im-chg" data-click="medSheet('${t.series_id}','${t.id}')" aria-label="${X.change}">${ic('globe',15)}<span>${LNAME[L]}</span><em>${X.change}</em></button>`:'';
   const hero=`<div class="ig"><i class="ig-glow" aria-hidden="true"></i><span class="im-s">${esc(s.title||'')}</span><h1>${esc(t.title)}</h1>
     ${t.practice||t.lock_back?`<div class="im-ch">${t.practice?'<span class="chip ok">Practice</span>':''}${t.lock_back?`<span class="chip warn">${ic('lock',12)} No going back</span>`:''}</div>`:''}
     <div class="ig-st"><div><b>${t.questions}</b><span>${X.q}</span></div><div><b>${t.duration}</b><span>${X.min}</span></div><div><b>${mx}</b><span>${X.max}</span></div></div></div>`;
-  const stp=`<div class="im-stp" role="tablist">${SN.map((n,i)=>`<button role="tab" class="${i?'':'on'}" data-s="${i+1}" onclick="insStep(${i+1})"><i>${i+1}</i><span>${n}</span></button>`).join('')}</div>`;
+  const stp=`<div class="im-stp" role="tablist">${SN.map((n,i)=>`<button role="tab" class="${i?'':'on'}" data-s="${i+1}" data-click="insStep(${i+1})"><i>${i+1}</i><span>${n}</span></button>`).join('')}</div>`;
   const pn=(n,inner,nav)=>`<div class="im-pane" data-p="${n}"${n>1?' hidden':''}>${inner}<div class="im-nav">${nav}</div></div>`;
-  const bBack=n=>`<button class="btn ghost" onclick="insStep(${n})">${ic('back')} ${NX[1]}</button>`,bNext=n=>`<button class="btn" onclick="insStep(${n})">${NX[0]} ${ic('right')}</button>`;
+  const bBack=n=>`<button class="btn ghost" data-click="insStep(${n})">${ic('back')} ${NX[1]}</button>`,bNext=n=>`<button class="btn" data-click="insStep(${n})">${NX[0]} ${ic('right')}</button>`;
   const overview=medPick+(livePts?grp('calendar',X.rules,livePts):'')+grp(t.lock_back?'lock':'info',X.nav,[t.lock_back?X.back:X.free,...(t.practice?[X.prac]:[]),...(bi&&!need?[X.lockMed]:[])]);
   const strict=!t.practice&&(t.result_at||t.closes_at)&&srvNow()<(t.result_at||t.closes_at);   // a live-window attempt: see xguard.js
   const stayTx=strict?(m==='hi'?'Back दबाने, दूसरा ऐप खोलने, कॉल उठाने या फोन लॉक करने पर आपका टेस्ट <b>अपने आप submit हो जाएगा</b>। लाइव टेस्ट में कॉपी करना और स्क्रीनशॉट लेना मना है।':'If you press Back, switch apps, take a call or lock the phone, your test is <b>submitted automatically</b>. Copying and screenshots are not allowed in a live test.'):t.practice?X.stayP:X.stayT;
   const rulesP=grp('clock',X.timer,PT.timer)+grp('info',X.stay,[stayTx]);
   const guideP=grp('grid',X.pal,[X.palT],palLg)+grp('check',X.btn,PT.btn);
-  const decl=`<label class="chk decl"><input type="checkbox" id="dc" ${need?'disabled':''} onchange="$('#sb').disabled=!this.checked||${off?'true':'false'}"><span class="sm">${need?TX.en.choose+' · '+TX.hi.choose:X.decl}</span></label>`;
-  const sb=`<button class="btn block" id="sb" disabled onclick="insGo('${t.id}')">${wait?`${ic('clock')} ${X.opens} <span data-op="${t.opens_at}">--:--</span>`:closed?`${ic('lock')} ${X.closed}${t.result_at?' · '+X.result+' '+esc(fmtWhen(t.result_at)):''}`:`${ic('play')} ${t.practice?X.startP:X.start}${bi&&m?' · '+LNAME[L]:''}`}</button>`;
-  setApp(`<div class="wrap"><div class="ins im" ${m==='hi'?'lang="hi"':''}><div class="im-top"><button class="btn ghost sm" onclick="route()">${ic('back')} Back</button>${chg}</div>
+  const decl=`<label class="chk decl"><input type="checkbox" id="dc" ${need?'disabled':''} data-change="agreeTick(${off?'true':'false'})"><span class="sm">${need?TX.en.choose+' · '+TX.hi.choose:X.decl}</span></label>`;
+  const sb=`<button class="btn block" id="sb" disabled data-click="insGo('${t.id}')">${wait?`${ic('clock')} ${X.opens} <span data-op="${t.opens_at}">--:--</span>`:closed?`${ic('lock')} ${X.closed}${t.result_at?' · '+X.result+' '+esc(fmtWhen(t.result_at)):''}`:`${ic('play')} ${t.practice?X.startP:X.start}${bi&&m?' · '+LNAME[L]:''}`}</button>`;
+  setApp(`<div class="wrap"><div class="ins im" ${m==='hi'?'lang="hi"':''}><div class="im-top"><button class="btn ghost sm" data-click="route()">${ic('back')} Back</button>${chg}</div>
    ${hero}${stp}<div class="im-sec im-rules">${pn(1,overview,bNext(2))}${pn(2,rulesP,`<div class="two">${bBack(1)}${bNext(3)}</div>`)}${pn(3,guideP,`<div class="two">${bBack(2)}</div>`)}</div>
    <div class="im-go"><div class="im-gi">${decl}${sb}</div></div></div></div>`);
 }
@@ -145,12 +145,12 @@ window.insGo=id=>{const t=CAT&&CAT.tests.find(x=>x.id===id);if(!t)return;
     :{ttl:'Before you start',med:'Medium',note:'You can choose the medium only once. It cannot be changed after the test starts.',fixed:'This test continues in the same medium.',
       wt:'Do not leave this screen',wx:ST?'Back, another app, a call or locking the phone submits your test automatically.':t.practice?'Switching apps or locking the phone gives you a warning each time. The timer never stops.':'Switching apps or locking the phone: 3 warnings, the 4th time your test is submitted. The timer never stops.',go:resume?'Resume test':'Got it, start the test',no:'Cancel'};
   window.__pm={id,sid,sel:L,cur:L};
-  const seg=can2?`<div class="pm-seg" role="radiogroup" aria-label="${T.med}"><button role="radio" class="${L==='en'?'on':''}" data-l="en" aria-checked="${L==='en'}" onclick="pmPick('en')">English</button><button role="radio" class="${L==='hi'?'on':''}" data-l="hi" aria-checked="${L==='hi'}" onclick="pmPick('hi')">हिंदी</button></div>`:`<span class="pm-one">${LNAME[L]}</span>`;
+  const seg=can2?`<div class="pm-seg" role="radiogroup" aria-label="${T.med}"><button role="radio" class="${L==='en'?'on':''}" data-l="en" aria-checked="${L==='en'}" data-click="pmPick('en')">English</button><button role="radio" class="${L==='hi'?'on':''}" data-l="hi" aria-checked="${L==='hi'}" data-click="pmPick('hi')">हिंदी</button></div>`:`<span class="pm-one">${LNAME[L]}</span>`;
   modal(`<div class="pm-h"><span class="pm-i">${ic('info',22)}</span><div><h2>${T.ttl}</h2><small>${esc(t.title)}</small></div></div>
    ${bi&&m?`<div class="pm-m"><div class="pm-mr"><span class="pm-ml">${ic('globe',16)} ${T.med}</span>${seg}</div><p>${can2?T.note:T.fixed}</p></div>`:''}
    <div class="pm-w"><span class="pm-wi">${ic('info',18)}</span><div><b>${T.wt}</b><p>${T.wx}</p></div></div>
-   <button class="btn block pm-go" onclick="pmGo()">${ic('play')} ${T.go}</button>
-   <button class="btn ghost block" style="margin-top:8px" onclick="closeModal()">${T.no}</button>`)};
+   <button class="btn block pm-go" data-click="pmGo()">${ic('play')} ${T.go}</button>
+   <button class="btn ghost block" style="margin-top:8px" data-click="closeModal()">${T.no}</button>`)};
 window.pmPick=l=>{if(!window.__pm)return;window.__pm.sel=l;document.querySelectorAll('.pm-seg button').forEach(b=>{const on=b.dataset.l===l;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)})};
 window.pmGo=async()=>{const P=window.__pm;if(!P)return;closeModal();
   if(P.sel!==P.cur){const ok=await medSet(P.sid,P.sel);if(!ok)return}
@@ -179,7 +179,7 @@ window.pmGo=async()=>{const P=window.__pm;if(!P)return;closeModal();
   const pr=T.practice,last=n>=LEAVE_MAX;
   modal(`<div class="lvw" lang="hi"><div class="lvwi">${ic('info',24)}</div><h2>कृपया इसी स्क्रीन पर रहें</h2>
     <p>${pr?`यह चेतावनी ${n} है।`:last?'यह आखिरी चेतावनी है।':`यह ${LEAVE_MAX} में से चेतावनी ${n} है।`} टेस्ट चलते समय आप स्क्रीन से बाहर गए। ${pr?'':last?'<b>अब एक बार और बाहर गए तो आपका टेस्ट submit हो जाएगा।</b> ':`${LEAVE_MAX} चेतावनी के बाद टेस्ट अपने आप submit हो जाता है। `}दूसरा ऐप या टैब खोलना या फोन लॉक करना मना है, और टाइमर चलता रहता है।</p>
-    <button class="btn block" onclick="closeModal()">समझ गया, जारी रखें</button></div>`);
+    <button class="btn block" data-click="closeModal()">समझ गया, जारी रखें</button></div>`);
 }}
 
 /* ---------- result: which medium the attempt was in ---------- */
