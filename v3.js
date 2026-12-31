@@ -275,13 +275,19 @@ function fontPreviews(){if(document.getElementById('v3fn-pv'))return;const l=doc
 function thExtras(t,tk){const k=ART[t.art]&&t.art!=='none'?t.art:'';
   if(k){host.style.setProperty('--art',artUrl(k,tk,t.blur));host.dataset.art=k}else{host.style.removeProperty('--art');delete host.dataset.art}
   const f=FONTS[t.font]?t.font:'geist';fontLoad(f);host.style.setProperty('--f',fontStack(f))}
+/* the Results page (dark top, v185) in the theme's colours: --rh1/--rh2 = the hero colours, darkened if a hero colour of your
+   own is too light for white text; --rhg = the light accent, lifted until it is clear on them (Ivory & Navy: gold) */
+function rhTheme(t,mode,pal,tk){const own=t.hue||(t.cus&&t.cus[mode]&&t.cus[mode].acc),S=host.style;let a=solid(tk.h1)||'#24304f',b=solid(tk.h2)||'#111827',g=!own&&mode==='light'&&pal==='F'?'#e9cb86':solid(tk.a1)||'#e6cf9a',i=0;
+  while(ccr(a,'#ffffff')<8&&i++<14){a=cmix(a,'#000000',.14);b=cmix(b,'#000000',.14)}i=0;while(ccr(g,a)<5&&i++<14)g=cmix(g,'#ffffff',.16);
+  S.setProperty('--rh1',a);S.setProperty('--rh2',b);S.setProperty('--rhg',g);S.setProperty('--rhgOn',conOn(g));
+  if(!own&&pal==='B'&&mode!=='black')host.dataset.mono='1';else delete host.dataset.mono}
 function applyTheme(t,quick){if(!host)return;const mode=resolveMode(t.mode),pal=THEMES[mode].pals[t.pal[mode]]?t.pal[mode]:'A',tk=tkOf(t);
-  for(const k in TK)host.style.setProperty(TK[k],tk[k]);thExtras(t,tk);
+  for(const k in TK)host.style.setProperty(TK[k],tk[k]);thExtras(t,tk);rhTheme(t,mode,pal,tk);
   CHL[mode==='light'?'light':'dark'].forEach((c,i)=>host.style.setProperty('--c'+(i+1),c));
   host.dataset.mode=mode;host.dataset.pal=pal;document.body.style.setProperty('--v3bg',tk.bg);
   /* the few classic pieces still in use (exam engine, its pop-ups) take the same colours: no old blue anywhere */
   if(quick){clearTimeout(docT);docT=setTimeout(()=>applyDoc(t),900)}else applyDoc(t)
-  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',tk.bg)}
+  if(!document.body.classList.contains('v3old')){const m=document.querySelector('meta[name="theme-color"]');m&&m.setAttribute('content',scr&&scr.classList.contains('rhx')?host.style.getPropertyValue('--rh1'):tk.bg)}
   try{if(window.__lab3d&&window.__lab3d.theme&&document.getElementById('aspiron-3d-lab'))window.__lab3d.theme(l3Theme())}catch(e){}}
 /* the engine's own pages (exam, its pop-ups) read these on <html>; changing them restyles the whole document */
 let docT=0;
@@ -3487,7 +3493,7 @@ const rhPct=(a,b)=>b>a?Math.max(0,Math.min(100,(nowMs()-a)/(b-a)*100)).toFixed(1
 const rhKey=t=>{t=String(t||'').toLowerCase();const k=[['chem',/chem/],['phy',/phys/],['bio',/bio|botan|zoolog/],['math',/math/]].filter(x=>x[1].test(t));return k.length===1?k[0][0]:''};   // two subjects in the name = a mixed series
 const rhSub=t=>'sj-'+(rhKey(t)||'all');
 /* the navy (hero colour) bar: header of the page and the phone's status bar */
-function rhBar(on){const was=scr.classList.contains('rhx');scr.classList.toggle('rhx',on);if(on||was)try{setMeta(getComputedStyle($('#app3')).getPropertyValue(on?'--hero1':'--bg').trim())}catch(e){}}
+function rhBar(on){const was=scr.classList.contains('rhx');scr.classList.toggle('rhx',on);if(on||was)try{setMeta(getComputedStyle($('#app3')).getPropertyValue(on?'--rh1':'--bg').trim())}catch(e){}}
 /* the gauge sweeps once, when the page is opened; later redraws keep it still */
 const rhArcEnd=()=>{if(RH.an)setTimeout(()=>{RH.an=0},1000)};
 function rhArc(p,mid,cap,cd){p=Math.max(0,Math.min(100,p||0));const d='M16 144A134 134 0 0 1 284 144';

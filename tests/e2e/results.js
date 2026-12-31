@@ -32,7 +32,15 @@ const NAMES = ['CHEMISTRY PRO TEST SERIES', 'NEET ASPIRON TEST SERIES', 'PHYSICS
 const SID = i => `33333333-3333-3333-3333-33333333330${i}`, TID = (i, j) => `bbbbbbbb-0000-0000-0000-0000000000${i}${j}`;
 const clean = async () => { await q(`delete from cbt_private.results where test_id::text like 'bbbbbbbb-%'`); await q(`delete from cbt_private.tests where id::text like 'bbbbbbbb-%'`); await q(`delete from cbt_private.series where id::text like '33333333-%'`); await q(`delete from cbt_private.students where mobile like '90000001%'`); };
 
+// every palette, and a very light hero colour of your own: white and the accent stay clear on the dark top (runs the theme code of v3.js itself)
+function palettes() {
+  const V = fs.readFileSync(path.join(ROOT, 'v3.js'), 'utf8'), cut = (a, b) => V.slice(V.indexOf(a), V.indexOf(b, V.indexOf(a)));
+  const code = cut('const TBASE=', 'const CHL=') + cut('const clone=', 'const oldMode=') + cut('const resolveMode=', '/* ---------- v94 theme extras') + cut('const hx=', 'const ART=') + cut('function rhTheme(', 'function applyTheme(');
+  return new Function(code + `;const out=[];let n=0;for(const m in THEMES)for(const k of [...Object.keys(THEMES[m].pals),'own']){const v={},host={style:{setProperty:(a,b)=>v[a]=b},dataset:{}},own=k==='own',t={mode:m,pal:{[m]:own?'A':k},hue:null,cus:own?{[m]:{hero:'#ffe9a8',acc:'#ffee00'}}:{}};
+    globalThis.host=host;rhTheme(t,m,own?'A':k,tkOf(t));n++;if(ccr(v['--rh1'],'#ffffff')<7||ccr(v['--rhg'],v['--rh1'])<4.5||ccr(v['--rhgOn'],v['--rhg'])<4.5)out.push(m+k)}return {n,out}`)();
+}
 (async () => {
+  const pl = palettes(); ok(pl.n > 25 && !pl.out.length, `0 all ${pl.n} palettes: the dark top is readable ` + pl.out);
   await db.connect(); await q(`select set_config('request.headers', '{"x-real-ip":"4.4.4.7"}', false)`); await clean();
   await q(`update cbt_private.students set fail_count=0, locked_until=0, devices='{}', keep=$1::jsonb`, [JSON.stringify({ pf: { cls: 'Class 12', exam: 'NEET' } })]); await q(`delete from cbt_private.rate_hits`);
   await q(`delete from cbt_private.results`);
@@ -87,7 +95,7 @@ const clean = async () => { await q(`delete from cbt_private.results where test_
     if (PART !== 'themes') { p = await open(390, F); await results(p); const a = await pane(p, 0); await wait(2100); const b = await pane(p, 0);
     ok(/Result in/.test(a) && /01:5\d:\d\d|02:00:00/.test(a) && a !== b, '14 Waiting: the countdown runs'); ok(await S(p, 'const v=root.querySelector("[data-cda]");return v&&parseFloat(v.getAttribute("stroke-dasharray"))>30&&parseFloat(v.getAttribute("stroke-dasharray"))<36'), '15 the gauge shows a third of the wait'); ok(await S(p, 'return !!root.querySelector("#scrB [data-a=raBell]")'), '16 the bell is there'); await shot(p, '5-waiting'); await p.context().close(); }
     // small phone, dark, black, computer
-    if (PART !== 'main') for (const [w, th, n] of [[320, F, 'small'], [390, { mode: 'dark', pal: { dark: 'A' } }, 'dark'], [390, { mode: 'black', pal: { black: 'A' } }, 'black'], [390, { mode: 'light', pal: { light: 'F' }, art: 'wave' }, 'art'], [1280, F, 'wide']]) {
+    if (PART !== 'main') for (const [w, th, n] of [[320, F, 'small'], [390, { mode: 'dark', pal: { dark: 'A' } }, 'dark'], [390, { mode: 'black', pal: { black: 'A' } }, 'black'], [390, { mode: 'light', pal: { light: 'F' }, art: 'wave' }, 'art'], [390, { mode: 'light', pal: { light: 'B' } }, 'bw'], [390, { mode: 'light', pal: { light: 'A' }, hue: { h: 330, s: 80 } }, 'pink'], [1280, F, 'wide']]) {
       p = await open(w, th); await results(p); await tab(p, 1); await wait(500); x = await wide(p); ok(!x.length, `17 ${n}: nothing is cut or too wide ` + x.slice(0, 4)); await shot(p, '6-' + n); if (n !== 'art') { await tab(p, 2); await shot(p, '7-' + n + '-lb'); } await p.context().close();
     }
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
