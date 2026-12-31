@@ -283,7 +283,6 @@ section.hero{min-height:420px;display:grid;align-items:end}
 const chapters=(c,s)=>(CAT[c]&&CAT[c][s])||[];
 function countC(c){let ch=0,ids=new Set();for(const s in CAT[c])for(const x of CAT[c][s]){ch++;x[1].forEach(i=>ids.add(i))}return {ch,m:ids.size}}
 const ALLIDS=(()=>{const o=new Set();for(const c in CAT)for(const s in CAT[c])for(const x of CAT[c][s])x[1].forEach(i=>o.add(i));return [...o]})();
-const TOTALCH=CLASSES.reduce((a,c)=>a+countC(c).ch,0);
 function whereOf(id){for(const c of CLASSES)for(const s in CAT[c]){const L=CAT[c][s];for(let i=0;i<L.length;i++){const j=L[i][1].indexOf(id);if(j>=0)return {c,s,ch:i,j}}}return null}
 
 /* ---------- the app ---------- */

@@ -36,16 +36,6 @@ function tlBlock(ts,src,title){
 }
 
 /* ---------- series list: no progress ring / bars ---------- */
-function seriesList(){
-  const S=CAT.series,tot=CAT.tests.length;
-  if(!S.length)return `<div class="card empty">No test series have been added yet.</div>`;
-  const cnt={all:S.length,free:S.filter(s=>s.is_free).length,prem:S.filter(s=>!s.is_free).length,mine:S.filter(s=>serInfo(s).done>0).length};
-  const fb=(k,t)=>cnt[k]||k==='all'?`<button class="chip ${SLF===k?'pri':''}" onclick="SLF='${k}';slDraw()">${t} <small>${cnt[k]}</small></button>`:'';
-  return `<div class="slhead"><div><h1 class="slt">Test series</h1><div class="sm mut">${S.length} series · ${nTests(tot)}</div></div></div>
-   <div class="qsearch">${ic('search',17)}<input type="search" placeholder="Search test series…" oninput="filterSeries(this.value)"></div>
-   <div class="chiprow">${fb('all','All')}${fb('mine','My series')}${fb('free','Free')}${fb('prem','Premium')}</div>
-   <div id="sllist">${slList()}</div>`;
-}
 function seriesCard(s){
   const I=serInfo(s),open=s.is_free||s.unlocked;
   const sub=I.live.length?`<div class="sc3n live"><span class="liveb"><i></i>LIVE</span><span class="grow">${esc(I.live[0].title)}</span></div>`

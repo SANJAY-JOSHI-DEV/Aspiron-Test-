@@ -44,7 +44,6 @@ async function suspCheck(b){
 }
 // while the notice is on screen, check by itself every 20 s and when the app comes back to the front,
 // so a lifted suspension disappears without the student having to do anything
-let SUSPT=null;
 async function suspAuto(){
   if(!SUSP||!AUTH||!document.getElementById('susp'))return;
   const s=await rpc('cbt_suspension',{p_mobile:AUTH.mobile,p_code:AUTH.code},true);

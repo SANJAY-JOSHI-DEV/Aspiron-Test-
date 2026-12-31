@@ -21,13 +21,6 @@ async function rvLoad(sid){
   else RVW[sid]=r.review||null;
   rvSlot(sid);
 }
-{const _vs=viewSeries;viewSeries=function(id){
-  _vs(id);
-  const s=CAT&&CAT.series.find(x=>x.id===id);if(!s||s.is_free||!s.unlocked)return;
-  const at=document.querySelector('#app .wrap');if(!at)return;
-  at.insertAdjacentHTML('beforeend',`<div id="rvslot" data-sid="${esc(id)}">${rvCard(id)}</div>`);
-  if(RVW[id]===undefined)rvLoad(id);
-}}
 
 let RVF=null;          // the review being written
 function rvOpen(sid,stars){

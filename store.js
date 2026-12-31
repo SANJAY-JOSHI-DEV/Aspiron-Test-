@@ -346,7 +346,7 @@ function jump(){
 /* ---------- Home: greeting, three numbers, then the course's series, one row per section, left to right ---------- */
 function greet(){const h=new Date().getHours();return h>=5&&h<12?'Good morning':h>=12&&h<17?'Good afternoon':'Good evening'}
 function hero(){
-  const c=course(),m=ME(),n=SER().filter(x=>forC(x,c)).length;
+  const c=course(),m=ME();
   $('#hey').textContent=m?`${greet()}, ${m.name.split(' ')[0]}`:`${CN[c]} test series`;
   const h=$('#hh'),t=`Pick your ${CN[c]} test series`;
   if(h.dataset.t!==t){h.dataset.t=t;h.setAttribute('aria-label',t);h.innerHTML=t.split(' ').map((w,i)=>`<span class="w" aria-hidden="true"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ')}
@@ -847,7 +847,7 @@ function liveCheck(){
 }
 
 /* ---------- checkout: pay → payment details → verify on Telegram / WhatsApp (3 steps; name + mobile are already known) ---------- */
-const STEPS=['Pay','Payment details','Verify'],STS=['Pay','Details','Verify'];
+const STEPS=['Pay','Payment details','Verify'];
 /* v135 checkout: a full screen. A dark top holds the amount (or the step's title); below it the three steps are cards:
    a done step folds into one green line, the open one is a ticket, the later ones wait with a lock. o.k names what the
    open card shows, so the same step drawn again (a coupon applied) changes in place, while a new step slides in. */
@@ -1201,10 +1201,6 @@ async function walLoad(make){
 }
 const listP=()=>+ORD.list_price||(+ORD.amount+(+ORD.coupon_off||0)+(+ORD.wallet_used||0));
 // under the amount: the full price and what came off it
-function priceSplit(){
-  const cut=(+ORD.coupon_off||0)+(+ORD.wallet_used||0);if(!cut)return '';
-  return `<div class="split"><s>${inr(listP())}</s>${ORD.coupon_off?`<span class="pill ok">${I('gift')}${esc(ORD.coupon_code||'Coupon')} −${inr(ORD.coupon_off)}</span>`:''}${ORD.wallet_used?`<span class="pill pri">${I('card')}Wallet −${inr(ORD.wallet_used)}</span>`:''}</div>`;
-}
 function offerHtml(){
   if(OFFER===false||ORD.payer)return '';
   const bal=WAL?(+WAL.balance||0):0,used=+ORD.wallet_used||0,can=bal+used;

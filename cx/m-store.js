@@ -180,7 +180,7 @@ function paint(ctx) {
 
 /* ---------- Overview ---------- */
 function overview(el) {
-  const d = D(), now = Date.now();
+  const d = D();
   const from = T.dp === 'all' ? 0 : new Date().setHours(0, 0, 0, 0) - (Number(T.dp) - 1) * DAY;
   const O = d.orders.filter(o => ms(o.created_at) >= from), done = O.filter(o => S.seg(o) === 'done'), paidStep = O.filter(o => S.seg(o) !== 'unpaid');
   // money by the day it was paid: payments ledger when allowed, else approved orders by payment date

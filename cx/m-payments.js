@@ -645,7 +645,6 @@ function insights() {
   const d = new Date(), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), fc = d.getDate() ? Math.round(T.month / d.getDate() * dim) : 0;
   const tgt = +AX.ls.get('cx_pay_target', 0) || 0, tp = tgt ? Math.min(100, Math.round(T.month * 100 / tgt)) : 0, onTrack = tgt && fc >= tgt;
   const fu = L.filter(x => (x.seg === 'verify' || x.seg === 'unpaid') && x.at && now - x.at > DAY).sort((a, b) => a.at - b.at);
-  const can = AX.can('payments', 'manage');
   return h`<section class="px-ins" aria-label="Payment insights">
     <div class="px-i px-tg"><div class="px-ih"><span class="px-ii">${icon('target', 16)}</span><span>Monthly target</span><span class="grow"></span><button class="btn xs ghost" data-act="tgt">${tgt ? 'Change' : 'Set target'}</button></div>
       ${tgt ? h`<div class="px-iv">${fmt.inr(T.month)}<small> of ${fmt.inr(tgt)}</small></div><div class="progress px-tbar"><i style="width:${tp}%"></i></div>

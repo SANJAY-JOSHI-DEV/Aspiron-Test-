@@ -608,7 +608,7 @@ function resMove(sid, f, ids, others) {
         if (!r.ok) return UI.err(r); close(true); resAfter(sid, 'Moved to “' + to.title + '”'); }); } }); } });
 }
 function resEdit(sid, f, E) {
-  const lay = id => LK[sid].lay[id] || {}, URL_RE = /^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9/_?=&%.#~+-]+$/;
+  const lay = id => LK[sid].lay[id] || {};
   UI.modal({ title: 'Edit resource', sub: f.title, size: 'narrow',
     body: h`<form class="col gap12" id="re-f" autocomplete="off" novalidate><div class="fld"><label for="re-t">Name students will see</label><input class="inp" id="re-t" maxlength="80" value="${E[0].title}"></div>
       ${join(E, (x, j) => h`${E.length > 1 ? h`<div class="fld"><label for="re-l${j}">Button ${j + 1} name</label><input class="inp" id="re-l${j}" maxlength="40" value="${lay(x.id).plabel || ''}"></div>` : ''}

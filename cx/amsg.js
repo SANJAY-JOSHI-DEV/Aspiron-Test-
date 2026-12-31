@@ -9,7 +9,7 @@
    ===================================================================== */
 (function () {
 'use strict';
-const { h, raw, icon, join, ui: UI, fmt } = AX;
+const { h, raw, icon, join, ui: UI } = AX;
 const CFG = AX.cfg || {};
 const MSGLINE = '━━━━━━━━━━━━━━━━';
 const TG_RE = /^https:\/\/t\.me\/[A-Za-z0-9_+/=-]+$/;

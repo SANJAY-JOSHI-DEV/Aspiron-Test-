@@ -1235,7 +1235,7 @@ function vPublish() {
   }
   const secs = secList();
   const ck = (tone, t, d, s2) => h`<div class="bp-ck"><span class="ci ${tone}">${icon(tone === 'ok' ? 'check' : tone === 'warn' ? 'info' : 'alert', 15)}</span><div class="grow"><b>${t}</b>${d ? h`<div class="xs mut">${d}</div>` : ''}</div>${s2 ? h`<button class="btn xs ghost" data-act="step" data-s="${s2}">Fix</button>` : ''}</div>`;
-  const missing = B.Q.filter(q => q.answer == null).length, other = B.Q.filter(q => bad(q) && q.answer != null).length + B.Q.filter(q => q.answer == null && problems(q).length > 1).length;
+  const missing = B.Q.filter(q => q.answer == null).length;
   const blockers = !m.title.trim() || !m.series_id || !st.n || !!err || (m.folder_id === '__new' && !m.folderNew.trim());
   return h`<div class="grid g2" style="align-items:start">
     <div class="card"><div class="card-h">${icon('shieldCheck')}<h3>Checklist</h3></div>

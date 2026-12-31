@@ -152,7 +152,7 @@ function complex(P,Lb,metal,lig,dirs,o){const at=[[metal,[0,0,0]]],bd=[];o=o||{}
   mol(P,at,bd,{rs:.85});return at}
 M.complex={R:1.6,build(t,P){const p=[],l=[];complex(p,l,P.m,P.lig,P.dirs.map(i=>DIR[P.g][i]));(P.lb||[]).forEach(x=>l.push(lb(x[0],x[1],x[2])));return {p,l}}};
 
-M.glucose={R:1.6,build(){const p=[],l=[],ring=[],at=[],bd=[];const names=['O','C','C','C','C','C'];
+M.glucose={R:1.6,build(){const p=[],l=[],at=[],bd=[];const names=['O','C','C','C','C','C'];
   for(let i=0;i<6;i++){const a=i*PI/3,y=i%2?-.22:.22;at.push([names[i],[.78*cos(a),y,.78*sin(a)]])}
   for(let i=0;i<6;i++)bd.push([i,(i+1)%6,1]);
   for(let i=1;i<6;i++){const c=at[i][1],up=i%2?-1:1;at.push(['H',add(c,[0,up*.5,0])]);bd.push([i,at.length-1,1]);const out=nrm([c[0],-up*.33,c[2]]);
@@ -251,7 +251,7 @@ M.neuron={R:1.7,anim:1,build(t){const p=[],l=[],so=[-1.05,0,0],R=rng(33);p.push(
   l.push(lb([-1.5,.6,0],'Dendrites','Short branches that receive signals from other neurons and carry them to the cell body.'),lb(so,'Cell body (cyton)','Has the nucleus and Nissl granules (ribosome clusters).'),lb([-.2,.12,0],'Myelin sheath','Fatty insulating layer made by Schwann cells. Speeds up the impulse.'),
     lb([my[1]+.31,-.1,0],'Node of Ranvier','Gap between myelin sections. The impulse jumps from node to node: saltatory conduction, up to 120 m/s.'),lb([.9,0,0],'Axon','Long fibre that carries the impulse away from the cell body.'),lb([1.6,.3,0],'Axon terminals (synaptic knobs)','Release neurotransmitters (e.g. acetylcholine) into the synapse.'),lb([nodes[ix],0,0],'Nerve impulse',''));return {p,l}}};
 
-function icosa(r){const f=(1+sqrt(5))/2,V=[];[[-1,f],[1,f],[-1,-f],[1,-f]].forEach(([a,b])=>{V.push([0,a,b],[a,b,0],[b,0,a])});const s=r/len(V[0]),W=V.map(v=>mul(v,s)),Fc=[],e=len(sub(W[0],W[0]))||0;
+function icosa(r){const f=(1+sqrt(5))/2,V=[];[[-1,f],[1,f],[-1,-f],[1,-f]].forEach(([a,b])=>{V.push([0,a,b],[a,b,0],[b,0,a])});const s=r/len(V[0]),W=V.map(v=>mul(v,s)),Fc=[];
   let mn=9;for(let i=1;i<12;i++)mn=Math.min(mn,len(sub(W[0],W[i])));for(let i=0;i<12;i++)for(let j=i+1;j<12;j++)for(let k=j+1;k<12;k++){const d=[len(sub(W[i],W[j])),len(sub(W[j],W[k])),len(sub(W[i],W[k]))];if(d.every(x=>Math.abs(x-mn)<1e-3))Fc.push([W[i],W[j],W[k]])}return Fc}
 M.phage={R:1.6,build(){const p=[],l=[],hc=[0,.85,0];icosa(.5).forEach(f=>p.push(F(f.map(v=>add(v,hc)),'#9b7bff',{a:.55,sh:1,st:'#d8ccff'})));
   const pts=[];for(let i=0;i<120;i++){const a=i*.55,r=.32*sin(i/120*PI);pts.push(add(hc,[r*cos(a),-.3+i*.005,r*sin(a)]))}p.push(T(pts,'#ff6fb5',.02));
@@ -271,7 +271,7 @@ M.flower={R:1.5,cam:{pitch:.45},build(){const p=[],l=[],b=[0,-.55,0];p.push(T([[
 M.stoma={R:1.5,anim:1,cam:{pitch:.85},ctl:[{k:'o',t:'Opening',min:0,max:100,step:1,v:70,u:'%'}],build(t,P){const p=[],l=[],o=(P.o==null?70:P.o)/100;
   p.push(F([[-1.5,0,-1.1],[1.5,0,-1.1],[1.5,0,1.1],[-1.5,0,1.1]],'#7ddc5a',{a:.25,sh:1}));
 for(let i=-2;i<=2;i++)p.push(L([i*.6,.005,-1.1],[i*.6+.25,.005,1.1],'#b6f0a0',.008,{a:.5}));
-  const g=.05+.2*o,bow=[];[-1,1].forEach(s=>{const pts=[];for(let i=0;i<=16;i++){const a=-PI/2+i*PI/16;pts.push([.55*sin(a),.06,s*(g+(.22-g*.5)*cos(a)*1.0)])}p.push(T(pts,'#28b84f',.2,{st:1}));
+  const g=.05+.2*o;[-1,1].forEach(s=>{const pts=[];for(let i=0;i<=16;i++){const a=-PI/2+i*PI/16;pts.push([.55*sin(a),.06,s*(g+(.22-g*.5)*cos(a)*1.0)])}p.push(T(pts,'#28b84f',.2,{st:1}));
     pts.filter((q,i)=>i%3===1).forEach(q=>p.push(S(add(q,[0,.09,0]),.035,'#0f6f2f')))});
   const pore=[];for(let i=0;i<20;i++){const a=i*TAU/20;pore.push([.42*cos(a),.03,g*.8*sin(a)])}p.push(F(pore,'#0b1a12',{a:.9}));
   l.push(lb([0,.1,g+.12],'Guard cells','Bean-shaped cells with chloroplasts. When they take in water and swell, their thick inner walls bend and the pore opens.'),lb([0,.05,0],'Stomatal pore','Gaseous exchange (CO₂ in, O₂ out) and transpiration (water vapour out) happen through it.'),lb([1.1,0,.8],'Epidermis','Leaf surface. Most stomata are on the lower side of the leaf.'),lb([-.6,.1,-.4],o>.4?'Open: guard cells turgid':'Closed: guard cells flaccid','Water moves in → turgid → open. Water moves out → flaccid → closed (e.g. at night or when water is short).'));return {p,l}}};
@@ -306,7 +306,7 @@ M.solenoid={R:2.1,build(){const p=[],l=[],c=[];for(let i=0;i<=360;i++){const a=i
   [[0,0],[.15,0],[-.15,0],[0,.15],[0,-.15]].forEach(([y,z])=>arrow(p,[-1.25,y,z],[1.3,y,z],'#7df9ff',.008));
   const ls=FC.sol||(FC.sol=fieldLines([{p:[1.05,0,0],q:1},{p:[-1.05,0,0],q:-1}],starts([1.05,0,0],.2,[0,PI/2],[.9,1.3,1.75],1),2.7));lineSet(p,ls,'#7df9ff',.01,.6);
   l.push(lb([1.2,.3,0],'North pole','The end where current flows anticlockwise (seen from that end) acts as N.'),lb([0,0,0],'Uniform field inside','Straight, parallel lines. B = μ₀nI (n = turns per unit length).'),lb([0,.45,0],'Coil carrying current',''),lb([0,1.2,0],'Field outside','Like a bar magnet. Put a soft iron core inside to make an electromagnet.'));return {p,l}}};
-M.helix={R:1.7,anim:1,ctl:[{k:'a',t:'Angle between v and B',min:10,max:90,step:1,v:55,u:'°'}],build(t,P){const p=[],l=[],a=rad(P.a==null?55:P.a),vp=sin(a),vl=cos(a),r=.5*vp+.05,w=3.2,pitch=vl*TAU/w*1.2;
+M.helix={R:1.7,anim:1,ctl:[{k:'a',t:'Angle between v and B',min:10,max:90,step:1,v:55,u:'°'}],build(t,P){const p=[],l=[],a=rad(P.a==null?55:P.a),vp=sin(a),vl=cos(a),r=.5*vp+.05,w=3.2;
   for(let y=-.8;y<=.8;y+=.8)for(let z=-.8;z<=.8;z+=.8)if(y||z)arrow(p,[-1.7,y,z],[1.7,y,z],'#4f8cff',.006,{a:.45});
   const pt=s=>[-1.5+vl*s*1.2,r*cos(s*w),r*sin(s*w)];const pts=[];const smax=vl>.05?3/(vl*1.2):6;for(let s=0;s<=Math.min(smax,6);s+=.02)pts.push(pt(s));p.push(T(pts,'#ffe08a',.012,{a:.75}));
   const s=(t*.6)%Math.min(smax,6),q=pt(s);p.push(S(q,.07,'#ff5470',{glow:1}));
@@ -320,7 +320,7 @@ M.wave={R:1.8,anim:1,ctl:P=>P.stand?[{k:'n',t:'Harmonic',min:1,max:5,step:1,v:2,
     p.push(T(pts,'#7df9ff',.03),T(env1,'#7df9ff',.006,{a:.3,dash:1}),T(env2,'#7df9ff',.006,{a:.3,dash:1}),S([-1.6,0,0],.06,'#fff'),S([1.6,0,0],.06,'#fff'));
     for(let j=0;j<=n;j++)p.push(S([-1.6+j*L0/n,0,0],.05,'#ff6fb5',{glow:1}));
     l.push(lb([-1.6+L0/n,0,0],'Node','Points that never move. Distance between two nodes = λ/2.'),lb([-1.6+L0/(2*n),.6,0],'Antinode','Points of largest swing.'),lb([0,-.9,0],'Harmonic '+n,'For a string fixed at both ends: L = nλ/2, so frequency fₙ = n·v/2L. n = 1 is the fundamental.'));return {p,l}}
-  if(P.long){const k=TAU/1.4,w=4;let cx=null;for(let i=0;i<46;i++){const x0=-1.7+i*.075,s=.12*sin(k*x0-w*t),x=x0+s;const d=cos(k*x0-w*t);for(const [y,z] of [[0,0],[.3,.3],[-.3,.3],[.3,-.3],[-.3,-.3]])p.push(S([x,y,z],.045,d<-.5?'#ff6fb5':d>.5?'#6ba8ff':'#c9d2ea'))}
+  if(P.long){const k=TAU/1.4,w=4;for(let i=0;i<46;i++){const x0=-1.7+i*.075,s=.12*sin(k*x0-w*t),x=x0+s;const d=cos(k*x0-w*t);for(const [y,z] of [[0,0],[.3,.3],[-.3,.3],[.3,-.3],[-.3,-.3]])p.push(S([x,y,z],.045,d<-.5?'#ff6fb5':d>.5?'#6ba8ff':'#c9d2ea'))}
     let xc=((PI+w*t)/k)%1.4;xc=-1.7+((xc-(-1.7))%1.4+1.4)%1.4;
     l.push(lb([xc,.45,0],'Compression','Particles crowded together: high pressure, high density.'),lb([xc+.7>1.7?xc-.7:xc+.7,.45,0],'Rarefaction','Particles spread out: low pressure.'),lb([0,-.6,0],'Longitudinal wave (sound)','Particles move back and forth along the direction of travel. Sound needs a medium; it cannot travel in vacuum.'));return {p,l}}
   const k=TAU/1.6,w=3.5,pts=[];for(let i=0;i<=34;i++){const x=-1.7+i*.1,y=.5*sin(k*x-w*t);pts.push([x,y,0]);p.push(S([x,y,0],i===17?.08:.045,i===17?'#ff6fb5':'#7df9ff',i===17?{glow:1}:null))}p.push(T(pts,'#7df9ff',.012,{a:.6}));

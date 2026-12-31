@@ -60,7 +60,6 @@ function cdSave(){
   LS.set(cdKey(),{name:n,date:iso,start:old&&old.date===iso&&old.start?old.start:Date.now(),units:CDU.map(u=>u[0]).filter(k=>CDE.units.includes(k))});
   closeModal();cdRefresh();toast('Countdown saved');
 }
-function cdDel(){if(!confirm('Remove this countdown?'))return;LS.del(cdKey());closeModal();cdRefresh()}
 function cdRefresh(){const el=document.querySelector('.cdc');if(el){el.outerHTML=cdCard();cdTick()}}
 
 /* ---------- study tracker (weeks, subjects, tasks; saved on this phone) ---------- */
@@ -142,13 +141,6 @@ function trkAddWeek(){
   TK.weeks.push({id:'w'+trkId(),label:'Week '+n,subjects:prev.subjects.map(s=>({id:s.id,name:s.name,emoji:s.emoji,color:s.color,tasks:[]}))});
   TK.cur=TK.weeks.length-1;TKS=-1;trkSave();trkRender();toast('Week '+n+' added');
 }
-function trkDelWeek(i){
-  if(i<1||!confirm('Delete "'+TK.weeks[i].label+'" and all its tasks?'))return;
-  TK.weeks.splice(i,1);if(TK.cur>=TK.weeks.length)TK.cur=TK.weeks.length-1;else if(TK.cur>i)TK.cur--;
-  trkSave();closeModal();trkRender();
-}
-function trkResetWeek(){if(!confirm('Mark all tasks of this week as pending?'))return;trkW().subjects.forEach(s=>s.tasks.forEach(t=>t.done=false));trkSave();closeModal();trkRender()}
-function trkResetAll(){if(!confirm('Delete ALL weeks, subjects and tasks? This cannot be undone.'))return;LS.del(trkKey());TK=null;trkLoad();TKS=-1;closeModal();trkRender();toast('Tracker reset')}
 function trkAsk(title,val,cb,ph){
   TKCB=cb;
   modal(`<h2>${esc(title)}</h2><input type="text" id="tka" maxlength="120" value="${esc(val||'')}" placeholder="${esc(ph||'')}" style="margin:10px 0 14px" onkeydown="if(event.key==='Enter')trkAskOk()"><div class="row"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancel</button><button class="btn" style="flex:1" onclick="trkAskOk()">Save</button></div>`);
@@ -156,18 +148,11 @@ function trkAsk(title,val,cb,ph){
 }
 function trkAskOk(){const v=((document.getElementById('tka')||{}).value||'').trim();if(!v)return;const cb=TKCB;TKCB=null;closeModal();if(cb)cb(v)}
 function trkRename(){trkAsk('Rename week',trkW().label,v=>{trkW().label=v.slice(0,30);trkSave();trkRender()})}
-function trkTog(si,ti){const t=trkW().subjects[si].tasks[ti];t.done=!t.done;trkSave();trkRender()}
-function trkDelTask(si,ti){trkW().subjects[si].tasks.splice(ti,1);trkSave();trkRender()}
 function trkEditTask(si,ti){trkAsk('Edit task',trkW().subjects[si].tasks[ti].text,v=>{trkW().subjects[si].tasks[ti].text=v;trkSave();trkRender()})}
 function trkAddTask(si){
   const el=document.getElementById('tn-'+si),v=el?el.value.trim():'';if(!v)return;
   trkW().subjects[si].tasks.push({id:trkId(),text:v.slice(0,120),done:false});trkSave();trkRender();
   const n=document.getElementById('tn-'+si);if(n)n.focus();
-}
-function trkDelSubj(si){
-  const s=trkW().subjects[si];
-  if(!confirm('Remove "'+s.name+'" from this week? Its tasks in this week will be deleted.'))return;
-  trkW().subjects.splice(si,1);TKS=-1;trkSave();trkRender();
 }
 function trkQuick(n){
   const i=trkW().subjects.length,e=['⚡','🧪','📐','🌿','📖','🧠'];
@@ -563,17 +548,6 @@ function loadNotice(){const e=$('#notice');if(e)e.innerHTML='';annLoad()}
 /* phone notifications (system notification bar) for new notices */
 const npSup=()=>'Notification' in window&&'serviceWorker' in navigator;
 const npOn=()=>npSup()&&Notification.permission==='granted'&&LS.get('cbt_np',0)===1;
-async function npToggle(){
-  if(!npSup()){toast('This browser does not support notifications');return}
-  if(npOn()){LS.set('cbt_np',0);toast('Phone notifications off')}
-  else{
-    if(Notification.permission==='denied'){toast('Notifications are blocked. Allow them in browser site settings.');return}
-    const r=Notification.permission==='granted'?'granted':await Notification.requestPermission();
-    if(r!=='granted'){toast('Permission not given');return}
-    LS.set('cbt_np',1);LS.set('cbt_np_last',Math.max(LS.get('cbt_np_last',0),...(ANN||[]).map(x=>x.at),Date.now()-6e4));toast('Phone notifications on')
-  }
-  const w=document.getElementById('npsw');if(w){w.classList.toggle('on',npOn());const sm=w.parentElement.querySelector('small');if(sm)sm.textContent=npOn()?'On · new notices appear on your phone':'Get new notices in your phone’s notification bar'}
-}
 async function npCheck(){
   if(!npOn()||!ANN||!ANN.length)return;
   const last=LS.get('cbt_np_last',0),nw=ANN.filter(x=>x.at>last).sort((a,b)=>a.at-b.at);

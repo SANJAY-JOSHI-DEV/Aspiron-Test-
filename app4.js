@@ -1,6 +1,6 @@
 function jumpQ(i){RV.tab='sol';RV.filter='all';RV.sec='*';rRefresh();setTimeout(()=>{const e=document.getElementById('q'+i);if(e){e.scrollIntoView({behavior:'smooth',block:'center'});e.classList.add('flash')}},60)}
 function rvTime(A){
-  const {all,rec,hasT}=A;
+  const {all,hasT}=A;
   if(!hasT)return `<div class="card empty">${ic('clock',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">No time data for this attempt</h3><p class="sm">Question-wise time is recorded for tests you attempt from now on.</p></div>`;
   const mx=Math.max(1,...all.map(x=>x.t||0));
   const tc=avgT(all.filter(x=>x.st==='c')),tw=avgT(all.filter(x=>x.st==='w')),ta=avgT(all);
@@ -167,31 +167,9 @@ async function mkFetch(off){
   if(!r.ok){if(!authErr(r))setApp(`<div class="wrap">${tabsHtml('mk')}<div class="card empty">${ic('wifi',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">Could not open notebook</h3><p class="sm">Please check your connection and try again.</p><button class="btn" onclick="viewMistakes()">Try again</button></div></div>`),setNav('mk');return false}
   r.items.forEach(x=>{x._n=++MKN});MK.items=off?MK.items.concat(r.items):r.items;MK.more=r.more;MK.counts=r.counts;return true;
 }
-function mkHead(){
-  const c=MK.counts,tot=c.wrong+c.skipped;
-  const kb=(k,t)=>`<button class="${MK.kind===k?'on':''}" onclick="mkKind('${k}')">${t}</button>`;
-  const sb=(k,t)=>`<button class="${MK.sec===k?'on':''}" onclick="mkSec(${esc(JSON.stringify(k))})">${esc(t)}</button>`;
-  return `<div class="card rankc" style="margin-bottom:12px"><div class="rk"><span class="sm">To revise</span><b>${tot}</b><span class="sm">questions</span></div><div class="rkr"><div><b>${c.wrong}</b><span>Wrong</span></div><div><b>${c.skipped}</b><span>Skipped</span></div><div><b>${c.mastered}</b><span>Mastered</span></div></div></div>
-  <div class="seg" style="width:100%;display:flex;margin-bottom:10px">${kb('all','All')}${kb('wrong','Wrong')}${kb('skipped','Skipped')}</div>
-  ${c.secs.length>1?`<div class="seg" style="margin-bottom:12px">${sb('','All subjects')}${c.secs.map(s=>sb(s.sec,s.sec+' ('+s.n+')')).join('')}</div>`:''}`;
-}
 function mkRender(){
-  const c=MK.counts;
   let o=`<div class="wrap">${tabsHtml('mk')}<div id="mkh">${mkHead()}</div><div id="mklist">${mkList()}</div></div>`;
   setApp(o);setNav('mk');
-}
-function mkList(){
-  if(!MK.items.length)return `<div class="card empty">${ic('check',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">${MK.counts.wrong+MK.counts.skipped?'Nothing here':'All clear! 🎉'}</h3><p class="sm">${MK.counts.wrong+MK.counts.skipped?'No questions match this filter.':'Questions you get wrong or skip in tests will collect here for revision.'}</p></div>`;
-  return MK.items.map(mkCard).join('')+(MK.more?`<div style="text-align:center;margin-top:8px"><button class="btn ghost" onclick="mkMore()">Load more</button></div>`:'');
-}
-function mkCard(it){
-  const n=it._n,S=MK.st[n]||{},rev=S.pick!=null||S.show,q=it;
-  return `<div class="card rv mkc" id="mk${n}"><div class="row" style="margin-bottom:8px;flex-wrap:wrap"><b>Q${it.qidx+1}</b><span class="chip">${esc(it.title)}</span>${it.kind==='wrong'?`<span class="chip" style="background:var(--badSoft);color:var(--bad)">You chose ${L[it.mine]}</span>`:'<span class="chip">Skipped</span>'}${it.sec&&it.sec!=='General'?`<span class="chip pri">${esc(it.sec)}</span>`:''}<span style="flex:1"></span>${bmBtn(it.test_id,it.qidx)}${rpBtn(it.test_id,it.qidx)}</div>
-   <div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
-   ${q.options.map((o,j)=>{if(!o&&!(q.oimg&&q.oimg[j]))return '';const cls=rev?(j===q.answer?'c':(j===S.pick?'w':'')):'';return `<div class="ro pick ${cls}" ${rev?'':`onclick="mkPick(${n},${j})"`}><span class="k">${L[j]}</span><span style="flex:1">${esc(o)}${imgTag(q.oimg&&q.oimg[j],'oi')}</span></div>`}).join('')}
-   ${rev?`${S.pick!=null?`<div class="sm" style="margin:4px 0;font-weight:700;color:${S.pick===q.answer?'var(--ok)':'var(--bad)'}">${S.pick===q.answer?'Correct! 🎉':'Not quite — correct answer is '+L[q.answer]}</div>`:''}${q.explanation||q.eimg?`<div class="exp"><b>Explanation:</b> ${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''}
-   <div class="row" style="margin-top:12px"><button class="btn sm" style="flex:1" onclick="mkDone(${n})">${ic('check')} Got it — remove</button><button class="btn ghost sm" style="flex:1" onclick="mkReset(${n})">Practise again</button></div>`
-   :`<div class="row" style="margin-top:10px"><span class="sm mut" style="flex:1">Tap an option to practise</span><button class="btn ghost sm" onclick="mkShow(${n})">Show answer</button></div>`}</div>`;
 }
 const mkGet=n=>MK.items.find(x=>x._n===n);
 function mkUp(n){const it=mkGet(n),e=document.getElementById('mk'+n);if(it&&e)e.outerHTML=mkCard(it)}
@@ -233,24 +211,4 @@ function bellUpdate(){
 }
 const linkify=t=>esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
-function annCard(x){
-  const u=safeUrl(x.link);
-  return `<div class="annc"><div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><b>${esc(x.title||'Announcement')}</b><span class="sm mut" style="white-space:nowrap">${new Date(x.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</span></div>
-   ${x.text?`<div class="annb">${linkify(x.text)}</div>`:''}${x.img?`<div class="annimg" data-ai="${x.id}"><div class="sk" style="height:140px;border-radius:12px"></div></div>`:''}
-   ${u?`<a class="btn soft sm" style="margin-top:10px;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.label||'Open link')} ↗</a>`:''}</div>`;
-}
-async function openAnn(){
-  modal(`<h2>Announcements</h2><div class="sk" style="height:60px;margin-top:14px;border-radius:12px"></div>`);
-  const l=await annLoad(true)||[];
-  if(l.length)LS.set('cbt_ann_seen',Math.max(...l.map(x=>x.at)));
-  bellUpdate();
-  modal(`<div class="row" style="justify-content:space-between"><h2>${ic('bell',20)} Announcements</h2><button class="iconbtn sm" onclick="closeModal()" aria-label="Close">${ic('x',16)}</button></div>
-   ${l.length?l.map(annCard).join(''):`<div class="empty" style="padding:28px 8px;text-align:center;color:var(--mut)">No announcements yet.</div>`}`);
-  l.filter(x=>x.img).forEach(async x=>{
-    let im=ANNIMG[x.id];
-    if(!im){const r=await rpc('cbt_notice_img',{p_id:x.id});im=r.ok?r.image:null;if(im)ANNIMG[x.id]=im}
-    const el=document.querySelector(`[data-ai="${x.id}"]`);if(!el)return;
-    el.innerHTML=im?`<img class="qi zm" src="${im}" alt="" style="margin-top:10px;border-radius:12px">`:'';
-  });
-}
 ;(window.__p=window.__p||{})['app4']=1;

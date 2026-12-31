@@ -1,10 +1,3 @@
-async function loadNotice(){
-  const el=$('#notice');if(!el)return;
-  const l=await annLoad();const e2=$('#notice');if(!e2||!l||!l.length)return;
-  const n=l[0];if(LS.get('cbt_notice_seen',0)>=n.at)return;
-  const sn=(n.title?n.title+' — ':'')+(n.text||'Photo').replace(/\s+/g,' ');
-  e2.innerHTML=`<div class="card notice" onclick="openAnn()" style="cursor:pointer"><span class="mki">${ic('bell',20)}</span><div class="grow"><b>Announcement</b><div style="margin-top:2px">${esc(sn.length>140?sn.slice(0,140)+'…':sn)}</div><div class="sm" style="color:var(--pri);margin-top:4px;font-weight:600">View all</div></div><button class="iconbtn sm" aria-label="Dismiss" onclick="event.stopPropagation();LS.set('cbt_notice_seen',${+n.at||0});this.closest('.card').remove()">${ic('x',16)}</button></div>`;
-}
 /* offline safety + reminders */
 function netPill(){
   let e=document.getElementById('netpill');

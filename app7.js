@@ -114,7 +114,7 @@ function bmCard(q){
 const bmFind=k=>BVR.items.find(x=>qKey(x)===k);
 function bmUp(k){const q=bmFind(k),e=document.querySelector(`[data-bmcard="${k}"]`);if(q&&e)e.outerHTML=bmCard(q)}
 function bmPick(k,j){BV.st[k]={pick:j};if(navigator.vibrate)navigator.vibrate(8);rvToday(1);bmUp(k)}
-function bmTag(k,t){const o=LS.get(tgKey(),{});if(o[k]===t)delete o[k];else o[k]=t;LS.set(tgKey(),o);bmUp(k);const h=$('#bmh');if(h){const v=h.querySelector('input')?.value;h.innerHTML=bmHead()}}
+function bmTag(k,t){const o=LS.get(tgKey(),{});if(o[k]===t)delete o[k];else o[k]=t;LS.set(tgKey(),o);bmUp(k);const h=$('#bmh');if(h){h.innerHTML=bmHead()}}
 async function bmRemove(tid,i){
   const k=tid+':'+i,e=document.querySelector(`[data-bmcard="${k}"]`);if(e)e.classList.add('mkc','out');
   await toggleBM(tid,i,true);

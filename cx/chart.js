@@ -63,7 +63,7 @@ const fmtN = v => Number.isInteger(v) ? fmt.num(v) : String(v);
 const word = o => o.agg === 'avg' ? 'Average' : o.agg === 'last' ? 'Latest' : 'Total';
 function hbars(o, L, max) { return h`<div class="cp-hb">${join(L, x => h`<div><span class="ell">${x.t}</span><i><u style="width:${max ? Math.max(x.v ? 2 : 0, Math.round(x.v * 100 / max)) : 0}%"></u></i><b>${num(o, x.v)}</b></div>`)}</div>`; }
 function view(o, st, c) {
-  const V = st.v, n = c.D.length, H = o.height || 200;
+  const V = st.v, H = o.height || 200;
   if (!c.inP.length && o.agg !== 'last') return h`<div class="cp-no">${icon('chart', 22)}<b>Nothing in this time</b><span>Pick a longer time or go back.</span></div>`;
   if (V === 'when') {
     const W = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((t, i) => ({ t, v: agg(o, c.inP.filter(r => (new Date(r.at).getDay() + 6) % 7 === i)) }));

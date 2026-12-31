@@ -1,24 +1,3 @@
-function instr(t,s){
-  const wait=isWait(t),closed=isClosed(t);
-  setApp(`<div class="wrap"><div class="ins card"><button class="btn ghost sm" onclick="route()">${ic('back')} Back</button>
-  <h1 style="font-size:24px;margin-top:16px">${esc(t.title)}</h1><p class="mut" style="margin:4px 0 0">${esc(s.title||'')}</p>
-  <div class="g3"><div><b>${t.questions}</b><span>Questions</span></div><div><b>${t.duration}</b><span>Minutes</span></div><div><b>+${t.correct} / −${t.wrong}</b><span>Marking</span></div></div>
-  <div class="stayw">${ic('info',18)}<span><b>Stay on this screen.</b> Once the test starts, do not switch apps, open another tab or lock your phone. ${t.practice?'You will get a warning each time you leave':'You get 3 warnings; if you leave again, your test is submitted'}, and the timer keeps running.</span></div>
-  <h3 style="font-size:15px;margin:6px 0">Read before you start</h3>
-  <ul>
-   <li>${ic('clock')}<span>The countdown timer is shown at the top right. It <b>never pauses</b> – even if you refresh or close the page. Your answers are also saved online as you go, so the test submits automatically with them when time ends, even if the app is closed.</span></li>
-   ${(t.closes_at||t.result_at)&&!t.practice?`<li>${ic('calendar')}<span>${t.closes_at?`Live till <b>${esc(fmtWhen(t.closes_at))}</b>: no new start after that. `:''}${t.result_at||t.closes_at?`Your <b>result, rank and answer key</b> will be shown after <b>${esc(fmtWhen(t.result_at||t.closes_at))}</b>. `:''}Only your <b>first attempt</b> counts for the rank.</span></li>`:''}
-   <li>${ic('grid')}<span>The <b>Question Palette</b> shows the status of every question. Use it to jump to any question.</span></li>
-   <li><span class="lg-row"><i class="lg nv">1</i> Not visited <i class="lg na">2</i> Not answered <i class="lg ans">3</i> Answered <i class="lg mark">4</i> Marked for review <i class="lg mans">5</i> Answered &amp; marked</span></li>
-   <li>${ic('check')}<span><b>Save &amp; Next</b> saves your answer and moves ahead. <b>Mark for Review &amp; Next</b> flags the question to revisit. <b>Clear Response</b> removes your answer.</span></li>
-   <li>${ic('star')}<span>Tap <b>★</b> to bookmark a question for later and <b>⚑</b> to report a mistake in a question.</span></li>
-   <li>${ic('info')}<span>Correct answer <b>+${t.correct}</b> · Wrong answer <b>−${t.wrong}</b> · Unanswered <b>0</b>.</span></li>
-   ${t.practice?`<li>${ic('check')}<span><b>Practice mode:</b> after you pick an option, the correct answer and explanation show immediately. You cannot change an answer after it is checked.</span></li>`:''}
-   <li>${ic(t.lock_back?'lock':'info')}<span>${t.lock_back?'<b>You cannot go back</b> to previous questions once you move ahead.':'You can move freely between questions and change answers at any time.'}</span></li>
-  </ul>
-  <label class="chk decl"><input type="checkbox" id="dc" onchange="$('#sb').disabled=!this.checked||${wait||closed?'true':'false'}"><span class="sm">I have read and understood all the instructions. I will stay on this screen and I am ready to begin the test.</span></label>
-  <button class="btn block" id="sb" disabled onclick="startTest('${t.id}')">${wait?`${ic('clock')} Opens in <span data-op="${t.opens_at}">--:--</span>`:closed?`${ic('lock')} Closed${t.result_at?' · result '+esc(fmtWhen(t.result_at)):''}`:`${ic('play')} ${t.practice?'Start practice':'Start test now'}`}</button></div></div>`);
-}
 
 async function startTest(id){
   loading('Starting your test…');

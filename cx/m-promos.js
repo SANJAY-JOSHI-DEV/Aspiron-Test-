@@ -196,8 +196,6 @@ function dash(l) {
         if (ERRR) return api.set(h`<div class="callout bad">${icon('alert')}<div>${errText(ERRR)}</div></div>`);
         if (!D) return;
         const x = cur(), c = calc(x), m = can(), F = folks(D), S = bySeries(x, D);
-        const k = (t, v, tone, sub) => h`<div class="pr-k ${tone || ''}"><span>${t}</span><b>${v}</b>${sub ? h`<small>${sub}</small>` : ''}</div>`;
-        const n = { leads: F.length, orders: D.orders.length, series: S.length };
         const counted = D.orders.filter(o => o.valid !== false && o.status !== 'rejected'), waiting = counted.filter(o => o.status === 'pending');
         const may = waiting.reduce((s2, o) => s2 + (o.item_id ? rateOn(rateOf(x, o.item_id), o.amount) : 0), 0);
         api.set(h`<div class="pr-dact">

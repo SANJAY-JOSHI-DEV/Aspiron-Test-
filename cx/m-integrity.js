@@ -6,7 +6,7 @@
    ===================================================================== */
 (function () {
 'use strict';
-const { h, raw, icon, join, ui: UI, fmt } = AX;
+const { h, icon, join, ui: UI, fmt } = AX;
 const can = () => AX.can('integrity', 'manage');
 const CH = { flags: [], suspended: [], ok: false };
 const DUR = [{ value: '', label: 'Until I lift it' }, { value: '24', label: '24 hours' }, { value: '72', label: '3 days' }, { value: '168', label: '7 days' }, { value: '720', label: '30 days' }];
@@ -15,7 +15,6 @@ async function load(force) {
   return AX.cache.get('integrity', async () => { const r = await AX.api.call('cbt_admin_cheat', 'get'); if (r.ok) { CH.flags = r.flags || []; CH.suspended = r.suspended || []; CH.ok = true; } return r; }, 20000, force);
 }
 const changed = () => { AX.cache.drop('integrity'); AX.cache.drop('students'); AX.emit('data:changed'); AX.emit('integrity:changed'); };
-const testTitle = async id => { const c = await AX.data.catalog(); return ((c.ok && c.tests) || []).find(t => t.id === id)?.title || 'Test'; };
 const defaultMsg = t => `You were found cheating in the test "${t}". Your ID is suspended. Talk to the support team within 24 hours to solve this.`;
 const susFields = (t) => h`${AX.f.select({ name: 'hours', label: 'How long', value: '', options: DUR })}${AX.f.textarea({ name: 'reason', label: 'Message the student sees', value: defaultMsg(t || 'this test'), max: 500, rows: 4 })}`;
 

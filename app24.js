@@ -180,7 +180,7 @@ function xNext(s,I){
 viewSeries=function(id){
   const s=CAT.series.find(x=>x.id===id);if(!s){location.hash='#/';return}
   if(SVID!==id){SVID=id;TLF='all';SVT='te'}
-  const it=itemOf(s),I=serInfo(s),t=xTagL(s,it),own=tsOwn(s),open=own||s.is_free,mine=tsMine(s),rv=xRv(it);
+  const it=itemOf(s),I=serInfo(s),t=xTagL(s,it),own=tsOwn(s),open=own||s.is_free,mine=tsMine(s);
   const ex=it&&SHOP&&SHOP.ex&&SHOP.ex[it.id],sub=(it&&it.subtitle)||'',desc=String(s.description||(ex&&ex.description)||'').trim();
   // store data (price, rating, reviews) may arrive after the page is drawn
   if(!SHOP||SHOP.old)shopLoad().then(()=>{

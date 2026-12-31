@@ -23,12 +23,6 @@ dashTracker=function(){
    ${s.total?`<div class="pbar"><i style="width:${s.pct}%"></i></div>`:''}</div>${ic('right',18)}</div>`;
 };
 
-/* ---------- TESTS: price badge next to the title, not over the banner ---------- */
-{const _sc=seriesCard;seriesCard=function(s){
-  const t=tag(s),h3=`<h3>${esc(s.title)}</h3>`;
-  return _sc(s).replace(t,'').replace(h3,`<div class="sc2tt">${h3}${t}</div>`);
-}}
-
 /* ---------- MISTAKES + SAVED: short cards, tap to open options and explanation ---------- */
 const VX=new Set();
 function vxWrap(h,k){return h.replace(/^<div class="card rv/,`<div data-vx="${k}" onclick="vxTap(event,this)" class="${VX.has(k)?'vxo':'vxc'} card rv`).replace('<span style="flex:1"></span>',`<span style="flex:1"></span><span class="vxch">${ic('right',16)}</span>`)}

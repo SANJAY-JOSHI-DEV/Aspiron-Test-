@@ -57,33 +57,13 @@ function dashBody(R,avg){
   return o;
 }
 
-function seriesList(){
-  const free=CAT.series.filter(s=>s.is_free),paid=CAT.series.filter(s=>!s.is_free);
-  let o=CAT.series.length>3?`<div class="searchbox">${ic('search',18)}<input type="search" placeholder="Search test series" oninput="filterSeries(this.value)"></div>`:'';
-  if(!CAT.series.length)o+=`<div class="card empty">No test series have been added yet.</div>`;
-  if(free.length)o+=`<div class="h2s">${ic('book',20)} Free practice <span class="n">${free.length}</span></div><div class="sgrid">${free.map(seriesCard).join('')}</div>`;
-  if(paid.length)o+=`<div class="h2s">${ic('crown',20)} Premium series <span class="n">${paid.length}</span></div><div class="sgrid">${paid.map(seriesCard).join('')}</div>`;
-  return o;
-}
-function filterSeries(v){v=v.trim().toLowerCase();document.querySelectorAll('.scard').forEach(c=>{c.style.display=!v||c.textContent.toLowerCase().includes(v)?'':'none'})}
 function seriesStats(s){
   const ts=CAT.tests.filter(t=>t.series_id===s.id);
   return{n:ts.length,done:ts.filter(t=>t.attempts>0).length,folders:CAT.folders.filter(f=>f.series_id===s.id).length};
 }
 const tag=s=>s.is_free?`<span class="tag free">FREE</span>`:s.unlocked?`<span class="tag ok">${ic('check',12)} Unlocked</span>`:`<span class="tag paid">${ic('lock',12)} ${esc(s.price_label||'Premium')}</span>`;
 const badge=s=>s.is_free?`<span class="pill free">FREE</span>`:s.unlocked?`<span class="pill">${ic('check')} UNLOCKED</span>`:`<span class="pill paid">${ic('lock')} ${esc(s.price_label||'PREMIUM')}</span>`;
-function seriesCard(s){
-  const st=seriesStats(s),p=st.n?Math.round(st.done*100/st.n):0;
-  return `<div class="card scard" onclick="location.hash='#/s/${s.id}'">
-   <div class="cover" style="background:${grad(s.id)}" data-cov="${s.id}" data-v="${s.cover_v||0}">${s.is_free?'':`<span class="prem">${ic('crown',12)} PREMIUM</span>`}<div class="ico">${ic(s.is_free?'book':'crown')}</div></div>
-   <div class="body"><div class="ttl"><h3>${esc(s.title)}</h3>${tag(s)}</div>
-    ${s.description?`<div class="mut sm clamp2">${esc(s.description)}</div>`:''}
-    <div class="chips"><span class="chip">${st.n} test${st.n===1?'':'s'}</span>${st.folders?`<span class="chip">${st.folders} folder${st.folders===1?'':'s'}</span>`:''}${(s.files||[]).length?`<span class="chip pri">${ic('file',12)} Syllabus</span>`:''}</div>
-    ${st.n?`<div><div class="row sm mut" style="justify-content:space-between;margin-bottom:6px"><span>Attempted</span><b style="color:var(--tx)">${st.done}/${st.n}</b></div><div class="bar"><i style="width:${p}%"></i></div></div>`:''}
-    <button class="btn ${s.is_free||s.unlocked?'':'ghost'}" style="margin-top:auto">${s.is_free||s.unlocked?'Open':'View'} ${ic('right')}</button></div></div>`;
-}
 
-/* ---------- series & folder ---------- */
 function lockBanner(s){
   if(s.is_free||s.unlocked)return '';
   const wa=waLink(`Hi, I am ${AUTH.name} (${AUTH.mobile}). Please unlock "${s.title}" for me.`);
@@ -136,46 +116,6 @@ function showFile(id,dl){
    <div class="row">${f.view?`<a class="btn${dl?' soft':''}" style="flex:1;text-decoration:none" href="${f.url}" target="_blank" rel="noopener">${ic('eye')} View</a>`:'<p class="mut">This file cannot be shown.</p>'}${f.view&&dl?`<a class="btn" style="flex:1;text-decoration:none" href="${f.url}" download="${esc(fileDlName(f.name,f.mime))}">${ic('download')} Download</a>`:''}</div>
    <button class="btn ghost block" style="margin-top:10px" onclick="closeModal()">Close</button>`);
 }
-function viewSeries(id){
-  const s=CAT.series.find(x=>x.id===id);if(!s){location.hash='#/';return}
-  const folders=CAT.folders.filter(f=>f.series_id===id),root=CAT.tests.filter(t=>t.series_id===id&&!t.folder_id);
-  let o=`<div class="wrap"><div class="crumb"><a href="#/series">${ic('back',14)} Test series</a></div>
-  <div class="card shx"><div class="shc cover" style="background:${grad(s.id)}" data-cov="${s.id}" data-v="${s.cover_v||0}"><div class="ico">${ic(s.is_free?'book':'crown')}</div></div>
-   <div class="shb"><div class="ttl"><h1>${esc(s.title)}</h1>${tag(s)}</div>${s.description?`<p class="mut">${esc(s.description)}</p>`:''}</div></div>${lockBanner(s)}${filesBlock(s)}`;
-  if(folders.length){
-    o+=`<div class="h2s">${ic('folder',20)} Folders <span class="n">${folders.length}</span></div><div class="fgrid">${folders.map(f=>{
-      const ts=CAT.tests.filter(t=>t.folder_id===f.id),d=ts.filter(t=>t.attempts>0).length;
-      return `<div class="card fcard" onclick="location.hash='#/f/${f.id}'"><div class="fico">${ic('folder',22)}</div><div style="flex:1;min-width:0"><b>${esc(f.title)}</b><span class="sm mut">${ts.length} test${ts.length===1?'':'s'}${ts.length?` · ${d} done`:''}</span></div>${ic('right')}</div>`}).join('')}</div>`;
-  }
-  if(root.length)o+=`<div class="h2s">${ic('file',20)} Tests <span class="n">${root.length}</span></div>${root.map(t=>testRow(t)).join('')}`;
-  if(!folders.length&&!root.length)o+=`<div class="card empty" style="margin-top:16px">No tests in this series yet.</div>`;
-  setApp(o+'</div>');
-}
-function viewFolder(id){
-  const f=CAT.folders.find(x=>x.id===id);if(!f){location.hash='#/';return}
-  const s=CAT.series.find(x=>x.id===f.series_id);if(!s){location.hash='#/';return}
-  const ts=CAT.tests.filter(t=>t.folder_id===id);
-  setApp(`<div class="wrap"><div class="crumb"><a href="#/series">Test series</a> ${ic('right',12)} <a href="#/s/${s.id}">${esc(s.title)}</a></div>
-  <div class="sh" style="background:${grad(s.id)}"><div style="position:relative;z-index:1;margin-bottom:8px"><span class="pill">${ic('folder')} FOLDER</span></div><h1>${esc(f.title)}</h1><p>${esc(s.title)}</p></div>${lockBanner(s)}
-  <div class="h2s">${ic('file',20)} Tests <span class="n">${ts.length}</span></div>
-  ${ts.length?ts.map(t=>testRow(t)).join(''):'<div class="card empty">No tests in this folder yet.</div>'}</div>`);
-}
-function testRow(t){
-  const p=t.best!=null&&t.best_max?pct(t.best,t.best_max):null;
-  const last=(CAT.results||[]).find(r=>r.test_id===t.id);
-  const wait=isWait(t),closed=isClosed(t),pd=pendOf(t.id);
-  const status=t.in_progress?'<span class="chip warn">In progress</span>':wait?`<span class="chip pri">${ic('calendar',12)} ${esc(fmtWhen(t.opens_at))}</span>`:t.locked?`<span class="chip lockbadge">${ic('lock',12)} Locked</span>`
-    :t.attempts?`<span class="chip ok">Attempted ${t.attempts}×</span>${pd?`<span class="chip">${ic('clock',12)} Result ${esc(fmtWhen(pd.result_at))}</span>`:''}`
-    :closed?`<span class="chip">${ic('clock',12)} Closed</span>`:'<span class="chip pri">New</span>';
-  const cta=t.locked?`<button class="btn ghost sm" onclick="openTest('${t.id}')">${ic('lock')} Unlock</button>`
-    :(wait&&!t.in_progress)?`<button class="btn ghost sm" disabled>${ic('clock')} <span data-op="${t.opens_at}">--:--</span></button>${typeof alBtn==="function"?alBtn(t.id):""}`
-    :closed?`<button class="btn ghost sm" disabled>${ic('lock')} Closed</button>`
-    :`<button class="btn sm" onclick="openTest('${t.id}')">${t.in_progress?'Resume':t.attempts?'Try again':'Start'} ${ic('right')}</button>`;
-  return `<div class="card trow"><div class="tico">${ic(t.locked?'lock':wait?'calendar':'file')}</div>
-   <div class="info"><h3>${esc(t.title)}</h3><div class="chips"><span class="chip">${t.questions} questions</span><span class="chip">${t.duration} min</span>${t.practice?'<span class="chip ok">Practice</span>':''}${status}${t.free_preview&&t.locked===false?'<span class="chip pri">Free preview</span>':''}</div>
-   ${p!=null?`<div style="margin-top:10px"><div class="row sm mut" style="justify-content:space-between;margin-bottom:5px"><span>Best score</span><b style="color:var(--tx)">${t.best}/${t.best_max} · ${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div></div>`:''}</div>
-   <div class="acts">${last?`<button class="btn soft sm" onclick="openReview('${last.id}')">${ic('eye')} Review</button>`:''}${cta}</div></div>`;
-}
 
 /* ---------- images / bookmarks / reports ---------- */
 const imgTag=(src,cls)=>src?`<img class="qi zm ${cls||''}" src="${esc(src)}" alt="diagram" loading="lazy">`:'';
@@ -217,23 +157,9 @@ async function viewBookmarks(){
   if(BMC)bmRender(BMC);else skelPage();
   const r=await rpc('cbt_bookmarks',{});
   if(!r.ok){if(!authErr(r)&&!BMC)toast('Could not load bookmarks.');return}
-  const same=BMC&&JSON.stringify(BMC.items)===JSON.stringify(r.items),had=!!BMC;BMC=r;
+  const same=BMC&&JSON.stringify(BMC.items)===JSON.stringify(r.items);BMC=r;
   if(same||location.hash!=='#/b'||INTEST)return;
   SOFT=1;try{bmRender(r)}finally{SOFT=0}
-}
-function bmRender(r){
-  const groups={};r.items.forEach(x=>{(groups[x.test_id]=groups[x.test_id]||{title:x.title,items:[]}).items.push(x)});
-  let o=`<div class="wrap">${tabsHtml('bm')}`;
-  if(!r.items.length)o+=`<div class="card empty">${ic('star',30)}<h3 style="margin:10px 0 4px;color:var(--tx)">No bookmarks yet</h3><p class="sm">Tap the ★ on any question during a test or review to save it here.</p></div>`;
-  Object.keys(groups).forEach(tid=>{
-    const g=groups[tid];
-    o+=`<div class="h2s">${ic('file',20)} ${esc(g.title)} <span class="n">${g.items.length}</span></div>`;
-    o+=g.items.map(q=>`<div class="card rv" data-bmcard="${tid}:${q.qidx}"><div class="row" style="margin-bottom:8px"><b>Q${q.qidx+1}</b><span style="flex:1"></span>${q.solved?rpBtn(tid,q.qidx):''}<button class="iconbtn sm on bmb" onclick="toggleBM('${tid}',${q.qidx},true)" aria-label="Remove bookmark">${ic('star',17)}</button></div>
-      <div class="qt">${esc(q.q)}</div>${imgTag(q.img)}
-      ${q.options.map((op,j)=>`<div class="ro ${q.solved&&j===q.answer?'c':''}"><span class="k">${L[j]}</span><span style="flex:1">${esc(op)}${imgTag(q.oimg&&q.oimg[j],'oi')}</span>${q.solved&&j===q.answer?'<span class="tag g">Correct</span>':''}</div>`).join('')}
-      ${q.solved?(q.answer==null?'':'')+((q.explanation||q.eimg)?`<div class="exp"><b>Explanation:</b> ${esc(q.explanation||'')}${imgTag(q.eimg)}</div>`:''):`<div class="sm mut" style="margin-top:6px">${ic('lock',13)} The correct answer appears here after you attempt this test.</div>`}</div>`).join('');
-  });
-  setApp(o+'</div>');setNav('bm');
 }
 
 /* ---------- starting a test ---------- */

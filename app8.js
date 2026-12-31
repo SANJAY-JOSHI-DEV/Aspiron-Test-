@@ -92,18 +92,7 @@ function dashTracker(){
 }
 
 /* ---------- leaderboard ---------- */
-function dashLb(b){
-  if(!b||!b.my_rank)return `<div class="card empty sm">Attempt a test to see where you stand among other students.</div>`;
-  const tot=b.total||1,beat=tot>1?Math.round((tot-b.my_rank)*100/(tot-1)):100,top=(b.top||[]).slice(0,5);
-  const nm=x=>esc(x.name||x.student||'Student');
-  return `<div class="card dlb"><div class="dlbh"><div class="dlbr"><span>Your rank</span><b>#${b.my_rank}</b><span>of ${tot}</span></div>
-   <div class="grow"><div class="dlbbeat">You are ahead of <b>${beat}%</b> students</div><div class="bar"><i style="width:${beat}%"></i></div>
-   <div class="dlbk"><div><b>${b.my_pct}%</b><span>Your avg</span></div><div><b>${top[0]?top[0].pct:'–'}%</b><span>Topper avg</span></div><div><b>${top[0]&&b.my_pct!=null?Math.max(0,top[0].pct-b.my_pct):'–'}%</b><span>Gap to #1</span></div></div></div></div>
-   ${top.length?`<div class="dlbl">${top.map((x,i)=>{const r=x.rank||i+1,me=x.me||r===b.my_rank;return `<div class="lb ${me?'me':''}"><span class="n ${r<=3?'m'+r:''}">${r}</span><span class="grow">${nm(x)}${me?' (you)':''}${x.cheat?'<span class="chtag">🚩 Cheating</span>':''}</span><b>${x.pct!=null?x.pct+'%':''}</b></div>`}).join('')}
-   ${b.my_rank>top.length?`<div class="lb me"><span class="n">${b.my_rank}</span><span class="grow">You</span><b>${b.my_pct}%</b></div>`:''}</div>`:''}</div>`;
-}
 async function loadDash(){
-  const lb=$('#dlb'),ins=$('#ins');
   if(!(INS&&Date.now()-INS.t<90000)){
     const [a,b]=await Promise.all([rpc('cbt_insights',{}),rpc('cbt_overall',{})]);
     INS={t:Date.now(),a:a.ok?a:null,b:b.ok?b:null};
@@ -143,12 +132,6 @@ function shareSeries(id){
   const s=(CAT&&CAT.series||[]).find(x=>x.id===id);if(!s)return;
   shareLink(siteBase()+'#/s/'+id,s.title,`${s.title} — ${CFG.SITE_NAME||'Test series'}`);
 }
-{const _vs=viewSeries;viewSeries=function(id){
-  const r=_vs(id);
-    const cv=document.querySelector('.shx .shc');
-  if(cv&&!cv.querySelector('.shbtn'))cv.insertAdjacentHTML('beforeend',`<button class="shbtn" aria-label="Share" title="Share" onclick="event.stopPropagation();shareSeries('${id}')">${ic('share',18)}</button>`);
-  return r;
-}}
 const DEEP=/^#\/(s|f|series|t|m|b|r|n)(\/|$)/;
 if(!AUTH&&DEEP.test(location.hash||''))LS.set('cbt_after',location.hash);
 {const _dl=doLogin;doLogin=async function(){
