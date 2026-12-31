@@ -83,7 +83,7 @@ None. The code never uses Supabase Storage **[C]** (no `storage/v1` call). PDFs,
 |---|---|---|
 | Admin PDF import (pdf.js 3.11.174) | Crafted PDFs (CVE-2024-4367) | `isEvalSupported: false` |
 | OCR (Tesseract from jsDelivr) | Third-party code at run time | Pinned version; runs in a worker |
-| Admin CSP allows `unsafe-inline` + `unsafe-eval` | Any HTML injection could run script | Every value escaped (`AX.h`, `esc()`) |
+| Admin CSP allows WebAssembly (`wasm-unsafe-eval`) and three pinned jsDelivr paths, for OCR | Third-party code for OCR | No inline script, no `eval`; only the exact Tesseract 5.1.1 paths |
 | Student app CSP allows `unsafe-inline` | Same | `esc()` everywhere; token (not code) on phone |
 | File/image uploads (series files, covers, review photos) | Large / malicious content | Admin-only, except review photo (data:image only, ≤30 KB) |
 | Store + manual UPI | Fake payment claims | Price from server; admin checks UTR in the bank before approving |
@@ -237,4 +237,4 @@ None. The code never uses Supabase Storage **[C]** (no `storage/v1` call). PDFs,
 4. GitHub and Supabase accounts: 2-step login on; repository collaborators with write access.
 
 ## 11. Response headers (sent by Cloudflare since 27 Dec 2026)
-Written by `scripts/build_site.js` into `dist/_headers`; no rule in the Cloudflare dashboard. `Strict-Transport-Security: max-age=15552000` (this host only, no `includeSubDomains`) · `X-Content-Type-Options: nosniff` · `X-Frame-Options: SAMEORIGIN` + `Content-Security-Policy: frame-ancestors 'self'` (the rest of the CSP is in each page) · `Referrer-Policy: strict-origin-when-cross-origin` · `Permissions-Policy: camera=(), microphone=(), geolocation=()`. When a payment gateway is added, check these again.
+Written by `scripts/build_site.js` into `dist/_headers`; no rule in the Cloudflare dashboard. `Strict-Transport-Security: max-age=31536000` (this host only, no `includeSubDomains`) · `X-Content-Type-Options: nosniff` · `X-Frame-Options: SAMEORIGIN` + `Content-Security-Policy: frame-ancestors 'self'` (the rest of the CSP is in each page) · `Referrer-Policy: strict-origin-when-cross-origin` · `Permissions-Policy: camera=(), microphone=(), geolocation=()`. When a payment gateway is added, check these again.

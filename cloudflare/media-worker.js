@@ -35,11 +35,14 @@ export default {
 
     let j = null;
     try {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${p ? 'cbt_pic' : 'cbt_media'}`, {
+      const ask = (fn, body) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(p ? { p_h: id } : { p_kind: kind, p_id: id })
+        body: JSON.stringify(body)
       });
+      // cbt_media_v (v155) sends nothing for a made-up version; 404 = v155 is not installed yet
+      let r = p ? await ask('cbt_pic', { p_h: id }) : await ask('cbt_media_v', { p_kind: kind, p_id: id, p_v: v });
+      if (!p && r.status === 404) r = await ask('cbt_media', { p_kind: kind, p_id: id });
       if (r.ok) j = await r.json();
     } catch (e) {}
     // only the exact version asked for is given and kept: a made-up version code must not fill the store

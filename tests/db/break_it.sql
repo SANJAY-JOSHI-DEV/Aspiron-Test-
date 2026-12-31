@@ -9,6 +9,10 @@ set client_min_messages = warning;
 create temp table t (n serial, name text, ok boolean, info text);
 grant all on t to anon;
 grant all on sequence t_n_seq to anon;
+-- v155: the full lists (every picture inside) are closed to anon; these read them as the owner so the checks below still see them
+create or replace function pg_temp.full_store() returns jsonb language sql security definer as 'select public.cbt_store()';
+create or replace function pg_temp.full_look() returns jsonb language sql security definer as 'select public.cbt_store_look()';
+create or replace function pg_temp.full_reviews() returns jsonb language sql security definer as 'select public.cbt_store_reviews()';
 create function pg_temp.chk(p_name text, p_ok boolean, p_info text default '') returns void language sql as
   $$ insert into t (name, ok, info) values (p_name, coalesce(p_ok, false), coalesce(p_info, '')) $$;
 create function pg_temp.close_open(p_mobile text) returns void language sql security definer as $$
@@ -733,10 +737,10 @@ reset role;
 -- ===== 26. v61 Tests page: poster and filter =====
 set role anon;
 select pg_temp.chk('26a look: the public call gives the default lists and no poster',
-  public.cbt_store_look()->>'ok' = 'true' and public.cbt_store_look()->>'poster' = ''
-  and public.cbt_store_look()->'exams' = '["NEET","JEE"]'::jsonb);
+  pg_temp.full_look()->>'ok' = 'true' and pg_temp.full_look()->>'poster' = ''
+  and pg_temp.full_look()->'exams' = '["NEET","JEE"]'::jsonb);
 select coalesce((public.cbt_admin_store_look('wrong-password','save','{"link":"","exams":["X"],"classes":[],"subjects":[]}')->>'ok')::boolean, false) as lk0 \gset
-select pg_temp.chk('26b look: nobody changes it without signing in', not :'lk0'::boolean and public.cbt_store_look()->'exams' = '["NEET","JEE"]'::jsonb);
+select pg_temp.chk('26b look: nobody changes it without signing in', not :'lk0'::boolean and pg_temp.full_look()->'exams' = '["NEET","JEE"]'::jsonb);
 reset role;
 select pg_temp.chk('26c look: anon cannot read the tables directly',
   not has_table_privilege('anon', 'cbt_private.store_look', 'SELECT') and not has_table_privilege('anon', 'cbt_private.store_item_tags', 'SELECT'));
@@ -753,12 +757,12 @@ select pg_temp.chk('26d look: a bad link, a non-picture, an empty / repeated / u
   :'lk_bad'::boolean and (select exams from cbt_private.store_look) = '["NEET","JEE"]'::jsonb and not exists (select 1 from cbt_private.store_item_tags));
 select public.cbt_admin_store_look(:'ow5','save','{"link":"store.html#x=cccccccc-0000-0000-0000-000000000001","poster":"data:image/jpeg;base64,/9j/AA==","exams":["NEET","JEE"],"classes":["Class 11","Dropper"],"subjects":["Biology"],"tags":{"cccccccc-0000-0000-0000-000000000001":{"e":["NEET"],"c":["Dropper"],"s":["Biology"]}}}')->>'ok' as lk1 \gset
 select pg_temp.chk('26e look: the owner saves the poster, lists and tags; the public call shows them', :'lk1' = 'true'
-  and public.cbt_store_look()->>'poster' = 'data:image/jpeg;base64,/9j/AA=='
-  and public.cbt_store_look()->'tags'->'cccccccc-0000-0000-0000-000000000001'->'s' = '["Biology"]'::jsonb);
+  and pg_temp.full_look()->>'poster' = 'data:image/jpeg;base64,/9j/AA=='
+  and pg_temp.full_look()->'tags'->'cccccccc-0000-0000-0000-000000000001'->'s' = '["Biology"]'::jsonb);
 select public.cbt_admin_store_look(:'ow5','save','{"link":"","exams":["NEET","JEE"],"classes":["Class 11"],"subjects":["Biology"]}')->>'ok' as lk2 \gset
 select pg_temp.chk('26f look: leaving the poster out keeps it; a class taken out of the list leaves every series', :'lk2' = 'true'
-  and public.cbt_store_look()->>'poster' = 'data:image/jpeg;base64,/9j/AA=='
-  and public.cbt_store_look()->'tags'->'cccccccc-0000-0000-0000-000000000001'->'c' = '[]'::jsonb);
+  and pg_temp.full_look()->>'poster' = 'data:image/jpeg;base64,/9j/AA=='
+  and pg_temp.full_look()->'tags'->'cccccccc-0000-0000-0000-000000000001'->'c' = '[]'::jsonb);
 select public.cbt_admin_team(:'ow5','user_save','{"name":"Store viewer","username":"lookview1","password":"Tr7k-9mQz-pLx8","perms":{"store":"view"}}')->>'ok';
 select public.cbt_admin_login('lookview1','Tr7k-9mQz-pLx8','S')->>'token' as lvt \gset
 select pg_temp.chk('26g look: Store view-only can look but not save',
@@ -2970,14 +2974,14 @@ update public.cbt_store_items set image = :'pic116' where id = 'cccccccc-0000-00
 insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000116', 'B116', 'x', :'pic116', true);
 insert into public.cbt_banners (id, title, body, image, active) values ('11611611-0000-0000-0000-000000000117', 'Off', 'x', :'pic116', false);
 update cbt_private.store_look set poster = :'pic116' where id = 1;
-select octet_length(public.cbt_store()::text) as full116, octet_length(public.cbt_store_lite()::text) as lite116 \gset
+select octet_length(pg_temp.full_store()::text) as full116, octet_length(public.cbt_store_lite()::text) as lite116 \gset
 select pg_temp.chk('116a the light store list carries no picture text, gives a version code, and keeps every other field of the full list',
   public.cbt_store_lite()::text not like '%data:image%' and (public.cbt_store_lite()->>'lite')::boolean
   and (select count(*) from jsonb_array_elements(public.cbt_store_lite()->'items') e where e->>'id' = 'cccccccc-0000-0000-0000-000000000001' and length(e->>'img_v') = 12) = 1
-  and jsonb_array_length(public.cbt_store_lite()->'items') = jsonb_array_length(public.cbt_store()->'items')
-  and (select bool_and((f - 'image') = (l - 'image' - 'img_v')) from jsonb_array_elements(public.cbt_store()->'items') with ordinality a(f, n)
+  and jsonb_array_length(public.cbt_store_lite()->'items') = jsonb_array_length(pg_temp.full_store()->'items')
+  and (select bool_and((f - 'image') = (l - 'image' - 'img_v')) from jsonb_array_elements(pg_temp.full_store()->'items') with ordinality a(f, n)
          join jsonb_array_elements(public.cbt_store_lite()->'items') with ordinality b(l, m) on n = m)
-  and public.cbt_store_lite()->'settings' = public.cbt_store()->'settings',
+  and public.cbt_store_lite()->'settings' = pg_temp.full_store()->'settings',
   'cbt_store ' || :full116 || ' bytes -> cbt_store_lite ' || :lite116 || ' bytes');
 select pg_temp.chk('116b one picture comes from cbt_media with the same version code; an inactive banner, a bad id or kind gives nothing',
   public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'data' = :'pic116'
@@ -3378,8 +3382,8 @@ select pg_temp.chk('131c without the admin password nothing is saved or read',
   and coalesce(public.cbt_admin_store_book('', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"series"}')->>'ok', 'false') = 'false'
   and (select kind from public.cbt_store_items where id = 'cccccccc-0000-0000-0000-000000000130') = 'book');
 select pg_temp.chk('131d the public store list shows the book details but never the paid link',
-  public.cbt_store()::text like '%Class 10 Sample Papers%' and public.cbt_store()::text like '%"kind": "book"%'
-  and public.cbt_store()::text not like '%SECRET130%' and public.cbt_store_lite()::text not like '%SECRET130%');
+  pg_temp.full_store()::text like '%Class 10 Sample Papers%' and pg_temp.full_store()::text like '%"kind": "book"%'
+  and pg_temp.full_store()::text not like '%SECRET130%' and public.cbt_store_lite()::text not like '%SECRET130%');
 set role anon;
 select pg_temp.chk('131e signed-out visitors cannot read the private tables', not exists (
   select 1 from information_schema.table_privileges where table_schema = 'cbt_private' and grantee in ('anon', 'authenticated', 'PUBLIC')
@@ -3408,8 +3412,8 @@ update public.cbt_store_orders set status = 'pending' where code = :'bk131';
 -- printed books are OFF until the owner turns them on (Admin → Store → Books & PDFs)
 set role anon;
 select pg_temp.chk('131m printed books start switched off: hidden from the store, no address taken, no new order',
-  public.cbt_store()->'books' = '{"on": true, "print": false}'::jsonb
-  and public.cbt_store()::text not like '%Class 10 Sample Papers%' and public.cbt_store_lite()::text not like '%Class 10 Sample Papers%'
+  pg_temp.full_store()->'books' = '{"on": true, "print": false}'::jsonb
+  and pg_temp.full_store()::text not like '%Class 10 Sample Papers%' and public.cbt_store_lite()::text not like '%Class 10 Sample Papers%'
   and public.cbt_store_ship(:'bk131', '9130000001', '{"name":"Asha","phone":"9130000001","line1":"12 Main Road","city":"Kota","state":"Rajasthan","pin":"324001"}')->>'error' = 'print_off');
 do $$ begin
   perform public.cbt_store_order('cccccccc-0000-0000-0000-000000000130', 'Book Buyer', '9130000003');
@@ -3423,10 +3427,10 @@ select pg_temp.chk('131o the switches need the admin password and take only true
   and public.cbt_admin_store_book(:'ow131', 'opts', '{"print":"yes"}')->>'error' = 'opts'
   and public.cbt_admin_store_book(:'ow131', 'opts', '{"books":1}')->>'error' = 'opts'
   and public.cbt_admin_store_book(:'ow131', 'save', '{"item":"cccccccc-0000-0000-0000-000000000130","kind":"book","book":{"format":"print"}}')->>'error' = 'print_off'
-  and public.cbt_store()->'books'->>'print' = 'false');
+  and pg_temp.full_store()->'books'->>'print' = 'false');
 select public.cbt_admin_store_book(:'ow131', 'opts', '{"print":true}')::text as o131 \gset
 select pg_temp.chk('131p the owner turns printed books on: the printed book is listed again',
-  :'o131'::jsonb->'opts' = '{"on": true, "print": true}'::jsonb and public.cbt_store()::text like '%Class 10 Sample Papers%', :'o131');
+  :'o131'::jsonb->'opts' = '{"on": true, "print": true}'::jsonb and pg_temp.full_store()::text like '%Class 10 Sample Papers%', :'o131');
 set role anon;
 select pg_temp.chk('131k a printed book takes a clean delivery address once the order is made (no markup kept)',
   public.cbt_store_ship(:'bk131', '9130000001', '{"name":"<b>Asha</b>","phone":"+91 91300 00001","line1":"12 Main Road <script>","city":"Kota","state":"Rajasthan","pin":"324001"}')->>'ok' = 'true');
@@ -3435,10 +3439,10 @@ select pg_temp.chk('131l the saved address has no < or > left', (select name || 
 select public.cbt_admin_store_book(:'ow131', 'opts', '{"books":false}')::text as o131 \gset
 select pg_temp.chk('131q the whole Books section off: no book on the store, test series still there',
   :'o131'::jsonb->>'ok' = 'true'
-  and public.cbt_store()->'books' = '{"on": false, "print": true}'::jsonb
-  and public.cbt_store()::text not like '%Class 10 Sample Papers%'
-  and not exists (select 1 from jsonb_array_elements(public.cbt_store()->'items') e where e->>'kind' = 'book')
-  and (select count(*) from jsonb_array_elements(public.cbt_store()->'items')) = (select count(*) from public.cbt_store_items where active and kind = 'series'), :'o131');
+  and pg_temp.full_store()->'books' = '{"on": false, "print": true}'::jsonb
+  and pg_temp.full_store()::text not like '%Class 10 Sample Papers%'
+  and not exists (select 1 from jsonb_array_elements(pg_temp.full_store()->'items') e where e->>'kind' = 'book')
+  and (select count(*) from jsonb_array_elements(pg_temp.full_store()->'items')) = (select count(*) from public.cbt_store_items where active and kind = 'series'), :'o131');
 select pg_temp.chk('131r anon cannot read or change the switches table', not exists (
   select 1 from information_schema.table_privileges where table_schema = 'cbt_private' and grantee in ('anon', 'authenticated', 'PUBLIC') and table_name = 'store_book_opts'));
 delete from cbt_private.store_book_opts where true;
@@ -3633,14 +3637,14 @@ insert into cbt_private.students(id,name,mobile,status,salt,code_hash) values
 insert into public.cbt_reviews (id, series_id, student_id, mobile, name, photo, rating, body, status)
   values ('13313313-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000133','9000000133','Shown P.',:'pic133',5,'Has a photo.','shown'),
          ('13313313-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000134','9000000134','Hidden P.',:'pic133',5,'Hidden one.','hidden');
-select octet_length(public.cbt_store_reviews()::text) as full133, octet_length(public.cbt_store_reviews_lite()::text) as lite133 \gset
+select octet_length(pg_temp.full_reviews()::text) as full133, octet_length(public.cbt_store_reviews_lite()::text) as lite133 \gset
 select pg_temp.chk('133a the light review list carries no picture text, but a version code and the review id, and keeps every other field',
   public.cbt_store_reviews_lite()::text not like '%data:image%' and (public.cbt_store_reviews_lite()->>'lite')::boolean
   and (select count(*) from jsonb_array_elements(public.cbt_store_reviews_lite()->'items') i, jsonb_array_elements(i->'list') r
         where r->>'id' = '13313313-0000-0000-0000-000000000001' and length(r->>'photo_v') = 12) >= 1
-  and jsonb_array_length(public.cbt_store_reviews_lite()->'items') = jsonb_array_length(public.cbt_store_reviews()->'items')
+  and jsonb_array_length(public.cbt_store_reviews_lite()->'items') = jsonb_array_length(pg_temp.full_reviews()->'items')
   and (select bool_and(l->'count' is not distinct from f->'count' and l->'avg' is not distinct from f->'avg' and l->'stars' is not distinct from f->'stars' and jsonb_array_length(l->'list') = jsonb_array_length(f->'list'))
-       from jsonb_array_elements(public.cbt_store_reviews()->'items') with ordinality a(f, n)
+       from jsonb_array_elements(pg_temp.full_reviews()->'items') with ordinality a(f, n)
        join jsonb_array_elements(public.cbt_store_reviews_lite()->'items') with ordinality b(l, m) on n = m)
   and public.cbt_store_reviews_lite()::text not like '%9000000133%',
   'cbt_store_reviews ' || :full133 || ' bytes -> lite ' || :lite133 || ' bytes');
@@ -3655,7 +3659,7 @@ select pg_temp.chk('133b cbt_media review: the photo of a shown review with the 
   and public.cbt_media('orders', '13313313-0000-0000-0000-000000000001')->>'error' = 'kind');
 select pg_temp.chk('133c the light review list is open to the website only (anon), not to logins',
   has_function_privilege('anon', 'public.cbt_store_reviews_lite()', 'execute') and not has_function_privilege('authenticated', 'public.cbt_store_reviews_lite()', 'execute')
-  and has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute'));
+  and not has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute'));   -- v155: the full list is closed
 delete from public.cbt_reviews where id in ('13313313-0000-0000-0000-000000000001','13313313-0000-0000-0000-000000000002');
 delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000133','bbbbbbbb-0000-0000-0000-000000000134');
 
@@ -4045,6 +4049,106 @@ select pg_temp.chk('151f guessing the code on a borrowed phone: stopped after 10
 delete from cbt_private.students where id in ('bbbbbbbb-0000-0000-0000-000000000150', 'bbbbbbbb-0000-0000-0000-000000000151');
 delete from public.cbt_store_orders where code like 'V151-%'; delete from cbt_private.wallet_txn where mobile like '90000150%'; delete from public.cbt_promo_leads where code = 'LEAD150';
 delete from cbt_private.delete_requests where mobile like '90000150%';
+
+-- ===== 155. launch hardening (audit 2026-12-30) =====
+reset role;
+select pg_temp.chk('155a IPv6: the whole /64 counts as one address; IPv4 and IPv4-in-IPv6 stay exact; rubbish does not break it',
+  cbt_private.ip_net('2001:db8:1:1::5') = cbt_private.ip_net('2001:db8:1:1:ffff:1:2:3') and cbt_private.ip_net('2001:db8:1:1::5') <> cbt_private.ip_net('2001:db8:1:2::5')
+  and cbt_private.ip_net('203.0.113.9') = '203.0.113.9' and cbt_private.ip_net('::ffff:203.0.113.9') = '203.0.113.9'
+  and cbt_private.ip_net('zz:1') = 'zz:1' and cbt_private.ip_net('') = '' and cbt_private.ip_net(null) = '');
+begin;
+set local role anon;
+create temp table a155 on commit drop as select g, set_config('request.headers', json_build_object('cf-connecting-ip', '2001:db8:155:1::' || to_hex(g))::text, true) h,
+  public.cbt_login('6' || lpad(g::text, 9, '0'), 'DEADBEEF', 'dev-155155') r from generate_series(1, 160) g;
+reset role;
+select count(*) filter (where r->>'error' = 'busy') as b155 from a155 \gset
+rollback;
+select pg_temp.chk('155b guessing codes from 160 addresses of one IPv6 network stops at 100', :b155 = 60, :'b155');
+select pg_temp.chk('155c the full lists are closed to everyone outside; the light ones stay open',
+  not exists (select 1 from unnest(array['public.cbt_store()','public.cbt_banners()','public.cbt_store_look()','public.cbt_store_reviews()']) f, unnest(array['anon','authenticated']) r where has_function_privilege(r, f, 'execute'))
+  and not exists (select 1 from unnest(array['public.cbt_store_lite()','public.cbt_banners_lite()','public.cbt_store_look_lite()','public.cbt_store_reviews_lite()','public.cbt_media_v(text,text,text)']) f where not has_function_privilege('anon', f, 'execute'))
+  and not has_function_privilege('anon', 'cbt_private.store_schedule_raw(uuid)', 'execute') and not has_function_privilege('anon', 'cbt_private.media_raw(text,text,text)', 'execute')
+  and not has_table_privilege('anon', 'cbt_private.pic_use', 'select'));
+begin;
+delete from cbt_private.pic_use;
+insert into cbt_pics.pics (h, data) values (repeat('5', 32), 'data:image/png;base64,' || repeat('A', 9999978));
+set local role anon;
+select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.55"}', true) \gset x_
+create temp table p155 on commit drop as select g, public.cbt_pic(repeat('5', 32))->>'ok' ok from generate_series(1, 10) g;
+select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.56"}', true) \gset x_
+select public.cbt_pic(repeat('5', 32))->>'ok' as other155 \gset
+reset role;
+update cbt_private.pic_use set bytes = 149999999 where k like 'day %';
+select public.cbt_pic(repeat('5', 32))->>'error' as day155 \gset
+select count(*) filter (where ok = 'true') as n155 from p155 \gset
+rollback;
+select pg_temp.chk('155d pictures: one address gets 60 MB an hour, others keep working, everyone together has a day limit',
+  :n155 = 6 and :'other155' = 'true' and :'day155' = 'busy', :'n155' || ' ' || :'other155' || ' ' || :'day155');
+begin;
+update public.cbt_store_items set image = 'data:image/png;base64,AAAA155' where id = 'cccccccc-0000-0000-0000-000000000001';
+select public.cbt_media('store', 'cccccccc-0000-0000-0000-000000000001')->>'v' as v155 \gset
+select public.cbt_media_v('store', 'cccccccc-0000-0000-0000-000000000001', :'v155')->>'ok' as g155, public.cbt_media_v('store', 'cccccccc-0000-0000-0000-000000000001', '000000000000')::text as w155,
+  public.cbt_media_v('store', 'cccccccc-0000-0000-0000-000000000001', null)->>'error' as z155 \gset
+rollback;
+select pg_temp.chk('155e a made-up version gets no picture', :'g155' = 'true' and :'w155' like '%not_found%' and :'w155' not like '%data:%' and :'z155' = 'not_found');
+begin;
+select public.cbt_store_order((select id from public.cbt_store_items where active and buy_on limit 1), 'Buyer', '9000015500')->>'code' as c155 \gset
+rollback;
+select pg_temp.chk('155f order codes have 8 random characters', :'c155' ~ '^ASP-[0-9A-F]{8}$', :'c155');
+begin;
+select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.57"}', true) \gset x_
+create temp table q155 on commit drop as select public.cbt_refer_me('8' || lpad(g::text, 9, '0'), null)->>'error' e from generate_series(1, 30) g;
+select count(*) filter (where e = 'busy') as r155 from q155 \gset
+rollback;
+select pg_temp.chk('155g asking which numbers have a refer code stops after 20', :r155 = 10, :'r155');
+begin;
+insert into cbt_private.security_events (kind, level) select 'flood155', 'low' from generate_series(1, 300);
+select cbt_private.sec_event('flood155', 'low', '', '');
+select count(*) as s155 from cbt_private.security_events where kind = 'flood155' \gset
+rollback;
+select pg_temp.chk('155h alerts of one kind stop at 300 rows an hour', :s155 = 300, :'s155');
+select pg_temp.chk('155i cbt_submit still checks the phone and sign-in does not tell who is waiting',
+  pg_get_functiondef('public.cbt_submit(text,text,text,uuid,jsonb,text)'::regprocedure) like '%running_elsewhere%'
+  and pg_get_functiondef('cbt_private.auth(text,text,text)'::regprocedure) like '%A26-04%');
+
+-- p_have: an unchanged part is left out, a changed one comes, a wrong sign-in still opens nothing
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+select t155.p, set_config('t155.p', t155.p::text, false) from (select jsonb_build_object('p_mobile', mobile, 'p_code', 'AAAA1111', 'p_device', coalesce(devices[1], 'dev-155155'), 'p_have', '{}'::jsonb) p from cbt_private.students where mobile = '9000000001') t155 \gset x_
+select public.cbt_lite('cbt_catalog', :'x_p'::jsonb) as f155 \gset
+select public.cbt_lite('cbt_catalog', jsonb_set(:'x_p'::jsonb, '{p_have}', :'f155'::jsonb->'hv')) as l155,
+       public.cbt_lite('cbt_catalog', jsonb_set(:'x_p'::jsonb, '{p_have}', (:'f155'::jsonb->'hv') || '{"tests":"x"}')) as c155b,
+       public.cbt_lite('cbt_catalog', jsonb_set(:'x_p'::jsonb, '{p_have}', :'f155'::jsonb->'hv') || '{"p_code":"WRONG155"}') as w155b \gset
+select pg_temp.chk('155j an unchanged list is not sent again; a changed part is; a wrong code gets nothing',
+  :'f155'::jsonb->>'ok' = 'true' and jsonb_array_length(:'f155'::jsonb->'tests') > 0 and :'l155'::jsonb->>'ok' = 'true' and not (:'l155'::jsonb ?| array['series','folders','tests','results','pending','bookmarks'])
+  and :'l155'::jsonb->'hv' = :'f155'::jsonb->'hv' and :'c155b'::jsonb->'tests' = :'f155'::jsonb->'tests' and not (:'c155b'::jsonb ? 'series')
+  and :'w155b'::jsonb->>'ok' = 'false' and not (:'w155b'::jsonb ? 'hv'), length(:'f155') || ' -> ' || length(:'l155'));
+update cbt_private.students set fail_count = 0, locked_until = 0 where mobile = '9000000001';
+
+begin;
+select id as t155 from cbt_private.tests where id in (select test_id from cbt_private.results) limit 1 \gset
+insert into cbt_private.students(name, mobile, status, salt, code_hash) select 'R155', '7' || lpad(g::text, 9, '5'), 'approved', 's', 'x' from generate_series(1, 5) g;
+insert into cbt_private.results(student_id, test_id, test_title, score, max_score, correct, wrong, skipped, answers, used_seconds) select id, :'t155', 'r', right(mobile, 1)::int, 8, 1, 0, 0, '{}', 60 from cbt_private.students where name = 'R155';
+create function pg_temp.same155(p uuid) returns boolean language sql as $$ select not exists ((select * from cbt_private.test_ranks(p) except select * from cbt_private.kept_ranks(p)) union all (select * from cbt_private.kept_ranks(p) except select * from cbt_private.test_ranks(p))) $$;
+select pg_temp.same155(:'t155') as k1 \gset
+update cbt_private.results set score = 8 where student_id = (select id from cbt_private.students where name = 'R155' order by mobile limit 1);
+select pg_temp.same155(:'t155') as k2 \gset
+insert into public.cbt_cheat_flags(student_id, test_id) select id, :'t155' from cbt_private.students where name = 'R155' order by mobile limit 1;
+select pg_temp.same155(:'t155') as k3 \gset
+delete from cbt_private.results where student_id = (select id from cbt_private.students where name = 'R155' order by mobile desc limit 1);
+select pg_temp.same155(:'t155') as k4, (select count(*) from cbt_private.kept_ranks(:'t155')) as n155r \gset
+rollback;
+select pg_temp.chk('155k kept ranks are always the same as the ranks worked out anew: new result, changed score, cheating mark, deleted result',
+  :'k1'::boolean and :'k2'::boolean and :'k3'::boolean and :'k4'::boolean and :n155r >= 4, :'k1' || :'k2' || :'k3' || :'k4' || ' ' || :'n155r');
+
+begin;
+insert into cbt_private.mistake_done(student_id, test_id, qidx) select 'bbbbbbbb-0000-0000-0000-00000000000b', 'aaaaaaaa-0000-0000-0000-000000000004', g from generate_series(-5, 5000) g on conflict do nothing;
+select count(*) as md155 from cbt_private.mistake_done where test_id = 'aaaaaaaa-0000-0000-0000-000000000004' and student_id = 'bbbbbbbb-0000-0000-0000-00000000000b' \gset
+insert into public.cbt_push_subs(endpoint, mobile, p256dh, auth, seen_at) values ('https://fcm.googleapis.com/fcm/send/other155', '7000000155', 'p', 'a', now() - interval '1 year');
+do $$ begin for g in 1..60 loop insert into public.cbt_push_subs(endpoint, mobile, p256dh, auth, seen_at) values ('https://fcm.googleapis.com/fcm/send/f155-' || g, '7000000156', 'p', 'a', now() + g * interval '1 second'); end loop; end $$;
+select count(*) as pn155, bool_or(endpoint like '%f155-60') as plast, (select count(*) from public.cbt_push_subs where mobile = '7000000155') as poth from public.cbt_push_subs where mobile = '7000000156' \gset
+rollback;
+select pg_temp.chk('155l My mistakes: only questions of the test are marked (5,006 tries)', :md155 = 1, :'md155');
+select pg_temp.chk('155m notifications: 60 made-up phones leave the newest 20; another student''s phone stays', :pn155 = 20 and :'plast'::boolean and :poth = 1, :'pn155');
 
 -- ===== report =====
 \t off

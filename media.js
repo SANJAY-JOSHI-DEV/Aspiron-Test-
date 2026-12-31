@@ -79,10 +79,10 @@
   // ---------- v143: heavy answers (a test, a review, a cover, a schedule ...) without the pictures inside ----------
   // cbt_lite runs the same function and gives "pic:<code>" where a picture was. Each code is loaded once: phone, Cloudflare,
   // then cbt_pic. Any problem (v143 not installed, a picture missing) = the old full call, so nothing is ever shown without it.
-  const HEAVY = new Set(['cbt_start', 'cbt_review', 'cbt_mistakes', 'cbt_bookmarks', 'cbt_gen_result', 'cbt_cover', 'cbt_notice_img', 'cbt_store_schedule', 'cbt_store_demo']);
+  const HEAVY = new Set(['cbt_catalog', 'cbt_start', 'cbt_review', 'cbt_mistakes', 'cbt_bookmarks', 'cbt_gen_result', 'cbt_cover', 'cbt_notice_img', 'cbt_store_schedule', 'cbt_store_demo']);
   const CODE = /^pic:([0-9a-f]{32})$/;
   let noLite = false;
-  const heavyOn = fn => HEAVY.has(fn) && !noLite && !!(window.CBT_CONFIG || {}).MEDIA_URL;
+  const heavyOn = fn => HEAVY.has(fn) && !noPart.has(fn) && !noLite && !!(window.CBT_CONFIG || {}).MEDIA_URL;
   async function pic(rpc, h) {
     const key = location.origin + '/__media/p/' + h;
     if (mem.has(key)) return mem.get(key);
@@ -108,10 +108,34 @@
     if (x && typeof x === 'object') for (const k in x) x[k] = putBack(x[k], got);
     return x;
   }
+  // ---------- v155: a part the phone already has is not sent again ----------
+  // The list of tests, the questions of a test and the solutions of a result are kept on this phone with a fingerprint. The next
+  // call sends the fingerprints (p_have); the server checks the sign-in as always and leaves out every part that did not change.
+  const PARTS = { cbt_catalog: ['series', 'folders', 'tests', 'results', 'pending', 'bookmarks'], cbt_start: ['questions'], cbt_review: ['review'] };
+  const ANS = 'cbt-media-ans-v1', noPart = new Set();
+  const ansKey = (fn, a, k) => location.origin + '/__media/a/' + [fn, a.p_mobile, a.p_test || a.p_result || '-', k].map(x => encodeURIComponent(String(x))).join('/');
+  const partOf = (fn, r) => fn === 'cbt_start' ? r.test : r;
+  async function parts(rpc, fn, a) {
+    let c = null; const have = {}, old = {};
+    try { c = await caches.open(ANS) } catch (e) {}
+    if (c) await Promise.all(PARTS[fn].map(async k => { try { const h = await c.match(ansKey(fn, a, k)), d = h && await h.json(); if (d && d.h) { have[k] = d.h; old[k] = d.v } } catch (e) {} }));
+    const r = await rpc('cbt_lite', { p_fn: fn, p_args: Object.assign({}, a, { p_have: have }) }, true);
+    if (!r || !r.ok || !r.hv) return r;   // an error, or v155 is not installed yet: the full answer
+    const b = partOf(fn, r);
+    for (const k in r.hv) {
+      if (k in b) { if (c) try { await c.put(ansKey(fn, a, k), new Response(JSON.stringify({ h: r.hv[k], v: b[k] }))) } catch (e) {} }
+      else if (have[k] === r.hv[k]) b[k] = old[k];
+      else return rpc('cbt_lite', { p_fn: fn, p_args: a }, true);
+    }
+    delete r.hv; return r;
+  }
+  const forget = () => { try { return caches.delete(ANS).catch(() => {}) } catch (e) {} };
+
   // rpc: the page's plain server call; args: complete (with the sign-in)
   async function heavy(rpc, fn, args) {
     if (!heavyOn(fn)) return rpc(fn, args, true);
-    const r = await rpc('cbt_lite', { p_fn: fn, p_args: args || {} }, true);
+    const r = PARTS[fn] ? await parts(rpc, fn, args || {}) : await rpc('cbt_lite', { p_fn: fn, p_args: args || {} }, true);
+    if (fn === 'cbt_catalog' && r && r.error === 'fn') { noPart.add(fn); return rpc(fn, args, true) }   // before v155
     if (r && r.ok === false && (r.status === 404 || r.error === 'missing' || r.error === 'fn')) { noLite = true; return rpc(fn, args, true) }
     if (!r || !r.ok) return r;
     const list = [...codes(r, new Set())], got = {};
@@ -148,7 +172,7 @@
   const drop = () => { try { Object.keys(localStorage).filter(k => k.startsWith('cbt_lite_')).forEach(k => localStorage.removeItem(k)) } catch (e) {} };
 
   window.cbtLite = {
-    get, fill, drop, heavy, heavyOn,
+    get, fill, drop, forget, heavy, heavyOn,
     // the store list without pictures (r.lite = true), for keeping in localStorage; pictures come with fill()
     storeData: rpc => light(rpc, 'cbt_store_lite', 'cbt_store'),
     async store(rpc) { const r = await light(rpc, 'cbt_store_lite', 'cbt_store'); if (r && r.ok) await fill(rpc, 'store', r.items, 'image'); return r },
