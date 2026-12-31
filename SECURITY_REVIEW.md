@@ -32,8 +32,8 @@ R4–R13: see the status column (v48 and the steps named there).
 
 ## 2. Findings (R1–R3 fixed in v47; R2 per the owner: no student self-service, deletion on request by the admin)
 R4, R5, R6, R10, R13: `supabase_v48_review_low.sql` (tests `break_it.sql` 18a–18j). R8: Promotions → orders show
-"Promoter's own number". R9: the admin console runs with no inline script (`script-src` hashes); `unsafe-eval` stays
-because the OCR library (Tesseract, used when importing scanned PDFs) could not be tested without it; the old backup
+"Promoter's own number". R9: the admin console runs with no inline script (`script-src` hashes); `unsafe-eval` went on
+2026-12-31 (OCR, PDF and Word import tested with `wasm-unsafe-eval` and pinned Tesseract paths); the old backup
 panel was removed on 2026-11-10 (with its looser CSP), and the console's CSP no longer lists unpkg / cdnjs. R7: `send-push` uses `SB_SECRET_KEY` when set, then the legacy keys can be turned off
 (SECURITY_RUNBOOK.md §7). R11: `supabase_backup_role.sql` + secret `SUPABASE_BACKUP_DB_URL` (BACKUP.md). R12: needs
 a custom domain (no change possible on GitHub Pages; frame-buster + CSP meta stay).
@@ -47,7 +47,7 @@ a custom domain (no change possible on GitHub Pages; frame-buster + CSP meta sta
 | R6 ✅ fixed | Low | Insider abuse: a member with Students "Full" can give a paid series free; Store "Full" can approve an order without payment. Logged, but nobody is told. [C] | `admin_need` `supabase_v35_admin_team.sql:284` | Free access given away quietly. | Owner alert (R3) for grants/approvals by members; weekly "free grants" list. | Member grants a series → owner bell. |
 | R7 🔧 ready (owner switches) | Low | Supabase may still have the **legacy** JWT `anon`/`service_role` keys enabled next to the new keys. [P] | Supabase → Settings → API Keys | A legacy key copied long ago still works. | Check whether anything uses them (Edge Function env, cron); if not, disable legacy keys and test notifications. | Old key refused; notifications still sent. |
 | R8 ✅ fixed | Low | Self-referral: a buyer can open their own promotion link before buying. [C] | `cbt_promo_attach` `supabase_v42_audit_fixes.sql:264` | Commission on one's own purchase (only if the admin pays it). | Admin payout screen flags orders whose mobile = the promoter's contact. | Flag shown. |
-| R9 ✅ partly (unsafe-inline gone; unsafe-eval kept for OCR) | Low | Admin page CSP still allows `unsafe-inline` + `unsafe-eval` (OCR, old panel). [C] | `cp-dt764twzf54s5m.html:21` | Makes any future XSS in the admin page easier. | Remove the old panel when no longer needed; test OCR with `wasm-unsafe-eval`. | Admin works with the stricter CSP. |
+| R9 ✅ fixed (`unsafe-inline` and `unsafe-eval` gone; OCR tested with `wasm-unsafe-eval`, 2026-12-31) | Low | Admin page CSP still allows `unsafe-inline` + `unsafe-eval` (OCR, old panel). [C] | `cp-dt764twzf54s5m.html:21` | Makes any future XSS in the admin page easier. | Remove the old panel when no longer needed; test OCR with `wasm-unsafe-eval`. | Admin works with the stricter CSP. |
 | R10 ✅ fixed | Info | Student codes: salted sha256 of 8 hex chars (accepted: phones keep tokens; codes only checked when typed). | `hash_code` | A full DB leak lets codes be guessed offline. | bcrypt on next code login (with token re-pointing). | — |
 | R11 🔧 ready (owner switches) | Info | Backup uses the full `postgres` login (G6). | `SUPABASE_DB_URL` secret | A leaked GitHub secret = full DB access. | Read-only role, tested on Supabase first. | — |
 | R12 ⏸ needs a domain | Info | Security headers need a custom domain behind Cloudflare (`SECURITY_MAP.md` §11). | GitHub Pages | Clickjacking only stopped by script. | When a domain is added. | — |
