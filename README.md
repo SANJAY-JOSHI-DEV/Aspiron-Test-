@@ -155,14 +155,13 @@ The font is in `lib/kalam/`. After changing `teach.js`, raise `teach.js?v=` in `
 - **Founder**: Sanjay Joshi — on `/about` (and its FAQ) and as `founder` in the Organization
   JSON-LD of every page (`index.html`, `scripts/build_seo_pages.py`).
 - Colours: graphite + gold (`--acc`, `--grad` in `landing.css`, which also colours the sign-in).
-- On a computer (or "Desktop site" on a phone) the sign-in has the student pass on the left and the form
-  on the right; without 3D it is one column.
+- On a computer (or "Desktop site" on a phone) the sign-in has the mark on the left and the form on the right.
 - **Continue with Google** is shown. While `EMAIL_LOGIN` is `false` it opens the same steps with "Google sign-in is coming soon";
   once it is `true` (PENDING.md 4.3) it signs in with Google as before. Email + password stays locked ("Coming soon").
 
 ## Student login: email + password or Google (`app28.js`, `supabase_v65_auth.sql`)
-- Look (`login.css`): a graphite and gold **student pass** drawn with CSS 3D (sharp on every phone, works without WebGL). The mobile number or email is written on it while it is typed; for the access code it turns round and shows only dots. Nothing is sent while typing. The gold ribbon behind it (`landing/scene.js`) grows with each digit. *Access code* and *Email* are two tabs over one form; on a computer the pass is on the left and the form on the right. Loops stop in lite mode and with reduce motion.
-- The login screen opens on **Access code** (mobile number + code). The **Email** tab has email + password (create account, forgot password), and **Continue with Google** is below both.
+- Look (`login.css`): no card or box. White, ink and gold; the **3D Aspiron mark acts on what the student does** (`acting()` in `landing/scene.js`; the same moves in CSS where there is no 3D): it turns with each digit of the number, pulls its cap down while the access code is typed, turns while the code is checked, shakes its head and loses the cap for a moment at a wrong code (the gold turns red), and throws the cap with confetti at the right one ("Welcome, name", about 2 seconds, a tap skips it), then the app opens. `au3Mood('busy' | 'no' | 'ok')` and `au3Win(name)` in `app28.js` start these. With reduce motion there is no motion and no wait. While the keyboard is open the mark stays above the two fields. What is typed is never given to the 3D or sent before *Sign in*.
+- The login screen is mobile number + access code. **Email or Google** is a small link below it and opens its own screen (Google, email + password, create account, forgot password), which says that the access code is entered once the first time.
 - Supabase Auth is used only to prove who the student is: the database (`student_signin`) then gives the usual sign-in token (`st1.…`), the app keeps that, and the Supabase session is ended. Every other function, the 2-device limit, block and sign-out work as before.
 - A login is joined to **one** student (`students.auth_uid`). An existing student joins it once with mobile number + access code (`student_link`, 10 wrong codes an hour per login). A new student sends a request with name + mobile (`student_request`); after approval the login alone signs in. A request never joins a number that already has an account, and the answer never says whether it has one.
 - Only a confirmed email counts (Google logins are confirmed). The three `student_*` functions are open only to the `authenticated` role; everything `cbt_*` stays closed to it (v35).

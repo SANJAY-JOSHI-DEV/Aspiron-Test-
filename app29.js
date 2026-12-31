@@ -70,8 +70,8 @@ addEventListener('popstate',()=>{
 });
 
 /* ---------- 3D picture (landing/scene.min.js) ---------- */
-const LP3V=3;
-const LP3=window.LP3={img:'landing/img/',v:LP3V,pick:-1,marks:460,digits:0,login:false,model:0,g:0,paused:false,still:false,change(){},
+const LP3V=4;
+const LP3=window.LP3={img:'landing/img/',v:LP3V,pick:-1,marks:460,digits:0,focus:'',win:false,login:false,model:0,g:0,paused:false,still:false,change(){},
  F:[['test','Test series','Full syllabus, part and chapter tests, live or whenever you are ready.'],['pyq','PYQ Analyzer','Previous year questions by chapter, and which chapters come most.'],['mistakes','Mistake Notebook','Every wrong or skipped question, saved until you master it.'],['lab3d','3D Lab','Models you can turn and zoom, sorted by subject and chapter.'],['ptable','Periodic table','Trends, groups and blocks, with notes on every element.'],['ranks','Ranks','Your place after each test, and overall.'],['tracker','Study tracker','A weekly plan with targets and your day streak.'],['lib','Library','Notes, question bank, flash cards and study material.'],['tools','Tools','Focus timer, marks calculator and rank estimator.'],['gen','Test generator','Pick chapters and time, and make your own test.']]};
 let LP3S=null,LP3P=null,LP3NO=false;
 // ?lp3=1 forces it, ?lp3=still draws it without motion (for checking), ?lp3=0 switches it off
@@ -93,7 +93,7 @@ function lpShots(){
   document.querySelectorAll('#lp .lp-shot img').forEach(i=>{let n=i.dataset.n;if(n==='exam'&&LP3.pick>=0)n+=LP3.pick;if(n==='all')n=LP3.F[((LP3.g%10)+10)%10][0];const u=LP3.img+t+'-'+n+'.webp?v='+LP3V;if(i.getAttribute('src')!==u)i.src=u});
 }
 function lp3Mode(isLogin){
-  LP3.login=!!isLogin;LP3.digits=0;LP3.paused=false;
+  LP3.login=!!isLogin;LP3.digits=0;LP3.focus='';LP3.win=false;LP3.paused=false;
   if(LP3NO){lp3Flat();return}
   if(LP3S){LP3S.bind();return}
   if(LP3P)return;
@@ -118,7 +118,7 @@ function lp3Stop(){
   const h=document.getElementById('lp3h');if(h)h.remove();document.documentElement.classList.remove('lp3on','lp3want');LP3.change=()=>{};
 }
 const lp3Pause=on=>{LP3.paused=!!on;LP3.change()};
-// ten lights behind the sign-in: one for each digit of the mobile number
+// the mark on the sign-in screen turns with every digit of the mobile number
 document.addEventListener('input',e=>{if(LP3.login&&e.target.id==='ph'){LP3.digits=Math.min(10,e.target.value.replace(/\D/g,'').replace(/^(0|91)(?=\d{10})/,'').length);LP3.change()}});
 
 /* ---------- the page ---------- */

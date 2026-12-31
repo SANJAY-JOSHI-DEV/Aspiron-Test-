@@ -231,12 +231,15 @@ html.lp3on .lp-t{will-change:transform,opacity}
 .au3-x{position:absolute;left:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:3;width:46px;height:46px;border-radius:50%;border:1px solid var(--hair);
   display:grid;place-items:center;background:var(--chip);color:var(--tx);cursor:pointer}
 .au3-x svg.i{width:20px;height:20px}
-/* ---------- sign-in: same colours; the gold ribbon is drawn behind the pass ---------- */
+/* ---------- sign-in: same colours; white, ink and gold; the page has one colour with the 3D picture ---------- */
 .au3-btn.pri,html[data-theme="dark"] .au3-btn.pri{background:var(--ink);color:var(--onInk);box-shadow:none}
+html[data-theme="dark"] .au3{--chip:#19191c;--glass:rgba(20,20,23,.92)}
 html[data-theme="dark"] .au3 .au3-steps li>i{background:var(--ink);color:#17130a}.au3 .au3-ok{background:var(--ink);color:var(--onInk);box-shadow:none}
 .au3 .au3-s{margin-top:8px}
 .au3{color-scheme:light}html[data-theme="dark"] .au3{color-scheme:dark}
 html.lp3want .au3,html.lp3on .au3{background:none}
+.au3{--bg:#ffffff;--surface2:#ffffff;--line:#dcdcdf;--mut:#5f6066}html[data-theme="dark"] .au3{--bg:#0c0c0e;--surface:#141417;--surface2:#141417;--line:#34343a;--tx:#f5f2ea;--mut:#a3a09a}
+.au3-sheet .au3-f input{height:58px;border-radius:16px}.au3-sheet .au3-btn{height:58px;border-radius:16px;font-size:16.5px}.au3-sheet .au3-f label{top:19px}
 
 /* ---------- calm: reduce motion ---------- */
 @media (prefers-reduced-motion:reduce){.lp *,.lp *::before,.lp *::after{animation:none!important;transition:none!important}}

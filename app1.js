@@ -214,7 +214,7 @@ async function doLogin(){
     if(r.error==='device_limit'&&!$('#devhelp'))$('#er').insertAdjacentHTML('afterend',`<button id="devhelp" class="btn soft block" style="margin-bottom:10px" onclick="supportSheet('Hi, please reset the devices on my account. Mobile: ${m}')">📱 Ask for device reset</button>`);
     return}
   AUTH={mobile:m,code:isTok(r.token)?r.token:c,name:r.name};LS.set('cbt_auth',AUTH);LS.del('cbt_dping');updateHeader();CAT=null;
-  await flushPending();
+  await Promise.all([flushPending(),typeof au3Win==='function'?au3Win(r.name):0]);   // the sign-in screen's happy end
   location.hash='#/';route();
 }
 function requestView(){

@@ -52,6 +52,10 @@ const logo=new T.Group(),LP=[];{const seenD=[[-3.2,-1.4,4,1.5,-1.2],[1.6,-2.2,-5
   if(!geos.length)return;const bb=new T.Box3();geos.forEach(g=>{g.computeBoundingBox();bb.union(g.boundingBox)});const c=bb.getCenter(new T.Vector3());geos.forEach(g=>{dome(g,540,567,.0017);g.translate(-c.x,-c.y,-c.z);G.add(new T.Mesh(g,isI?ivory:gold))});
   G.userData={id,x:c.x,y:c.y,z:z*100+c.z-d*50,e:seenD[n],geos,mat:isI?ivory:gold};logo.add(G);LP.push(G)});
  const k=4.5/465;logo.scale.set(k,-k,k)}
+/* the sign-in screen moves the cap as one piece, and the tassel hangs from its cord */
+const CX=500,CY=452,capG=new T.Group(),capI=new T.Group(),tasH=new T.Group();capG.position.set(CX,CY,0);capI.position.set(-CX,-CY,0);capG.add(capI);logo.add(capG);
+LP.forEach(g=>{if(/bCap|bArc|bTas/.test(g.userData.id))capI.add(g);if(g.userData.id==='bTas'){g.userData.geos[0].computeBoundingBox();let y=1e9;g.userData.geos.forEach(q=>{q.computeBoundingBox();y=Math.min(y,q.boundingBox.min.y)});const l=[...g.children];tasH.position.y=y;l.forEach(m=>{m.position.y=-y;tasH.add(m)});g.add(tasH)}});
+const star=LP.find(g=>g.userData.id==='bSt');
 const logoH=new T.Group();logoH.add(logo);logo.position.set(-540*4.5/465,567*4.5/465+.42,0);stage.add(logoH);
 /* ASPIRON, standing under the mark: one mesh per letter */
 const word=new T.Group(),LT=[];{const w=document.getElementById('bWord'),k=4.7/954.5;if(w)for(const p of new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg">${w.outerHTML.replace(/currentColor/g,'#ffffff').replace(/url\([^)]*\)/g,'#ffffff')}</svg>`).paths)for(const s of SVGLoader.createShapes(p)){const g=new T.ExtrudeGeometry(s,{depth:46,bevelEnabled:true,bevelThickness:3,bevelSize:1.6,bevelOffset:-1,bevelSegments:3,curveSegments:10});dome(g,540,886,.0008);g.computeBoundingBox();const c=g.boundingBox.getCenter(new T.Vector3());g.translate(-c.x,-c.y,-c.z);const m=new T.Mesh(g,ivory);m.userData={x:c.x,y:c.y};LT.push(m);word.add(m)}
@@ -123,6 +127,31 @@ function draw(){R.clear();if(mirror){clip.normal.set(0,1,0);clip.constant=99}R.r
  if(mirror){stage.scale.y=-1;stage.position.y=2*FLOOR;clip.normal.set(0,-1,0);clip.constant=FLOOR;R.render(S,cam);stage.scale.y=1;stage.position.y=0;R.clearDepth();clip.normal.set(0,1,0);clip.constant=99}
  R.render(FL,cam);R.render(S,cam)}
 
+/* ---------- sign-in: the mark acts ----------
+   UI.focus: 'ph' | 'cd' | '' (the field in use). UI.digits: digits of the number typed so far. UI.act(kind):
+   'busy' turns while the code is checked, 'no' shakes its head and loses the cap for a moment, 'ok' throws the cap, 'key' a small hop. */
+const CN=90,conf=new T.InstancedMesh(new T.PlaneGeometry(.13,.2),new T.MeshStandardMaterial({color:'#ffffff',metalness:.55,roughness:.35,side:T.DoubleSide}),CN),co=new T.Object3D(),CF=[];conf.frustumCulled=false;conf.visible=false;S.add(conf);
+{const c=['#f0c067','#e2a53c','#f8e3b0','#b9822b','#f6f3ec'].map(x=>new T.Color(x));for(let i=0;i<CN;i++){const a=i*2.399,r=.25+.75*((i*7919%97)/97);CF.push([Math.cos(a)*r*3.6,4.4+((i*5381%89)/89)*4.6,Math.sin(a)*r*2.6+1,a,3+(i%7)]);conf.setColorAt(i,c[i%5])}}
+const RED=new T.Color('#d8432f'),A={k:'',s:0,ang:0,spd:0,hid:0,zo:0,ph:0,hop:0,hv:0,ta:0,tv:0,pr:0,st:0};let FW=null,F0=null;
+UI.act=k=>{if(k==='key'){A.hv+=1.5;A.st=1}else{A.k=k;A.s=0}wake()};
+function acting(dt,ez){
+ const k=A.k;A.s+=dt;const s=A.s,no=k==='no',ok=k==='ok';if(no&&s>2.5||ok&&s>3.4){A.k='';}
+ /* the turn while checking; it always ends facing the student */
+ A.spd+=((k==='busy'?6.5:0)-A.spd)*ez(5);if(k==='busy')A.ang+=A.spd*dt;else{const g=Math.ceil(A.ang/TAU-.02)*TAU;A.ang+=(g-A.ang)*ez(9);if(g-A.ang<.002)A.ang=0}
+ A.hid+=((UI.focus==='cd'&&!no&&!ok?1:0)-A.hid)*ez(6);A.ph+=((UI.focus==='ph'&&!k?1:0)-A.ph)*ez(5);A.zo+=((ok?1:no?.9:k==='busy'?.6:UI.focus==='cd'?.35:0)-A.zo)*ez(no||ok?7:3.2);
+ A.hv+=(-A.hop*150-A.hv*11)*dt;A.hop+=A.hv*dt;A.st*=1-Math.min(1,dt*4);
+ let ry=Math.sin(t*.45)*.2*(1-A.hid)*(1-A.ph)+A.hid*.5+A.ph*(-.42+UI.digits*.075)+A.ang,rx=A.hid*.16+A.ph*.1,rz=0,y=Math.sin(t*.8)*.06+A.hop*.6,cx=0,cy=-Math.max(0,A.hop)*30,cr=0,ck=0,red=0,big=1;
+ if(no){ry+=Math.sin(s*17)*Math.exp(-s*2)*.75*seg(s,0,.06);const u=seg(s,.1,.86);cy-=4*u*(1-u)*165;ck-=TAU*sm(u);const l=seg(s,.86,1.02)*(1-ss(seg(s,1.72,2.05)));cr=l*(-.36+Math.sin((s-.86)*21)*Math.exp(-(s-.86)*5)*.2);cx=-l*26;cy+=l*20-bump(s,1.72,1.85,1.88,2.05)*46;rx+=.24*bump(s,.6,.95,1.6,2);y-=.16*bump(s,.6,.95,1.6,2);red=bump(s,0,.12,.55,1.5)}
+ if(ok){y+=-.28*bump(s,0,.16,.18,.34)+.62*Math.max(0,Math.sin(PI*seg(s,.2,.85)));ry+=TAU*ss(seg(s,.16,1.15));const u=seg(s,.24,1.75);cy-=4*u*(1-u)*400;ck-=TAU*2*u;cr=Math.sin(u*PI)*.5;big=1+.06*Math.sin(PI*seg(s,.2,.9));A.st=Math.max(A.st,bump(s,.2,.4,1.4,2.4))}
+ cy+=A.hid*64;cx-=A.hid*8;ck+=A.hid*.34;cr+=A.hid*.05;                       /* the cap comes down over the eyes while the code is typed */
+ logoH.rotation.set(rx+sy*.18,ry+drag+sx*.7,rz);logoH.position.y=y;logoH.scale.setScalar(big);capG.position.set(CX+cx,CY+cy,0);capG.rotation.set(ck,0,cr);
+ /* the tassel: a real pendulum, pushed by every move of the mark and the cap */
+ const w=ry+cr*2.2+ck*.25+cy*.004,push=dt?cl((w-A.pr)/dt,-14,14):0;A.pr=w;A.tv+=(-A.ta*46-A.tv*2.6+push*4.6+Math.sin(t*1.1)*1.6)*dt;A.ta=cl(A.ta+A.tv*dt,-1.15,1.15);tasH.rotation.z=A.ta-cr;
+ if(star){star.scale.multiplyScalar(1+A.st*.55);star.rotation.z=A.st*1.3+Math.sin(t*.7)*.12}
+ if(red>.002){gold.color.lerp(RED,red*.85);goldD.color.copy(gold.color)}
+ conf.visible=ok&&s>.2;if(conf.visible){const q=s-.2;for(let i=0;i<CN;i++){const c=CF[i],d=(1-Math.exp(-q*1.7))/1.7;co.position.set(c[0]*d*1.5,-.4+c[1]*d*1.7-1.55*q*q,c[2]*d);co.rotation.set(c[3]+q*c[4],q*c[4]*.7,c[3]);co.scale.setScalar(sm(seg(q,0,.12))*(1-seg(q,2,2.8))+.0001);co.updateMatrix();conf.setMatrixAt(i,co.matrix)}conf.instanceMatrix.needsUpdate=true}
+}
+
 /* ---------- timeline ---------- */
 const PI=Math.PI,TAU=PI*2;
 /* phone: x, y, z, turn x, turn y, turn z, size */
@@ -133,7 +162,7 @@ const CA=[[-2.4,.6,14.6,.25,.21],[2.3,.7,12.7,.05,.205],[-1.2,.3,12.6,.05,-.21],
    camera steps back and shifts until they stand in the free space (upright: between the top bar and the words; else: beside the words). */
 const FIT=[],fc=new T.PerspectiveCamera(30,1,2,200),fv=new T.Vector3(),fe=new T.Euler();
 const boxP=(w,y0,y1,z)=>[-w,w].flatMap(x=>[y0,y1].flatMap(y=>[-z,z].map(k=>[x,y,k])));
-function pts(k){if(UI.login)return boxP(.2,-2.4,3.2,.1);if(k===0)return boxP(2.55,-3,2.85,.5);
+function pts(k){if(k===0)return UI.login?boxP(2.5,-2.02,2.8,.4):boxP(2.55,-3,2.85,.5);
  if(k===5)return[...boxP(1.35,-2.6,2.95,.1).map(([x,y,z])=>[x,y,z-2.6]),...boxP(3.1,-3,-2.6,.3).map(([x,y,z])=>[x,y,z+1.1])];if(k===7)return boxP(2.6,-3,2.85,.5);
  const o=PO[k],l=boxP(PW/2+.05,-PH/2-.05,PH/2+.05,.14);if(k===1||k===3)(k===1?C1:C3).forEach(g=>{const u=g.userData;l.push([u.cx+u.dx-u.w/2,u.cy+u.dy,u.z+.2],[u.cx+u.dx+u.w/2,u.cy+u.dy,u.z+.2])});
  if(k===4)l.push(...boxP(.95,-3,2.3,.9).map(([x,y,z])=>[x,y,z,1]));
@@ -145,13 +174,14 @@ function fitOne(k,x0,x1,y0,y1){const c=CA[k],L=pts(k);let f=1,X=0,Y=0;fc.aspect=
 let box=null,secs=[],txt=[],tops=[],tail=1e9;
 /* sharpness first: a phone never goes below 1.5 (2 and more on most), a slow one shows the still pictures instead */
 const DP=devicePixelRatio||1,QMAX=Math.min(DP,coarse?2.6:2),TIER=[QMAX,Math.min(QMAX,2.2),Math.min(QMAX,1.85),Math.min(QMAX,1.5)].filter((v,i,a)=>!i||v<a[i-1]-.05);
-let ld=0,q0=0,dpr=QMAX,mx=0,my=0,sx=0,sy=0,P=0,th=isLight()?1:0,G=0,drag=0,dv=0,down=null,raf=0,last=0,t=0,intro=RM?1:0,vP=0,model=0,oW=0,oH=0,mouse=false,ref=16.7,win=[],hold=0,shown=false;
+let q0=0,dpr=QMAX,mx=0,my=0,sx=0,sy=0,P=0,th=isLight()?1:0,G=0,drag=0,dv=0,down=null,raf=0,last=0,t=0,intro=RM?1:0,vP=0,model=0,oW=0,oH=0,mouse=false,ref=16.7,win=[],hold=0,shown=false,FD=0;
 function tier(k){q0=cl(k,0,TIER.length-1);dpr=TIER[q0];fit(true)}
 function fit(force){const[w,h]=shape();if(!force&&w===oW&&h===oH)return;oW=w;oH=h;W=w;H=h;R.setPixelRatio(dpr);R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();measure();wake()}
 /* the page is measured here only (never inside a frame): reading the layout while scrolling is what makes scrolling stutter */
 function measure(){tops=secs.map(s=>[s.offsetTop,s.offsetHeight]);const x=box&&box.querySelector('.lp-tail');tail=x?x.offsetTop:1e9;
  const top=port?(W>560?84:72):short?56:86,g=port?Math.max(16,W*.05):0;
- if(UI.login){const c=document.querySelector('.au3-pass'),r=c&&c.offsetParent?c.offsetParent.getBoundingClientRect():null;if(r){const y=r.top+c.offsetTop,k=c.offsetHeight*.34;FIT[0]=fitOne(0,r.left+c.offsetLeft,r.left+c.offsetLeft+c.offsetWidth,y-k,y+c.offsetHeight+k)}return}
+ if(UI.login){const c=document.querySelector('.au3-stage'),r=c&&c.offsetParent?c.getBoundingClientRect():null;if(r&&r.height){const w=r.width,h=r.height,x=r.left,y=r.top,T0=port?Math.min(h*.2,74):h*.14;
+   FIT[0]=port&&h>250?fitOne(0,x+w*.1,x+w*1.2,y-h*.02,y+h*1.12):fitOne(0,x+w*.12,x+w*.88,y+T0*.7,y+h*.94);FW=UI.win?fitOne(0,W*.16,W*.84,H*.24,H*.6):fitOne(0,x+w*.1,x+w*.9,y+T0,y+h*.97);if(!F0)F0=FIT[0].slice();wake()}return}
  txt.forEach((x,k)=>{if(k===6||!CA[k])return;const f=x.firstElementChild,r=secs[k].classList.contains('r');
   if(port)FIT[k]=fitOne(k,g,W-g,top,Math.max(top+110,f.offsetTop-(k===5?18:k===0?26:38)));
   else{const e=[...x.children].filter(c=>c.offsetWidth),a=Math.min(...e.map(c=>c.offsetLeft)),b=Math.max(...e.map(c=>c.offsetLeft+c.offsetWidth)),m=W*.035;FIT[k]=r?fitOne(k,m,a-m,top,H-(short?14:44)):fitOne(k,b+m,W-m,top,H-(short?14:44))}});
@@ -161,24 +191,24 @@ function goal(){if(!box||!tops.length)return 0;const y=box.scrollTop;let i=tops.
 const CK={},col=k=>CK[k]||(CK[k]=new T.Color(k)),v3=new T.Vector3(),q=[],lerpC=(o,a,b)=>o.copy(col(a)).lerp(col(b),th);
 const NAMES=['home','home','exam','stats','lab3d','ranks','test','test'];
 function wake(){if(!raf&&!dead&&shown&&!UI.paused&&!document.hidden)raf=requestAnimationFrame(frame)}
-function frame(now){raf=0;if(dead)return;const real=now-last,dt=Math.min(.05,real/1000||.016);last=now;
+function frame(now){raf=0;if(dead)return;const real=now-last,dt=FD||Math.min(.05,real/1000||.016);last=now;
  if(box&&box.scrollTop>tail+40&&intro===1)return;   /* the footer part covers the picture: rest */
  if(upq.length)upload(Math.abs(vP)<.02);
- if(!RM)t+=dt;const ez=v=>RM?1:1-Math.exp(-dt*v);
+ if(!RM||FD)t+=dt;const ez=v=>RM&&!FD?1:1-Math.exp(-dt*v);
  const g0=goal(),p0=P;P+=(g0-P)*ez(coarse?13:9);if(Math.abs(g0-P)<.0004)P=g0;const p=P;vP+=((RM?0:(P-p0)/dt)-vP)*ez(7);const rush=cl(Math.abs(vP)*.5),lean=cl(vP*.08,-.1,.1);th+=((isLight()?1:0)-th)*ez(5);if(th>.997)th=1;if(th<.003)th=0;
  sx+=(mx-sx)*ez(4.5);sy+=(my-sy)*ez(4.5);if(!down){drag+=dv*dt;dv*=.93;drag*=1-dt*.7}intro=Math.min(1,intro+dt/2.2);const iv=out(intro),m=small();
  const i=Math.min(6,Math.floor(p)),j=i+1,L=ss(seg(p,i+.45,i+1));for(let k=0;k<7;k++)q[k]=mix(PO[i][k],PO[j][k],L);
  /* theme */
- S.environment=ENV[th>.5?1:0]||ENV[0]||ENV[1];lerpC(S.fog.color,'#0b0c10','#f6f6f7');lerpC(sky.material.uniforms.a.value,'#1d2029','#ffffff');lerpC(sky.material.uniforms.b.value,'#0b0c10','#eeeff2');lerpC(floor.material.uniforms.c.value,'#0b0c10','#f1f2f4');slotM.color.copy(col('#131517')).lerp(col('#f0f0ee'),th);floor.material.uniforms.k.value=mix(.9,.82,th);
+ S.environment=ENV[th>.5?1:0]||ENV[0]||ENV[1];lerpC(S.fog.color,UI.login?'#0c0c0e':'#0b0c10','#f6f6f7');lerpC(sky.material.uniforms.a.value,UI.login?'#201f1e':'#1d2029','#ffffff');lerpC(sky.material.uniforms.b.value,UI.login?'#0c0c0e':'#0b0c10',UI.login?'#f4f3f1':'#eeeff2');lerpC(floor.material.uniforms.c.value,UI.login?'#0c0c0e':'#0b0c10',UI.login?'#f6f5f3':'#f1f2f4');slotM.color.copy(col('#131517')).lerp(col('#f0f0ee'),th);floor.material.uniforms.k.value=mix(.9,.82,th);
  lerpC(ivory.color,'#f6f3ec','#17171c');ivory.metalness=.85*th;ivory.roughness=mix(.3,.2,th);ivory.envMapIntensity=mix(1,.8,th);gold.envMapIntensity=goldD.envMapIntensity=mix(1.25,.92,th);lerpC(gold.color,'#f0c067','#e2a53c');goldD.color.copy(gold.color);lerpC(cardM.color,'#2b2d33','#d9dadd');lerpC(steel.color,'#b4b1ab','#e4e5e9');rim.intensity=.6*(1-th);cur.intensity=mix(3.5,0,th)*(1-seg(p,.8,1.05));dust.material.opacity=.55*(1-th);dust.visible=th<.95;
  sky.material.uniforms.r.value=W/H*.62;const shift=mix(CA[i][4],CA[j][4],L);sky.material.uniforms.m.value.set(m?0:shift*2,m?.4:.12);
  /* logo */
- const e=UI.login?1:p<4?sm(seg(p,.1,.92)):1-out(seg(p,6.57,6.95));explode(Math.max(e,1-iv));logoH.rotation.set(0,Math.sin(t*.45)*.2+drag+(p<4?p*.7:(p-7)*.9),0);logoH.position.y=Math.sin(t*.8)*.06;
+ const e=UI.login?0:p<4?sm(seg(p,.1,.92)):1-out(seg(p,6.57,6.95));explode(Math.max(e,1-iv));word.visible=!UI.login;if(UI.login)acting(dt,ez);else{if(conf.visible)conf.visible=false;capG.position.set(CX,CY,0);capG.rotation.set(0,0,0);tasH.rotation.z=0;logoH.scale.setScalar(1);logoH.rotation.set(0,Math.sin(t*.45)*.2+drag+(p<4?p*.7:(p-7)*.9),0);logoH.position.y=Math.sin(t*.8)*.06}
  /* phone */
  const D=drag*(i===6||j===6&&L>.5?0:1);P1.position.set(q[0],(i===6?mix(PO[6][1],PO[7][1],ss(seg(p,6.42,6.62))):q[1])+(i===3||i===4?Math.sin(PI*L)*.8:0)+(p>.8&&p<3.6?Math.sin(t*.9)*.05:0),q[2]);P1.rotation.set(q[3]+sy*.12+lean,q[4]+D+sx*.22+(p-Math.round(p))*.22,q[5]);P1.scale.setScalar(q[6]);P1.visible=!UI.login&&p>.3;P1.userData.gl.o.value=mix(-1.2,1.6,((P1.rotation.y*.6+.62+Math.sin(t*.35)*.12)%1+1)%1);P1.userData.gl.k.value=mix(.032,.012,th)*(1-dim*.4);
  let nm=NAMES[L>.5?j:i];if(nm==='exam'&&UI.pick>=0)nm+=UI.pick;const tx=shot(nm);P1.userData.s.map=tx;
  dim=Math.max(bump(p,.82,1.02,1.48,1.66),bump(p,2.82,3.02,3.48,3.66));P1.userData.s.color.setScalar(1-dim*mix(.12,.05,th));pop(C1,bump(p,.82,1.02,1.48,1.66),t,shot('home'));if(p>2.3)pop(C3,bump(p,2.82,3.02,3.48,3.66),t,shot('stats'));else C3.forEach(g=>g.visible=g.userData.hole.visible=false);
- {const lg=UI.login;ld+=((lg?.42+.058*UI.digits:0)-ld)*ez(3.2);const a=Math.floor(RN*(lg?Math.min(1,ld*iv):out(seg(p,.5,1.1)))),b=lg?0:Math.floor(RN*sm(seg(p,1.45,1.85)));ribbon.visible=a>b;ribbon.geometry.setDrawRange(b*6,(a-b)*6);ribbon.rotation.y=lg?t*.22+sx*.8:p*1.6+t*.12;ribbon.scale.set(lg?1.75:1,lg?.8:1,lg?1.75:1);ribbon.position.y=lg?.2:0}
+ {const a=Math.floor(RN*out(seg(p,.5,1.1))),b=Math.floor(RN*sm(seg(p,1.45,1.85)));ribbon.visible=!UI.login&&a>b;ribbon.geometry.setDrawRange(b*6,(a-b)*6);ribbon.rotation.y=p*1.6+t*.12}
  /* lab */
  const la=bump(p,3.86,4.12,4.48,4.66);lab.visible=la>.002;model+=(UI.model-model)*ez(6);if(lab.visible){const a=out(la)*(1-sm(model)),b=out(la)*sm(model);dna.scale.set(a+.001,a+.001,a+.001);atom.scale.setScalar(b+.001);dna.visible=a>.01;atom.visible=b>.01;dna.rotation.y=t*.5+drag*2+p*2;atom.rotation.y=drag*2+p;atom.userData.n.rotation.y=t*.4;el.forEach((x,k)=>x.rotation.z=k*2.1+t*(1.2+k*.25));beam.material.uniforms.a.value=la*mix(1,.8,th)}
  /* rank */
@@ -187,15 +217,17 @@ function frame(now){raf=0;if(dead)return;const real=now-last,dt=Math.min(.05,rea
  const ga=sm(seg(p,5.55,6))*(1-sm(seg(p,6.42,6.62))),n=ring.length;if(p>5.4){const want=UI.g+(p>6.25?1:0);G+=(want-G)*ez(down?16:8);if(p>5.9)UI.label(Math.round(G));const Rr=6.5;ring.forEach((o,k)=>{const a=(k-G)*TAU/n,x=Math.sin(a)*Rr,z=Math.cos(a)*Rr-Rr;if(k){const v=sm(cl(ga*1.6-Math.abs(((k+5)%n)-5)*.1));o.visible=v>.01&&z>-Rr*1.15;o.position.set(x,mix(-7,.05+Math.sin(t*.8+k)*.05,v),z);o.rotation.set(0,a+(1-v)*2,0);o.scale.setScalar(.9)}else{o.position.lerp(v3.set(x,.05,z),ga);o.rotation.y=mix(o.rotation.y,TAU+a,ga)}if(o.visible){const tt=shot(k===0&&p<5.75?nm:UI.F[k][0]);o.userData.s.map=tt;}})}else ring.forEach((o,k)=>{if(k)o.visible=false});
  dust.rotation.y=t*.02+p*.5;dust.material.size=mix(.05,.075,rush);dust.position.y=Math.sin(t*.12)*.4;
  /* floor marks: warm light in the dark, soft shadow in the light */
- const near=(1-seg(Math.abs(q[1]),1.5,6))*(1-ga),lo=1-e;lerpC(bMain.material.color,'#c98f3a','#1a1713');bMain.material.opacity=mix(.4,.42,th)*(UI.login?.9:Math.max(near*seg(p,.5,.9),lo));bMain.scale.set(mix(3.6,6.4,lo),mix(1.3,2,lo),1);bMain.position.z=q[2]*near;bWide.material.color.copy(bMain.material.color);bWide.material.opacity=mix(.26,.3,th)*Math.max(ra,ga*(m?.3:.7));bWide.scale.set(9,4,1);bWide.position.z=ra>0?1:0;
+ const near=(1-seg(Math.abs(q[1]),1.5,6))*(1-ga),lo=1-e;lerpC(bMain.material.color,'#c98f3a','#1a1713');bMain.material.opacity=mix(.4,.42,th)*Math.max(near*seg(p,.5,.9),lo);bMain.scale.set(mix(3.6,6.4,lo),mix(1.3,2,lo),1);bMain.position.z=q[2]*near;bWide.material.color.copy(bMain.material.color);bWide.material.opacity=mix(.26,.3,th)*Math.max(ra,ga*(m?.3:.7));bWide.scale.set(9,4,1);bWide.position.z=ra>0?1:0;
  /* camera */
- const A=CA[i],B=CA[j],mid=Math.sin(PI*L),fi=FIT[UI.login?0:i]||[1,0,0],fj=FIT[UI.login?0:j]||fi,far=mix(fi[0],fj[0],L);cam.position.set(mix(A[0],B[0],L)+sx*1.4,mix(A[1],B[1],L)-sy*.8+mid*.3,(mix(A[2],B[2],L)+(1-iv)*4+rush*.35)*far);cam.lookAt(0,mix(A[3],B[3],L),0);
+ const A=CA[i],B=CA[j],mid=Math.sin(PI*L),fi=UI.login?login3(ez):FIT[i]||[1,0,0],fj=UI.login?fi:FIT[j]||fi,far=mix(fi[0],fj[0],L);cam.position.set(mix(A[0],B[0],L)+sx*1.4,mix(A[1],B[1],L)-sy*.8+mid*.3,(mix(A[2],B[2],L)+(1-iv)*4+rush*.35)*far);cam.lookAt(0,mix(A[3],B[3],L),0);
  S.fog.near=mix(16.5,20.5,ga)*far;S.fog.far=mix(32,38,ga)*far;cam.setViewOffset(W,H,-W*mix(fi[1],fj[1],L),-H*mix(fi[2],fj[2],L),W,H);
  cur.position.set(cam.position.x*.3+sx*9+(mouse?0:Math.sin(t*.7)*5),-sy*6+1+(mouse?0:Math.cos(t*.5)*1.5),5);
  /* words */
  for(let k=0;k<txt.length;k++){const a=k===0?1:sm(seg(p,k-.16,k-.01)),b=k===7?1:1-sm(seg(p,k+.36,k+.49)),o=Math.round(Math.min(a,b)*250)/250,x=txt[k];if(x._o===o)continue;x._o=o;x.style.opacity=o;x.style.visibility=o<.01?'hidden':'visible';if(!RM)x.style.transform=`translate3d(0,${((1-a)*46-(1-b)*46).toFixed(1)}px,0)`}
  draw();if(!RM&&intro===1)pace(real,now);
  if(!RM)wake();else if(P!==g0||Math.abs(G-UI.g)>.01&&p>5.4||upq.length||Math.abs(th-(isLight()?1:0))>0||Math.abs(UI.model-model)>.01)wake()}
+/* sign-in: close up while it is calm, a step back when the whole mark has to act */
+function login3(ez){const a=FIT[0]||[1,0,0],b=FW||a;if(!F0)F0=a.slice();for(let n=0;n<3;n++)F0[n]+=(mix(a[n],b[n],A.zo)-F0[n])*ez(9);return F0}
 /* keeps up with the screen: 60, 90, 120, 144 or 180 pictures a second, whatever it can show. One step softer only after
    two slow stretches in a row, so a single hiccup (a message, a low battery notice) never costs sharpness */
 let late=0;
@@ -230,6 +262,7 @@ await new Promise(r=>{const n=()=>{raf=0;frame(performance.now());r()};if(raf)ca
 /* the rest of the screens and the other theme's light wait until the first picture is up */
 later.push(setTimeout(()=>{['exam','stats','lab3d','ranks','test'].forEach(shot)},900));
 later.push(setTimeout(()=>{const l=isLight()?0:1;if(!dead&&!ENV[l]){ENV[l]=studio(!!l);win.length=0;hold=performance.now()+600;wake()}},2600));
-return{bind,wake,measure,info:()=>({tier:q0,dpr,ref,calls:R.info.render.calls,P,mirror,late}),
+return{bind,wake,measure:()=>{measure();wake()},film:d=>{FD=d;frame(last+d*1000);FD=0},   /* film: one picture, d seconds later (checks) */
+ info:()=>({tier:q0,dpr,ref,calls:R.info.render.calls,P,mirror,late}),
  stop}
 }

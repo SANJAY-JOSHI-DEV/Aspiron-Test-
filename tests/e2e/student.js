@@ -184,9 +184,12 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(!!(await p.$('#lpApp')), 'landing: closed once, the "Get the app" pop-up comes again after a refresh');
   await p.click('#lpApp .lp-btn.txt'); await p.waitForTimeout(400);
   await p.click('.lp-login'); await p.waitForSelector('#ph');
-  await p.fill('#ph', '+91 98765 43210'); ok((await p.textContent('#au3num')) === '9876543210', 'sign-in: the mobile number is written on the student pass');
-  await p.fill('#cd', 'SECRET12'); ok(await p.evaluate(() => $('#au3pass').classList.contains('back') && document.querySelectorAll('#au3dots i.on').length === 8 && !/SECRET12/.test($('#au3pass').textContent)), 'sign-in: the pass turns for the access code and shows only dots');
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login(); }); await p.waitForSelector('#au3lock', { state: 'attached' });
+  await p.fill('#ph', '+91 98765 43210'); ok(await p.evaluate(() => LP3.digits === 10 && $('#app .au3').dataset.f === 'ph'), 'sign-in: the mark follows the mobile number while it is typed');
+  await p.fill('#cd', 'SECRET12'); ok(await p.evaluate(() => $('#app .au3').dataset.f === 'cd' && !/SECRET12/.test($('#app .au3').innerHTML) && !/SECRET12/.test(JSON.stringify(LP3))), 'sign-in: the cap comes down for the access code, and the code is given to nothing else on the page');
+  await p.click('#lbtn'); await p.waitForFunction(() => $('#er') && $('#er').textContent, null, { timeout: 15000 });
+  ok(await p.evaluate(() => $('#app .au3').dataset.m === 'no' && /incorrect/i.test($('#er').textContent) && !$('#lbtn').disabled && !AUTH), 'sign-in: a wrong code: the mark shakes its head, the reason is written, the button works again');
+  await p.type('#cd', '3'); ok(await p.evaluate(() => !$('#er').textContent && $('#app .au3').dataset.m !== 'no'), 'sign-in: typing again clears the message');
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login('email'); }); await p.waitForSelector('#au3lock', { state: 'attached' });
   await p.click('.au3-btn.g'); await p.waitForTimeout(300);
   ok((await p.$$('.au3-steps li')).length === 4 && /coming soon/i.test(await p.textContent('.au3-note')), 'Google (switched off): shows how to get an access code');
   await p.click('.au3-x'); await p.waitForSelector('#lp');
@@ -228,12 +231,12 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   await p.goto(BASE + 'index.html'); await toLogin(p);
   ok(await p.$('#cd') !== null && await p.$('#lbtn') !== null, 'login screen: the access code form is shown first');
   // the lock is checked with the email login switched off (the live setting is EMAIL_LOGIN: true in config.js)
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login(); }); await p.waitForSelector('#au3lock', { state: 'attached' });
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = false; login('email'); }); await p.waitForSelector('#au3lock', { state: 'attached' });
   ok(await p.evaluate(() => [...document.querySelectorAll('#au3lock input, #au3lock button')].every(e => e.disabled)), 'email + Google block: locked (every field and button disabled)');
   await p.evaluate(() => authPass()); await p.waitForTimeout(300);
   ok(!(await p.evaluate(() => localStorage.getItem('cbt_auth'))), 'locked: the email sign-in cannot be used');
   // email + Google are switched on for these checks
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.click('.au3-tabs [data-t="email"]'); await p.waitForSelector('#em');
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.click('.au3-alt'); await p.waitForSelector('#em');
   ok(!!(await p.$('.lgo')) && /Continue with Google/.test(await p.textContent('.lgo')), 'login screen: Google button shown (switched on)');
   await p.fill('#em', 'e2e@example.com'); await p.fill('#pw', 'Wrong1234'); await p.click('#abtn'); await p.waitForTimeout(800);
   ok(/incorrect/.test(await p.textContent('#er')), 'email login: wrong password is refused');
@@ -249,7 +252,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ok(!errs.length, 'no page errors (email login) ' + errs.join(' | ')); await c.close();
   ({ c, p, errs } = await mk()); await p.route(SUPA + '/auth/v1/**', authRoute);
   await p.goto(BASE + 'index.html'); await toLogin(p);
-  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.click('.au3-tabs [data-t="email"]'); await p.waitForSelector('#em');
+  await p.evaluate(() => { CBT_CONFIG.EMAIL_LOGIN = true; login(); }); await p.click('.au3-alt'); await p.waitForSelector('#em');
   await p.fill('#em', 'e2e@example.com'); await p.fill('#pw', 'Right1234'); await p.click('#abtn'); await p.waitForTimeout(3000);
   au = await p.evaluate(() => JSON.parse(localStorage.getItem('cbt_auth')));
   ok(au && au.mobile === '9000000001' && await p.$('#cd') === null, 'email login: next time the login alone signs in (no code)');
