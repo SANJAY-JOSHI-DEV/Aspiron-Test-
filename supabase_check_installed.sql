@@ -353,6 +353,10 @@ select 78, 'supabase_v155_launch_hardening.sql', case when to_regprocedure('publ
     and pg_get_functiondef('public.cbt_store_order(uuid,text,text)'::regprocedure) like '%gen_random_uuid%'
     and not has_function_privilege('anon', 'public.cbt_store()', 'execute') and not has_function_privilege('anon', 'public.cbt_banners()', 'execute')
     and not has_function_privilege('anon', 'public.cbt_store_look()', 'execute') and not has_function_privilege('anon', 'public.cbt_store_reviews()', 'execute')
-  then 'ok' else 'MISSING — run this file (last of all; again after re-running an older file)' end
+  then 'ok' else 'MISSING — run this file (last of all; again after re-running an older file)' endunion all
+-- v156: 'ok' when a schedule saved on a store card goes into its series (app and store show the same one)
+select 79, 'supabase_v156_one_schedule.sql', case when to_regprocedure('cbt_private.sched_to_series(uuid)') is not null
+    and (select count(*) from pg_trigger where tgname in ('cbt_store_files_one_schedule', 'cbt_store_items_one_schedule')) = 2
+  then 'ok' else 'MISSING — run this file (after v155; once)' end
 ) x
 order by n;

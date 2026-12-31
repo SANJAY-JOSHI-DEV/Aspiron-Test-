@@ -618,7 +618,7 @@ async function analytics(el, id, o) {
       ...qs.map(q => [q.i + 1, q.q, q.sec, q.answered, q.correct, q.answered ? Math.round(q.correct * 100 / q.answered) : 0, ...(q.opts || []), q.key == null ? '' : LET[q.key]])];
     dl((r.title || 'test').replace(/[^\w]+/g, '_') + '_analytics.csv', l); UI.toast('Downloaded');
   };
-  const openQ = i => { if (AX.openTest && canQ()) { if (o.drawer) o.drawer.close(); AX.openTest(id, { question: i }); } else UI.toast('Open the test in Test studio to edit this question', { tone: 'warn' }); };
+  const openQ = i => { if (AX.openTest && canQ()) { if (o.drawer) o.drawer.close(); AX.openTest(id, { question: i }); } else UI.toast('Open the test in All tests to edit this question', { tone: 'warn' }); };
   if (!r.students) {
     AX.set(el, h`<div class="card">${UI.empty({ icon: 'chart', title: 'Nobody has attempted this test yet.', text: 'Question-by-question numbers show here after the first submission.', action: o.drawer ? h`<button class="btn sm" data-close>Close</button>` : h`<a class="btn sm" href="#/results/tests">${icon('arrowL', 15)} All tests</a>` })}</div>`);
     return { csv: () => UI.toast('Nobody has attempted this test yet', { tone: 'warn' }) };

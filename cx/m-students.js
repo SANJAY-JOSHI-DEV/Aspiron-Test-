@@ -1046,7 +1046,7 @@ function tabHtml(s, tab, su, M, R) {
     return h`<p class="sm mut" style="margin-bottom:12px">Switch on a paid series to unlock all its tests for ${first(s)}. ${can ? '' : 'You can only view this.'}</p>
       ${V.D.paid.length ? h`<div class="card flat" style="padding:4px 16px">${join(V.D.paid, x => { const on = (s.access || []).includes(x.id); return h`<div class="s3-li"><span class="av sm" style="--c:${AX.u.hue(x.id)}">${icon('layers', 15)}</span><div class="grow"><b class="ell" style="display:block">${x.title}</b><div class="xs mut">${on && how.get(x.id) ? how.get(x.id).src + (how.get(x.id).at ? ' · ' + fmt.date(how.get(x.id).at) : '') + (how.get(x.id).amt ? ' · ' + fmt.inr(how.get(x.id).amt) : '') : on ? 'Given in admin' : (x.price_label || 'Paid series')}${x.active === false ? ' · hidden' : ''}</div></div>
           <label class="sw"><input type="checkbox" data-act="dAcc" data-ser="${x.id}" ${on ? raw('checked') : ''} ${can ? '' : raw('disabled')} aria-label="Access to ${x.title}"><i></i></label></div>`; })}</div>`
-        : h`<div class="card flat">${UI.empty({ icon: 'layers', title: 'No paid series yet', text: 'Create one in Test studio. Free series are open to everyone.' })}</div>`}
+        : h`<div class="card flat">${UI.empty({ icon: 'layers', title: 'No paid series yet', text: 'Create one in Test series. Free series are open to everyone.' })}</div>`}
       ${free.length ? h`<div class="xs mut mt12">${icon('info', 13)} Open to everyone: ${free.map(x => x.title).join(', ')}</div>` : ''}
       ${mediumHtml(s, can)}`;
   }

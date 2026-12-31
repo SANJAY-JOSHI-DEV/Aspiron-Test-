@@ -96,7 +96,7 @@ async function rpcRoute(route) {
       const up = phone ? '#ax-crumb .cb-up' : '#ax-crumb .cb-back';
       ok(!!(await page.$(up)) && !(await page.$('.ax-mlogo')), tag + ' back control present, no logo in the top bar');
       await page.click(up); await page.waitForTimeout(600);
-      ok(/#\/tests$/.test(await page.evaluate(() => location.hash)), tag + ' back from a series page lands on its parent (Test studio) without history');
+      ok(/#\/series$/.test(await page.evaluate(() => location.hash)), tag + ' back from a series page lands on its parent (Test studio) without history');
       if (phone) { const ti = await page.$eval('#ax-crumb .cb-ttl', e => e.textContent); ok(ti === 'Test studio', tag + ' phone top bar shows the page title ' + ti); }
     }
     for (const id of routes) {

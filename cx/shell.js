@@ -12,7 +12,7 @@ const S = AX.session;
 const DEPTS = [
   ['Home', 'home', [['Command centre', '#/home'], ['Notifications', '!attention']]],
   ['Students', 'users', [['All students', '#/students'], ['Verification', '#/students/verify'], ['Access requests', '#/students/requests'], ['Segments', '#/students/segments'], ['Access check', '#/access'], ['Deletion requests', '#/delreq']]],
-  ['Content', 'book', [['Test series', '#/series'], ['Test studio', '#/tests'], ['Calendar', '#/tests/calendar'], ['Question bank', '#/qbank'], ['PYQ bank', '#/pyq'], ['Flash cards', '#/flash'], ['Question of the day', '#/qotd']]],
+  ['Content', 'book', [['Test studio', '#/series'], ['Question bank', '#/qbank'], ['PYQ bank', '#/pyq'], ['Flash cards', '#/flash'], ['Question of the day', '#/qotd']]],
   ['Exams', 'live', [['Live monitor', '#/live'], ['Results', '#/results'], ['Analytics', '#/results/overview'], ['Question reports', '#/reports'], ['Integrity', '#/integrity']]],
   ['Sales', 'store', [['Orders', '#/orders'], ['Payments', '#/payments'], ['Wallets', '#/wallets'], ['Store', '#/store'], ['Tests page', '#/look'], ['Series page', '#/seriespage'], ['Plans', '#/plans'], ['Coupons & refer', '#/offers'], ['Promotions', '#/promos']]],
   ['Messages', 'megaphone', [['Broadcasts', '#/messages'], ['Push', '#/messages/push'], ['Doubts', '#/doubts'], ['Reviews', '#/reviews'], ['Test feedback', '#/testfb'], ['Social', '#/social']]],
@@ -20,6 +20,8 @@ const DEPTS = [
 ];
 const DSUB = { 'Home': 'Dashboard and what needs you', 'Students': 'Students, verification, access', 'Content': 'Tests, questions, PYQs, cards',
   'Exams': 'Live tests, results, reports, integrity', 'Sales': 'Orders, payments, wallets, store, coupons', 'Messages': 'Notices, push, doubts, reviews', 'Admin': 'Team, security, storage, settings' };
+// All tests and the calendar are tabs of Test studio (31 Dec): they open it in the menu, they have no row of their own
+const HOME_OF = { tests: 'series' };
 const modOf = go => go && go[0] === '#' ? go.slice(2).split(/[/?]/)[0] : '';
 const itemOk = it => !(it[1] === '#/seriespage' && AX.can('content')) &&   // that page is inside Test series now
   ( it[1][0] === '!' || (AX.mods[modOf(it[1])] && AX.allowed(AX.mods[modOf(it[1])])));
@@ -27,11 +29,11 @@ const itemOk = it => !(it[1] === '#/seriespage' && AX.can('content')) &&   // th
 const depts = () => DEPTS.map(([name, ic, items], i) => { const L = items.filter(itemOk); return { i, name, ic, L }; }).filter(d => d.L.length);
 function regroup() {
   // each module is named after the section of its first menu item (top-left trail, search results)
-  Object.values(AX.mods).forEach(m => { const d = DEPTS.find(x => x[2].some(it => modOf(it[1]) === m.id)); m.group = m.id === 'home' ? '' : d ? d[0] : 'Admin'; });
+  Object.values(AX.mods).forEach(m => { const d = DEPTS.find(x => x[2].some(it => modOf(it[1]) === (HOME_OF[m.id] || m.id))); m.group = m.id === 'home' ? '' : d ? d[0] : 'Admin'; });
 }
 // the open item: the one whose link matches the address best
 function curItem() {
-  const hs = location.hash || '#/home', path = hs.split('?')[0]; let best = null, bl = -1;
+  const hs = (location.hash || '#/home').replace(/^#\/([a-z]+)/, (x, k) => HOME_OF[k] ? '#/' + HOME_OF[k] : x), path = hs.split('?')[0]; let best = null, bl = -1;
   DEPTS.forEach((d, di) => d[2].forEach(it => { const g = it[1]; if (!g || g[0] !== '#') return;
     const gp = g.split('?')[0], score = g === hs ? 1000 : (path === gp || path.startsWith(gp + '/')) && !g.includes('?') ? gp.length : -1;
     if (score > bl) { bl = score; best = { di, go: g }; } }));
@@ -294,13 +296,13 @@ function drawNav() {
     const row = sub.querySelector('.sub-l') || sub, on = sub.querySelector('a.on');
     if (on && row.scrollWidth > row.clientWidth) requestAnimationFrame(() => { const x = row.scrollLeft + on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2; row.scrollTo({ left: Math.max(0, x), behavior: 'smooth' }); });
   }
-  // phones: Home · Students · New test / series · Tests · Orders; the ☰ button in the top bar opens every section,
+  // phones: Home · Students · New test / series · Tests (Test studio) · Orders; the ☰ button in the top bar opens every section,
   // the search lists every Create action (28 Dec: the middle button opens the page #/make, cx/m-series.js)
   const ci = curItem(), inAcad = !!(ci && DEPTS[ci.di] && (DEPTS[ci.di][0] === 'Content' || ci.go.startsWith('#/seriespage')));
   const cm = CUR && CUR.mod, badge = id => ATT.filter(a => a.mod === id && a.badge).reduce((s, a) => s + (a.count || 0), 0);
   dock([['#/home', 'home', 'Home', cm === 'home', 0], AX.can('students') && ['#/students', 'users', 'Students', ['students', 'access', 'delreq'].includes(cm), badge('students')],
     AX.can('content', 'manage') && ['#/make', 'edit', 'New test', cm === 'make'],
-    AX.can('content') && ['#/tests', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')],
+    AX.can('content') && ['#/series', 'layers', 'Tests', cm === 'tests' || cm === 'series' || inAcad, badge('tests')],
     AX.can('store') && ['#/orders', 'cart', 'Orders', cm === 'orders' || cm === 'payments' || cm === 'wallets', badge('orders')]].filter(Boolean));
   // the ☰ button carries no count: the bell shows the total, and the menu shows each part's count once it is open
   const mb = document.getElementById('ax-menu');

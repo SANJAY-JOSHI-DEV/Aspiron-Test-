@@ -130,7 +130,7 @@ AX.mod({
       if (!N) kStu();
       if (!N && (canStore || canPay)) K.push(UI.kpi({ label: 'Total Revenue', value: fmt.inr(rev), icon: 'rupee', go: canPay ? '#/payments' : '#/store', delta: pctCh(rev, revPrev), foot: RL + (revPrev ? ' · vs previous' : '') }));
       if (!N && canStore) K.push(UI.kpi({ label: 'Today’s Orders', value: fmt.num(todayO), icon: 'cart', tone: 'vio', go: '#/orders/all', delta: yestO ? pctCh(todayO, yestO) : null, foot: yestO ? 'vs yesterday (' + yestO + ')' : 'none yesterday' }));
-      if (!N && cat && cat.ok) K.push(UI.kpi({ label: 'Active Test Series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/tests' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
+      if (!N && cat && cat.ok) K.push(UI.kpi({ label: 'Active Test Series', value: fmt.num(series.filter(s => s.active !== false).length), icon: 'layers', go: AX.can('content') ? '#/series' : null, foot: liveNow.length ? liveNow.length + ' test' + (liveNow.length > 1 ? 's' : '') + ' live now' : fmt.plural(tests.filter(t => t.active).length, 'test') }));
       if (!N && doubts != null) K.push(UI.kpi({ label: 'Pending Doubts', value: fmt.num(doubts), icon: 'msg', tone: doubts ? 'warn' : '', go: '#/doubts?f=open', foot: doubts ? 'waiting for an answer' : 'all answered' }));
       // C — revenue
       const revCard = () => { const B = buckets(V.g, R), D = fill(B, money, r => r.amount || 0);
@@ -249,7 +249,7 @@ AX.mod({
           B.push(fold('hm-new', 'Newest students', 'userPlus', h`<div class="list hm-ol">${N1.length ? join(N1, x => row(x, 'created', 'Joined')) : none('users', 'No students yet')}</div>`, x0(tab, all), h`<b>${fmt.num(regs.filter(q => q.at >= +t0).length)}</b> today`));
           if (S1.length) B.push(fold('hm-seen', 'Last online', 'activity', h`<div class="list hm-ol">${join(S1, x => row(x, 'last_seen', 'Seen'))}</div>`, all('#/students?s=today', 'Today'))); }
         const pend = fold('hm-pend', 'Needs your attention', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [], N, tab)}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`, h`<span id="hm-an">${attN(AX.getAttention ? AX.getAttention() : [])}</span>`), tst = tab === 'Tests' || !has('Tests');
-        return h`${tst ? liveBar() : ''}${pend}${B}${tst && cat && cat.ok ? fold('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? all('#/tests', 'Studio') : '', soon.length ? h`<b>${fmt.num(soon.length)}</b> upcoming` : '') : ''}${tst ? topCard(fold) : ''}${tst && !canRes ? att7(fold) : ''}${a || orders.length ? fold('hm-act', 'Recent activity', 'activity', actCard(), '', feed.length ? fmt.ago(feed[0].at) : '') : ''}`; };
+        return h`${tst ? liveBar() : ''}${pend}${B}${tst && cat && cat.ok ? fold('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? all('#/tests', 'All tests') : '', soon.length ? h`<b>${fmt.num(soon.length)}</b> upcoming` : '') : ''}${tst ? topCard(fold) : ''}${tst && !canRes ? att7(fold) : ''}${a || orders.length ? fold('hm-act', 'Recent activity', 'activity', actCard(), '', feed.length ? fmt.ago(feed[0].at) : '') : ''}`; };
       const x0 = (tab, all) => { const x = T.find(y => y.tab === tab); return x && x.go ? all(x.go) : ''; };
       V.low = low;
       // another grouping or view: only the graph is drawn again, the strip glides
@@ -272,7 +272,7 @@ AX.mod({
           </div>
           <div class="hm-col">
           ${card('hm-pend', N ? 'Needs your attention' : 'Pending actions', 'bell', h`<div class="list" id="hm-att">${pendHtml(AX.getAttention ? AX.getAttention() : [], N)}</div>`, h`<button class="btn xs ghost" data-act="ref" aria-label="Refresh">${icon('refresh', 13)}</button>`)}
-          ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">Studio ${icon('chevR', 13)}</a>` : '') : ''}
+          ${cat && cat.ok ? card('hm-ex', 'Examinations', 'calendar', exCard(), AX.can('content') ? h`<a class="btn xs ghost" href="#/tests">All tests ${icon('chevR', 13)}</a>` : '') : ''}
           </div>
         </div>`}
         ${!o && !a && !K.length && !T.length ? h`<div class="card mt16">${UI.empty({ icon: 'lock', tone: 'lock', title: 'Welcome', text: 'Your access is limited. Use the menu to open the parts you can work on.' })}</div>` : ''}`);

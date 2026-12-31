@@ -141,7 +141,7 @@ async function rpcRoute(route) {
     ok(pf && pf.folder === 'Answer keys' && /e2e85/.test(pf.url), tag + ' the PDF is saved in the new folder (' + JSON.stringify(pf) + ')');
     const ovf2 = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); ok(!ovf2, tag + ' no horizontal scroll (series page)');
     // announcements: Add link puts a [text](https://…) button into the message
-    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/tests'); await page.waitForSelector('[data-act=sMenu]');
+    await page.goto(BASE + 'cp-dt764twzf54s5m.html#/series'); await page.waitForSelector('[data-act=sMenu]');
     await page.click('[data-act=sMenu][data-id="11111111-1111-1111-1111-111111111111"]'); await page.waitForSelector('.pop');
     await page.click('.pop button:has-text("Announcements")'); await page.waitForSelector('.drawer [data-act=addLink]'); await page.waitForFunction(() => !/…/.test(document.querySelector('.drawer .section-t').textContent));
     await q(`delete from cbt_private.series_posts where body like '%t.me/aspiron%'`);
