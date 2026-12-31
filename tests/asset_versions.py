@@ -21,4 +21,9 @@ have = set(re.findall(r"'sha256-([^']+)'", page))
 want = {base64.b64encode(hashlib.sha256(x.encode()).digest()).decode() for x in re.findall(r'<script(?![^>]*\bsrc=)(?![^>]*ld\+json)[^>]*>(.*?)</script>', page, re.S)}
 for h in sorted(want ^ have):
     print("CSP in index.html: %s 'sha256-%s'" % ('add' if h in want else 'remove', h)); bad += 1
+# admin console: no eval, no inline script, no whole CDN host (audit 2026-12-31)
+csp = re.search(r'Content-Security-Policy" content="([^"]+)"', open('cp-dt764twzf54s5m.html', encoding='utf-8').read())[1]
+script = re.search(r'script-src ([^;]*)', csp)[1].split()
+if "'unsafe-eval'" in script or "'unsafe-inline'" in script or re.search(r'https://cdn\.jsdelivr\.net(?=[ ;]|$)|\*\.supabase', csp):
+    print('CSP in the admin page is looser than it was'); bad += 1
 print('FAILED' if bad else 'ok'); sys.exit(1 if bad else 0)
