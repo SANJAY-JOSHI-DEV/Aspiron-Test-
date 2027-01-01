@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=188;
+const V3VER=189;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1097,7 +1097,7 @@ A.xp=el=>{const x=(STORE||[]).find(i=>i.id===el.dataset.id);if(!x)return;loadExt
 A.openSD=el=>{const sid=el.dataset.id;if(!sOf(sid))return;loadExtras();loadMeta();loadExt();if(STORE===null)loadStore();TQ.xt=el.dataset.t||'r';TQ.tf='all';TQ.ts='all';TQ.plan=null;closeLayer();push(ownedPage(sid))};
 A.xt=el=>{const o=UT.findIndex(t=>t[0]===TQ.xt),n=UT.findIndex(t=>t[0]===el.dataset.v),from=SPPL&&$('.spc-pl')?Object.assign({},SPPL):null;if(o!==n){arm(n<o?'l':'r');SPA=Date.now();hap(4)}TQ.xt=el.dataset.v;
   const b=$('#scrB'),y=b.scrollTop;redraw();if(SPM&&$('.spc-pl')){b.scrollTop=Math.min(y,Math.ceil(SPM.D));spDraw();if(o!==n&&from)spPill(from)}
-  requestAnimationFrame(()=>{try{const t=$('.utabs .on'),w=t&&t.closest('.utabs');if(w&&t){const l=t.offsetLeft-(w.clientWidth-t.offsetWidth)/2;w.scrollTo({left:Math.max(0,l),behavior:RM?'auto':'smooth'})}}catch(e){}})};
+  requestAnimationFrame(()=>{try{const t=$('.utabs .on'),w=t&&(t.closest('.spc-tr')||t.closest('.utabs'));if(w&&t){const l=t.offsetLeft-(w.clientWidth-t.offsetWidth)/2;w.scrollTo({left:Math.max(0,l),behavior:RM?'auto':'smooth'})}}catch(e){}})};
 A.sf=el=>{TQ.sf=el.dataset.v;redraw()};
 A.oldSeries=el=>openSeriesAny(el.dataset.id,'r');   // the series' folders, tests, notes and PDFs in the new design
 A.toStore=()=>{closeLayer();unwind(()=>{if(S.tab==='test'){scrollTo({top:0,behavior:RM?'auto':'smooth'});return}go('test')})};
@@ -1460,7 +1460,7 @@ function spDraw(){const M=SPM,f=scr.querySelector('.spc-fx');if(!M||!f)return;co
   if(cv){cv.style.opacity=spC(1-y/(M.one?22:26));cv.style.transform='none'}
   if(gl){gl.style.transform=`translate3d(0,${(y*.6).toFixed(1)}px,0) scale(${1+p*.3})`;gl.style.opacity=1-p}
   if(!M.one){const dp=spC((y-26)/30);dk.style.opacity=dp;dk.style.transform=`translate3d(${((1-dp)*-6).toFixed(2)}px,0,0)`}
-  scr.style.setProperty('--hb',spC((p-.12)/.45).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
+  scr.style.setProperty('--cb',spC(p/.5).toFixed(3));scr.style.setProperty('--hb',spC((p-.5)/.15).toFixed(3));scr.classList.toggle('spd',y>=M.D-1)}
 /* the light button under the open tab name; with "from" it glides there and stretches a little on the way */
 function spPill(from){const pl=$('.spc-pl'),on=$('.spc-tb .on');if(!pl||!on)return;const x=on.offsetLeft-1,w=on.offsetWidth+2;SPPL={x,w};
   pl.style.width=w+'px';pl.style.transform=`translate3d(${x}px,0,0)`;

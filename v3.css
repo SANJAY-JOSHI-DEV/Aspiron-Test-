@@ -3846,19 +3846,19 @@ sup,sub{font-size:.72em;line-height:0}
 .scr.spc{--spn:var(--hero2);--spg:var(--acc1)}
 .scr.spc::before{content:"";position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--spn);z-index:6}
 .scr.spc .scr-h{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:5;max-width:none;color:var(--heroTx);background:none}
-.scr.spc .scr-h::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--spn);background:color-mix(in srgb,var(--spn) 96%,transparent);opacity:var(--hb,0);pointer-events:none}
-/* v172: frosted glass. What scrolls under the docked bar and the tabs is blurred, not seen sharp through it. */
-.scr.spc .scr-h::before{bottom:auto;height:calc(100% + 64px);background:color-mix(in srgb,var(--spn) 84%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
-  -webkit-mask-image:linear-gradient(#000 calc(100% - 64px),transparent calc(100% - 64px));mask-image:linear-gradient(#000 calc(100% - 64px),transparent calc(100% - 64px))}   /* the blur layer reaches 64px lower and that part is masked off: Chrome blurs weakly near a blur layer's bottom edge, so text there stayed sharp */
-.utabs.spc-tb{background:color-mix(in srgb,var(--spn) 84%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.scr.spc .scr-h::before{background:color-mix(in srgb,var(--spn) 96%,transparent)}.utabs.spc-tb{background:var(--spn)}}
+.scr.spc .scr-h::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--spn);opacity:var(--hb,0);pointer-events:none}
+/* v189: the top bar and the tabs are one solid dark card. As glass they let the light page shine through, each a little
+   differently, and that made a light line between them. On the way up the cover first turns evenly into the colour of the
+   card (--cb), then the top bar gets it (--hb), so no edge shows at any point of the scroll. */
+.spc-h::before{content:"";position:absolute;left:0;right:0;bottom:0;height:84px;z-index:-1;background:linear-gradient(transparent,var(--spn) calc(100% - 24px));pointer-events:none}
+.spc-h::after{content:"";position:absolute;inset:0;background:var(--spn);opacity:var(--cb,0);pointer-events:none}
 .scr.spc .scr-h>div{opacity:0;pointer-events:none}
 .scr.spc .scr-h .ib{background:none;border-color:transparent;color:var(--heroTx);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .scr.spc .scr-h .ibp{color:var(--heroTx)}
 .scr.spc .scr-in{padding-top:0}
 .spc-h{position:relative;overflow:hidden;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) -20px calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:58px 18px 24px;color:var(--heroTx);
   background:radial-gradient(90% 80% at 85% 0%,var(--glow) 0%,transparent 62%),linear-gradient(165deg,var(--hero1) 0%,var(--hero2) 78%);isolation:isolate}
-.spc-gl{position:absolute;left:50%;top:40px;width:320px;height:150px;margin-left:-160px;border-radius:50%;background:radial-gradient(closest-side,var(--glow),transparent);opacity:.7;pointer-events:none;will-change:transform,opacity}
+.spc-gl{position:absolute;left:50%;top:40px;width:320px;height:150px;margin-left:-160px;border-radius:50%;background:radial-gradient(closest-side,var(--glow),transparent);opacity:.7;pointer-events:none;will-change:transform,opacity;z-index:-2}
 .spc-cv{position:relative;max-width:420px;margin:0 auto;padding:0 8px;text-align:center;will-change:opacity}
 /* the name: font, size and colour are set in Admin → Series page (v130); --spff etc. come with the page */
 .spc-t,.spc-mt{font-family:var(--spff,"Instrument Serif"),Georgia,serif;font-style:normal;font-weight:var(--spfw,400);font-size:var(--spfs,40px);line-height:1.1;letter-spacing:var(--spls,-.01em);padding:0 .04em}
@@ -3887,12 +3887,16 @@ sup,sub{font-size:.72em;line-height:0}
 .spc-dk.t b{display:block}
 .spc-dk small{font:500 8px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.26em;text-transform:uppercase;color:var(--spg);overflow:hidden;text-overflow:ellipsis}
 /* file tabs */
-.utabs.spc-tb{position:sticky;top:calc(var(--sph,62px) - 1px);z-index:6;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:2px 0 12px;border:0;border-radius:0 0 22px 22px;background:var(--spn);display:block;overflow-x:auto;scrollbar-width:none}
-/* v161: the tabs sit in a round dark track; the open one is a light button that slides */
-.spc-tr{position:relative;display:flex;justify-content:space-between;width:calc(100% - 24px);min-width:max-content;margin:0 12px;padding:4px 6px;border-radius:16px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.utabs.spc-tb{position:sticky;top:calc(var(--sph,62px) - 1px);z-index:6;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:2px 0 12px;border:0;border-radius:0 0 28px 28px;background:var(--spn);display:block;overflow:visible}
+/* v161: the tabs sit in a round dark track; the open one is a light button that slides.
+   v189: the three shapes share their corners: button 12, 4 px gap, track 16, 12 px gap, card 28.
+   If the names do not fit (large letters), the track scrolls, not the card: Chrome draws a light line on the edge of a card that scrolls. */
+.spc-tr{position:relative;display:flex;justify-content:space-between;width:calc(100% - 24px);margin:0 12px;overflow-x:auto;scrollbar-width:none;padding:4px 5px;border-radius:16px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.spc-tr::-webkit-scrollbar{display:none}
 .scr.spc .sp-pane{min-height:calc(100vh - var(--sph,62px) - 60px)}
-.spc-pl{position:absolute;left:0;bottom:4px;height:36px;border-radius:11px;background:color-mix(in srgb,var(--acc1) 14%,#ffffff);box-shadow:0 6px 14px -8px rgba(0,0,0,.7);will-change:transform,width}
+.spc-pl{position:absolute;left:0;bottom:4px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--acc1) 14%,#ffffff);box-shadow:0 6px 14px -8px rgba(0,0,0,.7);will-change:transform,width}
 .utabs.spc-tb button{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 6px;font-size:clamp(11.5px,3.25vw,13px);font-weight:500;color:var(--heroMut);transition:color .35s}
+@media (max-width:374px){.utabs.spc-tb button{padding:0 5px;gap:3px}}   /* all five fit on a 360 px phone: the track stays in the middle */
 .utabs.spc-tb button::after{display:none}
 .utabs.spc-tb button.on{color:color-mix(in srgb,var(--hero2) 88%,#000);font-weight:600}
 .utabs.spc-tb .ult{color:var(--acc1)}.utabs.spc-tb .ult.on{color:color-mix(in srgb,var(--acc2) 70%,#000)}
@@ -3928,7 +3932,8 @@ sup,sub{font-size:.72em;line-height:0}
 .scr.spc.sda .spc-cv{animation:spOut linear both;animation-timeline:--spy;animation-range:0px var(--spCv)}
 .scr.spc.sda .spc-gl{animation:spGl linear both;animation-timeline:--spy;animation-range:0px var(--spD)}
 .scr.spc.sda .spc-dk{animation:spDk linear both;animation-timeline:--spy;animation-range:var(--spK0) var(--spK1)}
-.scr.spc.sda .scr-h::before{animation:spIn2 linear both;animation-timeline:--spy;animation-range:calc(var(--spD) * .12) calc(var(--spD) * .57)}
+.scr.spc.sda .spc-h::after{animation:spIn2 linear both;animation-timeline:--spy;animation-range:0px calc(var(--spD) * .5)}
+.scr.spc.sda .scr-h::before{animation:spIn2 linear both;animation-timeline:--spy;animation-range:calc(var(--spD) * .5) calc(var(--spD) * .65)}
 @keyframes spMt{from{transform:translate(var(--spSx),var(--spB)) scale(1)}to{transform:translate(var(--spTx),var(--spTy)) scale(var(--spTs))}}
 @keyframes spMs{from{transform:translate(var(--spMx),var(--spMy)) scale(1)}to{transform:translate(var(--spMtx),var(--spMty)) scale(var(--spMs))}}
 @keyframes spOut{to{opacity:0}}
