@@ -3823,6 +3823,7 @@ sup,sub{font-size:.72em;line-height:0}
 .pfz-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
 .pfz-b .btn{height:50px;border-radius:15px;font-size:14.5px;font-weight:600}
 .pfz-b .btn svg.i{width:17px;height:17px}
+.pfz-pt{margin-top:22px;font-size:15.5px;font-weight:600;letter-spacing:-.01em}.pfz-pt+.pfz-b{margin-top:10px}
 .pfz-sec{margin:22px 0 8px;font:500 10.5px/1 var(--pfm);letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
 .pfz-f{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:11px 11px 11px 13px;border-radius:16px;background:var(--surface2)}
 .pfz-fi{flex:none;width:32px;height:40px;border-radius:3px 8px 8px 3px;display:grid;place-items:center;background:var(--surface);color:var(--acc);font:600 8px/1 var(--pfm);letter-spacing:.06em}

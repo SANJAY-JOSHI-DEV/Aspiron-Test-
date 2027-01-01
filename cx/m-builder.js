@@ -575,6 +575,7 @@ function vDetails() {
       ${ser.length ? '' : h`<div class="hint">Create a series in Test series first.</div>`}</div>
     <div class="fld"><label for="bd-fol">Folder</label><select class="inp" id="bd-fol" data-m="folder_id"><option value="">No folder (directly in the series)</option>${join(fl, f => h`<option value="${f.id}" ${f.id === m.folder_id ? raw('selected') : ''}>${f.title}${f.active === false ? ' (hidden)' : ''}</option>`)}<option value="__new" ${m.folder_id === '__new' ? raw('selected') : ''}>+ New folder…</option></select></div>
     ${m.folder_id === '__new' ? h`<div class="fld full"><label for="bd-fnew">New folder name</label><input class="inp" id="bd-fnew" data-m="folderNew" value="${m.folderNew}" placeholder="e.g. Day 1" maxlength="80"><div class="hint">It is created when you publish. If a folder with this name already exists, the test goes into it.</div></div>` : ''}
+    ${vAlso()}
     ${vSyl()}
   </div></div>
   <div class="card mt16 bw-fc ${FOLD.mark ? 'folded' : ''}">${foldH('mark', 'target', 'Marking & time', h`<span class="pill pri num">Max ${fmt.num(st.max)} marks</span>`)}<div class="bw-fb"><div>
@@ -595,6 +596,57 @@ function vDetails() {
     ${sw('lock_back', m.lock_back, 'Lock going back', 'Students cannot return to earlier questions.')}
   </div></div></div></div></fieldset>
   ${navBtns(0, S_Q, 'Next: Questions')}`;
+}
+
+/* "Also add to these series": one test made once, put into more series with Publish / Update. Each series gets its own copy
+   (own rank list, own times). Ticked series are in meta.also; a series that already has a test of this name is not offered. */
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const inSer = (sid, title) => !!String(title || '').trim() && (B.cat.tests || []).some(t => t.series_id === sid && t.id !== B.id && sameName(t.title, title));
+const alsoL = () => { const m = B.meta; return (m.also || []).filter(x => x !== m.series_id && series(x) && !inSer(x, m.title)); };
+function vAlso() {
+  const m = B.meta, S = (B.cat.series || []).filter(x => x.id !== m.series_id); if (!S.length) return '';
+  const on = new Set(alsoL());
+  return h`<div class="fld full" id="bd-also"><label>Also add to these series</label><div class="col gap6">${join(S, x => { const has = inSer(x.id, m.title);
+    return h`<label class="row gap6 sm" style="min-height:36px"><input type="checkbox" data-also="${x.id}" ${on.has(x.id) ? raw('checked') : ''} ${has ? raw('disabled') : ''}><span class="grow">${x.title}${x.active === false ? ' (hidden)' : ''}${has ? h` <span class="xs mut">has a test with this name</span>` : ''}</span></label>`; })}</div>
+    <div class="hint">Each series gets its own copy with ${B.id ? 'Update' : 'Publish'}, with a separate rank list. It goes into the folder of the same name, if that series has one. A later change in one copy does not change the others.</div>
+    ${m.closes_at && m.closes_at <= Date.now() ? h`<div class="xs mut mt4">The live time of this test is over, so the copies open without a live time. To run one live again, open the copy and set a new time.</div>` : ''}</div>`;
+}
+// after the test itself is saved: one copy per ticked series. A series stays ticked when its copy could not be made.
+async function addCopies(say) {
+  const b = B, m = b.meta, L = alsoL(), out = { ok: [], bad: [], part: [] }; if (!L.length) { m.also = []; return out; }
+  if (canSyl()) await sylLoad();
+  const over = m.closes_at && m.closes_at <= Date.now(), fo = m.folder_id === '__new' ? m.folderNew : ((b.cat.folders || []).find(f => f.id === m.folder_id) || {}).title;
+  for (const [i, sid] of L.entries()) {
+    const name = series(sid).title; say(`Adding to ${name} (${i + 1} of ${L.length})…`);
+    try {
+      const token = await stageQ(() => {}), f = fo && (b.cat.folders || []).find(x => x.series_id === sid && sameName(x.title, fo));
+      const r = await AX.api.admin('test_save', { id: null, series_id: sid, folder_id: f ? f.id : null, title: m.title.trim(), duration: +m.duration || 180, correct: +m.correct, wrong: +m.wrong, lock_back: !!m.lock_back, free_preview: !!m.free_preview,
+        active: m.active !== false, sort_order: Math.max(0, ...(b.cat.tests || []).filter(t => t.series_id === sid).map(t => +t.sort_order || 0)) + 1,
+        opens_at: over ? null : m.opens_at || null, closes_at: over ? null : m.closes_at || null, result_at: over ? null : m.result_at || null, stage_token: token, count: b.Q.length });
+      if (!r.ok) throw new Error(AX.errText(r));
+      m.also = (m.also || []).filter(x => x !== sid); out.ok.push({ id: r.id, name });
+      // the copy is there from here on: what fails now is said, and is set in the copy itself
+      const miss = [];
+      if (b.Q.some(q => q.hi) && !(await AX.api.call('cbt_admin_lang', 'test_set', { id: r.id, data: b.Q.map(q => q.hi || blankHi()) })).ok) miss.push('Hindi');
+      if (m.practice && !(await AX.api.call('cbt_admin_practice', 'set', { id: r.id, on: true })).ok) miss.push('practice mode');
+      const sy = String(m.syllabus || '').trim();
+      if (sy && canSyl()) { if (!(await AX.api.call('cbt_admin_series_meta', 'save_syllabus', { test_id: r.id, syllabus: sy })).ok) miss.push('syllabus'); else if (AX.sylMap) AX.sylMap[r.id] = sy; }
+      if (miss.length) out.part.push(name + ': ' + miss.join(', '));
+    } catch (e) { out.bad.push(name + ' (' + e.message + ')'); }
+  }
+  return out;
+}
+// the questions go up in parts; gives the token for test_save
+async function stageQ(say) {
+  const token = rnd(); let batch = [], size = 0, part = 0, sent = 0;
+  const flush = async () => {
+    if (!batch.length) return;
+    const x = await AX.api.admin('test_stage', { token, n: part, questions: batch });
+    if (!x.ok) throw new Error('upload failed (' + (x.error || '') + ')');
+    part++; sent += batch.length; batch = []; size = 0; say(sent);
+  };
+  for (const q of B.Q) { const o = outQ(q), len = JSON.stringify(o).length; if (batch.length && (size + len > 450000 || batch.length >= 40)) await flush(); batch.push(o); size += len; }
+  await flush(); return token;
 }
 
 /* the syllabus of the test (v64, test_meta): the Syllabus button under the test in the student app. It is saved by its own call
@@ -1450,6 +1502,7 @@ function vPublish() {
     const p = B.justPublished;
     return h`<div class="card bp-done"><div class="big">${icon('check')}</div><h2 class="disp" style="font-size:28px">${p.update ? 'Test updated' : 'Test published'}</h2>
       <p class="mut mt8">“${m.title}” ${m.active ? (m.opens_at && m.opens_at > Date.now() ? 'opens for students on ' + fmt.dt(m.opens_at) : 'is live for students now') : 'is saved but hidden from students'}.${p.metaOnly ? ' Questions were unchanged, so only the details and schedule were saved.' : ''}</p>
+      ${(p.copies || []).length ? h`<div class="col gap6 mt16" id="bp-cp"><div class="sm"><b>Also added to</b></div>${join(p.copies, c => h`<div class="row gap6" style="justify-content:center"><span class="sm">${c.name}</span><button class="btn xs ghost" data-act="cpOpen" data-id="${c.id}">Open</button></div>`)}</div>` : ''}
       <div class="row wrap mt24" style="justify-content:center"><button class="btn" data-act="pubShare">${icon('link', 16)} Share link</button>${AX.can('results') ? h`<button class="btn" data-act="pubAna">${icon('chart', 16)} Analytics</button>` : ''}<button class="btn" data-act="pubEdit">${icon('edit', 16)} Keep editing</button><button class="btn" data-act="pubNew">${icon('plus', 16)} New test</button><button class="btn pri" data-act="pubDone">${icon('check', 16)} Done</button></div></div>`;
   }
   const secs = secList();
@@ -1460,6 +1513,7 @@ function vPublish() {
     <div class="card"><div class="card-h">${icon('shieldCheck')}<h3>Checklist</h3></div>
       ${m.title.trim() ? ck('ok', 'Test name', m.title) : ck('bad', 'Add a test name', 'Students see this name', 1)}
       ${m.series_id ? ck('ok', 'Series', (s ? s.title : '') + (f ? ' · ' + f.title : m.folder_id === '__new' ? ' · new folder “' + (m.folderNew || '') + '”' : '')) : ck('bad', 'Choose a series', 'Create one in Test series first', 1)}
+      ${alsoL().length ? ck('ok', 'Also goes to', alsoL().map(x => series(x).title).join(' · ')) : ''}
       ${m.folder_id === '__new' && !m.folderNew.trim() ? ck('bad', 'Name the new folder', '', 1) : ''}
       ${st.n ? ck('ok', fmt.plural(st.n, 'question'), secs.some(x => x.name) ? secs.map(x => (x.name || 'No section') + ' ' + x.n).join(' · ') : 'No sections') : ck('bad', 'Add at least one question', '', S_Q)}
       ${st.n ? (missing ? ck('warn', missing + ' without a correct answer', 'They are counted as wrong for nobody — fix them before students attempt.', S_KEY) : ck('ok', 'Every question has an answer')) : ''}
@@ -1535,16 +1589,7 @@ async function publish(btn) {
       set(40, 'Saving details…');
       r = await AX.api.admin('test_save', base);
     } else {
-      const token = rnd(); let batch = [], size = 0, part = 0, sent = 0;
-      const flush = async () => {
-        if (!batch.length) return;
-        const x = await AX.api.admin('test_stage', { token, n: part, questions: batch });
-        if (!x.ok) throw new Error('upload failed (' + (x.error || '') + ')');
-        part++; sent += batch.length; batch = []; size = 0;
-        set(5 + Math.round(sent * 85 / B.Q.length), `Uploading… ${sent} of ${B.Q.length}`);
-      };
-      for (const q of B.Q) { const o = outQ(q), len = JSON.stringify(o).length; if (batch.length && (size + len > 450000 || batch.length >= 40)) await flush(); batch.push(o); size += len; }
-      await flush();
+      const token = await stageQ(sent => set(5 + Math.round(sent * 85 / B.Q.length), `Uploading… ${sent} of ${B.Q.length}`));
       set(93, 'Saving the test…');
       r = await AX.api.admin('test_save', Object.assign(base, { stage_token: token, count: B.Q.length }));
     }
@@ -1558,16 +1603,19 @@ async function publish(btn) {
     const hr = await saveHi(r.id, metaOnly);
     if (!hr.ok) { B.noLang = hr.error || 'server'; UI.toast('The test is saved, but the Hindi text could not be saved' + (hr.error === 'missing' ? ': run supabase_v41_medium.sql in Supabase' : ' (' + AX.errText(hr) + ')') + '. Publish again to retry.', { tone: 'bad', ms: 9000 }); }
     const sy = await sylSave(r.id); if (sy) UI.toast('The test is saved, but the syllabus could not be saved (' + sy + '). Press Update again to retry.', { tone: 'bad', ms: 9000 });
+    const wasNew = !B.id; B.id = r.id;
+    const cp = await addCopies(t => set(98, t));
+    if (cp.bad.length) UI.toast('The test is saved, but not added to: ' + cp.bad.join(', ') + '. Press Update again to retry.', { tone: 'bad', ms: 9000 });
+    if (cp.part.length) UI.toast('Added, but this part is missing in the copy: ' + cp.part.join(' · ') + '. Open the copy to set it.', { tone: 'warn', ms: 9000 });
     set(100, 'Done');
-    const wasNew = !B.id;
     AX.ls.del(DK + B.key);
-    B.id = r.id; B.key = r.id; B.qDirty = false; B.dirty = !hr.ok || !!sy; B.published = true; B.draftFail = false;
+    B.key = r.id; B.qDirty = false; B.dirty = !hr.ok || !!sy || !!cp.bad.length; B.published = true; B.draftFail = false;
     if (!hr.ok) B.hiDirty = true; if (B.dirty) saveDraft();
     m.folder_id = fid || ''; m.folderNew = '';
     AX.cache.drop('catalog'); AX.emit('data:changed'); AX.emit('tests:changed', { id: r.id });
     const cat = await AX.data.catalog(true); if (cat && cat.ok && B) B.cat = cat;
     if (!B) return;
-    B.justPublished = { update: !wasNew, metaOnly };
+    B.justPublished = { update: !wasNew, metaOnly, copies: cp.ok };
     UI.toast(wasNew ? 'Published ✓' : 'Updated ✓');
     render();
   } catch (err) {
@@ -1581,6 +1629,7 @@ async function publish(btn) {
 function onField(e) {
   if (!B || B.ro) return;
   const el = e.target;
+  if (el.dataset && el.dataset.also) { if (e.type === 'change') { const A = new Set(alsoL()); if (el.checked) A.add(el.dataset.also); else A.delete(el.dataset.also); B.meta.also = [...A]; dirty(); } return; }
   if (el.id === 'bq-find') { if (e.type === 'input') { B.view.find = el.value; B.view.page = 0; findSoon(); } return; }
   if (el.type === 'hidden' && e.type === 'change' && ['opens_at', 'closes_at', 'result_at'].includes(el.name)) {
     B.meta[el.name] = el.value ? Number(el.value) : null; dirty(); render(); return;
@@ -1597,6 +1646,7 @@ function onField(e) {
 const findSoon = AX.u.debounce(() => { if (B && B.step === S_CHECK) fillList(); }, 200);
 const ACTS = {
   close: () => closeWs(),
+  cpOpen: el => AX.openTest(el.dataset.id, { step: 'publish' }),
   step: el => go(+el.dataset.s),
   stepMenu(el) { UI.menu(el, STEPS.map((x, i) => ({ label: (i + 1) + '. ' + x.t, icon: B.step === i + 1 ? 'arrowR' : B.sDone && B.sDone[i + 1] ? 'check' : B.sWarn && B.sWarn[i + 1] ? 'alert' : x.i, hint: B.step === i + 1 ? 'Now' : B.sDone && B.sDone[i + 1] ? 'Done' : '', fn: () => go(i + 1) }))); },
   dur(el) { B.meta.duration = +el.dataset.v; dirty(); render(); },

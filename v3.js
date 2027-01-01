@@ -5,7 +5,7 @@
 (function(){
 'use strict';
 if(window.__v3)return;window.__v3=1;
-const V3VER=187;
+const V3VER=188;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* the new design is the only design now: the old cbt_v3=false choice is ignored. cbt_v3_ci is set only by the
@@ -1240,7 +1240,13 @@ function pfCase(s){s=String(s||'').replace(/\s+/g,' ').trim();if(/[a-z]/.test(s)
 /* "PRO TEST 01 :- CELL UNIT OF LIFE" -> number 01, kicker PRO TEST 01, name Cell Unit of Life */
 /* v171: fb = the test's own title. A link the admin named only "ROTATION MOTION" takes its number and kicker (PRO TEST 06)
    from the test title "PRO TEST 06 - Rotation Motion", so every paper of a folder reads the same way. */
-function pfParse(l,fb){const r=pfParse1(l);if(r.k||!fb)return r;const f=pfParse1(fb);return f.k?{n:f.n,k:f.k,name:r.name||f.name}:r}
+/* v188: a big test has no chapter in its name, its link says only which paper it is ("PRO TEST 01 - Question Paper"):
+   the test is the name then (Pro Test 01) and the paper is its part. A test with a chapter name stays as it is,
+   also when the chapter is called Solutions. */
+const PFDOC=/^(the )?(question ?papers?|questions?|(detailed |full )?solutions?|answer ?keys?|answers?|omr( sheet)?)((,| and| &| \+| with)+ ?(question ?papers?|questions?|(detailed )?solutions?|answer ?keys?|answers?))*( pdf)?$/i;
+function pfParse(l,fb){const r=pfParse0(l,fb);return r.k&&PFDOC.test(r.name)&&(fb?!pfParse1(fb).k:!/^solutions?$/i.test(r.name))?{n:r.n,k:'',name:pfCase(r.k),part:r.name}:r}
+const pfPart=l=>{const r=pfParse1(l);return r.k?r.name:pfCase(l)};
+function pfParse0(l,fb){const r=pfParse1(l);if(r.k||!fb)return r;const f=pfParse1(fb);return f.k?{n:f.n,k:f.k,name:r.name||f.name}:r}
 function pfParse1(l){l=String(l||'').replace(/\s+/g,' ').trim();const m=/^(.{0,40}?)(\d{1,3})\s*(?:[:\-–—.|)]\s*)+(.{2,})$/.exec(l);
   if(m)return {n:m[2].padStart(2,'0'),k:(m[1]+m[2]).trim().toUpperCase(),name:pfCase(m[3].replace(/^[\s:\-–—.|)]+/,''))};
   const e=/(\d{1,3})(?!.*\d)/.exec(l);return {n:e?e[1].padStart(2,'0'):'',k:'',name:pfCase(l)}}
@@ -1253,12 +1259,12 @@ function pfMark(id){if(!id||PFSEEN[id])return;PFSEEN[id]=1;PFNEW=id;const K=Obje
 const pfWatch=id=>{sheet.onclick=e=>{if(e.target.closest&&e.target.closest('a[href]'))pfMark(id)}};
 function pfItems(g){const L=[];
   g.f.forEach(f=>L.push({id:f.id,lab:f.title||f.name,lk:!!f.locked,file:f}));
-  g.p.forEach(t=>{const p=PDF3[t.id];L.push({p:1,id:t.id,lab:p.label||t.title,tt:t.title,x:(p.extra||[]).length,url:p.url})});
+  g.p.forEach(t=>{const p=PDF3[t.id];L.push({p:1,id:t.id,lab:p.label||t.title,tt:t.title,x:(p.extra||[]).length,ex:p.extra||[],url:p.url})});
   L.forEach((x,i)=>{Object.assign(x,pfParse(x.lab,x.tt));x.pn=!!x.n;if(!x.n)x.n=String(i+1).padStart(2,'0');x.c=pfCol(x.n)});return L}
 const pfBk=(x,L)=>`<span class="pf-bk${L?' L':''}${x.lk?' lk':''}" style="--bc:${x.lk?'#7d7f84':x.c}" aria-hidden="true">${L?`<i class="k">${esc3(x.k?x.k.replace(/\s*\d+$/,'')||'PDF':'PDF')}</i><i class="rl"></i><i class="nm">${esc3(x.name)}</i>`:'<i class="rl"></i>'}<i class="no">${x.lk?ic('lock',L?22:14):x.n?esc3(x.n):ic('file',L?22:14)}</i></span>`;
 const pfAt=x=>x.lk?'data-a="resLocked"':x.p?`data-a="pdfOpen" data-id="${esc3(x.id)}" data-pn="${esc3(x.n)}"`
   :`data-a="fileOpen" data-id="${esc3(x.id)}" data-t="${esc3(x.lab)}" data-kind="${esc3(x.file.kind||'')}" data-link="${x.file.link?1:0}" data-pn="${esc3(x.n)}"`;
-const pfKind=x=>x.k||(x.file?(fSize(x.file)||({schedule:'Schedule',syllabus:'Syllabus',notes:'Notes'})[x.file.kind]||'File'):'PDF');
+const pfKind=x=>x.part?[x.part].concat((x.ex||[]).map(e=>pfPart(e.label)||'PDF')).join(' + '):x.k||(x.file?(fSize(x.file)||({schedule:'Schedule',syllabus:'Syllabus',notes:'Notes'})[x.file.kind]||'File'):'PDF');
 /* v167 · the folder's own header (owner's pick C): the three newest papers fanned out, the newest in the middle with its
    number, the folder name and the series under it, then papers / opened. The top bar shows the name only after it scrolls away. */
 function pfHead(L,U,seen,ser,t){const S=L.slice().sort((a,b)=>(parseInt(a.n,10)||0)-(parseInt(b.n,10)||0)),k=S.slice(-3),F=k.length===3?[k[0],k[2],k[1]]:k.length===2?[k[0],k[1]]:k;
@@ -1308,7 +1314,7 @@ function pfPage(g,ser){const L=pfItems(g),U=L.filter(x=>!x.lk),seen=U.filter(x=>
   const chips=L.length>=4?`<div class="pf-lh"><b>All papers</b><span class="pf-ch" role="group" aria-label="Show"><button class="${PFF==='new'?'':'on'}" data-a="pfF" data-f="all" aria-pressed="${PFF!=='new'}">All</button><button class="${PFF==='new'?'on':''}" data-a="pfF" data-f="new" aria-pressed="${PFF==='new'}">Not opened${N-seen?` · ${N-seen}`:''}</button></span></div>`:'';
   const rows=F.map((x,i)=>{const sn=!x.lk&&pfSeen(x.id);
     return `<button class="pf-it${sn?' sn':''}${sn&&pop===x.id?' pop':''}${x.lk?' lk':''}" style="--d:${Math.min(i,10)}" ${pfAt(x)} aria-label="${x.lk?'Locked, ':x.file?fileAria(x.file)+' ':'Open '}${esc3(x.name)}${sn?', opened':''}">${pfBk(x)}<span class="pf-ok">${ic('check',11)}</span>
-     <span class="pf-t"><b>${esc3(x.name)}</b><small>${esc3(pfKind(x))} · ${x.lk?'Buy to open':sn?'<u>Opened</u>':x.x?(x.x+1)+' PDFs':'PDF'}</small></span><span class="pf-go">${ic(x.lk?'lock':'oarr',16)}</span></button>`}).join('');
+     <span class="pf-t"><b>${esc3(x.name)}</b><small>${esc3(pfKind(x))} · ${x.lk?'Buy to open':sn?'<u>Opened</u>':x.part?(x.x?x.x+1+' PDFs':'PDF'):x.x?(x.x+1)+' PDFs':'PDF'}</small></span><span class="pf-go">${ic(x.lk?'lock':'oarr',16)}</span></button>`}).join('');
   return `<div class="pf${an?' an':al?' al':''}">${pfHead(L,U,seen,ser,g.t)}${hero}${prog}${chips}
    <div class="pf-tr">${rows||`<p class="pf-none">${ic('check',18)}You have opened every paper here.</p>`}</div></div>`}
 A.pfF=el=>{if(PFF===el.dataset.f)return;PFF=el.dataset.f;PFL=Date.now();hap(6);redraw()};
@@ -2039,9 +2045,9 @@ A.pdfOpen=el=>{const id=el.dataset.id,p=PDF3&&PDF3[id],t=tOf(id);if(!p||!pdfLink
 /* v157: the sheet of a Google Drive paper: its booklet, View and Download, the paper's other PDFs (answer key, solutions) */
 function pfSheet(id,label,n,url,ex,ser,tt){const x=pfParse(label,tt);if(!x.n&&n)x.n=n;x.c=pfCol(x.n);
   const a=(u,c,h,l)=>`<a class="${c}" href="${esc3(u)}" target="_blank" rel="noopener noreferrer"${l?` aria-label="${esc3(l)}"`:''}>${h}</a>`;
-  openSheet(`<div class="pfz"><div class="pfz-top">${pfBk(x,1)}<div class="pfz-h">${x.k?`<span class="pfz-k">${esc3(x.k)}</span>`:''}<h2 id="sheetT">${esc3(x.name)}</h2><p class="pfz-s">${ser?esc3(ser)+' · ':''}PDF</p></div></div>
-   <div class="pfz-b">${a(url,'btn',ic('eye',17)+'View')}${a(pdfDl3(url),'btn ghost',ic('dl',17)+'Download')}</div>
-   ${ex.length?`<p class="pfz-sec">More in this paper</p>${ex.map((e,k)=>{const nm=pfCase(e.label)||'PDF '+(k+2);return `<div class="pfz-f" style="--d:${k+2}"><span class="pfz-fi">PDF</span><span class="pfz-ft"><b>${esc3(nm)}</b>${x.k?`<small>${esc3(pfCase(x.k))}</small>`:''}</span>${a(e.url,'pfz-ia',ic('eye',16),'View '+nm)}${a(pdfDl3(e.url),'pfz-ia',ic('dl',16),'Download '+nm)}</div>`}).join('')}`:''}
+  openSheet(`<div class="pfz"><div class="pfz-top">${pfBk(x,1)}<div class="pfz-h">${x.k?`<span class="pfz-k">${esc3(x.k)}</span>`:''}<h2 id="sheetT">${esc3(x.name)}</h2><p class="pfz-s">${ser?esc3(ser)+' · ':''}${x.part&&ex.length?ex.length+1+' PDFs':'PDF'}</p></div></div>
+   ${x.part?[{url,l:x.part}].concat(ex.map((e,k)=>({url:e.url,l:pfPart(e.label)||'PDF '+(k+2)}))).map(e=>`<p class="pfz-pt">${esc3(e.l)}</p><div class="pfz-b">${a(e.url,'btn',ic('eye',17)+'View','View '+e.l)}${a(pdfDl3(e.url),'btn ghost',ic('dl',17)+'Download','Download '+e.l)}</div>`).join(''):`<div class="pfz-b">${a(url,'btn',ic('eye',17)+'View')}${a(pdfDl3(url),'btn ghost',ic('dl',17)+'Download')}</div>`}
+   ${ex.length&&!x.part?`<p class="pfz-sec">More in this paper</p>${ex.map((e,k)=>{const nm=pfCase(e.label)||'PDF '+(k+2);return `<div class="pfz-f" style="--d:${k+2}"><span class="pfz-fi">PDF</span><span class="pfz-ft"><b>${esc3(nm)}</b>${x.k?`<small>${esc3(pfCase(x.k))}</small>`:''}</span>${a(e.url,'pfz-ia',ic('eye',16),'View '+nm)}${a(pdfDl3(e.url),'pfz-ia',ic('dl',16),'Download '+nm)}</div>`}).join('')}`:''}
    </div>`);pfWatch(id)}
 // v68: direct download of a Google Drive / Docs file
 const pdfDl3=u=>{let m=/\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u)||/[?&]id=([A-Za-z0-9_-]{10,})/.exec(u);

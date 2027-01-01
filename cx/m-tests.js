@@ -729,6 +729,7 @@ function tMenu(el, t) {
     m && { label: t.active === false ? 'Show to students' : 'Hide from students', icon: t.active === false ? 'eye' : 'eyeOff', fn: async () => { const r = await metaSave(t, { active: t.active === false }); if (!r.ok) return UI.err(r); changed(t.active === false ? 'Visible to students' : 'Hidden from students'); } },
     m && { label: 'Move to folder…', icon: 'folder', fn: () => moveModal(t) },
     m && testsOf(t.series_id, t.folder_id || null).length > 1 && { label: 'Reorder tests here', icon: 'sort', fn: () => reorderTests(t.series_id, t.folder_id || null) },
+    m && { label: 'Add to more series…', icon: 'layers', fn: () => AX.openTest(t.id, { step: 'details' }) },
     m && { label: 'Duplicate…', icon: 'copy', fn: () => dupModal(t) },
     m && { head: 'Danger zone' },
     m && { label: 'Delete test', icon: 'trash', tone: 'danger', fn: () => delTest(t) }

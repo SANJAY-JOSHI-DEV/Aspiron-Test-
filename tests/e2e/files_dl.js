@@ -118,13 +118,27 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   const TID = 'aaaaaaaa-0000-0000-0000-0000000000e5';
   await q(`delete from cbt_private.test_pdfs where test_id=$1`, [TID]); await q(`delete from cbt_private.tests where id=$1`, [TID]);
   await q(`insert into cbt_private.tests (id, series_id, title, duration, data, question_count, sort_order, practice) select $1, series_id, 'PRO TEST 06 - ROTATION MOTION', 30, data, question_count, 50, true from cbt_private.tests where id='aaaaaaaa-0000-0000-0000-000000000001'`, [TID]);
+  // a big test: its links say only which paper they are, so the test is the name and both papers look the same
+  const TB = 'aaaaaaaa-0000-0000-0000-0000000000e6';
+  await q(fs.readFileSync(path.join(ROOT, 'supabase_v108_test_pdf_links.sql'), 'utf8'));   // more than one PDF per test
+  await q(`delete from cbt_private.test_pdfs where test_id=$1`, [TB]); await q(`delete from cbt_private.tests where id=$1`, [TB]);
+  await q(`insert into cbt_private.tests (id, series_id, title, duration, data, question_count, sort_order, practice) select $1, series_id, 'PRO TEST 01', 30, data, question_count, 51, true from cbt_private.tests where id='aaaaaaaa-0000-0000-0000-000000000001'`, [TB]);
+  await q(`insert into cbt_private.test_pdfs (test_id, url, label, extra) values ($1, 'https://drive.google.com/file/d/1QpQpQpQpQpQpQpQpQpQp/view', 'PRO TEST 01 - Question Paper', $2::jsonb)`, [TB, JSON.stringify([{ url: 'https://drive.google.com/file/d/1SoSoSoSoSoSoSoSoSoSo/view', label: 'PRO TEST 01 - Solution & Answer Key' }])]);
   await q(`insert into cbt_private.test_pdfs (test_id, url, label) values ($1, 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing', 'ROTATION MOTION')`, [TID]);
   await p.reload(); await p.waitForTimeout(3500);
   for (let i = 0; i < 6; i++) { await p.evaluate(() => { const h = [...document.querySelectorAll('*')].find(e => e.shadowRoot && e.shadowRoot.querySelector('.app')); const b = h && [...h.shadowRoot.querySelectorAll('button')].find(x => /^Skip/.test(x.textContent.trim())); if (b) b.click(); }); await p.waitForTimeout(300); }
   await p.evaluate(sid => { location.hash = '#/s/' + sid; }, SER); await p.waitForTimeout(2500);
   await p.locator('[data-a="xt"][data-v="r"]').click(); await p.waitForTimeout(1200);
   await p.locator('[data-a="resOpen"]', { hasText: /answer keys?|Tests/i }).first().click(); await p.waitForTimeout(900);
-  const pRow = p.locator('[data-a="pdfOpen"]').first();
+  const bRow = p.locator(`.pf-it[data-id="${TB}"]`), bTx = (await bRow.innerText()).replace(/\s+/g, ' ').trim();
+  ok(/Pro Test 01/.test(await bRow.locator('.pf-t b').innerText()) && /Question Paper \+ Solution & Answer Key/i.test(bTx), 'a big test: the test name on top, its papers below (' + bTx + ')');
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'big_list.png') });
+  await bRow.click(); await p.waitForTimeout(900);
+  const bS = await p.evaluate(() => { const r = [...document.querySelectorAll('*')].find(e => e.shadowRoot && e.shadowRoot.querySelector('.app')).shadowRoot, z = r.querySelector('.sheet .pfz'); return { h: z.querySelector('h2').textContent, pt: [...z.querySelectorAll('.pfz-pt')].map(x => x.textContent), b: [...z.querySelectorAll('.pfz-b')].map(x => [...x.querySelectorAll('a.btn')].map(y => y.textContent.trim() + ' ' + /1(Qp|So)/.exec(y.href)[1]).join()), more: /More in this paper/.test(z.textContent) }; });
+  ok(bS.h === 'Pro Test 01' && bS.pt.join('|') === 'Question Paper|Solution & Answer Key' && bS.b.join('|') === 'View Qp,Download Qp|View So,Download So' && !bS.more, 'its sheet: each paper has its own View and Download (' + JSON.stringify(bS) + ')');
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'big_sheet.png') });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  const pRow = p.locator(`.pf-it[data-id="${TID}"]`);
   ok(await pRow.count() === 1, 'Drive PDF row is in the folder');
   // v171: the link is named only "ROTATION MOTION"; the number and kicker come from the test title (PRO TEST 06)
   const pTx = (await pRow.innerText()).replace(/\s+/g, ' ');
