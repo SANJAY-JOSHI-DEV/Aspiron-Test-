@@ -140,9 +140,9 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
   ({ c, p, errs } = await mk());
   await p.addInitScript(() => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', 1); localStorage.setItem('store_me', JSON.stringify({ name: 'Janvi', mobile: '9988360846', course: 'neet' })); } });
   await p.goto(BASE + 'store.html'); await p.waitForTimeout(2500);
-  await p.click('[data-buy]'); await p.waitForTimeout(700); if (await p.$('[data-scrnext]')) await p.click('[data-scrnext]'); await p.waitForSelector('#cpi'); await p.fill('#cpi', 'DIWALI'); await p.click('[data-cpgo]'); await p.waitForTimeout(1200);
+  await p.click('[data-buy]'); await p.waitForTimeout(700); if (await p.$('[data-scrnext]')) await p.click('[data-scrnext]'); await p.waitForSelector('#cpi'); await p.fill('#cpi', 'DIWALI'); await p.click('[data-cpgo]'); await p.waitForFunction(() => ORD.coupon_code === 'DIWALI');   // wait for the server's answer, not for a fixed time
   await p.click('[data-step=paid]'); await p.waitForSelector('#py'); await p.fill('#py', 'janvi'); await p.click('[data-paidgo]'); await p.waitForSelector('[data-edit]');
-  await p.click('[data-edit]'); await p.waitForSelector('#en'); await p.fill('#en', 'Janvi Sharma'); await p.click('#esave'); await p.waitForTimeout(2000);
+  await p.click('[data-edit]'); await p.waitForSelector('#en'); await p.fill('#en', 'Janvi Sharma'); await p.click('#esave'); await p.waitForSelector('#esave', { state: 'detached' }); await p.waitForTimeout(500);
   const eo = (await q(`select amount, coupon_off from public.cbt_store_orders where mobile='9988360846' and name='Janvi Sharma'`))[0];
   ok(eo && eo.amount === 400 && eo.coupon_off === 99 && (await p.textContent('.sum')).includes('₹400'), 'coupon: kept on the new order after Edit name (summary and order ₹400)');
   ok(!errs.length, 'no page errors (edit keeps coupon) ' + errs.join(' | ')); await c.close();
@@ -374,6 +374,7 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
           const f = { fulfill: o => z(JSON.parse(o.body)), request: () => ({ url: () => u, headers: () => r.request().headers(), postData: () => JSON.stringify(b) }) }; rpcRoute(f); });
         rs.folders = (rs.folders || []).concat(FO.map(([id, title], i) => ({ id, series_id: SID, title, sort_order: i, active: true })));
         rs.tests = (rs.tests || []).concat(TX.map(([id, title, folder_id, n], i) => ({ id, series_id: SID, folder_id, title, questions: 45, duration: 45, correct: 4, wrong: 1, attempts: n, best: n ? 10 : null, best_max: n ? 180 : null, sort: i, opens_at: Date.now() - 86400000 * (3 - i) })));
+        rs.results = (rs.results || []).concat({ id: 'e1000000-0000-0000-0000-000000000001', test_id: TX[0][0], title: TX[0][1], score: 10, max: 180, at: Date.now() - 3600000 });
         return J(rs); }
       if (/rpc\/cbt_test_pdfs/.test(u)) return J({ ok: true, items: Object.fromEntries(TX.map(x => [x[0], { url: 'https://drive.google.com/file/d/' + x[0] + '/view', label: x[1], folder: x[2] ? '' : 'notes and pdfs' }])) });
       if (/rpc\/cbt_series_meta/.test(u)) { const m = (await q('select public.cbt_series_meta() as r'))[0].r; m.series[SID] = Object.assign(m.series[SID] || {}, { o: ['Cumulative', '<b>'] }); return J(m); }
@@ -387,6 +388,12 @@ const MINI_PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endo
     ok(lb['Pro Test 01'] && lb['Pro Test 01'][0] === 'Re-attempt' && lb['Cumulative Test 1'][0] === 'Re-attempt', 'Series tests: an attempted test says Re-attempt (' + JSON.stringify(lb) + ')');
     ok(lb['Pro Test 03'] && lb['Pro Test 03'][0] === 'Start', 'Series tests: a test not taken yet says Start');
     ok(Object.values(lb).every(x => x[1]), 'Series tests: the button label fits at 360 px');
+    const ft = await ev(() => { const r = document.getElementById('v3host').shadowRoot; const o = {}; r.querySelectorAll('.tc3').forEach(c => { o[c.querySelector('h3').textContent] = [...c.querySelectorAll('.tc3-f button')].map(b => b.textContent.trim()).join('+'); }); return o; });
+    ok(ft['Pro Test 01'] === 'Syllabus+Result' && ft['Pro Test 03'] === 'Syllabus' && !/PDF/.test(Object.values(ft).join()), 'Series tests: Syllabus under every test, Result after the attempt, no PDF (' + JSON.stringify(ft) + ')');
+    if (process.env.SHOTS) await p10.screenshot({ path: path.join(process.env.SHOTS, 'tests_tab.png') });
+    await ev(() => { const r = document.getElementById('v3host').shadowRoot; [...r.querySelectorAll('.tc3')].find(c => c.querySelector('h3').textContent === 'Pro Test 03').querySelector('[data-a="syl"]').click(); }); await p10.waitForTimeout(700);
+    ok(await ev(() => /not added yet/.test(document.getElementById('v3host').shadowRoot.querySelector('#sheet.open').textContent)), 'Series tests: Syllabus says so when the admin has not written one');
+    await ev(() => document.getElementById('v3host').shadowRoot.querySelector('#scrim').click()); await p10.waitForTimeout(500);
     await ev(() => { const r = document.getElementById('v3host').shadowRoot; r.querySelector('[data-a="xt"][data-v="r"]').click(); }); await p10.waitForTimeout(1500);
     const fd = await ev(() => { const r = document.getElementById('v3host').shadowRoot; return [...r.querySelectorAll('[data-a="resOpen"]')].map(b => b.querySelector('b').textContent + ':' + b.querySelector('small').textContent); });
     ok(fd.join('|') === 'Cumulative:1 file|Notes and PDFs:2 files|Problem series:1 file', 'Resources: the admin\'s folder order first; a PDF in the folder the admin chose (' + fd.join('|') + ')');

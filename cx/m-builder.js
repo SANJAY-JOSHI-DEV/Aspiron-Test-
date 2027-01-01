@@ -400,7 +400,8 @@ AX.openTest = async (id, o = {}) => {
     const sid = o.seriesId || ((cat.series || [])[0] || {}).id || '';
     const maxSort = Math.max(0, ...(cat.tests || []).filter(t => t.series_id === sid).map(t => +t.sort_order || 0));
     st.meta = { title: '', series_id: sid, folder_id: o.folderId || '', folderNew: '', duration: 180, correct: 4, wrong: 1, lock_back: false, free_preview: false, active: true,
-      sort_order: maxSort + 1, opens_at: null, closes_at: null, result_at: null, practice: false };
+      sort_order: maxSort + 1, opens_at: null, closes_at: null, result_at: null, practice: false, syllabus: '' };
+    st.syl0 = '';
   }
   // an unsaved draft on this device?
   const dkey = o.draft || (id ? id : null);
@@ -574,6 +575,7 @@ function vDetails() {
       ${ser.length ? '' : h`<div class="hint">Create a series in Test series first.</div>`}</div>
     <div class="fld"><label for="bd-fol">Folder</label><select class="inp" id="bd-fol" data-m="folder_id"><option value="">No folder (directly in the series)</option>${join(fl, f => h`<option value="${f.id}" ${f.id === m.folder_id ? raw('selected') : ''}>${f.title}${f.active === false ? ' (hidden)' : ''}</option>`)}<option value="__new" ${m.folder_id === '__new' ? raw('selected') : ''}>+ New folder…</option></select></div>
     ${m.folder_id === '__new' ? h`<div class="fld full"><label for="bd-fnew">New folder name</label><input class="inp" id="bd-fnew" data-m="folderNew" value="${m.folderNew}" placeholder="e.g. Day 1" maxlength="80"><div class="hint">It is created when you publish. If a folder with this name already exists, the test goes into it.</div></div>` : ''}
+    ${vSyl()}
   </div></div>
   <div class="card mt16 bw-fc ${FOLD.mark ? 'folded' : ''}">${foldH('mark', 'target', 'Marking & time', h`<span class="pill pri num">Max ${fmt.num(st.max)} marks</span>`)}<div class="bw-fb"><div>
     <div class="form-grid">
@@ -593,6 +595,34 @@ function vDetails() {
     ${sw('lock_back', m.lock_back, 'Lock going back', 'Students cannot return to earlier questions.')}
   </div></div></div></div></fieldset>
   ${navBtns(0, S_Q, 'Next: Questions')}`;
+}
+
+/* the syllabus of the test (v64, test_meta): the Syllabus button under the test in the student app. It is saved by its own call
+   after test_save, and only when it was changed here. AX.sylMap: what is saved, {test id: text}, read once per visit. */
+const canSyl = () => AX.can('store', 'manage');
+const sylHint = () => { const t = B.id && (B.cat.tests || []).find(x => x.id === B.id);
+  return t && t.active === false && B.syl0 == null ? 'This test is hidden, so a syllabus saved earlier cannot be shown here. What you write replaces it.' : 'Students read it with the Syllabus button under the test.'; };
+function vSyl() {
+  if (!canSyl()) return '';
+  setTimeout(sylLoad, 0);
+  return h`<div class="fld full"><label for="bd-syl">Syllabus</label><textarea class="inp" id="bd-syl" data-m="syllabus" rows="3" maxlength="1500" placeholder="e.g. Breathing and exchange of gases: respiratory organs, transport of gases">${B.meta.syllabus || ''}</textarea><div class="hint" id="bd-sylh">${sylHint()}</div></div>`;
+}
+async function sylLoad() {
+  const b = B; if (!b || !b.id || b.syl0 != null || b.sylBusy) return;
+  const el = () => B === b && WS && WS.querySelector('#bd-syl'), note = t => { const x = el() && WS.querySelector('#bd-sylh'); if (x) x.textContent = t; };
+  if (!AX.sylMap) { b.sylBusy = true; note('Loading the saved syllabus…'); const r = await AX.api.rpc('cbt_series_meta', {}, { auth: false }); b.sylBusy = false; if (r.ok && r.syl) AX.sylMap = Object.assign({}, r.syl); }
+  if (B !== b) return;
+  if (!AX.sylMap) return note('The saved syllabus could not be loaded. What you write replaces it.');
+  const t = (b.cat.tests || []).find(x => x.id === b.id), v = AX.sylMap[b.id];
+  if (v != null || !t || t.active !== false) { b.syl0 = v || ''; if (!b.meta.sylNew) { b.meta.syllabus = b.syl0; const x = el(); if (x) x.value = b.syl0; } }
+  note(sylHint());
+}
+// after the test is saved; '' = fine, else what went wrong
+async function sylSave(id) {
+  const m = B.meta; if (!m.sylNew || !canSyl()) return '';
+  const v = String(m.syllabus || '').replace(/[<>\\]/g, '').trim().slice(0, 1500);
+  if (v !== B.syl0) { const r = await AX.api.call('cbt_admin_series_meta', 'save_syllabus', { test_id: id, syllabus: v }); if (!r.ok) return AX.errText(r); if (AX.sylMap) AX.sylMap[id] = v; }
+  B.syl0 = m.syllabus = v; m.sylNew = false; return '';
 }
 
 /* ---------- step 5: check & edit every question ---------- */
@@ -1437,6 +1467,7 @@ function vPublish() {
       ${err ? ck('bad', err, '') : ck('ok', 'Schedule', schedLine(m) + (m.closes_at ? ' · live till ' + fmt.dt(m.closes_at) : '') + (m.result_at ? ' · result ' + fmt.dt(m.result_at) : ''))}
       ${liveWarn(m) ? ck('warn', 'Result comes out before late starters finish', 'You will be asked to confirm.') : ''}
       ${!m.active ? ck('warn', 'Hidden from students', 'Turn on “Visible to students” in Details when ready.', 1) : ''}
+      ${canSyl() && (B.syl0 != null || m.sylNew) ? (String(m.syllabus || '').trim() ? ck('ok', 'Syllabus', 'Shown under the test in the app') : ck('warn', 'No syllabus yet', 'Students see a Syllabus button under the test. Write it in Details.', 1)) : ''}
       ${hiCheck(ck, st)}
     </div>
     <div class="col gap16"><div class="card"><div class="card-h">${icon('fileText')}<h3>Summary</h3></div>
@@ -1526,11 +1557,12 @@ async function publish(btn) {
     set(97, 'Saving the Hindi…');
     const hr = await saveHi(r.id, metaOnly);
     if (!hr.ok) { B.noLang = hr.error || 'server'; UI.toast('The test is saved, but the Hindi text could not be saved' + (hr.error === 'missing' ? ': run supabase_v41_medium.sql in Supabase' : ' (' + AX.errText(hr) + ')') + '. Publish again to retry.', { tone: 'bad', ms: 9000 }); }
+    const sy = await sylSave(r.id); if (sy) UI.toast('The test is saved, but the syllabus could not be saved (' + sy + '). Press Update again to retry.', { tone: 'bad', ms: 9000 });
     set(100, 'Done');
     const wasNew = !B.id;
     AX.ls.del(DK + B.key);
-    B.id = r.id; B.key = r.id; B.qDirty = false; B.dirty = !hr.ok; B.published = true; B.draftFail = false;
-    if (!hr.ok) { B.hiDirty = true; saveDraft(); }
+    B.id = r.id; B.key = r.id; B.qDirty = false; B.dirty = !hr.ok || !!sy; B.published = true; B.draftFail = false;
+    if (!hr.ok) B.hiDirty = true; if (B.dirty) saveDraft();
     m.folder_id = fid || ''; m.folderNew = '';
     AX.cache.drop('catalog'); AX.emit('data:changed'); AX.emit('tests:changed', { id: r.id });
     const cat = await AX.data.catalog(true); if (cat && cat.ok && B) B.cat = cat;
@@ -1556,7 +1588,7 @@ function onField(e) {
   const k = el.dataset && el.dataset.m; if (!k) return;
   if (el.type === 'checkbox') { if (e.type !== 'change') return; B.meta[k] = el.checked; dirty(); if (k === 'practice') render(); else chrome(); return; }
   if (el.tagName === 'SELECT' && e.type !== 'change') return;
-  B.meta[k] = el.value;
+  B.meta[k] = el.value; if (k === 'syllabus') B.meta.sylNew = true;
   dirty();
   if (k === 'series_id') { B.meta.folder_id = ''; render(); }
   else if (k === 'folder_id') { render(); if (el.value === '__new') setTimeout(() => { const x = WS.querySelector('#bd-fnew'); if (x) x.focus(); }, 30); }
