@@ -265,7 +265,7 @@ async function draw(ctx, o) {
         else if (btn.dataset.d === '1' && r.nextElementSibling) box.insertBefore(r.nextElementSibling, r); },
       async tSave(btn) { const tid = btn.dataset.tid, ta = ctx.el.querySelector(`[data-syl="${tid}"]`);
         await UI.busy(btn, async () => { const x = await AX.api.call('cbt_admin_series_meta', 'save_syllabus', { test_id: tid, syllabus: ta.value.trim() });
-          if (!x.ok) return UI.err(x); UI.toast('Syllabus saved'); }); }
+          if (!x.ok) return UI.err(x); if (AX.sylMap) AX.sylMap[tid] = ta.value.trim(); UI.toast('Syllabus saved'); }); }
     });
   }
 AX.seriesPage = draw;
