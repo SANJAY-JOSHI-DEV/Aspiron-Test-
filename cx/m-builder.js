@@ -621,6 +621,7 @@ function vQuestions() {
     <div class="card tight"><div class="bq-tb">
       <div class="inp-wrap search">${icon('search', 16)}<input class="inp sm" id="bq-find" type="search" placeholder="Find in questions…" value="${v.find}" autocomplete="off" aria-label="Find in questions"></div>
       ${B.ro ? '' : h`<button class="btn sm pri" data-act="qadd">${icon('plus', 15)} Add</button>
+      <button class="btn sm" data-act="picspdf">${icon('image', 15)} <span>Pictures PDF</span></button>
       <button class="btn sm" data-act="repmodal">${icon('refresh', 15)} <span>Replace</span></button>
       <button class="btn sm" data-act="secmodal">${icon('layers', 15)} <span>Sections</span></button>
       <button class="ibtn sm line" data-act="qtools" aria-label="More tools">${icon('more', 17)}</button>`}
@@ -722,6 +723,7 @@ async function setSection(idx) {
 function qTools(el) {
   UI.menu(el, [
     { label: 'Replace questions (EN + हिंदी + key + solution)', icon: 'refresh', fn: () => replaceModal() },
+    { label: 'Add pictures from a PDF (diagrams, match tables)', icon: 'image', fn: picsPdf },
     { label: 'Find & replace', icon: 'search', fn: findModal },
     { label: B.view.selMode ? 'Stop selecting' : 'Select several', icon: 'checkCircle', fn: () => { B.view.selMode = !B.view.selMode; B.view.sel.clear(); fillList(); } },
     { label: 'Add more questions (import)', icon: 'upload', fn: () => go(S_Q) },
@@ -962,6 +964,100 @@ function explainModal(lang) {
       });
     },
     onClose() { refreshQ(); }
+  });
+}
+/* ---------- pictures from a PDF: one file with all diagrams and match tables, each put into its own question ----------
+   AX.readDiagramPdf (m-import.js) cuts them out on this device. Nothing changes before the admin has seen the list and pressed Add. */
+const WANTS = /\b(figure|diagram|shown|graph|circuit|picture|image|plot|curve|match|column|list)\b|चित्र|आकृति|आरेख|ग्राफ|आलेख|परिपथ|सुमेल|मिलान|मिलाइए|सूची|स्तंभ|स्तम्भ|कॉलम/i;
+const wantsPic = q => WANTS.test(q.q) || !!(q.hi && WANTS.test(q.hi.q));
+AX.css('dgpdf', `
+.dg-it{display:flex;gap:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--solid);margin-top:10px;align-items:flex-start}
+.dg-it.warn{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
+.dg-it.off{opacity:.55}
+.dg-it .pic{width:230px;flex:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px;cursor:zoom-in}
+.dg-it .pic img{display:block;width:100%;max-height:190px;object-fit:contain}
+.dg-it .pic.big{width:100%}.dg-it .pic.big img{max-height:none}
+.dg-it:has(.pic.big){flex-direction:column}
+.dg-it .qx{font-size:13px;color:var(--tx-2);overflow-wrap:anywhere;margin-top:8px}
+@media (max-width:600px){.dg-it{flex-direction:column}.dg-it .pic{width:100%}}
+`);
+async function picsPdf() {
+  if (!B || B.ro) return;
+  if (!B.Q.length) return UI.toast('Add the questions first. The pictures are matched to them by question number.', { tone: 'warn' });
+  if (!AX.readDiagramPdf) return UI.toast('The PDF reader did not load. Reload the page.', { tone: 'bad' });
+  const f = await AX.u.pickFile('.pdf,application/pdf'); if (!f || !B) return;
+  const at = B;
+  let close0 = null, stop = false, R = null;
+  UI.modal({ title: 'Reading the PDF', sub: f.name, size: 'narrow', body: h`<div class="im-st" id="dg-st">Opening…</div>`, foot: h`<span class="sp"></span><button class="btn ghost" data-close>Cancel</button>`,
+    onOpen(el, close) { close0 = close; }, onClose() { stop = true; } });
+  try { R = await AX.readDiagramPdf(f, t => { const e = document.getElementById('dg-st'); if (e) e.textContent = t; if (stop) throw new Error('stopped'); }); }
+  catch (e) { if (stop) return; close0(true); return UI.toast('Could not read this PDF: ' + e.message, { tone: 'bad', ms: 7000 }); }
+  if (stop || B !== at) return;
+  close0(true);
+  if (!R.items.length) return UI.toast('No pictures were found in this PDF', { tone: 'warn', ms: 7000 });
+  picsReview(f.name, R);
+}
+function picsReview(name, R) {
+  const N = B.Q.length, at = B;
+  const I = R.items.map(x => ({ n: x.n >= 1 && x.n <= N ? x.n : null, was: x.n, img: x.img, page: x.page, cut: x.cut, gap: x.gap, on: true }));
+  const use = () => I.filter(x => x.on && x.n);
+  const nums = () => new Set(use().map(x => x.n));
+  const warns = x => !x.n ? [x.was ? 'The PDF says Q' + x.was + ', but this test has ' + fmt.plural(N, 'question') + '. Type the right number.' : 'No question number could be read here. Type the number, or leave it out.'] : [
+    x.on && I.some(y => y !== x && y.on && y.n === x.n) && 'Question ' + x.n + ' has more than one picture. They are joined into one, below each other.',
+    x.cut && 'This picture touches the next one. Check that nothing is cut off.',
+    x.gap && 'There is a wide empty space in this picture. Check that it is not two pictures.',
+    !wantsPic(B.Q[x.n - 1]) && 'This question does not mention a figure or a match table. Check the number.',
+    B.Q[x.n - 1].img && 'This question already has a picture. It will be replaced.'].filter(Boolean);
+  const item = (x, i) => { const w = warns(x), q = x.n && B.Q[x.n - 1]; return h`<div class="dg-it ${w.length ? 'warn' : ''} ${x.on ? '' : 'off'}" id="dg-${i}">
+    <div class="pic" data-act="zoom" title="Tap to enlarge"><img src="${x.img}" alt="Picture from page ${x.page}"></div>
+    <div class="grow"><div class="row gap6 wrap"><label class="b sm" for="dg-n${i}">Question</label><input class="inp sm" id="dg-n${i}" data-i="${i}" type="number" min="1" max="${N}" value="${x.n || ''}" style="width:84px"><span class="xs mut">page ${x.page}</span><span class="grow"></span>
+      <label class="row gap6 sm"><input type="checkbox" data-on="${i}" ${x.on ? raw('checked') : ''}> Use</label></div>
+      ${q ? h`<div class="qx"><b>${x.n}.</b> ${(q.q || (q.hi && q.hi.q) || '').slice(0, 220)}${q.q.length > 220 ? '…' : ''}</div>` : ''}
+      ${join(w, t => h`<div class="xs mt8" style="color:var(--warn)">${icon('alert', 13)} ${t}</div>`)}</div></div>`; };
+  const list = a => a.slice(0, 15).join(', ') + (a.length > 15 ? ' … (' + a.length + ')' : '');
+  const head = () => {
+    const S = nums(), miss = B.Q.map((q, i) => i + 1).filter(n => { const q = B.Q[n - 1]; return !q.img && !S.has(n) && /\b(figure|diagram|graph)\b|चित्र|आकृति|आरेख|ग्राफ|आलेख/i.test(q.q + ' ' + (q.hi ? q.hi.q : '')); });
+    const chk = I.filter(x => x.on && warns(x).length).length, none = I.filter(x => x.on && !x.n).length;
+    return h`<div class="callout ${chk || miss.length || R.empty.length ? 'warn' : 'ok'}">${icon(chk || miss.length || R.empty.length ? 'alert' : 'checkCircle')}<div class="sm"><div><b>${fmt.plural(S.size, 'question')} will get a picture.</b> ${chk ? chk + ' of the pictures below need a look.' : 'Look through them once, then press Add.'}</div>
+      ${none ? h`<div>${fmt.plural(none, 'picture')} without a question number will not be added.</div>` : ''}
+      ${R.empty.length ? h`<div>The PDF has a number but no picture for question ${list(R.empty.map(x => x.n))}.</div>` : ''}
+      ${miss.length ? h`<div>These questions mention a figure but have no picture: ${list(miss)}.</div>` : ''}</div></div>`;
+  };
+  UI.modal({
+    title: 'Check the pictures', sub: name, size: 'wide', sticky: true,
+    body: h`<div id="dg-h">${head()}</div><div id="dg-l">${join(I, item)}</div>`,
+    foot: h`<button class="btn ghost" data-close>Cancel</button><span class="sp"></span><button class="btn pri" data-act="add" ${use().length ? '' : raw('disabled')}>${icon('check', 16)} <span id="dg-c">Add to ${fmt.plural(nums().size, 'question')}</span></button>`,
+    onOpen(el, close) {
+      // a changed number can change the notes of other pictures too; the field being typed in is not drawn again
+      const paint = () => { I.forEach((x, i) => { const o = el.querySelector('#dg-' + i), t = document.createElement('div'); AX.set(t, item(x, i)); o.replaceWith(t.firstElementChild); }); AX.set(el.querySelector('#dg-h'), head()); el.querySelector('#dg-c').textContent = 'Add to ' + fmt.plural(nums().size, 'question'); el.querySelector('[data-act=add]').disabled = !use().length; };
+      el.addEventListener('change', e => {
+        const d = e.target.dataset;
+        if (d.on != null) I[+d.on].on = e.target.checked;
+        else if (d.i != null) { const v = Number(e.target.value); I[+d.i].n = Number.isInteger(v) && v >= 1 && v <= N ? v : null; if (e.target.value && !I[+d.i].n) UI.toast('This test has questions 1 to ' + N, { tone: 'warn' }); }
+        else return;
+        paint();
+      });
+      AX.act(el, {
+        zoom: b => b.classList.toggle('big'),
+        async add(b) {
+          if (B !== at) return close(true);
+          await UI.busy(b, async () => {
+            const done = [];
+            try {
+              for (const n of [...nums()].sort((x, y) => x - y)) {
+                const P = use().filter(x => x.n === n).map(x => x.img), src = P.length > 1 ? await AX.stackPics(P) : P[0], d = await AX.compressDataUrl(src, 900, 0.85);
+                if (!d) throw new Error('question ' + n);
+                done.push({ q: B.Q[n - 1], d, old: B.Q[n - 1].img });
+              }
+            } catch (e) { return UI.toast('A picture could not be prepared (' + e.message + '). Nothing was changed.', { tone: 'bad', ms: 7000 }); }
+            if (B !== at) return;
+            done.forEach(x => { x.q.img = x.d; });
+            dirty(true); close(true); refreshQ();
+            UI.toast('Pictures added to ' + fmt.plural(done.length, 'question') + '. Press “' + (B.id ? 'Update test' : 'Publish test') + '” in Time & publish to save them for students.', { ms: 9000, action: { label: 'Undo', fn: () => { if (B !== at) return; done.forEach(x => { x.q.img = x.old; }); dirty(true); refreshQ(); } } });
+          });
+        }
+      });
+    }
   });
 }
 /* ---------- the test as TXT (admin only): tick what is needed, everything ticked goes into one file.
@@ -1222,6 +1318,8 @@ function vPaper() {
         <div class="row wrap gap6 mt12"><button class="btn sm bw-type" data-act="hicopy">${icon('copy', 15)} Copy English paper (to translate)</button>${st.hiAny ? h`<span class="xs mut">Adding again asks: fill only the empty ones, or replace.</span>` : ''}</div>
         ${st.hiAny && !st.hiAll ? h`<div class="xs mt8" style="color:var(--warn)">${fmt.plural(st.hiMiss, 'question')} still without Hindi. Until every question has Hindi, Hindi-medium students get this test in English. Fix them in step 5.</div>` : ''}`}</div>
   </div>
+  ${st.n && !B.ro ? h`<div class="card mt16"><div class="bw-lh" style="margin-bottom:0"><span class="bw-lg">${icon('image', 20)}</span><div class="grow"><b>Diagrams and match tables</b><div class="xs mut">One PDF with all of them. Each goes into its own question by the number written with it (Q12). You check them before they are added.</div></div>${UI.pill(fmt.plural(B.Q.filter(q => q.img).length, 'picture'))}</div>
+    <div class="bw-act"><button class="btn sm" data-act="picspdf">${icon('upload', 15)} Upload the pictures PDF</button></div></div>` : ''}
   <div class="callout info mt16">${icon('info')}<div class="sm"><b>What works best</b><br>Each question starts with its number (<span class="mono">1.</span> or <span class="mono">Q1.</span>), options are <span class="mono">(A)…(D)</span>, <span class="mono">(1)…(4)</span> or <span class="mono">(अ)…(द)</span>, and subject headings like <i>Physics</i> start a section. A key after the words “Answer key” is picked up too.</div></div>
   ${navBtns(S_DET, S_KEY, 'Next: Answer key')}`;
 }
@@ -1479,6 +1577,7 @@ const ACTS = {
   qkey(el) { if (B.ro) return; const i = +el.dataset.i, j = +el.dataset.j, q = B.Q[i]; q.answer = q.answer === j ? null : j; dirty(true); const c = WS.querySelector('#bq-' + i); if (c) { const t = document.createElement('div'); t.innerHTML = AX.html(cardHtml(i)); c.replaceWith(t.firstElementChild); } chrome(); },
   qmenu: el => qMenu(el, +el.dataset.i),
   qtools: el => qTools(el),
+  picspdf: () => picsPdf(),
   qf(el) { B.view.filter = el.dataset.f; B.view.sec = null; B.view.page = 0; if (el.dataset.f === 'all') B.view.find = ''; refreshQ(); },
   qsec(el) { B.view.sec = B.view.sec === el.dataset.sec ? null : el.dataset.sec; B.view.filter = 'all'; B.view.page = 0; refreshQ(); },
   qpage(el) { B.view.page = Math.max(0, +el.dataset.p); fillList(); const l = WS.querySelector('#bq-list'); if (l) l.scrollIntoView({ block: 'start' }); },
