@@ -26,3 +26,4 @@ CI: `.github/workflows/tests.yml` on every push and pull request.
 - `e2e/one_open.js`: v110, one open test per account. An attempt whose time ran out with nothing saved does not stop the next test,
   and a second test on the same phone says which test is still running (with a button back to it). Run by hand (not in CI).
 - `e2e/test_txt.js`: Admin → ⋮ of a test → Download as TXT: six tick boxes, everything ticked in one file, nothing left out, the import reads the files back the same, and no request beyond loading the test once. Run by hand (not in CI).
+- `e2e/pics_pdf.js`: Admin → test editor → Pictures PDF: every diagram and match table of one PDF goes into its own question by its number; unknown numbers are never guessed, the check list, Undo, and what is saved. `WIDTH=390` or `1440` runs one size. Run by hand (not in CI).

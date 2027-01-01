@@ -471,6 +471,131 @@ AX.cropFromPdf = async (o = {}) => {
   });
 };
 
+/* ---------- a PDF of diagrams / match tables → one cut-out picture per question number ----------
+   Every picture stands under (or beside) its label: "Q12", "Q12 · प्रश्न 12", "Figure for Q12 / प्रश्न 12 हेतु चित्र".
+   The page is drawn once; the picture is all ink between its label and the next one (or inside its own frame).
+   Nothing is guessed: what has no readable number comes back with n = null, for the admin to place.
+   → {items: [{n, img, page, cut, gap}], empty: [{n, page}], pages} */
+// "Q12" with only Hindi, signs or the same number after it → 12. The Hindi letters of a PDF are often broken ("पश्न"), so only the first and last letter of प्रश्न are asked for.
+function labelNo(s) {
+  const t = s.replace(/\u0000/g, '').trim();
+  const m = t.match(/^(?:(?:figure|fig\.?|diagram|match(?:ing)?(?:\s+the\s+following)?|(?:match\s+)?table|picture|image)\s*(?:for|of)?\s*[:\-–]?\s*)?(?:Q(?:ue(?:s(?:tion)?)?)?\s*\.?\s*(?:no\.?\s*)?|प[\u0900-\u097F\s]{0,7}न\s*)(\d{1,3})(?!\d)([\s\S]*)$/i);
+  if (!m) return null;
+  const rest = m[2].replace(/figure|diagram|match|table|picture|image|question|ques|que|q/gi, '');
+  if (/[A-Za-z=+]/.test(rest) || (rest.match(/\d+/g) || []).some(x => +x !== +m[1])) return null;
+  return +m[1];
+}
+AX.readDiagramPdf = async (file, note = () => {}) => {
+  const pdf = await pdfOpen(await file.arrayBuffer()), N = pdf.numPages, SC = 2.5, pages = [];
+  for (let p = 1; p <= N; p++) {
+    note(`Finding the question numbers… page ${p} of ${N}`, Math.round(p * 25 / N));
+    const page = await pdf.getPage(p), vp = page.getViewport({ scale: SC }), segs = [];
+    const its = (await page.getTextContent()).items.filter(t => t.str && t.str.trim()).map(t => {
+      const a = pdfjsLib.Util.transform(vp.transform, t.transform), fh = Math.hypot(a[2], a[3]) || 10;
+      return { x: a[4], y: a[5], w: (t.width || 0) * SC, h: fh, s: t.str };
+    }).sort((a, b) => a.y - b.y || a.x - b.x);
+    const rows = [];
+    its.forEach(t => { const r = rows.find(r => Math.abs(r.y - t.y) <= Math.min(r.h, t.h) * 0.35); if (r) { r.it.push(t); r.h = Math.max(r.h, t.h); } else rows.push({ y: t.y, h: t.h, it: [t] }); });
+    rows.forEach(r => { let g = null; r.it.sort((a, b) => a.x - b.x).forEach(t => {
+      // a PDF gives joined Hindi letters a wrong width: the number after "प्रश्न" may seem to stand far from it
+      if (g && t.x - g.x1 < g.h * (/प[\u0900-\u097F\u0000\s]*$/.test(g.s) && /^\s*\d{1,3}\b/.test(t.s) ? 5 : 1.3)) { g.s += (t.x - g.x1 > g.h * 0.15 ? ' ' : '') + t.s; g.x1 = Math.max(g.x1, t.x + t.w); g.h = Math.max(g.h, t.h); } else segs.push(g = { x: t.x, x1: t.x + t.w, y: r.y, h: t.h, s: t.s });
+    }); });
+    pages.push({ page, vp, segs });
+  }
+  // a Q with a number inside a figure (charge Q1, heat Q2) is no label: labels with प्रश्न / Figure count first, then the
+  // text size that carries the most different numbers (the larger one when equal)
+  const cand = pages.flatMap(pg => pg.segs.map(g => { g.n = labelNo(g.s); g.pg = pg; return g; }).filter(g => g.n != null && g.n > 0));
+  const sure = cand.filter(g => /[\u0900-\u097F]|figure|diagram|match|table/i.test(g.s)), sizes = {};
+  (sure.length ? sure : cand).forEach(g => { const k = Math.round(g.h / SC); (sizes[k] = sizes[k] || new Set()).add(g.n); });
+  const top = +Object.keys(sizes).sort((a, b) => sizes[b].size - sizes[a].size || b - a)[0] || 0;
+  pages.forEach(pg => { pg.labels = cand.filter(g => g.pg === pg && Math.abs(g.h / SC - top) <= 1); });
+  // PDFs give a wrong width for joined Hindi letters, so the "12" of "Q12 · प्रश्न 12" can look like a word of its own
+  pages.forEach(pg => pg.labels.forEach(l => pg.segs.forEach(g => {
+    if (g === l || g.n != null || Math.abs(g.y - l.y) > l.h * 0.2 || Math.abs(g.h - l.h) > l.h * 0.1 || g.x < l.x || g.x - l.x1 > l.h * 5) return;
+    if (/^[\s\d\u0900-\u097F\u0000·•|/:.()\-–—]+$/.test(g.s) && (g.s.match(/\d+/g) || []).every(x => +x === l.n)) { l.x1 = Math.max(l.x1, g.x1); l.s += ' ' + g.s; }
+  })));
+  // page numbers and lines repeated at the foot of the pages are not part of a picture
+  const norm = x => x.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().toLowerCase(), foot = {};
+  const low = (pg, g) => g.y > pg.vp.height * 0.93;
+  pages.forEach(pg => new Set(pg.segs.filter(g => low(pg, g)).map(g => norm(g.s))).forEach(k => { foot[k] = (foot[k] || 0) + 1; }));
+  const isFoot = (pg, g) => low(pg, g) && (/^(page\s*)?#(\s*(of|\/)\s*#)?$/.test(norm(g.s)) || (N >= 2 && foot[norm(g.s)] >= Math.max(2, N * 0.6)));
+  const items = [], empty = [];
+  for (let p = 0; p < N; p++) {
+    note(`Cutting out the pictures… page ${p + 1} of ${N}`, 25 + Math.round((p + 1) * 75 / N));
+    const pg = pages[p], c = document.createElement('canvas'), W = c.width = Math.ceil(pg.vp.width), H = c.height = Math.ceil(pg.vp.height), cx = c.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H);
+    await pg.page.render({ canvasContext: cx, viewport: pg.vp }).promise;
+    const wipe = (x0, y0, x1, y1) => { cx.fillStyle = '#fff'; cx.fillRect(Math.floor(x0), Math.floor(y0), Math.ceil(x1 - x0), Math.ceil(y1 - y0)); };
+    pg.segs.filter(g => isFoot(pg, g)).forEach(g => wipe(g.x - 3, g.y - g.h * 1.1, g.x1 + 3, g.y + g.h * 0.45));
+    const inkOf = () => { const d = cx.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H); for (let i = 0, k = 0; i < m.length; i++, k += 4) m[i] = Math.min(d[k], d[k + 1], d[k + 2]) < 240 ? 1 : 0; return m; };
+    let ink = inkOf();
+    // the white area a label stands in: inside a frame it ends at the frame, without one at the page edge
+    const space = g => {
+      const seen = new Uint8Array(W * H), st = []; let sx = Math.round(g.x - g.h * 0.25), sy = Math.round(g.y - g.h * 0.4);
+      if (sx < 0 || ink[sy * W + sx]) { sx = Math.round(g.x + g.h * 0.3); sy = Math.round(g.y - g.h * 1.25); }
+      if (sx < 0 || sy < 0 || sx >= W || sy >= H || ink[sy * W + sx]) return null;
+      let x0 = sx, x1 = sx, y0 = sy, y1 = sy; st.push(sy * W + sx); seen[sy * W + sx] = 1;
+      while (st.length) {
+        const i = st.pop(), x = i % W, y = (i - x) / W;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x && !seen[i - 1] && !ink[i - 1]) { seen[i - 1] = 1; st.push(i - 1); } if (x < W - 1 && !seen[i + 1] && !ink[i + 1]) { seen[i + 1] = 1; st.push(i + 1); }
+        if (y && !seen[i - W] && !ink[i - W]) { seen[i - W] = 1; st.push(i - W); } if (y < H - 1 && !seen[i + W] && !ink[i + W]) { seen[i + W] = 1; st.push(i + W); }
+      }
+      return { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+    };
+    const labels = pg.labels.slice().sort((a, b) => a.y - b.y || a.x - b.x), rows = [];
+    labels.forEach(g => { const r = rows[rows.length - 1]; if (r && Math.abs(r.y - g.y) < g.h * 0.8) r.g.push(g); else rows.push({ y: g.y, g: [g] }); });
+    const boxes = [];
+    rows.forEach((r, ri) => { r.g.sort((a, b) => a.x - b.x).forEach((g, k) => {
+      const pad = g.h * 0.6, b = { g, x0: k ? g.x - pad : 0, x1: k < r.g.length - 1 ? r.g[k + 1].x - pad : W, y0: g.y - g.h * 1.5, y1: ri < rows.length - 1 ? Math.min(...rows[ri + 1].g.map(o => o.y - o.h * 1.5)) : H, fr: space(g) };
+      boxes.push(b);
+    }); });
+    // take the labels off the page, and the rule under a label (a thin line over the whole width; the top line of a table has sides, a rule has none)
+    boxes.forEach(b => {
+      const g = b.g, f = b.fr; b.edge = { r: b.x1 < W, b: b.y1 < H, l: b.x0 > 0 };
+      if (f) { if (f.x0 > b.x0) { b.x0 = f.x0; b.edge.l = false; } if (f.x1 < b.x1) { b.x1 = f.x1; b.edge.r = false; } if (f.y0 > b.y0) b.y0 = f.y0; if (f.y1 < b.y1) { b.y1 = f.y1; b.edge.b = false; } }
+      ['x0', 'x1', 'y0', 'y1'].forEach(k => { b[k] = Math.max(0, Math.round(b[k])); }); b.x1 = Math.min(W, b.x1); b.y1 = Math.min(H, b.y1);
+      let end = Math.ceil(g.x1);
+      if (/[\u0900-\u097F]/.test(g.s)) for (let x = end, gap = 0; x < b.x1 && gap < g.h * 0.45; x++) { let on = false; for (let y = Math.max(0, Math.round(g.y - g.h * 0.8)); y < g.y; y++) if (ink[y * W + x]) { on = true; break; } if (on) { end = x; gap = 0; } else gap++; }
+      wipe(g.x - 3, g.y - g.h * 1.25, end + g.h * 0.3, g.y + g.h * 0.42);
+      for (let y = Math.round(g.y + g.h * 0.3); y < Math.min(b.y1, g.y + g.h * 1.3); y++) {
+        let a = -1, z = -1, n = 0; for (let x = b.x0; x < b.x1; x++) if (ink[y * W + x]) { if (a < 0) a = x; z = x; n++; }
+        if (a < 0 || z - a < (b.x1 - b.x0) * 0.6 || n < (z - a) * 0.97) continue;
+        let e = y; while (e < b.y1 - 1 && ink[e * W + ((a + z) >> 1)] && e - y < 14) e++;
+        let side = false; for (let d = 2; d < 8; d++) for (let q = 0; q < 8; q++) if (ink[(e + d) * W + a + q] || ink[(e + d) * W + z - q]) side = true;
+        if (e - y <= 8 && !side) wipe(a - 3, y - 2, z + 4, e + 2);
+        break;
+      }
+    });
+    ink = inkOf();
+    const bbox = b => { let x0 = W, x1 = -1, y0 = H, y1 = -1; for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) if (ink[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1 }; };
+    const cut = k => {
+      const pad = 10, o = document.createElement('canvas'); o.width = k.x1 - k.x0 + 2 * pad; o.height = k.y1 - k.y0 + 2 * pad;
+      const x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, k.x0, k.y0, k.x1 - k.x0, k.y1 - k.y0, pad, pad, k.x1 - k.x0, k.y1 - k.y0); return o.toDataURL('image/png');
+    };
+    for (const b of boxes) {
+      const k = bbox(b);
+      if (!k || k.x1 - k.x0 < 12 * SC || k.y1 - k.y0 < 8 * SC) { empty.push({ n: b.g.n, page: p + 1 }); continue; }
+      // a wide empty band inside the cut-out: perhaps two pictures, the second with a number that could not be read
+      let run = 0, gap = 0; for (let y = k.y0; y < k.y1; y++) { let on = false; for (let x = k.x0; x < k.x1; x++) if (ink[y * W + x]) { on = true; break; } run = on ? 0 : run + 1; if (run > gap) gap = run; }
+      // ink on the border of two pictures: one of them may be cut through
+      items.push({ n: b.g.n, page: p + 1, img: cut(k), gap: gap > H * 0.07, cut: (b.edge.b && k.y1 >= b.y1 - 1) || (b.edge.r && k.x1 >= b.x1 - 1) || (b.edge.l && k.x0 <= b.x0) });
+    }
+    // something large that belongs to no label (above the first one, or a page without a number)
+    const rest = bbox({ x0: 0, x1: W, y0: 0, y1: boxes.length ? Math.min(...boxes.map(b => b.y0)) : H });
+    if (rest && rest.y1 - rest.y0 > H * (boxes.length ? 0.15 : 0.05)) items.push({ n: null, page: p + 1, img: cut(rest), cut: false });
+  }
+  return { items, empty, pages: N };
+};
+// two pictures of the same question (a diagram and a match table) → one, below each other
+AX.stackPics = async list => {
+  const im = await Promise.all(list.map(src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; })));
+  const c = document.createElement('canvas'), gap = 20; c.width = Math.max(...im.map(i => i.naturalWidth)); c.height = im.reduce((a, i) => a + i.naturalHeight, gap * (im.length - 1));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); let y = 0;
+  im.forEach(i => { x.drawImage(i, Math.round((c.width - i.naturalWidth) / 2), y); y += i.naturalHeight + gap; });
+  return c.toDataURL('image/png');
+};
+
 /* ---------- the import window: paste on the left, the questions as they will be added on the right ---------- */
 const clean = s => String(s == null ? '' : s).replace(/⟦IMG:\d+⟧/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
 const marksOf = s => { const ks = []; String(s == null ? '' : s).replace(/⟦IMG:(\d+)⟧/g, (_, k) => { ks.push(+k); return ''; }); return ks; };
